@@ -870,6 +870,17 @@ type ReconSector struct {
 	DistanceReference *DistanceReference `json:"distance_reference"`
 }
 
+type ReconTaskTemplate struct {
+	ID          string `json:"id"`
+	Faction     string `json:"faction"`
+	FleetID     string `json:"fleet_id"`
+	Heading     string `json:"heading"`
+	SectorWidth int    `json:"sector_width"`
+	ReconRadius int    `json:"recon_radius"`
+	Priority    int    `json:"priority"`
+	Lane        int    `json:"lane"`
+}
+
 type AirTask struct {
 	ID            string    `json:"id"`
 	Kind          string    `json:"kind"`
@@ -889,15 +900,17 @@ type AirTask struct {
 	CurrentCoord  string `json:"current_coord"`
 	TargetCoord   string `json:"target_coord"`
 	// Disperse 是攻击编队的攻击方式（规则书 624–631 行）。
-	Disperse         bool     `json:"disperse"`
-	Faction          string   `json:"faction"`
-	Detected         bool     `json:"detected"`
-	Engaged          bool     `json:"engaged"`
-	Heading          string   `json:"heading"`
-	SectorWidth      int      `json:"sector_width"`
-	ReconRadius      int      `json:"recon_radius"`
-	ReconDistance    int      `json:"recon_distance"`
-	Returning        bool     `json:"returning"`
+	Disperse      bool   `json:"disperse"`
+	Faction       string `json:"faction"`
+	Detected      bool   `json:"detected"`
+	Engaged       bool   `json:"engaged"`
+	Heading       string `json:"heading"`
+	SectorWidth   int    `json:"sector_width"`
+	ReconRadius   int    `json:"recon_radius"`
+	ReconDistance int    `json:"recon_distance"`
+	Returning     bool   `json:"returning"`
+	// Retired 标记合并舰队时被撤销的侦察任务：当前飞机仍飞到任务结束，但不再出现在航空任务面板。
+	Retired          bool     `json:"retired"`
 	TrackingFleetID  string   `json:"tracking_fleet_id"`
 	CannotLand       bool     `json:"cannot_land"`
 	SectorHexes      []string `json:"sector_hexes"`
@@ -1084,6 +1097,8 @@ type State struct {
 	Map                MapDefinition                          `json:"map"`
 	Units              map[string]*Unit                       `json:"units"`
 	Aircraft           map[string]*AirUnit                    `json:"aircraft"`
+	ReconTasks         map[string]*ReconTaskTemplate          `json:"recon_tasks"`
+	RetiredReconTasks  map[string]bool                        `json:"retired_recon_tasks"`
 	Airfields          map[string]*Airfield                   `json:"airfields"`
 	AirfieldContacts   map[string]map[string]*AirfieldContact `json:"airfield_contacts"`
 	// 每个舰队上一回合结束时所在的 hex，用于判断"停留满 1 回合"（岸轰条件）

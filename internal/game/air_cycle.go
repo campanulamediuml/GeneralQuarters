@@ -158,6 +158,8 @@ func restartCycledTask(state *State, aircraft *AirUnit) []EngineEvent {
 	priority := nextAirTaskPriority(state, aircraft.Faction)
 	if members := taskAircraft(*state, taskID); len(members) > 0 && members[0].Priority > 0 {
 		priority = members[0].Priority
+	} else if template := state.ReconTasks[taskID]; template != nil && template.Priority > 0 {
+		priority = template.Priority
 	}
 	// 重新挂载前先清干净上一轮的任务参数：任务类型和参数在下面按 Cycle* 重设。
 	mission := MissionKind(kind)

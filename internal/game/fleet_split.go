@@ -53,6 +53,7 @@ func ApplySplitFleet(state *State, order Order) []EngineEvent {
 		return nil
 	}
 	oldFleetID := FleetKey(leader)
+	ensureReconTaskTemplates(state)
 	newFleetID := oldFleetID + "-s1"
 	for index := 2; ; index++ {
 		if !fleetExists(*state, newFleetID) {
@@ -85,6 +86,7 @@ func ApplySplitFleet(state *State, order Order) []EngineEvent {
 		return []EngineEvent{{Type: "fleet_split_empty", Audience: leader.Faction, Text: fmt.Sprintf("%s没有可拆分的舰船", oldName)}}
 	}
 	inheritSplitFleetState(state, oldFleetID, newFleetID)
+	splitFleetReconTasks(state, oldFleetID, newFleetID)
 	splitFleetContacts(state, oldFleetID, newFleetID, newName, splitIDs, moved)
 	// 正在被这支舰队追踪的潜艇：只要拆出去的分队里有反潜舰，追踪就交给分队。
 	// 这是"大舰队拆出驱逐舰继续反潜、主队继续走"的关键——不能等主队把反潜舰都拆光才交，

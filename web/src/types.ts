@@ -256,6 +256,8 @@ export interface AirTask {
   recon_radius?: number
   recon_distance?: number
   returning?: boolean
+  /** 合并舰队时已撤销的侦察模板；当前飞机继续飞行，但任务不再占面板栏位 */
+  retired?: boolean
   tracking_fleet_id?: string
   /** 转场到达后目标舰队机库已满，降不下去：前端要打红色感叹号 */
   cannot_land?: boolean

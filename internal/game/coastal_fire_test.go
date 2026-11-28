@@ -1,6 +1,9 @@
 package game
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // 岸炮是每回合的常备火力，不是"只有挨岸轰才还击":舰队停在机场格上,
 // 哪怕这一回合什么都没打（比如刚打完一轮、正在混乱里等冷却），岸炮照样开火。
@@ -87,5 +90,59 @@ func TestCoastalFireHitsEachFleetOnce(t *testing.T) {
 	}
 	if volleys != 2 {
 		t.Fatalf("两支舰队应当各打一轮，实际 %d 轮", volleys)
+	}
+}
+
+func TestCoastalTargetWeights(t *testing.T) {
+	if got := coastalTargetWeight("TRS"); got != 20 {
+		t.Fatalf("运输船权重应为 20，实际 %d", got)
+	}
+	for _, unitType := range []string{"BB", "BC", "CA", "CL", "DD", "CV", "CVL", "CVE"} {
+		if got := coastalTargetWeight(unitType); got != 5 {
+			t.Fatalf("%s 权重应为 5，实际 %d", unitType, got)
+		}
+	}
+}
+
+func TestCoastalTargetSelectionUsesAggregateWeights(t *testing.T) {
+	state := &State{RNGState: 19, Units: map[string]*Unit{}}
+	members := make([]*Unit, 0, 15)
+	for i := 0; i < 10; i++ {
+		unit := shellTestShip(fmt.Sprintf("trs-%d", i), "TRS", 4, 5)
+		state.Units[unit.ID] = unit
+		members = append(members, unit)
+	}
+	for i := 0; i < 5; i++ {
+		unit := shellTestShip(fmt.Sprintf("dd-%d", i), "DD", 2, 5)
+		state.Units[unit.ID] = unit
+		members = append(members, unit)
+	}
+
+	transportHits := 0
+	const draws = 20000
+	for i := 0; i < draws; i++ {
+		target := selectCoastalTarget(state, members)
+		if target == nil {
+			t.Fatal("有存活舰船时必须能抽中目标")
+		}
+		if target.Type == "TRS" {
+			transportHits++
+		}
+	}
+	share := float64(transportHits) / draws
+	want := 200.0 / 225.0
+	if share < want-0.02 || share > want+0.02 {
+		t.Fatalf("运输船总权重应为 200/225，实际命中占比 %.3f", share)
+	}
+
+	for _, unit := range members {
+		if unit.Type == "TRS" {
+			delete(state.Units, unit.ID)
+		}
+	}
+	for i := 0; i < 100; i++ {
+		if target := selectCoastalTarget(state, members); target == nil || target.Type == "TRS" {
+			t.Fatalf("运输船沉没后应立即退出目标池：%+v", target)
+		}
 	}
 }

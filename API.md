@@ -309,7 +309,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 - 敌方 `fleets[]` 的 `contact_level/contact_size/contact_stale_turns` 描述情报等级、规模和未刷新回合数。低等级不会返回完整舰船卡。
 - `aviation.carriers[]` 包含机库/甲板占用、作业状态、阻塞原因、升降机和算子。`aviation.tasks[]` 与 `ground_tasks[]` 包含任务阶段、完整算子、坐标、目标、优先级和返航预估。
 - 算子的 `loadout_options/loadout_label` 由服务端生成。`aircraft[].status` 是单个算子的作业状态，`tasks[].phase` 是编队阶段，两者不能混用。
-- 侦察任务的逐机几何位于 `recon_sectors[]`；距离参考为 `distance_reference:{origin,max_distance,cells[]}`。
+- 侦察任务的逐机几何位于 `recon_sectors[]`；距离参考为 `distance_reference:{origin,max_distance,cells[]}`。`tasks[].retired=true` 表示合并舰队后已撤销的侦察模板：飞机仍会完成本次飞行，但该任务不再占用航空面板栏位。
 - `clock` 包含 `day/time/night/service_open/launch_open/service_start/launch_start/recover_by/turn_minutes/night_in_turns`；剧本没有时间线时为 null。
 - `wind` 包含盛行风 `wind`、逐格方向 `cells` 和己方舰队关系 `fleets`。方向数字 0–5 依次为 NE/E/SE/SW/W/NW，记录风的来向。
 - `score_breakdown` 以得分阵营分组。损失条目的 `faction` 是损失所属方，因此会出现在对方的得分组中。

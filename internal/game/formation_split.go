@@ -6,10 +6,19 @@ import (
 	"strings"
 )
 
+func returningFleetKey(state State, aircraft *AirUnit) string {
+	fleetID := aircraft.OriginFleetID
+	if carrier := state.Units[aircraft.CarrierID]; carrier != nil {
+		fleetID = FleetKey(carrier)
+	}
+	if fleetID != "" {
+		return "fleet:" + fleetID
+	}
+	return "carrier:" + aircraft.CarrierID
+}
+
 // splitCarrierReturningMembers 把已经掉头返航的舰载机从打击编队里拆出去，单独成一组。
-//
-// 以前任务分组只认 TaskID，飞机开始返航后 TaskID 不会变，于是"攻击编队 ×22"的卡片里
-// 一直混着几架"返航中"——玩家算不清还有多少攻击力，也容易以为它们还在打。
+// 返航成员再按母舰当前所属舰队分组；全员完成空袭后，不同舰队的飞机也会分别返航。
 // 拆组只换编队牌 tag，不改任务类型和优先级：落地后照常清掉任务参数。
 func splitCarrierReturningMembers(state *State) []EngineEvent {
 	events := []EngineEvent{}
@@ -36,15 +45,37 @@ func splitCarrierReturningMembers(state *State) []EngineEvent {
 				active++
 			}
 		}
-		// 全员都在返航：整组本来就是"返航编队"，不用拆。
-		if active == 0 {
+		byFleet := map[string][]*AirUnit{}
+		for _, aircraft := range returning[taskID] {
+			key := returningFleetKey(*state, aircraft)
+			byFleet[key] = append(byFleet[key], aircraft)
+		}
+		// 全员都在返航且母舰仍属同一舰队：整组本来就是一支返航编队，不用拆。
+		if active == 0 && len(byFleet) <= 1 {
 			continue
 		}
-		rtbID := newFlightTag(state)
-		for _, aircraft := range returning[taskID] {
-			aircraft.TaskID = rtbID
+		fleetKeys := make([]string, 0, len(byFleet))
+		for key := range byFleet {
+			fleetKeys = append(fleetKeys, key)
 		}
-		events = append(events, EngineEvent{Type: "attack_member_rtb", Audience: returning[taskID][0].Faction, Text: fmt.Sprintf("%s燃油不足，脱离攻击编队单独返航（%d个算子）", formationComposition(carrierModels(returning[taskID])), len(returning[taskID]))})
+		sort.Strings(fleetKeys)
+		for index, key := range fleetKeys {
+			members := byFleet[key]
+			// 全员返航时第一支保留原任务号；仍有攻击成员时，原任务号留给攻击编队。
+			if active == 0 && index == 0 {
+				continue
+			}
+			rtbID := newFlightTag(state)
+			for _, aircraft := range members {
+				aircraft.TaskID = rtbID
+			}
+			if active > 0 {
+				events = append(events, EngineEvent{Type: "attack_member_rtb", Audience: members[0].Faction, Text: fmt.Sprintf("%s燃油不足，脱离攻击编队单独返航（%d个算子）", formationComposition(carrierModels(members)), len(members))})
+			}
+		}
+		if active == 0 {
+			events = append(events, EngineEvent{Type: "attack_rtb_split", Audience: returning[taskID][0].Faction, Text: fmt.Sprintf("攻击编队按母舰所属舰队拆为%d支返航编队", len(byFleet))})
+		}
 	}
 	return events
 }

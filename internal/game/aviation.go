@@ -736,7 +736,7 @@ func newFlightTag(state *State) string {
 		if state == nil {
 			return tag
 		}
-		if len(taskAircraft(*state, tag)) == 0 && len(groundTaskAircraft(*state, tag)) == 0 {
+		if len(taskAircraft(*state, tag)) == 0 && len(groundTaskAircraft(*state, tag)) == 0 && state.ReconTasks[tag] == nil {
 			return tag
 		}
 	}
@@ -855,6 +855,10 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 	priority := 0
 	var existingTask []*AirUnit
 	kind := missionKindFromOrder(order.Type)
+	var reconTemplate *ReconTaskTemplate
+	if kind == MissionRecon && taskID != "" {
+		reconTemplate = state.ReconTasks[taskID]
+	}
 	if taskID == "" && order.Type == "LAUNCH_CAP" {
 		// CAP 的 tag 按舰队固定：同一支舰队的 CAP 是一个持续任务，不能每次新建随机 tag。
 		taskID = "cap-" + FleetKey(state.Units[aircraftList[0].CarrierID])
@@ -866,9 +870,20 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 		existingTask = taskAircraft(*state, taskID)
 		if len(existingTask) > 0 {
 			priority = existingTask[0].Priority
+		} else if reconTemplate != nil && reconTemplate.Priority > 0 {
+			priority = reconTemplate.Priority
 		} else {
 			priority = nextAirTaskPriority(state, aircraftList[0].Faction)
 		}
+	}
+	if reconTemplate != nil && (len(existingTask) == 0 || !reconGroupActive(existingTask)) {
+		if !ValidReconHeading(order.Heading) {
+			order.Heading = reconTemplate.Heading
+		}
+		if order.SectorWidth != 60 && order.SectorWidth != 120 {
+			order.SectorWidth = reconTemplate.SectorWidth
+		}
+		order.Lane = reconTemplate.Lane
 	}
 	if kind == MissionRecon && len(existingTask) > 0 && reconGroupActive(existingTask) {
 		// 只有"这组还在用"、且本次命令没写参数时才继承。
@@ -984,6 +999,9 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 	// 面板栏位（打击任务 I/II）跟着编队走，不按任务在列表里的位置轮排——
 	// 位置会随"已出发的编队还挂在列表里"和随机 tag 的排序一起漂。
 	assignCarrierTaskLane(state, aircraftList, existingTask, string(kind), order.Lane)
+	if kind == MissionRecon {
+		syncReconTaskTemplate(state, aircraftList[0])
+	}
 	if len(mismatch) == 0 {
 		return nil
 	}
@@ -2344,6 +2362,14 @@ func landIfCapacity(state *State, aircraft *AirUnit, carrier *Unit) bool {
 
 // landOnCarrier 把算子上舰，并保留任务循环参数。
 func landOnCarrier(state *State, aircraft *AirUnit, carrier *Unit) {
+	// 被合并撤销的侦察模板，或拆分后仍挂在原舰队模板上的飞机，完成本次飞行后并入当前舰队的模板。
+	if reconTaskNeedsLocalJoin(state, aircraft, carrier) {
+		if state.RetiredReconTasks[reconTaskID(aircraft)] {
+			joinRandomFleetReconTask(state, aircraft, carrier)
+		} else {
+			joinMatchingFleetReconTask(state, aircraft, carrier)
+		}
+	}
 	// 任务循环：CAP／空中掩护／侦察降落后会自动重新整备再升空（规则书 188 行）。
 	// 必须在 LandAircraft 之前抄循环参数——它内部会 clearAirTask 清空航向/扇面/半径。
 	if kind := cycleKindForStatus(aircraft.Status); kind != "" {
@@ -2587,6 +2613,7 @@ func projectReconSector(state State, aircraft *AirUnit) ReconSector {
 
 func VisibleAviation(state State, faction string) AviationView {
 	EnsureAviation(&state)
+	ensureReconTaskTemplates(&state)
 	view := AviationView{Carriers: []CarrierAirStatus{}, Tasks: []AirTask{}}
 	for _, unit := range state.Units {
 		if unit.Faction != faction || unit.Deck == nil {
@@ -2694,6 +2721,13 @@ func VisibleAviation(state State, faction string) AviationView {
 		carrier := state.Units[leader.CarrierID]
 		if carrier != nil {
 			task.FleetID = FleetKey(carrier)
+		}
+		if kind == string(MissionRecon) {
+			task.Retired = state.RetiredReconTasks[taskID]
+			if template := state.ReconTasks[taskID]; template != nil {
+				task.FleetID = template.FleetID
+				task.Lane = template.Lane
+			}
 		}
 		// NightSafe：这支编队在天黑前落得回去。前端只认这个布尔值，
 		// 不重复实现一遍"距离/速度/天黑"的折算。
@@ -2816,6 +2850,31 @@ func VisibleAviation(state State, faction string) AviationView {
 		}
 		if task.AirborneCount > 0 && task.CurrentCoord != "" {
 			task.DistanceReference = BuildDistanceReference(state.Map, task.CurrentCoord, 8)
+		}
+		view.Tasks = append(view.Tasks, task)
+	}
+	// 舰队拆分复制出来、尚未分配飞机的侦察模板也要显示，玩家可以直接把飞机拖进去。
+	for _, template := range sortedReconTaskTemplates(&state) {
+		if template.Faction != faction || state.RetiredReconTasks[template.ID] || len(groups[template.ID]) > 0 {
+			continue
+		}
+		carrierIDs := []string{}
+		for _, unitID := range sortedUnitIDs(state.Units) {
+			unit := state.Units[unitID]
+			if unit != nil && unit.Faction == faction && FleetKey(unit) == template.FleetID && unit.Card.HangarCapacity > 0 {
+				carrierIDs = append(carrierIDs, unit.ID)
+			}
+		}
+		task := AirTask{
+			ID: template.ID, Kind: string(MissionRecon), Phase: "preparing", Name: "扇面侦察",
+			FleetID: template.FleetID, AircraftIDs: []string{}, Aircraft: []AirUnit{}, ReconSectors: []ReconSector{},
+			CarrierIDs: carrierIDs, Priority: template.Priority, Lane: template.Lane, Faction: faction,
+			Heading: template.Heading, SectorWidth: template.SectorWidth, ReconRadius: template.ReconRadius,
+		}
+		if len(carrierIDs) > 0 {
+			task.CarrierID = carrierIDs[0]
+			task.OriginCoord = state.Units[carrierIDs[0]].Coord
+			task.CurrentCoord = task.OriginCoord
 		}
 		view.Tasks = append(view.Tasks, task)
 	}

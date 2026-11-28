@@ -1099,6 +1099,25 @@ func applyReorganization(state *State, order Order) (string, bool) {
 		unitIDs = append(unitIDs, unitID)
 	}
 	sort.Strings(unitIDs)
+	sourceFleetSet := map[string]bool{}
+	targetFleetSet := map[string]bool{}
+	for _, unitID := range unitIDs {
+		if unit := state.Units[unitID]; unit != nil {
+			sourceFleetSet[FleetKey(unit)] = true
+		}
+		targetFleetSet[order.Assignments[unitID]] = true
+	}
+	ensureReconTaskTemplates(state)
+	sourceFleetIDs := make([]string, 0, len(sourceFleetSet))
+	for fleetID := range sourceFleetSet {
+		sourceFleetIDs = append(sourceFleetIDs, fleetID)
+	}
+	targetFleetIDs := make([]string, 0, len(targetFleetSet))
+	for fleetID := range targetFleetSet {
+		targetFleetIDs = append(targetFleetIDs, fleetID)
+	}
+	sort.Strings(sourceFleetIDs)
+	sort.Strings(targetFleetIDs)
 	for _, unitID := range unitIDs {
 		fleetID := order.Assignments[unitID]
 		unit := state.Units[unitID]
@@ -1128,6 +1147,7 @@ func applyReorganization(state *State, order Order) (string, bool) {
 			LockFleetMovement(state, fleetID, 3)
 		}
 	}
+	reorganizeFleetReconTasks(state, sourceFleetIDs, targetFleetIDs)
 	return faction, true
 }
 
@@ -1172,12 +1192,15 @@ func ApplyImmediateOrganization(state *State, order Order) []EngineEvent {
 	if order.Type == "MERGE_FLEET" {
 		source := state.Units[order.UnitID]
 		target := state.Units[order.TargetUnitID]
+		sourceFleetID := FleetKey(source)
 		fleetID := FleetKey(target)
+		ensureReconTaskTemplates(state)
 		for _, unit := range state.Units {
 			if unit.Faction == source.Faction && unit.Coord == source.Coord && FleetKey(unit) == FleetKey(source) {
 				unit.FleetID = fleetID
 			}
 		}
+		mergeFleetReconTasks(state, []string{sourceFleetID, fleetID}, fleetID)
 		if !InDeployPhase(*state) {
 			LockFleetMovement(state, fleetID, 3)
 		}
@@ -1279,12 +1302,15 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 		if !sourceOK || !targetOK || source.Coord != target.Coord || source.Faction != target.Faction {
 			continue
 		}
+		sourceFleetID := FleetKey(source)
 		fleetID := FleetKey(target)
+		ensureReconTaskTemplates(state)
 		for _, unit := range state.Units {
 			if unit.Faction == source.Faction && unit.Coord == source.Coord && FleetKey(unit) == FleetKey(source) {
 				unit.FleetID = fleetID
 			}
 		}
+		mergeFleetReconTasks(state, []string{sourceFleetID, fleetID}, fleetID)
 		LockFleetMovement(state, fleetID, 3)
 		events = append(events, EngineEvent{Type: "fleet_merged", Audience: source.Faction, Text: fmt.Sprintf("%s与%s在%s完成整编，3回合内无法移动", source.Name, target.Name, source.Coord)})
 	}

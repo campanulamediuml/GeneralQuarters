@@ -131,6 +131,57 @@ func TestReturningMembersSplitOutOfStrikeTask(t *testing.T) {
 	}
 }
 
+func TestCompletedStrikeRTBGroupsByCurrentCarrierFleet(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		secondFleet string
+		wantSplit   bool
+	}{
+		{name: "母舰仍在同一舰队", secondFleet: "TF58.1", wantSplit: false},
+		{name: "母舰已经拆到不同舰队", secondFleet: "TF58.1-s1", wantSplit: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			carrierA := shellTestShip("cv-a", "CV", 4, 4)
+			carrierB := shellTestShip("cv-b", "CV", 4, 4)
+			carrierA.FleetID = "TF58.1"
+			carrierB.FleetID = test.secondFleet
+			state := &State{
+				RNGState: 23,
+				Units:    map[string]*Unit{carrierA.ID: carrierA, carrierB.ID: carrierB},
+				Aircraft: map[string]*AirUnit{},
+			}
+			for _, aircraft := range []*AirUnit{
+				{ID: "plane-a", CarrierID: carrierA.ID, Faction: "A", Status: "attack", TaskID: "strike-complete", TaskKind: "attack", Returning: true, OriginFleetID: "TF58.1"},
+				{ID: "plane-b", CarrierID: carrierB.ID, Faction: "A", Status: "attack", TaskID: "strike-complete", TaskKind: "attack", Returning: true, OriginFleetID: "TF58.1"},
+			} {
+				state.Aircraft[aircraft.ID] = aircraft
+			}
+
+			events := splitCarrierReturningMembers(state)
+			gotSplit := state.Aircraft["plane-a"].TaskID != state.Aircraft["plane-b"].TaskID
+			if gotSplit != test.wantSplit {
+				t.Fatalf("RTB 是否拆组不符合预期：split=%v，任务号为 %s / %s", gotSplit, state.Aircraft["plane-a"].TaskID, state.Aircraft["plane-b"].TaskID)
+			}
+			if test.wantSplit {
+				if state.Aircraft["plane-a"].TaskID != "strike-complete" {
+					t.Fatalf("第一支返航编队应保留原任务号，实际 %s", state.Aircraft["plane-a"].TaskID)
+				}
+				found := false
+				for _, event := range events {
+					if event.Type == "attack_rtb_split" {
+						found = true
+					}
+				}
+				if !found {
+					t.Fatal("跨舰队 RTB 拆组应有明确战报")
+				}
+			} else if state.Aircraft["plane-a"].TaskID != "strike-complete" {
+				t.Fatalf("同舰队返航不应改任务号，实际 %s", state.Aircraft["plane-a"].TaskID)
+			}
+		})
+	}
+}
+
 // 机场侧同样：返航的机场算子不再挂在打击编队里。
 func TestGroundReturningMembersSplitOutOfStrikeTask(t *testing.T) {
 	state := coralCombatState(t)

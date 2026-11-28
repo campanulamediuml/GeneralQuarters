@@ -108,7 +108,7 @@ const carriers = computed(() => {
   if (direct.length) return direct
   return props.aviation.carriers.filter((carrier) => fleetCarrierIDs.value.has(carrier.unit_id))
 })
-const tasks = computed(() => props.fleetId ? props.aviation.tasks.filter((task) => task.fleet_id === props.fleetId || (!task.fleet_id && fleetCarrierIDs.value.has(task.carrier_id))) : props.aviation.tasks)
+const tasks = computed(() => (props.fleetId ? props.aviation.tasks.filter((task) => task.fleet_id === props.fleetId || (!task.fleet_id && fleetCarrierIDs.value.has(task.carrier_id))) : props.aviation.tasks).filter((task) => !task.retired))
 const selectedCarrierID = ref('')
 const selectionMode = ref<'single' | 'type'>('single')
 const expandStacks = ref(false)
@@ -322,7 +322,7 @@ function returnHint(task: AirTask): string {
 
 // 任务级循环开关（规则书 191 行）：直接切整个任务，不用一架架点。
 function cyclicTask(task: AirTask) {
-  return ['cap', 'asw', 'recon', 'cover'].includes(task.kind)
+  return task.aircraft_ids.length > 0 && ['cap', 'asw', 'recon', 'cover'].includes(task.kind)
 }
 function taskOnCycle(task: AirTask) {
   return (task.aircraft || []).some((aircraft) => aircraft.on_cycle)
@@ -414,6 +414,7 @@ function selectTask(task: AirTask) {
 // 侦察组还算不算"活着"：有飞机在天上、或者还在整备/提升/准备起飞。
 // 只剩回收和下降的组已经打完了这一轮，加入它只会继承一个用不上的航向。
 function reconGroupAlive(task: AirTask) {
+  if (task.aircraft_ids.length === 0) return true
   if (task.airborne_count > 0) return true
   return ['servicing', 'lifting', 'preparing', 'launching'].includes(task.phase)
 }

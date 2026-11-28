@@ -3015,9 +3015,39 @@ func resolveShoreBombardment(state *State) []EngineEvent {
 	return events
 }
 
+func coastalTargetWeight(unitType string) int {
+	if unitType == "TRS" {
+		return 20
+	}
+	return 5
+}
+
+func selectCoastalTarget(state *State, members []*Unit) *Unit {
+	total := 0
+	for _, member := range members {
+		if state.Units[member.ID] != nil {
+			total += coastalTargetWeight(member.Type)
+		}
+	}
+	if total == 0 {
+		return nil
+	}
+	roll := int(nextUint64(&state.RNGState) % uint64(total))
+	for _, member := range members {
+		if state.Units[member.ID] == nil {
+			continue
+		}
+		roll -= coastalTargetWeight(member.Type)
+		if roll < 0 {
+			return state.Units[member.ID]
+		}
+	}
+	return nil
+}
+
 // resolveCoastalFire 结算岸炮的常备射击：岸炮不是只在挨打时才还击，而是每回合对停在
 // 自己格子里的每一支敌方舰队各开火一次（每点 30%，天气修正）。同格三支舰队就是三遍齐射，
-// 所以把零散舰队堆在一个机场格上会被各自开灵一遍。
+// 所以把零散舰队堆在一个机场格上会被各自开灵一遍。命中后按运输船 20、其他舰船 5 加权选择目标。
 // 岸轰会给参与的舰船 +4 混乱，一轮齐射后要等四回合才能再打；中间那几回合岸炮照常轰，
 // 所以小型舰队硬咬岸防炮就是白挨。
 func resolveCoastalFire(state *State) []EngineEvent {
@@ -3071,7 +3101,10 @@ func resolveCoastalFire(state *State) []EngineEvent {
 				if len(alive) == 0 {
 					break
 				}
-				target := alive[int(nextUint64(&state.RNGState)%uint64(len(alive)))]
+				target := selectCoastalTarget(state, alive)
+				if target == nil {
+					break
+				}
 				hits++
 				events = append(events, applyHits(state, []Hit{{AttackerID: airfield.ID, TargetID: target.ID, Cause: HitShell}})...)
 			}
