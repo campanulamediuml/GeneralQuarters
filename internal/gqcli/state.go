@@ -374,7 +374,7 @@ func taskSummaries(tasks []game.AirTask) []map[string]any {
 			"carrier_id": task.CarrierID, "fleet_id": task.FleetID,
 			"aircraft_count": len(task.Aircraft), "airborne_count": task.AirborneCount,
 			"origin_coord": task.OriginCoord, "current_coord": task.CurrentCoord,
-			"target_coord": task.TargetCoord, "returning": task.Returning,
+			"target_coord": task.TargetCoord, "returning": task.Returning, "retired": task.Retired,
 			"return_turns": task.ReturnTurns, "turns_to_dark": task.TurnsToDark,
 			"night_margin": task.NightMargin, "turns_to_target": task.TurnsToTarget,
 			"turns_to_landed": task.TurnsToLanded, "lands_at_night": task.LandsAtNight,

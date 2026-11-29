@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { GQCLIBridge, GQCLIError } from '../lib/bridge.mjs'
@@ -17,6 +17,30 @@ async function fixture(t) {
     await rm(stateRoot, { recursive: true, force: true })
   })
   return bridge
+}
+
+function pluginContext(workspaces = {}) {
+  const tools = []
+  let dispose
+  const ctx = {
+    tools: { register: definition => tools.push(definition) },
+    effect: callback => { dispose = callback() },
+    workingDirectory: {
+      ensure: async agent => {
+        const workspace = workspaces[agent.id]
+        if (!workspace) throw new Error(`未知测试工作区：${agent.id}`)
+        return workspace
+      },
+    },
+  }
+  return { ctx, tools, dispose: () => dispose() }
+}
+
+function execution(workspace, session = 'session-a') {
+  return {
+    agent: { id: workspace, session: { id: session } },
+    signal: new AbortController().signal,
+  }
 }
 
 test('常驻进程复用且并发响应按 id 匹配', async t => {
@@ -60,13 +84,8 @@ test('进程崩溃后用同一状态目录重启', async t => {
   assert.equal(bridge.stateDir, stateDir)
 })
 
-test('DSH 插件只注册六个受约束的 GQ 工具', async t => {
-  const tools = []
-  let dispose
-  const ctx = {
-    tools: { register: definition => tools.push(definition) },
-    effect: callback => { dispose = callback() },
-  }
+test('DSH 插件只注册六个受约束的 GQ 工具', async () => {
+  const { ctx, tools, dispose } = pluginContext()
   apply(ctx, { cliPath: process.execPath, cliArgs: [fakeCLI] })
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
     'gq_command', 'gq_create', 'gq_join', 'gq_ready', 'gq_state', 'gq_wait',
@@ -76,28 +95,95 @@ test('DSH 插件只注册六个受约束的 GQ 工具', async t => {
     assert.equal(typeof tool.execute, 'function')
     assert.equal(tool.output.schema.type, 'object')
   }
+  const join = tools.find(tool => tool.name === 'gq_join')
+  assert.equal(join.parameters.properties.new_game.type, 'boolean')
+  const create = tools.find(tool => tool.name === 'gq_create')
+  assert.match(create.parameters.properties.scenario_id.description, /_symmetric/)
   await dispose()
 })
 
-test('不同 DSH session 使用不同的常驻 CLI', async t => {
-  const tools = []
-  let dispose
-  const stateRoot = await mkdtemp(path.join(directory, '.session-test-'))
-  const ctx = {
-    tools: { register: definition => tools.push(definition) },
-    effect: callback => { dispose = callback() },
-  }
-  apply(ctx, { cliPath: process.execPath, cliArgs: [fakeCLI], stateRoot })
+test('插件包含 DSH 可读取的中文简介和详情文档', async () => {
+  const manifest = JSON.parse(await readFile(path.join(directory, '..', 'package.json'), 'utf8'))
+  const locale = JSON.parse(await readFile(path.join(directory, '..', 'locale', 'zh.json'), 'utf8'))
+  const detail = await readFile(path.join(directory, '..', locale.meta.detail), 'utf8')
+  assert.match(manifest.description, /双模型盲棋对战/)
+  assert.match(locale.meta.description, /独立 DSH 工作区/)
+  assert.match(detail, /双工作区开局/)
+  assert.match(detail, /不要在两个工作区之间转发/)
+  assert.match(detail, /new_game/)
+  assert.match(detail, /参与实时对局的模型不得访问回放或观战接口/)
+  assert.match(detail, /`_symmetric`/)
+  assert.ok(manifest.files.includes('README.md'))
+  assert.ok(manifest.files.includes('locale'))
+})
+
+test('工作区而非 session ID 决定常驻 CLI 和身份目录', async t => {
+  const root = await mkdtemp(path.join(directory, '.workspace-test-'))
+  const workspaceA = path.join(root, 'commander-a')
+  const workspaceB = path.join(root, 'commander-b')
+  await Promise.all([mkdir(workspaceA), mkdir(workspaceB)])
+  const { ctx, tools, dispose } = pluginContext({ a: workspaceA, b: workspaceB })
+  apply(ctx, {
+    cliPath: process.execPath,
+    cliArgs: [fakeCLI],
+    stateRoot: path.join(root, 'must-not-be-used'),
+  })
   t.after(async () => {
     await dispose()
-    await rm(stateRoot, { recursive: true, force: true })
+    await rm(root, { recursive: true, force: true })
   })
   const create = tools.find(tool => tool.name === 'gq_create')
-  const execute = session => create.execute({}, {
-    agent: { session: { id: session } },
-    signal: new AbortController().signal,
-  })
-  const [a, b, again] = await Promise.all([execute('session-a'), execute('session-b'), execute('session-a')])
-  assert.equal(a.pid, again.pid)
+  const [a, b, resumed] = await Promise.all([
+    create.execute({}, execution('a', 'old-session')),
+    create.execute({}, execution('b', 'other-session')),
+    create.execute({}, execution('a', 'new-session')),
+  ])
+  assert.equal(a.pid, resumed.pid)
   assert.notEqual(a.pid, b.pid)
+  assert.equal(a.cwd, workspaceA)
+  assert.equal(b.cwd, workspaceB)
+  assert.equal(a.stateDir, path.join(workspaceA, '.gq', 'dsh'))
+  assert.equal(b.stateDir, path.join(workspaceB, '.gq', 'dsh'))
+})
+
+test('new_game 归档旧对局，加入失败恢复原身份', async t => {
+  const root = await mkdtemp(path.join(directory, '.new-game-test-'))
+  const workspace = path.join(root, 'commander')
+  await mkdir(workspace)
+  const { ctx, tools, dispose } = pluginContext({ a: workspace })
+  apply(ctx, { cliPath: process.execPath, cliArgs: [fakeCLI] })
+  t.after(async () => {
+    await dispose()
+    await rm(root, { recursive: true, force: true })
+  })
+  const join = tools.find(tool => tool.name === 'gq_join')
+  const state = tools.find(tool => tool.name === 'gq_state')
+  const first = await join.execute({ token: 'one', faction: 'A' }, execution('a'))
+  await writeFile(path.join(first.stateDir, 'events.jsonl'), '{"id":1}\n')
+  await assert.rejects(
+    join.execute({ token: 'ignored', faction: 'B' }, execution('a', 'new-session')),
+    /已加入房间/,
+  )
+
+  const second = await join.execute({ token: 'two', faction: 'A', new_game: true }, execution('a', 'new-session'))
+  assert.equal(second.previous_game_archived, true)
+  assert.equal(second.room_id, 'room-two')
+  const history = await readdir(path.join(workspace, '.gq', 'history'))
+  const firstArchive = history.find(name => !name.endsWith('-failed'))
+  assert.ok(firstArchive)
+  assert.equal(
+    JSON.parse(await readFile(path.join(workspace, '.gq', 'history', firstArchive, 'session.json'), 'utf8')).room_id,
+    'room-one',
+  )
+  assert.equal(await readFile(path.join(workspace, '.gq', 'history', firstArchive, 'events.jsonl'), 'utf8'), '{"id":1}\n')
+
+  await assert.rejects(
+    join.execute({ token: 'fail', faction: 'A', new_game: true }, execution('a')),
+    /测试加入失败/,
+  )
+  assert.ok(history.length > 0)
+  const restored = await state.execute({}, execution('a', 'after-failed-switch'))
+  assert.equal(restored.session.room_id, 'room-two')
+  const historyAfterFailure = await readdir(path.join(workspace, '.gq', 'history'))
+  assert.ok(historyAfterFailure.some(name => name.endsWith('-failed')))
 })

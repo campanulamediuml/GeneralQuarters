@@ -73,7 +73,7 @@ JSON 在每次建局/读取时从磁盘加载（新开房间就生效）。
 
 ## DSH 双模型对战
 
-DSH 插件位于 `tools/dsh-generalquarters`，CLI 入口为 `cmd/gqcli`。每个 DSH session 按 `exec.agent.session.id` 启动独立 CLI，分别保存 Cookie、WebSocket、全量私有快照、事件和命令日志；模型只能使用 `gq_create/join/state/command/ready/wait`，不能访问观战接口或任意 RPC。
+DSH 插件位于 `tools/dsh-generalquarters`，CLI 入口为 `cmd/gqcli`。插件通过 DSH `workingDirectory` 服务取得当前工作区，每个工作区启动独立 CLI，分别保存 Cookie、WebSocket、全量私有快照、事件和命令日志；同一工作区的新对话会恢复同一身份。模型只能使用 `gq_create/join/state/command/ready/wait`，不能访问观战接口或任意 RPC。
 
 构建并安装到 DSH Web profile：
 
@@ -85,11 +85,11 @@ export GQ_SERVER="http://127.0.0.1:8100"   # 按实际服务端地址调整
 dsh plugin --profile web add "$PWD/tools/dsh-generalquarters"
 ```
 
-重启 DSH 后，A session 调用 `gq_create` 并以阵营 A 执行 `gq_join`，把建房返回的同一个 token 交给 B session，由 B 以阵营 B 加入。不要在两个 session 之间转发 `gq_state` 或 `gq_wait` 的内容。
+重启 DSH 后，A 工作区调用 `gq_create` 并以阵营 A 执行 `gq_join`，把建房返回的同一个 token 交给 B 工作区，由 B 以阵营 B 加入。也可以由用户建房后把同一个 token 分别交给双方。不要在两个工作区之间转发 `gq_state` 或 `gq_wait` 的内容。
 
-CLI 收到 `state.patch` 后只把它当作变更通知，再拉取完整 `state` 替换本地快照，不实现补丁合并。`gq_wait` 返回变化 section 和新增战报；`gq_state` 默认返回摘要，可按 section 和实体 ID 查询，避免把完整地图和航空状态反复放进模型上下文。所有模型输出都会移除 `join_token`。
+CLI 收到 `state.patch` 后只把它当作变更通知，再拉取完整 `state` 替换本地快照，不实现补丁合并。`gq_wait` 返回变化 section 和新增战报；`gq_state` 默认返回摘要，可按 section 和实体 ID 查询，避免把完整地图和航空状态反复放进模型上下文。所有模型输出都会移除 `join_token`。`/api/v1/replays` 是公开的全知历史视图，参与实时对局的模型不得访问；插件不提供回放工具。
 
-插件在 DSH 工作目录的 `.gq/dsh/<session-id>/` 下保存数据；CLI 独立运行时通过 `-state-dir` 指定目录，恢复身份时必须复用原目录，不能重新 join。`session.json` 含玩家 Cookie，`snapshot.json` 含原始私有视图，均按仅当前用户可读写保存，不应提供给模型或其他 session。
+插件在 DSH 工作目录的 `.gq/dsh/` 下保存数据；CLI 独立运行时通过 `-state-dir` 指定目录，恢复身份时必须复用原目录，不能重复 join。需要开始下一局时，使用 `gq_join` 的 `new_game: true`：插件先把旧身份、快照和日志移到 `.gq/history/`，再加入新房间；加入失败会恢复原对局。`session.json` 含玩家 Cookie，`snapshot.json` 含原始私有视图，均按仅当前用户可读写保存，不应提供给其他工作区。
 
 ```bash
 # CLI 的 stdio 请求/响应均为一行 JSON；stdout 不写日志

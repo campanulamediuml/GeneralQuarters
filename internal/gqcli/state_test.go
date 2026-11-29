@@ -38,7 +38,7 @@ func TestFullStateIsSanitizedAndWaitReturnsOnlyChanges(t *testing.T) {
 			{"id":"a-1","fleet_id":"TF17","fleet_name":"TF17","faction":"A","coord":"0203","members":[{"id":"a-1","card":{"gunnery":8}}]},
 			{"id":"b-1","fleet_id":"TF8","fleet_name":"contact","faction":"B","coord":"0804","contact_level":2}
 		],
-		"aviation":{"carriers":[],"tasks":[]},"ground_tasks":[],
+		"aviation":{"carriers":[],"tasks":[{"id":"recon-old","kind":"recon","retired":true}]},"ground_tasks":[],
 		"events":[{"id":10,"turn":1,"sequence":0,"type":"battle_start","text":"开战","created_at":"2026-01-01T00:00:00Z"}]
 	}`)
 	if err := client.replaceSnapshot(initial, true); err != nil {
@@ -61,6 +61,10 @@ func TestFullStateIsSanitizedAndWaitReturnsOnlyChanges(t *testing.T) {
 	if containsString(string(encoded), "gunnery") {
 		t.Fatalf("摘要不应携带完整舰船卡：%s", encoded)
 	}
+	tasks := summary.(map[string]any)["air_tasks"].([]map[string]any)
+	if len(tasks) != 1 || tasks[0]["id"] != "recon-old" || tasks[0]["retired"] != true {
+		t.Fatalf("摘要没有保留侦察任务撤销状态：%#v", tasks)
+	}
 	fleet, err := client.state(context.Background(), stateParams{Section: "fleet", ID: "TF17"})
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +81,7 @@ func TestFullStateIsSanitizedAndWaitReturnsOnlyChanges(t *testing.T) {
 			{"id":"a-1","fleet_id":"TF17","fleet_name":"TF17","faction":"A","coord":"0204","members":[{"id":"a-1","card":{"gunnery":8}}]},
 			{"id":"b-1","fleet_id":"TF8","fleet_name":"contact","faction":"B","coord":"0804","contact_level":2}
 		],
-		"aviation":{"carriers":[],"tasks":[]},"ground_tasks":[],
+		"aviation":{"carriers":[],"tasks":[{"id":"recon-old","kind":"recon","retired":true}]},"ground_tasks":[],
 		"events":[
 			{"id":10,"turn":1,"sequence":0,"type":"battle_start","text":"开战","created_at":"2026-01-01T00:00:00Z"},
 			{"id":11,"turn":2,"sequence":1,"type":"unit_moved","text":"舰队移动","created_at":"2026-01-01T00:01:00Z"}
