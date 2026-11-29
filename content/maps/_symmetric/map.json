@@ -1,0 +1,39 @@
+{
+ "id": "_symmetric",
+ "version": 2,
+ "name": "对称海域 · 60×60",
+ "rows": 60,
+ "cols": 60,
+ "cells": [
+  {
+   "coord": "1212",
+   "terrain": "island",
+   "name": "红方基地岛"
+  },
+  {
+   "coord": "1629",
+   "terrain": "island",
+   "name": "红方前进岛二"
+  },
+  {
+   "coord": "2517",
+   "terrain": "island",
+   "name": "红方前进岛一"
+  },
+  {
+   "coord": "3644",
+   "terrain": "island",
+   "name": "蓝方前进岛一"
+  },
+  {
+   "coord": "4532",
+   "terrain": "island",
+   "name": "蓝方前进岛二"
+  },
+  {
+   "coord": "4949",
+   "terrain": "island",
+   "name": "蓝方基地岛"
+  }
+ ]
+}

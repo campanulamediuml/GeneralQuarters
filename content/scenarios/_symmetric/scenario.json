@@ -1,0 +1,1569 @@
+{
+ "id": "_symmetric",
+ "version": 5,
+ "name": "对称海域 · 1943年（美日对抗，60×60）",
+ "map": "_symmetric",
+ "units": "symmetric",
+ "year": 1943,
+ "night": false,
+ "day_hours": 4.0,
+ "turns_per_day": 72,
+ "weather_turns": 0,
+ "max_turns": 240,
+ "fleet_max_ships": 20,
+ "wind": "E",
+ "doctrines": {
+  "A": "us",
+  "B": "japan"
+ },
+ "timeline": {
+  "turn_minutes": 20,
+  "service_start": "04:00",
+  "launch_start": "05:30",
+  "recover_by": "19:40"
+ },
+ "description": "1943年架空美日航母对抗。60×60中央对称海域，美军位于东南、日军位于西北，双方各有两支航母战斗群、三座大型普通机场和三座水上飞机基地。全图以开阔海面为主，保留充足的侦察、迂回和舰队机动空间。\n\n日军第一战斗群为赤城、加贺，第二战斗群为飞龙、苍龙；美军第一战斗群为企业、大黄蜂，第二战斗群为约克城、萨拉托加。每支战斗群另有2艘重巡洋舰和4艘驱逐舰。\n\n双方航母均按各自机库容量满编，所有航母机组均为普通熟练度。企业、大黄蜂、约克城各搭载8个战斗机、10个俯冲轰炸机和6个鱼雷机算子；萨拉托加为7／9／6；赤城为6／7／4，加贺为6／7／5，飞龙、苍龙各为5／7／4。美军使用F4F、SBD和TBF，日军使用A6M2、D3A1和B5N2。美军普通机场位于4949、3644、4532，每座配置4个P-40、4个B-25和4个B-26算子；日军普通机场位于1212、2517、1629，每座配置4个A6M2和8个G4M算子。美军水上飞机基地位于3131、4120、5060，各有3个PBY卡特里娜算子；日军对称基地位于3030、2041、1101，各有3个H6K飞行艇算子。\n\n地图、编队数量、机场属性与胜利条件保持对称，舰船性能、机库容量和机型性能保留美日差异。第240回合按双方VP比值结算，一方全军覆没时立即判另一方胜利。",
+ "objectives": [
+  {
+   "id": "victory-points",
+   "text": "尽可能歼灭来犯之敌；第240回合按双方VP比值结算",
+   "kind": "score"
+  }
+ ],
+ "deploy_zones": [
+  {
+   "faction": "A",
+   "anchor": "4349",
+   "radius": 8
+  },
+  {
+   "faction": "B",
+   "anchor": "1812",
+   "radius": 8
+  }
+ ],
+ "deployments": [
+  {
+   "id": "sym-a-cv-01",
+   "faction": "A",
+   "name": "企业",
+   "unit": "enterprise",
+   "fleet_id": "BLUE1",
+   "fleet_name": "蓝方第一航母战斗群",
+   "coord": "4349"
+  },
+  {
+   "id": "sym-a-cv-02",
+   "faction": "A",
+   "name": "大黄蜂",
+   "unit": "hornet",
+   "fleet_id": "BLUE1",
+   "fleet_name": "蓝方第一航母战斗群",
+   "coord": "4349"
+  },
+  {
+   "id": "sym-a-ca-01",
+   "faction": "A",
+   "name": "蓝方一号重巡",
+   "unit": "ca",
+   "fleet_id": "BLUE1",
+   "fleet_name": "蓝方第一航母战斗群",
+   "coord": "4349"
+  },
+  {
+   "id": "sym-a-ca-02",
+   "faction": "A",
+   "name": "蓝方二号重巡",
+   "unit": "ca",
+   "fleet_id": "BLUE1",
+   "fleet_name": "蓝方第一航母战斗群",
+   "coord": "4349"
+  },
+  {
+   "id": "sym-a-dd-01",
+   "faction": "A",
+   "name": "蓝方一号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "BLUE1",
+   "fleet_name": "蓝方第一航母战斗群",
+   "coord": "4349"
+  },
+  {
+   "id": "sym-a-dd-02",
+   "faction": "A",
+   "name": "蓝方二号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "BLUE1",
+   "fleet_name": "蓝方第一航母战斗群",
+   "coord": "4349"
+  },
+  {
+   "id": "sym-a-dd-03",
+   "faction": "A",
+   "name": "蓝方三号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "BLUE1",
+   "fleet_name": "蓝方第一航母战斗群",
+   "coord": "4349"
+  },
+  {
+   "id": "sym-a-dd-04",
+   "faction": "A",
+   "name": "蓝方四号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "BLUE1",
+   "fleet_name": "蓝方第一航母战斗群",
+   "coord": "4349"
+  },
+  {
+   "id": "sym-a-cv-03",
+   "faction": "A",
+   "name": "约克城",
+   "unit": "yorktown_1943",
+   "fleet_id": "BLUE2",
+   "fleet_name": "蓝方第二航母战斗群",
+   "coord": "3949"
+  },
+  {
+   "id": "sym-a-cv-04",
+   "faction": "A",
+   "name": "萨拉托加",
+   "unit": "saratoga",
+   "fleet_id": "BLUE2",
+   "fleet_name": "蓝方第二航母战斗群",
+   "coord": "3949"
+  },
+  {
+   "id": "sym-a-ca-03",
+   "faction": "A",
+   "name": "蓝方三号重巡",
+   "unit": "ca",
+   "fleet_id": "BLUE2",
+   "fleet_name": "蓝方第二航母战斗群",
+   "coord": "3949"
+  },
+  {
+   "id": "sym-a-ca-04",
+   "faction": "A",
+   "name": "蓝方四号重巡",
+   "unit": "ca",
+   "fleet_id": "BLUE2",
+   "fleet_name": "蓝方第二航母战斗群",
+   "coord": "3949"
+  },
+  {
+   "id": "sym-a-dd-05",
+   "faction": "A",
+   "name": "蓝方五号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "BLUE2",
+   "fleet_name": "蓝方第二航母战斗群",
+   "coord": "3949"
+  },
+  {
+   "id": "sym-a-dd-06",
+   "faction": "A",
+   "name": "蓝方六号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "BLUE2",
+   "fleet_name": "蓝方第二航母战斗群",
+   "coord": "3949"
+  },
+  {
+   "id": "sym-a-dd-07",
+   "faction": "A",
+   "name": "蓝方七号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "BLUE2",
+   "fleet_name": "蓝方第二航母战斗群",
+   "coord": "3949"
+  },
+  {
+   "id": "sym-a-dd-08",
+   "faction": "A",
+   "name": "蓝方八号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "BLUE2",
+   "fleet_name": "蓝方第二航母战斗群",
+   "coord": "3949"
+  },
+  {
+   "id": "sym-b-cv-01",
+   "faction": "B",
+   "name": "赤城",
+   "unit": "akagi",
+   "fleet_id": "RED1",
+   "fleet_name": "红方第一航母战斗群",
+   "coord": "1812"
+  },
+  {
+   "id": "sym-b-cv-02",
+   "faction": "B",
+   "name": "加贺",
+   "unit": "kaga",
+   "fleet_id": "RED1",
+   "fleet_name": "红方第一航母战斗群",
+   "coord": "1812"
+  },
+  {
+   "id": "sym-b-ca-01",
+   "faction": "B",
+   "name": "红方一号重巡",
+   "unit": "ca",
+   "fleet_id": "RED1",
+   "fleet_name": "红方第一航母战斗群",
+   "coord": "1812"
+  },
+  {
+   "id": "sym-b-ca-02",
+   "faction": "B",
+   "name": "红方二号重巡",
+   "unit": "ca",
+   "fleet_id": "RED1",
+   "fleet_name": "红方第一航母战斗群",
+   "coord": "1812"
+  },
+  {
+   "id": "sym-b-dd-01",
+   "faction": "B",
+   "name": "红方一号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "RED1",
+   "fleet_name": "红方第一航母战斗群",
+   "coord": "1812"
+  },
+  {
+   "id": "sym-b-dd-02",
+   "faction": "B",
+   "name": "红方二号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "RED1",
+   "fleet_name": "红方第一航母战斗群",
+   "coord": "1812"
+  },
+  {
+   "id": "sym-b-dd-03",
+   "faction": "B",
+   "name": "红方三号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "RED1",
+   "fleet_name": "红方第一航母战斗群",
+   "coord": "1812"
+  },
+  {
+   "id": "sym-b-dd-04",
+   "faction": "B",
+   "name": "红方四号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "RED1",
+   "fleet_name": "红方第一航母战斗群",
+   "coord": "1812"
+  },
+  {
+   "id": "sym-b-cv-03",
+   "faction": "B",
+   "name": "飞龙",
+   "unit": "hiryu",
+   "fleet_id": "RED2",
+   "fleet_name": "红方第二航母战斗群",
+   "coord": "2212"
+  },
+  {
+   "id": "sym-b-cv-04",
+   "faction": "B",
+   "name": "苍龙",
+   "unit": "soryu",
+   "fleet_id": "RED2",
+   "fleet_name": "红方第二航母战斗群",
+   "coord": "2212"
+  },
+  {
+   "id": "sym-b-ca-03",
+   "faction": "B",
+   "name": "红方三号重巡",
+   "unit": "ca",
+   "fleet_id": "RED2",
+   "fleet_name": "红方第二航母战斗群",
+   "coord": "2212"
+  },
+  {
+   "id": "sym-b-ca-04",
+   "faction": "B",
+   "name": "红方四号重巡",
+   "unit": "ca",
+   "fleet_id": "RED2",
+   "fleet_name": "红方第二航母战斗群",
+   "coord": "2212"
+  },
+  {
+   "id": "sym-b-dd-05",
+   "faction": "B",
+   "name": "红方五号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "RED2",
+   "fleet_name": "红方第二航母战斗群",
+   "coord": "2212"
+  },
+  {
+   "id": "sym-b-dd-06",
+   "faction": "B",
+   "name": "红方六号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "RED2",
+   "fleet_name": "红方第二航母战斗群",
+   "coord": "2212"
+  },
+  {
+   "id": "sym-b-dd-07",
+   "faction": "B",
+   "name": "红方七号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "RED2",
+   "fleet_name": "红方第二航母战斗群",
+   "coord": "2212"
+  },
+  {
+   "id": "sym-b-dd-08",
+   "faction": "B",
+   "name": "红方八号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "RED2",
+   "fleet_name": "红方第二航母战斗群",
+   "coord": "2212"
+  }
+ ],
+ "air_deployments": [
+  {
+   "id": "sym-a-cv-01-fighter-x1",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-fighter-x2",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-fighter-x3",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-fighter-x4",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-fighter-x5",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-dive_bomber-x6",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-torpedo_bomber-x1",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-torpedo_bomber-x2",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-torpedo_bomber-x3",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-torpedo_bomber-x4",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-fighter-x6",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-fighter-x7",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-fighter-x8",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-dive_bomber-x7",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-dive_bomber-x8",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-dive_bomber-x9",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-dive_bomber-x10",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-torpedo_bomber-x5",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-01-torpedo_bomber-x6",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-fighter-x1",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-fighter-x2",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-fighter-x3",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-fighter-x4",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-fighter-x5",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-dive_bomber-x6",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-torpedo_bomber-x1",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-torpedo_bomber-x2",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-torpedo_bomber-x3",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-torpedo_bomber-x4",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-fighter-x6",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-fighter-x7",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-fighter-x8",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-dive_bomber-x7",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-dive_bomber-x8",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-dive_bomber-x9",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-dive_bomber-x10",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-torpedo_bomber-x5",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-02-torpedo_bomber-x6",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-fighter-x1",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-fighter-x2",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-fighter-x3",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-fighter-x4",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-fighter-x5",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-dive_bomber-x6",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-torpedo_bomber-x1",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-torpedo_bomber-x2",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-torpedo_bomber-x3",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-torpedo_bomber-x4",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-fighter-x6",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-fighter-x7",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-fighter-x8",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-dive_bomber-x7",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-dive_bomber-x8",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-dive_bomber-x9",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-dive_bomber-x10",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-torpedo_bomber-x5",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-03-torpedo_bomber-x6",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-fighter-x1",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-fighter-x2",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-fighter-x3",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-fighter-x4",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-fighter-x5",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-dive_bomber-x6",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-torpedo_bomber-x1",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-torpedo_bomber-x2",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-torpedo_bomber-x3",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-torpedo_bomber-x4",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-fighter-x6",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-fighter-x7",
+   "unit": "fighter",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-dive_bomber-x7",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-dive_bomber-x8",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-dive_bomber-x9",
+   "unit": "dive_bomber",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-torpedo_bomber-x5",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-04-torpedo_bomber-x6",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-fighter-x1",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-fighter-x2",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-fighter-x3",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-fighter-x4",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-fighter-x5",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-dive_bomber-x6",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-torpedo_bomber-x1",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-torpedo_bomber-x2",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-torpedo_bomber-x3",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-torpedo_bomber-x4",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-fighter-x6",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-dive_bomber-x7",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-fighter-x1",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-fighter-x2",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-fighter-x3",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-fighter-x4",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-fighter-x5",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-dive_bomber-x6",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-torpedo_bomber-x1",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-torpedo_bomber-x2",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-torpedo_bomber-x3",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-torpedo_bomber-x4",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-fighter-x6",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-dive_bomber-x7",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-02-torpedo_bomber-x5",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-fighter-x1",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-fighter-x2",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-fighter-x3",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-fighter-x4",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-fighter-x5",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-dive_bomber-x6",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-torpedo_bomber-x1",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-torpedo_bomber-x2",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-torpedo_bomber-x3",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-torpedo_bomber-x4",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-03-dive_bomber-x7",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-fighter-x1",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-fighter-x2",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-fighter-x3",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-fighter-x4",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-fighter-x5",
+   "unit": "fighter",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-dive_bomber-x6",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-torpedo_bomber-x1",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-torpedo_bomber-x2",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-torpedo_bomber-x3",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-torpedo_bomber-x4",
+   "unit": "torpedo_bomber",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-04-dive_bomber-x7",
+   "unit": "dive_bomber",
+   "carrier": "sym-b-cv-04",
+   "skill": "regular"
+  }
+ ],
+ "airfields": [
+  {
+   "id": "af-a-blue",
+   "faction": "A",
+   "name": "蓝方大型机场",
+   "coord": "4949",
+   "type": "large",
+   "runways": 4,
+   "radar": true,
+   "heavy_aa": 10,
+   "light_aa": 20,
+   "coastal": 0,
+   "hangar_capacity": 48,
+   "aircraft": [
+    "af-a-blue-b26-1",
+    "af-a-blue-b26-2",
+    "af-a-blue-b26-3",
+    "af-a-blue-b26-4",
+    "af-a-blue-b25-1",
+    "af-a-blue-b25-2",
+    "af-a-blue-b25-3",
+    "af-a-blue-b25-4",
+    "af-a-blue-p40-1",
+    "af-a-blue-p40-2",
+    "af-a-blue-p40-3",
+    "af-a-blue-p40-4"
+   ]
+  },
+  {
+   "id": "af-a-blue-3644",
+   "faction": "A",
+   "name": "蓝方前进机场一",
+   "coord": "3644",
+   "type": "large",
+   "runways": 4,
+   "radar": true,
+   "heavy_aa": 10,
+   "light_aa": 20,
+   "coastal": 0,
+   "hangar_capacity": 48,
+   "aircraft": [
+    "af-a-blue-3644-p40-1",
+    "af-a-blue-3644-p40-2",
+    "af-a-blue-3644-p40-3",
+    "af-a-blue-3644-p40-4",
+    "af-a-blue-3644-b25-1",
+    "af-a-blue-3644-b25-2",
+    "af-a-blue-3644-b25-3",
+    "af-a-blue-3644-b25-4",
+    "af-a-blue-3644-b26-1",
+    "af-a-blue-3644-b26-2",
+    "af-a-blue-3644-b26-3",
+    "af-a-blue-3644-b26-4"
+   ]
+  },
+  {
+   "id": "af-a-blue-4532",
+   "faction": "A",
+   "name": "蓝方前进机场二",
+   "coord": "4532",
+   "type": "large",
+   "runways": 4,
+   "radar": true,
+   "heavy_aa": 10,
+   "light_aa": 20,
+   "coastal": 0,
+   "hangar_capacity": 48,
+   "aircraft": [
+    "af-a-blue-4532-p40-1",
+    "af-a-blue-4532-p40-2",
+    "af-a-blue-4532-p40-3",
+    "af-a-blue-4532-p40-4",
+    "af-a-blue-4532-b25-1",
+    "af-a-blue-4532-b25-2",
+    "af-a-blue-4532-b25-3",
+    "af-a-blue-4532-b25-4",
+    "af-a-blue-4532-b26-1",
+    "af-a-blue-4532-b26-2",
+    "af-a-blue-4532-b26-3",
+    "af-a-blue-4532-b26-4"
+   ]
+  },
+  {
+   "id": "af-a-pby-3131",
+   "faction": "A",
+   "name": "蓝方水上飞机基地一",
+   "coord": "3131",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-a-pby-3131-pby-1",
+    "af-a-pby-3131-pby-2",
+    "af-a-pby-3131-pby-3"
+   ]
+  },
+  {
+   "id": "af-a-pby-4120",
+   "faction": "A",
+   "name": "蓝方水上飞机基地二",
+   "coord": "4120",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-a-pby-4120-pby-1",
+    "af-a-pby-4120-pby-2",
+    "af-a-pby-4120-pby-3"
+   ]
+  },
+  {
+   "id": "af-a-pby-5060",
+   "faction": "A",
+   "name": "蓝方水上飞机基地三",
+   "coord": "5060",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-a-pby-5060-pby-1",
+    "af-a-pby-5060-pby-2",
+    "af-a-pby-5060-pby-3"
+   ]
+  },
+  {
+   "id": "af-b-red",
+   "faction": "B",
+   "name": "红方大型机场",
+   "coord": "1212",
+   "type": "large",
+   "runways": 4,
+   "radar": true,
+   "heavy_aa": 10,
+   "light_aa": 20,
+   "coastal": 0,
+   "hangar_capacity": 48,
+   "aircraft": [
+    "af-b-red-fighter-1",
+    "af-b-red-fighter-2",
+    "af-b-red-fighter-3",
+    "af-b-red-fighter-4",
+    "af-b-red-g4m-5",
+    "af-b-red-g4m-6",
+    "af-b-red-g4m-7",
+    "af-b-red-g4m-8",
+    "af-b-red-g4m-1",
+    "af-b-red-g4m-2",
+    "af-b-red-g4m-3",
+    "af-b-red-g4m-4"
+   ]
+  },
+  {
+   "id": "af-b-red-2517",
+   "faction": "B",
+   "name": "红方前进机场一",
+   "coord": "2517",
+   "type": "large",
+   "runways": 4,
+   "radar": true,
+   "heavy_aa": 10,
+   "light_aa": 20,
+   "coastal": 0,
+   "hangar_capacity": 48,
+   "aircraft": [
+    "af-b-red-2517-fighter-1",
+    "af-b-red-2517-fighter-2",
+    "af-b-red-2517-fighter-3",
+    "af-b-red-2517-fighter-4",
+    "af-b-red-2517-g4m-1",
+    "af-b-red-2517-g4m-2",
+    "af-b-red-2517-g4m-3",
+    "af-b-red-2517-g4m-4",
+    "af-b-red-2517-g4m-5",
+    "af-b-red-2517-g4m-6",
+    "af-b-red-2517-g4m-7",
+    "af-b-red-2517-g4m-8"
+   ]
+  },
+  {
+   "id": "af-b-red-1629",
+   "faction": "B",
+   "name": "红方前进机场二",
+   "coord": "1629",
+   "type": "large",
+   "runways": 4,
+   "radar": true,
+   "heavy_aa": 10,
+   "light_aa": 20,
+   "coastal": 0,
+   "hangar_capacity": 48,
+   "aircraft": [
+    "af-b-red-1629-fighter-1",
+    "af-b-red-1629-fighter-2",
+    "af-b-red-1629-fighter-3",
+    "af-b-red-1629-fighter-4",
+    "af-b-red-1629-g4m-1",
+    "af-b-red-1629-g4m-2",
+    "af-b-red-1629-g4m-3",
+    "af-b-red-1629-g4m-4",
+    "af-b-red-1629-g4m-5",
+    "af-b-red-1629-g4m-6",
+    "af-b-red-1629-g4m-7",
+    "af-b-red-1629-g4m-8"
+   ]
+  },
+  {
+   "id": "af-b-h6k-3030",
+   "faction": "B",
+   "name": "红方水上飞机基地一",
+   "coord": "3030",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-b-h6k-3030-h6k-1",
+    "af-b-h6k-3030-h6k-2",
+    "af-b-h6k-3030-h6k-3"
+   ]
+  },
+  {
+   "id": "af-b-h6k-2041",
+   "faction": "B",
+   "name": "红方水上飞机基地二",
+   "coord": "2041",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-b-h6k-2041-h6k-1",
+    "af-b-h6k-2041-h6k-2",
+    "af-b-h6k-2041-h6k-3"
+   ]
+  },
+  {
+   "id": "af-b-h6k-1101",
+   "faction": "B",
+   "name": "红方水上飞机基地三",
+   "coord": "1101",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-b-h6k-1101-h6k-1",
+    "af-b-h6k-1101-h6k-2",
+    "af-b-h6k-1101-h6k-3"
+   ]
+  }
+ ]
+}
