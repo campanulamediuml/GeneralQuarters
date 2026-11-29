@@ -218,14 +218,32 @@ func TestMarianasLandingGroups(t *testing.T) {
 	if counts["a6m5"] != 6 || counts["g4m2"] != 3 || counts["p1y"] != 3 {
 		t.Fatalf("达沃驻机 %v，期望 6 零战 52 + 3 银河 + 3 一式陆攻", counts)
 	}
-	// 日军两个部署区：甲/乙/丙三支航母群在地图西北角，丁部队和栗田的第一游击部队在西南、帕劳以北。
-	for fleet, anchor := range map[string]string{"TG1": "1023", "TG2": "1023", "TG3": "1023", "TG4": "4221", "TG5": "4221"} {
-		if zone := deployZoneForFleet(state.DeployZones, "B", fleet); zone == nil || zone.Anchor != anchor {
-			t.Fatalf("%s 应该出生在 %s：%+v", fleet, anchor, zone)
+	// 日军两个通用部署区：所有舰队都可随机出生在任一区，并在部署阶段自由调整。
+	for _, fleet := range []string{"TG1", "TG2", "TG3", "TG4", "TG5"} {
+		unit := state.Units[firstUnitOfFleet(state, fleet)]
+		if unit == nil {
+			t.Fatalf("缺少舰队 %s", fleet)
+		}
+		if Distance(unit.Coord, "1023") > 6 && Distance(unit.Coord, "4221") > 6 {
+			t.Fatalf("%s 出生在两个通用部署区之外：%s", fleet, unit.Coord)
+		}
+		moves := DeployMoves(state, unit)
+		for _, anchor := range []string{"1023", "4221"} {
+			found := false
+			for _, coord := range moves {
+				if coord == anchor {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("%s 不能使用通用部署区 %s", fleet, anchor)
+			}
 		}
 	}
-	if zone := deployZoneForFleet(state.DeployZones, "A", "TF58.1"); zone == nil || zone.Anchor != "2384" {
-		t.Fatalf("美军部署区锚点不对：%+v", zone)
+	zones := deployZonesFor(state.DeployZones, "A")
+	if len(zones) != 1 || zones[0].Anchor != "2384" {
+		t.Fatalf("美军部署区不对：%+v", zones)
 	}
 
 	supplyTargets := map[string]bool{}

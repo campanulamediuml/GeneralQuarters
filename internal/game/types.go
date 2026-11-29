@@ -78,9 +78,6 @@ type DeployZone struct {
 	Faction string `json:"faction"`
 	Anchor  string `json:"anchor"`
 	Radius  int    `json:"radius"`
-	// Fleets 可选：这些舰队用这个部署区。为空表示该阵营没被别的区认领的舰队都落在这里。
-	// 马里亚纳日军有两个区：甲/乙/丙三支航母群在地图西北角，丁部队和栗田的第一游击部队在西南。
-	Fleets []string `json:"fleets,omitempty"`
 }
 
 type Deployment struct {
@@ -170,8 +167,8 @@ type ScenarioDefinition struct {
 	// WeatherTurns 是天气刷新间隔（0 = 静态天气）。
 	WeatherTurns int               `json:"weather_turns"`
 	Doctrines    map[string]string `json:"doctrines"`
-	// DeployZones 是开局部署区：每个阵营一个锚点 + 半径，舰队在区内随机出生，
-	// 部署阶段也只能在区内调整。没有配部署区的剧本直接进第 1 回合。
+	// DeployZones 是开局部署区：每方可配置多个锚点 + 半径，舰队在区内随机出生，
+	// 部署阶段也只能在可用区内调整。没有配部署区的剧本直接进第 1 回合。
 	DeployZones    []DeployZone         `json:"deploy_zones"`
 	Deployments    []Deployment         `json:"deployments"`
 	AirDeployments []AirDeployment      `json:"air_deployments"`

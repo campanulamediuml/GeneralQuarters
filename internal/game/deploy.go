@@ -28,7 +28,7 @@ func deployZoneOf(zones []DeployZone, faction string) *DeployZone {
 	return nil
 }
 
-// deployZonesFor 取某阵营的全部部署区（多区剧本会把舰队分开放）。
+// deployZonesFor 取某阵营的全部通用部署区。
 func deployZonesFor(zones []DeployZone, faction string) []DeployZone {
 	result := make([]DeployZone, 0, len(zones))
 	for _, zone := range zones {
@@ -37,34 +37,6 @@ func deployZonesFor(zones []DeployZone, faction string) []DeployZone {
 		}
 	}
 	return result
-}
-
-// deployZoneForFleet 按舰队挑部署区：先找 Fleets 里点名认领它的区，
-// 再退回没有 Fleets 的通用区，最后退回该阵营的第一个区。
-func deployZoneForFleet(zones []DeployZone, faction, fleetID string) *DeployZone {
-	var generic *DeployZone
-	var first *DeployZone
-	for index := range zones {
-		zone := &zones[index]
-		if zone.Faction != faction {
-			continue
-		}
-		if first == nil {
-			first = zone
-		}
-		for _, id := range zone.Fleets {
-			if id == fleetID {
-				return zone
-			}
-		}
-		if len(zone.Fleets) == 0 && generic == nil {
-			generic = zone
-		}
-	}
-	if generic != nil {
-		return generic
-	}
-	return first
 }
 
 // DeployZoneFor 取某阵营的部署区（状态里存的那份）。
@@ -113,12 +85,22 @@ func DeployMoves(state State, unit *Unit) []string {
 	if unit == nil {
 		return nil
 	}
-	zone := deployZoneForFleet(state.DeployZones, unit.Faction, FleetKey(unit))
-	if zone == nil {
+	zones := deployZonesFor(state.DeployZones, unit.Faction)
+	if len(zones) == 0 {
 		return nil
 	}
 	carrierFleet := IsCarrier(unit) || FleetHasCarrier(state, FleetKey(unit))
-	return DeployZoneCoords(state, *zone, carrierFleet)
+	moves := []string{}
+	seen := map[string]bool{}
+	for _, zone := range zones {
+		for _, coord := range DeployZoneCoords(state, zone, carrierFleet) {
+			if !seen[coord] {
+				moves = append(moves, coord)
+				seen[coord] = true
+			}
+		}
+	}
+	return moves
 }
 
 // ApplyDeployMove 是部署阶段的移动：整支舰队列瞬移到目标格，

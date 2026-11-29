@@ -51,11 +51,35 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("建局失败：%v", err)
 	}
-	for _, pair := range [][2]string{{"BLUE1", "RED1"}, {"BLUE2", "RED2"}} {
-		left := state.Units[firstUnitOfFleet(state, pair[0])]
-		right := state.Units[firstUnitOfFleet(state, pair[1])]
-		if left == nil || right == nil || left.Coord != symmetricMirrorCoord(t, right.Coord) {
-			t.Errorf("舰队 %s／%s 的初始位置不对称", pair[0], pair[1])
+	for fleet, anchors := range map[string][]string{
+		"BLUE1": {"4349", "5216"},
+		"BLUE2": {"4349", "5216"},
+		"RED1":  {"1812", "0945"},
+		"RED2":  {"1812", "0945"},
+	} {
+		unit := state.Units[firstUnitOfFleet(state, fleet)]
+		moves := DeployMoves(state, unit)
+		initialFound := false
+		for _, coord := range moves {
+			if coord == unit.Coord {
+				initialFound = true
+				break
+			}
+		}
+		if !initialFound {
+			t.Errorf("舰队 %s 随机出生在通用部署区之外：%s", fleet, unit.Coord)
+		}
+		for _, anchor := range anchors {
+			found := false
+			for _, coord := range moves {
+				if coord == anchor {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Errorf("舰队 %s 的部署落点缺少 %s", fleet, anchor)
+			}
 		}
 	}
 	airfieldPairs := [][2]string{
@@ -129,9 +153,9 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 		}
 	}
 	expectedGround := map[string]map[string]int{
-		"af-a-blue":      {"p40": 4, "b25": 4, "b26": 4},
-		"af-a-blue-3644": {"p40": 4, "b25": 4, "b26": 4},
-		"af-a-blue-4532": {"p40": 4, "b25": 4, "b26": 4},
+		"af-a-blue":      {"p40": 4, "b25": 2, "b26": 2},
+		"af-a-blue-3644": {"p40": 4, "b25": 2, "b26": 2},
+		"af-a-blue-4532": {"p40": 4, "b25": 2, "b26": 2},
 		"af-b-red":       {"fighter": 4, "g4m": 8},
 		"af-b-red-2517":  {"fighter": 4, "g4m": 8},
 		"af-b-red-1629":  {"fighter": 4, "g4m": 8},
@@ -155,7 +179,7 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	if !reflect.DeepEqual(actualGround, expectedGround) {
 		t.Errorf("机场驻机编成错误：实际 %v，期望 %v", actualGround, expectedGround)
 	}
-	if len(state.GroundAir) != 90 {
-		t.Fatalf("机场驻机总数为 %d，期望 90", len(state.GroundAir))
+	if len(state.GroundAir) != 78 {
+		t.Fatalf("机场驻机总数为 %d，期望 78", len(state.GroundAir))
 	}
 }

@@ -220,19 +220,28 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		if fleetName == "" {
 			fleetName = fleetID
 		}
-		// 出生点：写了 coord 就用固定点位；写了 coords 就在候选区里按种子随机，
-		// 同一舰队的所有舰船必须落在同一个 hex。
+		// 出生点：通用部署区优先，同阵营全部区域的合法海格都是候选；
+		// 未配置部署区时才使用固定 coord / coords / box / near。
+		// 同一舰队的后续成员沿用首舰随机落点，整支舰队始终处于同一个 hex。
 		carrierFleet := fleetCarrier[fleetID]
-		// 部署区优先：剧本划了区，整片区就是候选格，box / near 那套旧写法直接让位。
-		// 这样同一个剧本的舰队会散在区内，而不是各自按矩形或相对位置出生。
-		var zoneCandidates []string
-		if zone := deployZoneForFleet(scenario.DeployZones, deployment.Faction, fleetID); zone != nil {
-			zoneCandidates = zoneCoords(gameMap, *zone, carrierFleet, airfieldCoords)
-			if len(zoneCandidates) == 0 {
-				return state, fmt.Errorf("部署区%s周围%d hex 内没有可用海格", zone.Anchor, zone.Radius)
+		zoneCandidates := []string{}
+		zoneCandidateSeen := map[string]bool{}
+		zones := deployZonesFor(scenario.DeployZones, deployment.Faction)
+		for _, zone := range zones {
+			for _, candidate := range zoneCoords(gameMap, zone, carrierFleet, airfieldCoords) {
+				if !zoneCandidateSeen[candidate] {
+					zoneCandidates = append(zoneCandidates, candidate)
+					zoneCandidateSeen[candidate] = true
+				}
 			}
 		}
+		if len(zones) > 0 && len(zoneCandidates) == 0 {
+			return state, fmt.Errorf("部署%s的通用部署区内没有可用海格", deployment.ID)
+		}
 		coord := deployment.Coord
+		if len(zoneCandidates) > 0 {
+			coord = ""
+		}
 		if coord == "" {
 			if home, exists := fleetHomes[fleetID]; exists && home.Coord != "" {
 				coord = home.Coord

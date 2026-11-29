@@ -55,6 +55,56 @@ func TestDeployPhaseSpawnsInsideZone(t *testing.T) {
 	}
 }
 
+func TestMultipleGenericDeployZonesAreSharedAndRandom(t *testing.T) {
+	scenario := ScenarioDefinition{
+		ID: "_multi_deploy", Name: "多部署区测试", Version: 1, Year: 1942, Wind: "SE",
+		DeployZones: []DeployZone{{Faction: "A", Anchor: "0505", Radius: 1}, {Faction: "A", Anchor: "2525", Radius: 1}},
+		Deployments: []Deployment{
+			{ID: "a1", Faction: "A", Unit: "dd", FleetID: "TF1", Coord: "0505"},
+			{ID: "a2", Faction: "A", Unit: "dd", FleetID: "TF1", Coord: "0505"},
+		},
+	}
+	gameMap := MapDefinition{Version: 1, Rows: 30, Cols: 30}
+	catalog := UnitCatalog{Version: 1, Units: []UnitDefinition{
+		{ID: "dd", Type: "DD", Name: "驱逐舰", Strength: 3, Card: ShipCard{SpeedClass: "normal", Gunnery: 2, DamageControl: 10}},
+	}}
+	seen := map[string]bool{}
+	for seed := uint64(1); seed <= 20; seed++ {
+		state, err := NewState(scenario, gameMap, catalog, seed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		coord := state.Units["a1"].Coord
+		if state.Units["a2"].Coord != coord {
+			t.Fatalf("同舰队成员没有共享随机落点：%s / %s", coord, state.Units["a2"].Coord)
+		}
+		switch {
+		case Distance(coord, "0505") <= 1:
+			seen["0505"] = true
+		case Distance(coord, "2525") <= 1:
+			seen["2525"] = true
+		default:
+			t.Fatalf("种子 %d 出生在两个通用区之外：%s", seed, coord)
+		}
+		moves := DeployMoves(state, state.Units["a1"])
+		for _, anchor := range []string{"0505", "2525"} {
+			found := false
+			for _, candidate := range moves {
+				if candidate == anchor {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("通用部署区 %s 不是合法落点", anchor)
+			}
+		}
+	}
+	if !seen["0505"] || !seen["2525"] {
+		t.Fatalf("20 个种子没有覆盖两个通用部署区：%v", seen)
+	}
+}
+
 // 部署阶段整片部署区都是可落点，不要求相邻；开战后才回到"只能走一格"。
 func TestDeployMovesCoverWholeZone(t *testing.T) {
 	state := deployTestState(t)
