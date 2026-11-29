@@ -1,4 +1,4 @@
-import type { GameView, Order, RoomResponse } from './types'
+import type { GameView, Order, ReplayInfo, RoomResponse, SpectatorView } from './types'
 import { applyViewPatch, type ViewPatch } from './patch'
 import { messageFor } from './display'
 
@@ -107,6 +107,12 @@ export const api = {
   // 观战链接 /watch/{token}：token 换 room_id，之后连 /ws?mode=spectator 订阅。
   watchRoom(token: string) {
     return request<{ room_id: string }>('/api/v1/watch/' + encodeURIComponent(token))
+  },
+  replays() {
+    return request<{ replays: ReplayInfo[] }>('/api/v1/replays?limit=20')
+  },
+  replayTurn(roomID: string, turn: number) {
+    return request<SpectatorView>(`/api/v1/replays/${encodeURIComponent(roomID)}/turns/${turn}`)
   },
   createRoom(scenarioID = '_coral_real', solo = false) {
     return request<RoomResponse>('/api/v1/rooms', { method: 'POST', body: JSON.stringify({ scenario_id: scenarioID, solo }) })

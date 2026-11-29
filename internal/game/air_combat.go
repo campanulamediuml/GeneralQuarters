@@ -284,10 +284,19 @@ func resolveAmmunition(state *State, attackers, defenders []*AirUnit, report *Ai
 	return events
 }
 
-// resolveDogfight 按规则书的"列"展开空战（规则书 725–767 行）：
+func resolveDogfight(state *State, attackers, defenders []*AirUnit, report *AirCombatReport) []EngineEvent {
+	return resolveDogfightPhase(state, attackers, defenders, report, false)
+}
+
+func resolveWithdrawalDogfight(state *State, attackers, defenders []*AirUnit, report *AirCombatReport) []EngineEvent {
+	return resolveDogfightPhase(state, attackers, defenders, report, true)
+}
+
+// resolveDogfightPhase 按规则书的"列"展开空战（规则书 725–767 行）：
 // 第一行攻击机、第二行 CAP（CAP 多于攻击机时同列堆叠）、第三行护航（只挂在有 CAP 的列上）。
 // 每列依次：护航打 CAP → CAP 打护航 → 轰炸机打 CAP → CAP 打轰炸机。
-func resolveDogfight(state *State, attackers, defenders []*AirUnit, report *AirCombatReport) []EngineEvent {
+// 撤离阶段只执行 CAP 的第一次攻击，不再进行最后一次 CAP 打轰炸机。
+func resolveDogfightPhase(state *State, attackers, defenders []*AirUnit, report *AirCombatReport, withdrawal bool) []EngineEvent {
 	if report.AttackerHits == nil {
 		report.AttackerHits = []AirHitDetail{}
 	}
@@ -363,8 +372,10 @@ func resolveDogfight(state *State, attackers, defenders []*AirUnit, report *AirC
 		for _, bomber := range col.bomber {
 			events = append(events, performAirAttack(state, bomber, col.cap, bomberPenalty, dcBonus, hitUnits, report, true)...)
 		}
-		for _, cap := range col.cap {
-			events = append(events, performAirAttack(state, cap, col.bomber, capBonus, dcBonus, hitUnits, report, false)...)
+		if !withdrawal {
+			for _, cap := range col.cap {
+				events = append(events, performAirAttack(state, cap, col.bomber, capBonus, dcBonus, hitUnits, report, false)...)
+			}
 		}
 	}
 	for _, aircraft := range bombers {
@@ -1191,7 +1202,7 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 	report.Ships = shipCards(ships)
 	events = append(events, resolveBombingWave(state, bombers, ships, mixed, capRemaining, &report)...)
 	for _, group := range groups {
-		events = append(events, resolveDogfight(state, attackers, group, &report)...)
+		events = append(events, resolveWithdrawalDogfight(state, attackers, group, &report)...)
 	}
 	attackersRemaining := len(activeAircraft(state, attackers))
 	capRemaining = false

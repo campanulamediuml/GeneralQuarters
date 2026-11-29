@@ -22,13 +22,14 @@ func TestReconInterceptedByCAP(t *testing.T) {
 	intercepted := 0
 	for seed := uint64(1); seed <= 40; seed++ {
 		state := sandboxState(t)
+		target := fleetMembers(&state, "TG-B")[0].Coord
 		recon := &AirUnit{ID: "r", CarrierID: "a2-cv-01", Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "recon", Strength: 1,
-			Coord: "0608", OriginCoord: "0602", TrackingFleetID: "TG-B", RemainingRange: 10, MaxRange: 16}
+			Coord: target, OriginCoord: "0602", TrackingFleetID: "TG-B", RemainingRange: 10, MaxRange: 16}
 		state.Aircraft = map[string]*AirUnit{
 			"r":     recon,
-			"cap-b": {ID: "cap-b", CarrierID: "b-cv-01", Faction: "B", Kind: "fighter", Status: "cap", PatrolCoord: "0608", TaskID: "cap-b"},
+			"cap-b": {ID: "cap-b", CarrierID: "b-cv-01", Faction: "B", Kind: "fighter", Status: "cap", PatrolCoord: target, TaskID: "cap-b"},
 		}
-		state.Units["b-cv-01"].Coord = "0608" // CAP 锚定母舰当前位置
+		state.Units["b-cv-01"].Coord = target // CAP 锚定母舰当前位置
 		state.RNGState = seed
 		resolveReconExposure(&state)
 		if recon.Returning || recon.Damaged || state.Aircraft["r"] == nil {

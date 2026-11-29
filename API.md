@@ -45,7 +45,7 @@
 
 ## 2. HTTP 接口
 
-HTTP 只用于大厅创建、加入房间，以及解析观战 token。进入房间后，玩家状态、事件、命令、ready 和观战全部使用 WebSocket；服务端不提供房间对局的 HTTP 兼容接口。
+HTTP 用于大厅创建、加入房间、解析观战 token，以及读取公开的历史回放。进入实时房间后，玩家状态、事件、命令、ready 和观战全部使用 WebSocket；服务端不提供实时房间对局的 HTTP 兼容接口。
 
 | 方法 | 路径 | 认证 | 说明 |
 |---|---|---|---|
@@ -55,9 +55,11 @@ HTTP 只用于大厅创建、加入房间，以及解析观战 token。进入房
 | POST | `/api/v1/rooms` | 无 | 创建不含玩家的空房间并返回邀请 token |
 | POST | `/api/v1/rooms/join` | 无 | 使用邀请 token 和指定阵营加入并建立玩家会话 |
 | GET | `/api/v1/watch/{token}` | token | 解析为 `{"room_id":"..."}`；无效 token 返回 404 |
+| GET | `/api/v1/replays?limit=20` | 无 | 返回最近有玩家加入的对局，按最近活动排序；`limit` 为 1–50 |
+| GET | `/api/v1/replays/{roomID}/turns/{turn}` | 无 | 返回指定回合的完整观战快照及截至该回合的战报 |
 | GET | `/content/{path}` | 无 | 剧本引用的静态图片等资源 |
 
-`/watch/{token}` 与 `/watch/{roomID}/{token}` 是前端 SPA 路由，不是 JSON API。
+`/watch/{token}` 与 `/watch/{roomID}/{token}` 是前端 SPA 路由，不是 JSON API。`/replays` 和 `/replay/{roomID}` 同样是前端回放页面。
 
 ### 2.1 创建房间
 
@@ -105,7 +107,17 @@ Content-Type: application/json
 
 加入响应不返回 `join_token`。token 无效、格式错误或阵营无效时返回 400；阵营已被占用或单人房已有唯一玩家时返回 409。已有玩家断线后使用原会话 Cookie 重连，不要通过重复 join 恢复身份。
 
-### 2.3 快照与事件结构
+### 2.3 历史回放
+
+回放列表返回 `room_id / scenario_id / turn / created_at / updated_at / players`。指定回合接口复用观战快照结构，并额外返回：
+
+```json
+"replay": {"earliest_turn": 1, "latest_turn": 12}
+```
+
+回放只读取 `turns` 表中的历史快照，不建立 WebSocket、不写入实时房间，也不返回 `join_token`。未来的回合和不存在的房间返回 404。快照包含双方完整编成、潜艇与战报，因此这些接口是公开的全知历史视图，不适用于仍需对参与者保密的实时信息。
+
+### 2.4 快照与事件结构
 
 以下结构通过 WebSocket RPC 获取，不是 HTTP 接口。`GET state` 返回第 5 节所述私有快照，`GET events` 返回：
 
@@ -239,6 +251,8 @@ Content-Type: application/json
 
 批量任务的主体、机型、作业阶段、母舰或机场限制不完全相同，均由服务端校验。攻击编队可以跨同一舰队的母舰并混合攻击机与护航战斗机；已离场编队不能再加入飞机。侦察半径由服务端按机型和燃料计算，命令不接受 `recon_radius`。
 
+通用副油箱的挂载 ID 为 `tank`，CAP、护航、侦察和转场共用，不再分别使用 `air+tank`、`recon+tank`、`transfer+tank`。挂载本身的航程系数为 ×1.3；只有 `transfer` 任务额外给予 ×1.7 转场加成。客户端应渲染服务端下发的 `loadout_options`，不要自行生成旧挂载 ID。
+
 `SET_STRIKE_TARGET` 不会自动更换已有挂载。目标 hex 同时存在机场和舰队时，`target_fleet_id` 用来明确选择舰队；省略时按服务端的目标优先级处理。已经升空的编队改目标应使用 `RETARGET_AIR`，不要用它绕过无线电判定。
 
 `PREPARE_AIR` 已废弃，固定返回 400；使用 `LIFT_TO_DECK` 或任务命令。前端不得自行推算整备、升降机、跑道、扇面、发现、命中或夜间着舰结果。
@@ -306,6 +320,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 
 - `fleets[]` 以 `fleet_id` 为稳定编队标识，`id` 是当前代表舰 ID。成员位于 `members[]`；`count/strength/max_strength` 是服务端汇总值。
 - `units[]` 与舰队成员使用舰船 ID。`card.speed_class` 是基础速度档，`effective_speed` 是计入损伤后的当前速度档；`card.move_cycle`、`move_cooldown` 和 `legal_moves` 用于移动展示。
+- 舰船 `damage.small_fire_turns` 和 `deck_damage_turns` 是跨回合损伤计时。小火禁止整备、升降机、起降、岸轰和卸载；甲板损伤只禁止升降机和起降，机库整备仍可继续。甲板损伤计时结束后，每回合以普通 DCT 判定修复。
 - 敌方 `fleets[]` 的 `contact_level/contact_size/contact_stale_turns` 描述情报等级、规模和未刷新回合数。低等级不会返回完整舰船卡。
 - `aviation.carriers[]` 包含机库/甲板占用、作业状态、阻塞原因、升降机和算子。`aviation.tasks[]` 与 `ground_tasks[]` 包含任务阶段、完整算子、坐标、目标、优先级和返航预估。
 - 算子的 `loadout_options/loadout_label` 由服务端生成。`aircraft[].status` 是单个算子的作业状态，`tasks[].phase` 是编队阶段，两者不能混用。

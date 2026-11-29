@@ -3,7 +3,7 @@ package game
 import "testing"
 
 // 岸基侦察机发现舰队后必须转入持续跟踪：以前 searchGroundReconStep 只记录情报，
-// 从不设置 TrackingFleetID，于是"点亮了但没人跟"——情报照常每 6/3 回合降一级直到消失。
+// 从不设置 TrackingFleetID，于是"点亮了但没人跟"——情报会逐 3 回合衰减直至消失。
 func TestGroundReconStartsTrackingOnContact(t *testing.T) {
 	state := coralCombatState(t)
 	plane := state.GroundAir["af-a-moresby-b17-1"]
@@ -94,6 +94,7 @@ func TestGroundReconTrackingKeepsContactFresh(t *testing.T) {
 		t.Fatal("目标舰队没有成员")
 	}
 	plane.TrackingFleetID = fleetID
+	plane.Coord = stepInDirection(members[0].Coord, 3, 1)
 	recordContact(&state, "A", fleetID, members)
 	contact := state.Contacts["A"][fleetID]
 	if contact == nil {

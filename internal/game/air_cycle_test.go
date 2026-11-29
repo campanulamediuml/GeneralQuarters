@@ -34,6 +34,29 @@ func TestCAPCycleRelaunchesAfterLanding(t *testing.T) {
 	}
 }
 
+func TestSmallFirePausesCAPCycleInsteadOfEndingIt(t *testing.T) {
+	state := sandboxState(t)
+	carrier := state.Units["b-cv-01"]
+	aircraft := state.Aircraft["b-cv-01-fighter-x1"]
+	aircraft.Status = "hangar"
+	aircraft.OnCycle = true
+	aircraft.CycleKind = "cap"
+	aircraft.CycleTaskID = "cap-TG-B"
+	addFire(carrier, "small")
+
+	if events := restartCycledTask(&state, aircraft); len(events) != 0 {
+		t.Fatalf("小火期间应等待而不是结束循环：%v", events)
+	}
+	if !aircraft.OnCycle || aircraft.Status != "hangar" {
+		t.Fatalf("小火期间应保留 CAP 循环并停在机库：%+v", aircraft)
+	}
+	carrier.Damage.Fire = ""
+	restartCycledTask(&state, aircraft)
+	if aircraft.Status != "service" || !aircraft.OnCycle {
+		t.Fatalf("灭火后应恢复自动整备：%+v", aircraft)
+	}
+}
+
 // 玩家手动关掉循环后，落地不再自动恢复（规则书 191 行）。
 func TestCycleOptOutSurvivesLanding(t *testing.T) {
 	state := sandboxState(t)

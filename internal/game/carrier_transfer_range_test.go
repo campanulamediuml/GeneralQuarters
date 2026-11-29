@@ -23,7 +23,7 @@ func coordAtDistance(t *testing.T, state State, from string, want int) string {
 func TestCarrierTransferRangeCheckedAtTakeoff(t *testing.T) {
 	state := sandboxState(t)
 	// 换一张更大的空地图，方便凑出"刚好够"和"差两格"的目的地。
-	state.Map.Rows, state.Map.Cols = 24, 24
+	state.Map.Rows, state.Map.Cols = 60, 60
 	carrier := state.Units["a2-cv-01"]
 	plane := state.Aircraft["a2-cv-01-fighter-x3"]
 	plane.Status = "hangar"
@@ -38,13 +38,16 @@ func TestCarrierTransferRangeCheckedAtTakeoff(t *testing.T) {
 	ApplyAirOrder(&state, create)
 
 	// 手动挂载的飞机进转场必须换成副油箱：否则校验按 2.21× 放行、实际只有 1.3×。
-	if plane.Loadout != LoadoutTransfer {
+	if plane.Loadout != LoadoutTank {
 		t.Fatalf("转场任务没有换成副油箱：loadout=%s", plane.Loadout)
+	}
+	if plane.Status != "service" || plane.ServiceTurns != 0 {
+		t.Fatalf("转场换挂载应重新整备：status=%s service=%d", plane.Status, plane.ServiceTurns)
 	}
 	if plane.LoadoutManual {
 		t.Fatal("转场卸掉武器后，手动挂载标记没有清掉")
 	}
-	limit := SortieBaseRange(plane.BaseRange, LoadoutTransfer)
+	limit := SortieRangeForTask(plane.BaseRange, LoadoutTank, "transfer")
 	if plane.MaxRange != limit {
 		t.Fatalf("转场满油航程 = %d，应为 %d", plane.MaxRange, limit)
 	}
@@ -66,5 +69,24 @@ func TestCarrierTransferRangeCheckedAtTakeoff(t *testing.T) {
 	target.Coord = far
 	if err := ValidateAirOrder(state, "A", target); err != nil {
 		t.Fatalf("空中的转场改目标不该再查航程：%v", err)
+	}
+}
+
+func TestCarrierTransferKeepsPreparedTankLoadout(t *testing.T) {
+	state := sandboxState(t)
+	plane := state.Aircraft["a2-cv-01-fighter-x4"]
+	plane.Status = "hangar"
+	plane.Launched = false
+	plane.ServiceTurns = 1
+	plane.Armed = true
+	plane.LoadoutManual = true
+	applyLoadoutChoice(plane, LoadoutTank)
+	order := Order{Type: "LAUNCH_TRANSFER", AircraftID: plane.ID}
+	if err := ValidateAirOrder(state, "A", order); err != nil {
+		t.Fatalf("已挂副油箱的飞机建立转场任务失败：%v", err)
+	}
+	ApplyAirOrder(&state, order)
+	if plane.Loadout != LoadoutTank || plane.ServiceTurns != 1 {
+		t.Fatalf("已整备副油箱不应重复计时：loadout=%s service=%d", plane.Loadout, plane.ServiceTurns)
 	}
 }

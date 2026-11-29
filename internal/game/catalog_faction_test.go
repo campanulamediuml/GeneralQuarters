@@ -42,10 +42,10 @@ func TestFactionSpecificAircraft(t *testing.T) {
 		radius     int
 	}{
 		// 部署时默认空载：没有副油箱，航程就是机种基础航程（挂载由玩家在机库里选）。
-		// 美军：F6F/SB2C/TBF 14，SOC 12
-		{"a2-cv-01-fighter-x1", "F4F 野猫", 10, LoadoutNone, 10, 5},
+		// 美军：F4F 15、SBD 13、TBD 9，SOC 9
+		{"a2-cv-01-fighter-x1", "F4F 野猫", 15, LoadoutNone, 15, 7},
 		{"a2-cv-01-dive_bomber-x1", "SBD 无畏", 13, LoadoutNone, 13, 6},
-		{"a2-cv-01-torpedo_bomber-x1", "TBD 蹂躏者", 14, LoadoutNone, 14, 7},
+		{"a2-cv-01-torpedo_bomber-x1", "TBD 蹂躏者", 9, LoadoutNone, 9, 4},
 		{"air-a-11", "SOC 海鸥", 9, LoadoutNone, 9, 4},
 		// 日军：零战 32、B5N 20、D3A 18、E13A 16
 		{"b-cv-01-fighter-x1", "A6M2 零战", 32, LoadoutNone, 32, 16},
@@ -84,7 +84,7 @@ func TestAirfieldAircraftUsesFaction(t *testing.T) {
 		t.Fatalf("日军机场战斗机解析错误：%+v", japanese)
 	}
 	american := state.GroundAir["af-a-fighter-1"]
-	if american == nil || american.Model != "F4F 野猫" || american.BaseRange != 10 {
+	if american == nil || american.Model != "F4F 野猫" || american.BaseRange != 15 {
 		t.Fatalf("美军机场战斗机解析错误：%+v", american)
 	}
 }

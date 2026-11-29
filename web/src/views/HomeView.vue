@@ -17,6 +17,11 @@ const scenarios = [
     name: '马里亚纳 · 1944年6月（架空，89×60）',
     factions: { A: '美军第58特混舰队', B: '日军第一机动舰队（小泽·栗田）' },
   },
+  {
+    id: '_symmetric',
+    name: '对称海域 · 1943年（美日对抗，60×60）',
+    factions: { A: '美军航母特混舰队', B: '日军第一航空舰队' },
+  },
 ]
 // 阵营名跟着剧本走：以前写死成"珊瑚海剧本＝…"，开马里亚纳也显示珊瑚海的部队名。
 const factions = computed(() => (scenarios.find((item) => item.id === scenarioID.value) ?? scenarios[0]).factions)
@@ -71,7 +76,10 @@ async function joinGame() {
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
         <span>GENERAL QUARTERS</span>
       </div>
-      <a class="nav-doc" href="/api/docs" target="_blank">API 文档 <span>↗</span></a>
+      <div class="home-nav-actions">
+        <RouterLink class="nav-doc replay-entry" to="/replays">观看回放 <span>▶</span></RouterLink>
+        <a class="nav-doc" href="/api/docs" target="_blank">API 文档 <span>↗</span></a>
+      </div>
     </nav>
 
     <section class="hero-grid">
@@ -134,3 +142,10 @@ async function joinGame() {
     </footer>
   </main>
 </template>
+
+<style scoped>
+.home-nav-actions{display:flex;align-items:center;gap:24px}
+.replay-entry{padding:7px 11px;border:1px solid #49636b;color:var(--gold)}
+.replay-entry:hover{border-color:var(--gold);background:#d7bb7b0d}
+@media(max-width:520px){.home-nav-actions{gap:10px}.home-nav-actions .nav-doc{font-size:11px}.replay-entry{padding:6px 8px}}
+</style>

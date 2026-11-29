@@ -1,6 +1,6 @@
 {
  "id": "_symmetric",
- "version": 6,
+ "version": 7,
  "name": "对称海域 · 1943年（美日对抗，60×60）",
  "map": "_symmetric",
  "units": "symmetric",
@@ -22,7 +22,7 @@
   "launch_start": "05:30",
   "recover_by": "19:40"
  },
- "description": "1943年架空美日航母对抗。60×60中央对称海域，美军位于东南、日军位于西北，双方各有两支航母战斗群、三座大型普通机场和三座水上飞机基地。美军通用部署区位于4349和5216，日军对称部署区位于1812和0945，半径均为8 hex；每支舰队开局从本阵营两个区域的合法海格中随机选点，部署阶段也可在任一区域调整位置。全图以开阔海面为主，保留充足的侦察、迂回和舰队机动空间。\n\n日军第一战斗群为赤城、加贺，第二战斗群为飞龙、苍龙；美军第一战斗群为企业、大黄蜂，第二战斗群为约克城、萨拉托加。每支战斗群另有2艘重巡洋舰和4艘驱逐舰。\n\n双方航母均按各自机库容量满编，所有航母机组均为普通熟练度。企业、大黄蜂、约克城各搭载8个战斗机、10个俯冲轰炸机和6个鱼雷机算子；萨拉托加为7／9／6；赤城为6／7／4，加贺为6／7／5，飞龙、苍龙各为5／7／4。美军使用F4F、SBD和TBF，日军使用A6M2、D3A1和B5N2。美军普通机场位于4949、3644、4532，每座配置4个P-40、2个B-25和2个B-26算子；日军普通机场位于1212、2517、1629，每座配置4个A6M2和8个G4M算子。美军水上飞机基地位于3131、4120、5060，各有3个PBY卡特里娜算子；日军对称基地位于3030、2041、1101，各有3个H6K飞行艇算子。\n\n地图、编队数量、机场属性与胜利条件保持对称，舰船性能、机库容量和机型性能保留美日差异。第240回合按双方VP比值结算，一方全军覆没时立即判另一方胜利。",
+ "description": "1943年架空美日航母对抗。60×60中央对称海域，美军位于东南、日军位于西北，双方各有两支航母战斗群、三座大型普通机场和三座水上飞机基地。美军通用部署区位于4349和5216，日军对称部署区位于1812和0945，半径均为8 hex；每支舰队开局从本阵营两个区域的合法海格中随机选点，部署阶段也可在任一区域调整位置。全图以开阔海面为主，保留充足的侦察、迂回和舰队机动空间。\n\n日军第一战斗群为赤城、加贺，第二战斗群为飞龙、苍龙；美军第一战斗群为企业、大黄蜂，第二战斗群为约克城、萨拉托加。每支战斗群另有4艘重巡洋舰和6艘驱逐舰，每艘重巡搭载1个水上侦察机算子；美军使用OS2U，日军使用E13A。\n\n双方航母均按各自机库容量满编，所有航母机组均为普通熟练度。企业、大黄蜂、约克城各搭载8个战斗机、10个俯冲轰炸机和6个鱼雷机算子；萨拉托加为7／9／6；赤城为6／7／4，加贺为6／7／5，飞龙、苍龙各为5／7／4。美军使用F4F、SBD和TBF，日军使用A6M2、D3A1和B5N2。美军普通机场位于4949、3644、4532，每座配置4个P-40、2个B-25和2个B-26算子；日军普通机场位于1212、2517、1629，每座配置4个A6M2和8个G4M算子。美军水上飞机基地位于3131、4120、5060，各有3个PBY卡特里娜算子；日军对称基地位于3030、2041、1101，各有3个H6K飞行艇算子。\n\n地图、编队数量、机场属性与胜利条件保持对称，舰船性能、机库容量和机型性能保留美日差异。第240回合按双方VP比值结算，一方全军覆没时立即判另一方胜利。",
  "objectives": [
   {
    "id": "victory-points",
@@ -126,6 +126,42 @@
    "coord": "4349"
   },
   {
+   "id": "sym-a-ca-05",
+   "faction": "A",
+   "name": "蓝方五号重巡",
+   "unit": "ca",
+   "fleet_id": "BLUE1",
+   "fleet_name": "蓝方第一航母战斗群",
+   "coord": "4349"
+  },
+  {
+   "id": "sym-a-ca-06",
+   "faction": "A",
+   "name": "蓝方六号重巡",
+   "unit": "ca",
+   "fleet_id": "BLUE1",
+   "fleet_name": "蓝方第一航母战斗群",
+   "coord": "4349"
+  },
+  {
+   "id": "sym-a-dd-09",
+   "faction": "A",
+   "name": "蓝方九号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "BLUE1",
+   "fleet_name": "蓝方第一航母战斗群",
+   "coord": "4349"
+  },
+  {
+   "id": "sym-a-dd-10",
+   "faction": "A",
+   "name": "蓝方十号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "BLUE1",
+   "fleet_name": "蓝方第一航母战斗群",
+   "coord": "4349"
+  },
+  {
    "id": "sym-a-cv-03",
    "faction": "A",
    "name": "约克城",
@@ -192,6 +228,42 @@
    "id": "sym-a-dd-08",
    "faction": "A",
    "name": "蓝方八号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "BLUE2",
+   "fleet_name": "蓝方第二航母战斗群",
+   "coord": "3949"
+  },
+  {
+   "id": "sym-a-ca-07",
+   "faction": "A",
+   "name": "蓝方七号重巡",
+   "unit": "ca",
+   "fleet_id": "BLUE2",
+   "fleet_name": "蓝方第二航母战斗群",
+   "coord": "3949"
+  },
+  {
+   "id": "sym-a-ca-08",
+   "faction": "A",
+   "name": "蓝方八号重巡",
+   "unit": "ca",
+   "fleet_id": "BLUE2",
+   "fleet_name": "蓝方第二航母战斗群",
+   "coord": "3949"
+  },
+  {
+   "id": "sym-a-dd-11",
+   "faction": "A",
+   "name": "蓝方十一号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "BLUE2",
+   "fleet_name": "蓝方第二航母战斗群",
+   "coord": "3949"
+  },
+  {
+   "id": "sym-a-dd-12",
+   "faction": "A",
+   "name": "蓝方十二号驱逐舰",
    "unit": "dd",
    "fleet_id": "BLUE2",
    "fleet_name": "蓝方第二航母战斗群",
@@ -270,6 +342,42 @@
    "coord": "1812"
   },
   {
+   "id": "sym-b-ca-05",
+   "faction": "B",
+   "name": "红方五号重巡",
+   "unit": "ca",
+   "fleet_id": "RED1",
+   "fleet_name": "红方第一航母战斗群",
+   "coord": "1812"
+  },
+  {
+   "id": "sym-b-ca-06",
+   "faction": "B",
+   "name": "红方六号重巡",
+   "unit": "ca",
+   "fleet_id": "RED1",
+   "fleet_name": "红方第一航母战斗群",
+   "coord": "1812"
+  },
+  {
+   "id": "sym-b-dd-09",
+   "faction": "B",
+   "name": "红方九号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "RED1",
+   "fleet_name": "红方第一航母战斗群",
+   "coord": "1812"
+  },
+  {
+   "id": "sym-b-dd-10",
+   "faction": "B",
+   "name": "红方十号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "RED1",
+   "fleet_name": "红方第一航母战斗群",
+   "coord": "1812"
+  },
+  {
    "id": "sym-b-cv-03",
    "faction": "B",
    "name": "飞龙",
@@ -340,9 +448,141 @@
    "fleet_id": "RED2",
    "fleet_name": "红方第二航母战斗群",
    "coord": "2212"
+  },
+  {
+   "id": "sym-b-ca-07",
+   "faction": "B",
+   "name": "红方七号重巡",
+   "unit": "ca",
+   "fleet_id": "RED2",
+   "fleet_name": "红方第二航母战斗群",
+   "coord": "2212"
+  },
+  {
+   "id": "sym-b-ca-08",
+   "faction": "B",
+   "name": "红方八号重巡",
+   "unit": "ca",
+   "fleet_id": "RED2",
+   "fleet_name": "红方第二航母战斗群",
+   "coord": "2212"
+  },
+  {
+   "id": "sym-b-dd-11",
+   "faction": "B",
+   "name": "红方十一号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "RED2",
+   "fleet_name": "红方第二航母战斗群",
+   "coord": "2212"
+  },
+  {
+   "id": "sym-b-dd-12",
+   "faction": "B",
+   "name": "红方十二号驱逐舰",
+   "unit": "dd",
+   "fleet_id": "RED2",
+   "fleet_name": "红方第二航母战斗群",
+   "coord": "2212"
   }
  ],
  "air_deployments": [
+  {
+   "id": "sym-a-ca-01-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-a-ca-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-ca-02-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-a-ca-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-ca-03-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-a-ca-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-ca-04-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-a-ca-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-ca-05-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-a-ca-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-ca-06-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-a-ca-06",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-ca-07-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-a-ca-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-ca-08-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-a-ca-08",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-ca-01-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-b-ca-01",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-ca-02-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-b-ca-02",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-ca-03-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-b-ca-03",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-ca-04-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-b-ca-04",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-ca-05-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-b-ca-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-ca-06-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-b-ca-06",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-ca-07-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-b-ca-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-ca-08-seaplane",
+   "unit": "seaplane",
+   "carrier": "sym-b-ca-08",
+   "skill": "regular"
+  },
   {
    "id": "sym-a-cv-01-fighter-x1",
    "unit": "fighter",

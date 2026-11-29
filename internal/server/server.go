@@ -478,6 +478,8 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/rooms", s.createRoom)
 	mux.HandleFunc("POST /api/v1/rooms/join", s.joinRoom)
 	mux.HandleFunc("GET /api/v1/watch/", s.resolveWatchRoom)
+	mux.HandleFunc("GET /api/v1/replays", s.listReplays)
+	mux.HandleFunc("GET /api/v1/replays/{roomID}/turns/{turn}", s.replayTurn)
 	mux.HandleFunc("GET /ws", s.webSocket)
 	// content/ 下的静态素材（兵牌剪影等）：路径由舰船卡的 picture 字段给出，
 	// 例如 /content/misc/image/ship/new_orleans.png。换图只要替换数据目录里的文件，

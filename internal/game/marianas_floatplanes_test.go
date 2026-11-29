@@ -56,7 +56,7 @@ func TestMarianasJapaneseFloatplanes(t *testing.T) {
 		}
 	}
 
-	// 总数：日军 292 个航空算子（航母 229 + 水侦/水战 63），全图 668。
+	// 总数：日军 292 个航空算子（航母 229 + 水侦/水战 63），全图 684。
 	japanese := 0
 	for _, plane := range state.Aircraft {
 		if plane.Faction == "B" {
@@ -66,7 +66,7 @@ func TestMarianasJapaneseFloatplanes(t *testing.T) {
 	if japanese != 292 {
 		t.Fatalf("日军航空算子 %d 个，期望 292", japanese)
 	}
-	if len(state.Aircraft) != 668 {
-		t.Fatalf("全图航空算子 %d 个，期望 668", len(state.Aircraft))
+	if len(state.Aircraft) != 684 {
+		t.Fatalf("全图航空算子 %d 个，期望 684", len(state.Aircraft))
 	}
 }

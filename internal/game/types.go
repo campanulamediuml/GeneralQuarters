@@ -181,6 +181,8 @@ type ScenarioDefinition struct {
 	// FleetMaxShips 是整编时一支舰队允许的最大舰船数；0 表示按规则书的 20 艘。
 	// 马里亚纳这种航母特混大队开局就 29 艘，剧本里放宽到 40 才有拆编的空间。
 	FleetMaxShips int `json:"fleet_max_ships"`
+	// UnloadInterval 是运输船卸货间隔；0 表示默认 3 回合。
+	UnloadInterval int `json:"unload_interval,omitempty"`
 	// WithdrawDirections 是各阵营的撤离方向（E/W/NE/…）：舰船重创脱离、运输队卸空后，
 	// 都朝这个方向驶向地图边缘。没配的阵营退回"离开地图中心"的通用逻辑。
 	WithdrawDirections map[string]string `json:"withdraw_directions"`
@@ -518,6 +520,8 @@ type AirfieldAirUnit struct {
 	TankDropped   bool    `json:"tank_dropped"`
 	Bombed        bool    `json:"bombed"`
 	LoadoutManual bool    `json:"loadout_manual"`
+	// Unloading 区分"正在卸载"与原本就空载的普通整备。
+	Unloading bool `json:"unloading"`
 }
 
 // AirfieldAirStatus 是前端航空面板用的机场整备状态。
@@ -607,17 +611,20 @@ type FlightDeck struct {
 
 type ShipDamage struct {
 	Fire string `json:"fire"`
-	// SmallFireHits 记录本回合内已经触发过几次小型火灾：第二次触发即升级为起火燃烧（规则书 432 行）。
-	// 小型火灾在回合开始时自动扑灭，同时清零这个计数。
-	SmallFireHits int   `json:"small_fire_hits"`
-	Flooding      []int `json:"flooding"`
-	Disabled      bool  `json:"disabled"`
-	Tilt          bool  `json:"tilt"`
-	OilLeak       bool  `json:"oil_leak"`
+	// SmallFireHits 记录本回合内已经触发过几次小型火灾：第二次触发即升级为起火燃烧。
+	// SmallFireTurns 是还需要完整经历的后续回合数；新小火为 1，因此到再下一回合开始才扑灭。
+	SmallFireHits  int   `json:"small_fire_hits"`
+	SmallFireTurns int   `json:"small_fire_turns"`
+	Flooding       []int `json:"flooding"`
+	Disabled       bool  `json:"disabled"`
+	Tilt           bool  `json:"tilt"`
+	OilLeak        bool  `json:"oil_leak"`
 	// OilLeakTurns 是漏油修复判定的倒计时：漏油后每 3 回合掷一次 d10，
 	// 小于等于当前损管值即修复；失败则重置为 3 再等一轮。
-	OilLeakTurns    int  `json:"oil_leak_turns"`
-	DeckDamaged     bool `json:"deck_damaged"`
+	OilLeakTurns int  `json:"oil_leak_turns"`
+	DeckDamaged  bool `json:"deck_damaged"`
+	// DeckDamageTurns 是开始 DCT 修复前还要完整经历的后续回合数；新损伤为 1。
+	DeckDamageTurns int  `json:"deck_damage_turns"`
 	DeckDestroyed   bool `json:"deck_destroyed"`
 	ElevatorDamage  int  `json:"elevator_damage"`
 	TorpedoDisabled bool `json:"torpedo_disabled"`
@@ -740,6 +747,8 @@ type AirUnit struct {
 	Bombed bool `json:"bombed"`
 	// LoadoutManual 表示玩家在机库里手动选过挂载：分配任务时不再用默认值覆盖。
 	LoadoutManual bool `json:"loadout_manual"`
+	// Unloading 区分"正在卸载"与原本就空载的普通整备/提升。
+	Unloading bool `json:"unloading"`
 	// RemainingRange 是 Fuel 的兼容投影：所有读写都应走 Range()/SetRange()，
 	// 保留字段只是为了让旧存档和老代码在迁移期仍能工作。
 	RemainingRange int  `json:"remaining_range"`
@@ -1124,7 +1133,7 @@ type State struct {
 	// 可能同时命中，等级只能 +1，靠它去重。
 	IntelRaised map[string]bool `json:"intel_raised"`
 	// IntelStaleTurns 记录"脱离接触"后当前等级已经撑了几个回合：
-	// 4 级撑 6 回合，之后 3/2/1 级各撑 3 回合，到期降一级并清零重新计时
+	// 4/3/2/1 级各撑 3 回合，到期降一级并清零重新计时
 	IntelStaleTurns map[string]int `json:"intel_stale_turns"`
 	// Losses 是战果台账：每方沉没的舰船与按机型聚合的飞机损失（战果页面用）
 	Losses map[string]*LossLedger `json:"losses"`
@@ -1144,6 +1153,8 @@ type State struct {
 	MaxTurns   int         `json:"max_turns"`
 	// FleetMaxShips 是本局一支舰队的舰船上限（来自剧本，0 表示 20）。
 	FleetMaxShips int `json:"fleet_max_ships"`
+	// UnloadInterval 是运输船卸货间隔；0 表示默认 3 回合。
+	UnloadInterval int `json:"unload_interval,omitempty"`
 	// Turn 是当前回合号（1 起），由服务端每回合结算后递增；引擎内部的胜负判定要用到它。
 	Turn int `json:"turn"`
 	// AirContacts 是"某个阵营已经发现的敌方飞行编队"（键：观察者 → 任务 ID）。

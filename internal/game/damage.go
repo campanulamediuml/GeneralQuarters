@@ -53,22 +53,42 @@ func addFire(unit *Unit, fire string) {
 	if fire == "burning" {
 		damage.Fire = "burning"
 		damage.SmallFireHits = 0
+		damage.SmallFireTurns = 0
 		return
 	}
-	// 小型火灾：同一回合内再次触发就升级为起火燃烧（规则书 432 行）。
-	// 回合开始小火自动扑灭并清零计数，所以跨回合的两把小火不会叠加成大火。
+	// 小型火灾在同一回合内再次触发才升级为起火燃烧；火灾本身持续到再下一回合开始。
 	if damage.Fire == "small" {
 		damage.SmallFireHits++
 		if damage.SmallFireHits >= 2 {
 			damage.Fire = "burning"
 			damage.SmallFireHits = 0
+			damage.SmallFireTurns = 0
 		}
 		return
 	}
 	if damage.Fire == "" {
 		damage.Fire = "small"
 		damage.SmallFireHits = 1
+		damage.SmallFireTurns = 1
 	}
+}
+
+func damageFlightDeck(unit *Unit) {
+	damage := EnsureDamage(unit)
+	if damage.DeckDestroyed {
+		return
+	}
+	if !damage.DeckDamaged {
+		damage.DeckDamageTurns = 1
+	}
+	damage.DeckDamaged = true
+}
+
+func destroyFlightDeck(unit *Unit) {
+	damage := EnsureDamage(unit)
+	damage.DeckDestroyed = true
+	damage.DeckDamaged = false
+	damage.DeckDamageTurns = 0
 }
 
 // sinkUnit 让舰船沉没：先记战果台账，再把舰上/空中的航空算子按规则处理，最后移出战场。
@@ -177,12 +197,23 @@ func AdvanceShipConditions(state *State) []EngineEvent {
 			damage.Disabled = true
 		}
 		if damage.Fire == "small" {
-			damage.Fire = ""
-			damage.SmallFireHits = 0
+			if damage.SmallFireTurns > 0 {
+				damage.SmallFireTurns--
+				damage.SmallFireHits = 0
+			} else {
+				damage.Fire = ""
+				damage.SmallFireHits = 0
+			}
 		}
 		if damage.DeckDamaged {
-			damage.DeckDamaged = false
-			events = append(events, EngineEvent{Type: "deck_repaired", Audience: unit.Faction, Text: unit.Name + "的飞行甲板损伤已修复"})
+			if damage.DeckDamageTurns > 0 {
+				damage.DeckDamageTurns--
+			} else if roll := d10(state); roll <= unit.Card.DamageControl {
+				damage.DeckDamaged = false
+				events = append(events, EngineEvent{Type: "deck_repaired", Audience: unit.Faction, Text: fmt.Sprintf("%s的飞行甲板损伤已修复（%d ≤ %d）", unit.Name, roll, unit.Card.DamageControl)})
+			} else {
+				events = append(events, EngineEvent{Type: "deck_repair_failed", Audience: unit.Faction, Text: fmt.Sprintf("%s的飞行甲板损伤未修复（%d > %d）", unit.Name, roll, unit.Card.DamageControl)})
+			}
 		}
 		flooding := make([]int, 0, len(damage.Flooding))
 		for _, timer := range damage.Flooding {
@@ -353,9 +384,9 @@ func applySevereDamageResult(state *State, unit *Unit, result string) []EngineEv
 	case "air_radar_damage":
 		damage.AirRadarDisabled = true
 	case "deck_damage":
-		damage.DeckDamaged = true
+		damageFlightDeck(unit)
 	case "deck_destroyed":
-		damage.DeckDestroyed = true
+		destroyFlightDeck(unit)
 	case "elevator_damage":
 		if unit.Deck != nil && damage.ElevatorDamage < len(unit.Deck.Elevators) {
 			damage.ElevatorDamage++
@@ -585,12 +616,10 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 	target.Card.HeavyAA *= 0.9
 	target.Card.LightAA *= 0.9
 	if IsCarrier(target) && probabilityRoll(&state.RNGState) < deckDamageChance(hit.Cause, target) {
-		damage := EnsureDamage(target)
-		damage.DeckDamaged = true
+		damageFlightDeck(target)
 		destroyChance := rulesFor(*state, target.Faction).DeckDestroyChance
 		if probabilityRoll(&state.RNGState) < destroyChance {
-			damage.DeckDestroyed = true
-			damage.DeckDamaged = false
+			destroyFlightDeck(target)
 		}
 	}
 	events := []EngineEvent{}

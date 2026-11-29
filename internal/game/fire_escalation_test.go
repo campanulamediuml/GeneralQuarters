@@ -17,19 +17,56 @@ func TestSecondSmallFireEscalatesToBurning(t *testing.T) {
 	}
 }
 
-// TestSmallFireCounterResetsEachTurn 小火在回合开始自动扑灭，计数同时清零：
-// 跨回合的两把火不能叠加成大火。
-func TestSmallFireCounterResetsEachTurn(t *testing.T) {
+// TestSmallFireLastsThroughFollowingTurn 小火覆盖受损回合和下一回合，到再下一回合开始才扑灭。
+// 下一回合的触发计数重新开始，不会把上一轮的小火算成当回合第一次触发。
+func TestSmallFireLastsThroughFollowingTurn(t *testing.T) {
 	state := sandboxState(t)
 	unit := state.Units["a-bb-01"]
 	addFire(unit, "small")
 	AdvanceShipConditions(&state)
-	if unit.Damage.Fire != "" || unit.Damage.SmallFireHits != 0 {
-		t.Fatalf("小火应在回合开始扑灭并清零计数：%+v", unit.Damage)
+	if unit.Damage.Fire != "small" || unit.Damage.SmallFireHits != 0 {
+		t.Fatalf("小火应持续到下一回合，并重置当回合触发计数：%+v", unit.Damage)
 	}
 	addFire(unit, "small")
-	if unit.Damage.Fire != "small" {
-		t.Fatalf("下一回合的第一把小火仍是小火：%+v", unit.Damage)
+	if unit.Damage.Fire != "small" || unit.Damage.SmallFireHits != 1 {
+		t.Fatalf("下一回合第一次触发仍应是小火：%+v", unit.Damage)
+	}
+	AdvanceShipConditions(&state)
+	if unit.Damage.Fire != "" || unit.Damage.SmallFireHits != 0 || unit.Damage.SmallFireTurns != 0 {
+		t.Fatalf("小火应在再下一回合开始扑灭：%+v", unit.Damage)
+	}
+}
+
+func TestDeckDamageStartsDCTAfterFollowingTurn(t *testing.T) {
+	state := sandboxState(t)
+	carrier := state.Units["a2-cv-01"]
+	carrier.Card.DamageControl = 10
+	damageFlightDeck(carrier)
+
+	events := AdvanceShipConditions(&state)
+	if !carrier.Damage.DeckDamaged || hasEvent(events, "deck_repaired") || hasEvent(events, "deck_repair_failed") {
+		t.Fatalf("甲板受损后的下一回合不应开始 DCT：damage=%+v events=%v", carrier.Damage, events)
+	}
+	events = AdvanceShipConditions(&state)
+	if carrier.Damage.DeckDamaged || !hasEvent(events, "deck_repaired") {
+		t.Fatalf("再下一回合应进行 DCT 并修复：damage=%+v events=%v", carrier.Damage, events)
+	}
+}
+
+func TestDeckDamageFailedDCTPersists(t *testing.T) {
+	state := sandboxState(t)
+	carrier := state.Units["a2-cv-01"]
+	carrier.Card.DamageControl = 0
+	damageFlightDeck(carrier)
+	AdvanceShipConditions(&state)
+
+	events := AdvanceShipConditions(&state)
+	if !carrier.Damage.DeckDamaged || !hasEvent(events, "deck_repair_failed") {
+		t.Fatalf("DCT 失败后甲板应保持受损：damage=%+v events=%v", carrier.Damage, events)
+	}
+	events = AdvanceShipConditions(&state)
+	if !carrier.Damage.DeckDamaged || !hasEvent(events, "deck_repair_failed") {
+		t.Fatalf("修复失败后应每回合继续 DCT：damage=%+v events=%v", carrier.Damage, events)
 	}
 }
 

@@ -15,7 +15,7 @@ import (
 // 只有"进水层数超过损管值"那一下已经把动力打没了，才会通过 Disabled 这条触发。
 //
 // "起火燃烧"(burning) 和 "小型火灾"(small) 是两种不同的损伤，不能混为一谈：
-//   - 小型火灾只封锁本回合的航空作业、岸轰和卸载，回合开始时自动扑灭（规则书 432 行）；
+//   - 小型火灾封锁受损回合及下一回合的航空作业、岸轰和卸载，再下一回合开始扑灭；
 //   - 起火燃烧每回合损管判定，可能弃船，才构成重创（规则书 398、433 行）。
 //
 // 之前用 Fire != "" 判断，结果一颗炸弹引燃的小火就让满血航母强制脱离战场。
@@ -436,32 +436,39 @@ func exposeFleetAtMaxIntel(state *State, fleetID, reason string) []EngineEvent {
 
 // —— 运输卸载（规则书 493–497 行）——
 
-// 卸载节奏：在目标 hex 停满 3 回合才开始卸货，之后每 3 回合卸 1 点；
-// 风暴天整队翻倍，变成每 6 回合卸 1 点（不按每回合掷骰，免得同一支舰队时快时慢）。
-const (
-	unloadStartTurns = 3
-	unloadInterval   = 3
-)
+// 卸载节奏由剧本决定：默认每 3 回合每艘运输船卸 1 点，马里亚纳为 6 回合。
+// 风暴天下一次卸货的间隔翻倍，不按每回合掷骰，免得同一支舰队时快时慢。
+const defaultUnloadInterval = 3
+
+func unloadIntervalFor(state State) int {
+	if state.UnloadInterval > 0 {
+		return state.UnloadInterval
+	}
+	return defaultUnloadInterval
+}
 
 // unloadDue 判断这一回合是不是"卸货回合"：sessions 是舰队在该 hex 的连续停留回合数（到达当回合算 1）。
-func unloadDue(sessions int, storm bool) bool {
-	if sessions < unloadStartTurns {
+func unloadDue(sessions int, storm bool, interval int) bool {
+	if interval <= 0 {
+		interval = defaultUnloadInterval
+	}
+	if sessions < interval {
 		return false
 	}
-	step := unloadInterval
+	step := interval
 	if storm {
 		step *= 2
 	}
-	return (sessions-unloadStartTurns)%step == 0
+	return (sessions-interval)%step == 0
 }
 
 // unitUnloading 判断一艘运输船本回合能不能卸载物资：
-// 船上有货、舰队在敌方机场 hex 停留满 3 回合、舰队没有翻沉/停滞。
+// 船上有货、舰队在敌方机场 hex 停留达到剧本要求的回合数、舰队没有翻沉/停滞。
 func unitUnloading(state State, unit *Unit) *Airfield {
 	if unit == nil || unit.Type != "TRS" || unit.Card.Cargo <= 0 {
 		return nil
 	}
-	if SessionOf(state, FleetKey(unit)) < 3 {
+	if SessionOf(state, FleetKey(unit)) < unloadIntervalFor(state) {
 		return nil
 	}
 	// 舰队必须真的能待在这个 hex 上：旧存档里可能有航母编队停在机场格/浅滩上，
@@ -476,7 +483,7 @@ func unitUnloading(state State, unit *Unit) *Airfield {
 	return airfield
 }
 
-// unitSmoking 判断本回合能否进行航空作业、岸轰或卸载：小型火灾只持续到下一回合开始（规则书 432 行）。
+// unitSmoking 判断能否进行航空作业、岸轰或卸载：小型火灾持续到再下一回合开始。
 func unitSmoking(unit *Unit) bool {
 	if unit == nil {
 		return false
@@ -573,8 +580,8 @@ func VisibleShoreSupplies(state State, faction string) map[string]int {
 }
 
 // resolveUnloading 结算本回合所有运输船的卸载：
-// 舰队在敌方机场 hex 停留满 3 回合后开始卸货，每艘船每回合卸 1 物资（风暴天每 2 回合 1 物资）；
-// 卸空后舰队强制撤离（交给退避队的逐回合撤离流程）。
+// 舰队在敌方机场 hex 停留达到剧本要求后开始卸货，到期时每艘船卸 1 物资；
+// 风暴天下一次卸载的间隔翻倍；卸空后舰队强制撤离（交给退避队的逐回合撤离流程）。
 func resolveUnloading(state *State) []EngineEvent {
 	events := []EngineEvent{}
 	done := map[string]bool{}
@@ -591,7 +598,7 @@ func resolveUnloading(state *State) []EngineEvent {
 		done[fleetID] = true
 		storm := weatherAt(state.Map, unit.Coord) == "storm"
 		delivered := 0
-		if unloadDue(SessionOf(*state, fleetID), storm) {
+		if unloadDue(SessionOf(*state, fleetID), storm, unloadIntervalFor(*state)) {
 			for _, member := range fleetMembers(state, fleetID) {
 				ship := state.Units[member.ID]
 				if ship == nil || ship.Type != "TRS" || ship.Card.Cargo <= 0 || unitSmoking(ship) {
@@ -646,7 +653,7 @@ func resolveUnloading(state *State) []EngineEvent {
 
 // trackFleetSessions 在每回合结束时更新停留计数：
 // 与上一回合同一 hex 则 +1，否则按新到达记 1（到达当回合算第 1 回合）。
-// 岸轰用"停留满 1 回合"，运输卸载用"停留满 3 回合"。
+// 岸轰用"停留满 1 回合"，运输卸载使用剧本配置的间隔（默认 3 回合）。
 func trackFleetSessions(state *State) {
 	if state.FleetSessions == nil {
 		state.FleetSessions = map[string]int{}

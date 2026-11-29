@@ -5,15 +5,18 @@ import "testing"
 // 规则书 59 行：转场航程 = base × 1.3（副油箱）× 1.7（转场）= base × 2.21，
 // 例如基础 9 → 20、10 → 22、15 → 33。
 func TestTransferRangeAddsThirtyPercentTwice(t *testing.T) {
-	if got := SortieBaseRange(9, LoadoutTransfer); got != 20 {
+	if got := SortieRangeForTask(9, LoadoutTank, "transfer"); got != 20 {
 		t.Fatalf("转场航程错误：%d（期望20）", got)
 	}
-	if got := SortieBaseRange(10, LoadoutTransfer); got != 22 {
+	if got := SortieRangeForTask(10, LoadoutTank, "transfer"); got != 22 {
 		t.Fatalf("转场航程错误：%d（期望22）", got)
 	}
-	// 只算 1.7 会给 26、只算 1.69 会给 25：卡住乘算系数，别让"合并成一个系数"混回来。
-	if got := SortieBaseRange(15, LoadoutTransfer); got != 33 {
+	// 只算 1.7 会给 26、只算 1.69 会给 25：卡住乘算系数，别让“合并成一个系数”混回来。
+	if got := SortieRangeForTask(15, LoadoutTank, "transfer"); got != 33 {
 		t.Fatalf("转场应当按 1.3×1.7=2.21 计算：15 → 33，实际 %d", got)
+	}
+	if got := SortieRangeForTask(15, LoadoutTank, "recon"); got != 20 {
+		t.Fatalf("同一个副油箱在侦察任务中不应获得转场加成：%d", got)
 	}
 }
 
@@ -86,13 +89,13 @@ func TestLoadoutOptionsByAircraftKind(t *testing.T) {
 	if has(fighter, LoadoutBomb) || has(fighter, LoadoutTorpedo) {
 		t.Fatalf("战斗机不应有炸弹鱼雷选项：%v", fighter)
 	}
-	if !has(fighter, LoadoutAirTank) || !has(fighter, LoadoutAir) {
-		t.Fatalf("战斗机应当有对空选项：%v", fighter)
+	if !has(fighter, LoadoutTank) || !has(fighter, LoadoutAir) {
+		t.Fatalf("战斗机应当有通用副油箱和对空选项：%v", fighter)
 	}
-	// 水上飞机能挂侦察、反潜深弹（PBY 这类飞行艇也做反潜巡逻）和转场。
+	// 水上飞机能挂通用副油箱与反潜深弹（PBY 这类飞行艇也做反潜巡逻）。
 	seaplane := LoadoutOptions("recon", true, 0, 0)
-	if !has(seaplane, LoadoutReconTank) || !has(seaplane, LoadoutDepthChargeTank) || !has(seaplane, LoadoutTransfer) {
-		t.Fatalf("水上飞机应能挂侦察、反潜深弹和转场：%v", seaplane)
+	if !has(seaplane, LoadoutTank) || !has(seaplane, LoadoutDepthChargeTank) {
+		t.Fatalf("水上飞机应能挂副油箱和反潜深弹：%v", seaplane)
 	}
 }
 
@@ -138,11 +141,11 @@ func TestDefaultLoadoutByTarget(t *testing.T) {
 		{"俯冲轰炸机对舰", "dive_bomber", 2, 2, "attack", StrikeTargetShip, LoadoutBombTank},
 		{"鱼雷机对地", "torpedo_bomber", 2, 2, "attack", StrikeTargetAir, LoadoutBombTank},
 		{"俯冲轰炸机对地", "dive_bomber", 2, 2, "attack", StrikeTargetAir, LoadoutBombTank},
-		{"战斗机护航对舰", "fighter", 0, 0, "attack", StrikeTargetShip, LoadoutAirTank},
-		{"战斗机护航对地", "fighter", 0, 0, "attack", StrikeTargetAir, LoadoutAirTank},
-		{"战斗机CAP", "fighter", 0, 0, "cap", StrikeTargetShip, LoadoutAirTank},
-		{"侦察机侦察", "recon", 0, 0, "recon", StrikeTargetShip, LoadoutReconTank},
-		{"转场", "fighter", 0, 0, "transfer", StrikeTargetShip, LoadoutTransfer},
+		{"战斗机护航对舰", "fighter", 0, 0, "attack", StrikeTargetShip, LoadoutTank},
+		{"战斗机护航对地", "fighter", 0, 0, "attack", StrikeTargetAir, LoadoutTank},
+		{"战斗机CAP", "fighter", 0, 0, "cap", StrikeTargetShip, LoadoutTank},
+		{"侦察机侦察", "recon", 0, 0, "recon", StrikeTargetShip, LoadoutTank},
+		{"转场", "fighter", 0, 0, "transfer", StrikeTargetShip, LoadoutTank},
 	}
 	for _, item := range cases {
 		if got := DefaultLoadout(item.kind, false, item.antiGround, item.antiShip, item.task, item.target); got != item.want {

@@ -141,6 +141,9 @@ func restartCycledTask(state *State, aircraft *AirUnit) []EngineEvent {
 	if !state.ServiceWindowOpen() {
 		return nil
 	}
+	if carrierSmallFire(*state, aircraft) {
+		return nil
+	}
 	// 注意：这里不再预先算"天黑前飞不完一轮就不放飞"。
 	// 规则是"能放飞就放飞，飞出去发现回不来就掉头"，由每一回合的召回判定负责收手，
 	// 而不是让服务器替玩家判断"今天这一轮值不值得"。

@@ -6,21 +6,21 @@ import { contactSizeLabel } from '../fleet'
 import { applyDisplay, label } from '../display'
 import { cycleKnots, speedKnots } from '../format'
 import { airFormationTitle, groupAirFormationAircraft, isAirFormation } from '../airFormation'
-import type { AirTask, AirfieldContact, GameEvent, GameView, Unit } from '../types'
+import type { AirTask, AirfieldContact, GameEvent, SpectatorView, Unit } from '../types'
 import HexMap from '../components/HexMap.vue'
 import ShipCard from '../components/ShipCard.vue'
 import ShipCounter from '../components/ShipCounter.vue'
 import AircraftCounter from '../components/AircraftCounter.vue'
 import HexPanel from '../components/HexPanel.vue'
 
-// 观战视图和玩家视图同构，只是没有 you/orders：双方内容都完整下发，页面只读。
-type SpectatorView = Omit<GameView, 'you' | 'orders'> & { spectator?: boolean }
-
-const props = defineProps<{ token: string }>()
+const props = defineProps<{ token?: string; roomID?: string; replay?: boolean }>()
 
 const state = ref<SpectatorView | null>(null)
 const status = ref<'connecting' | 'live' | 'error'>('connecting')
 const problem = ref('')
+const replayLoading = ref(false)
+const latestTurn = ref(1)
+const currentTurn = ref(1)
 const selectedUnitID = ref('')
 const selectedFleetID = ref('')
 const selectedAirTaskID = ref('')
@@ -264,13 +264,43 @@ function applySnapshot(message: { view?: unknown; patch?: unknown }) {
   problem.value = ''
 }
 
+let replaySequence = 0
+async function loadReplay(turn: number) {
+  if (!props.roomID || replayLoading.value) return
+  const sequence = ++replaySequence
+  replayLoading.value = true
+  problem.value = ''
+  try {
+    const view = await api.replayTurn(props.roomID, turn)
+    if (sequence !== replaySequence) return
+    state.value = view
+    applyDisplay(view.display)
+    latestTurn.value = view.replay?.latest_turn || turn
+    currentTurn.value = turn
+    clearDetailSelection()
+    status.value = 'live'
+  } catch (error) {
+    if (sequence !== replaySequence) return
+    status.value = 'error'
+    problem.value = error instanceof Error ? error.message : '读取回放失败'
+  } finally {
+    if (sequence === replaySequence) replayLoading.value = false
+  }
+}
+
+function nextReplayTurn() {
+  if (currentTurn.value < latestTurn.value) void loadReplay(currentTurn.value + 1)
+}
+
+const replayMode = computed(() => props.replay === true)
+
 function connect(roomID: string) {
   if (closed) return
   const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
   socket = new WebSocket(`${scheme}//${location.host}/ws?mode=spectator`)
   socket.onopen = () => {
     retryDelay = 1000
-    socket?.send(JSON.stringify({ type: 'subscribe', room_id: roomID, token: props.token }))
+    socket?.send(JSON.stringify({ type: 'subscribe', room_id: roomID, token: props.token || '' }))
   }
   socket.onmessage = (event) => {
     let message: { type?: string; view?: unknown; patch?: unknown; error?: string }
@@ -301,8 +331,12 @@ function connect(roomID: string) {
 }
 
 onMounted(async () => {
+  if (replayMode.value) {
+    await loadReplay(1)
+    return
+  }
   try {
-    const resolved = await api.watchRoom(props.token)
+    const resolved = await api.watchRoom(props.token || '')
     connect(resolved.room_id)
   } catch (error) {
     status.value = 'error'
@@ -321,14 +355,15 @@ onUnmounted(() => {
   <div class="watch-page">
     <header class="watch-head">
       <div class="watch-title">
-        <span class="kicker">SPECTATOR · 只读 · 点舰队看编成与距离圈</span>
-        <h1>{{ state?.scenario?.name || '正在连接…' }}</h1>
+        <RouterLink v-if="replayMode" class="replay-back" to="/replays">← 返回回放列表</RouterLink>
+        <span class="kicker">{{ replayMode ? 'REPLAY · 历史快照 · 只读' : 'SPECTATOR · 只读 · 点舰队看编成与距离圈' }}</span>
+        <h1>{{ state?.scenario?.name || (replayMode ? '正在读取回放…' : '正在连接…') }}</h1>
       </div>
       <div class="watch-stats">
         <div><b>{{ state?.turn ?? '—' }}</b><span>回合</span></div>
         <div><b>{{ clockText }}</b><span>剧本时间</span></div>
         <div><b>{{ windText }}</b><span>风向</span></div>
-        <div class="watch-status" :class="status">{{ status === 'live' ? '已连接' : status === 'error' ? '出错' : '连接中' }}</div>
+        <div class="watch-status" :class="status">{{ replayMode ? '回放模式' : status === 'live' ? '已连接' : status === 'error' ? '出错' : '连接中' }}</div>
       </div>
     </header>
 
@@ -363,6 +398,12 @@ onUnmounted(() => {
           @select-air-task="selectAirTask"
           @select-hex="selectHex"
         />
+        <div v-if="replayMode" class="replay-controls">
+          <div><span>观看回放</span><b>T{{ currentTurn }} / T{{ latestTurn }}</b></div>
+          <button :disabled="replayLoading || currentTurn >= latestTurn" @click="nextReplayTurn">
+            {{ replayLoading ? '读取中…' : currentTurn >= latestTurn ? '已到最新回合' : '下一回合 →' }}
+          </button>
+        </div>
         <HexPanel
           v-if="hexCoord"
           :coord="hexCoord"
@@ -565,7 +606,7 @@ onUnmounted(() => {
       </aside>
     </main>
 
-    <div v-else class="watch-loading">{{ status === 'error' ? '观战链接无效' : '正在读取战场…' }}</div>
+    <div v-else class="watch-loading">{{ status === 'error' ? (replayMode ? '回放读取失败' : '观战链接无效') : (replayMode ? '正在读取历史快照…' : '正在读取战场…') }}</div>
   </div>
 </template>
 
@@ -574,6 +615,14 @@ onUnmounted(() => {
 .watch-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; padding: 14px 18px; border-bottom: 1px solid rgba(255,255,255,.08); }
 .kicker { font: 600 11px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: .18em; color: #8fb3ad; text-transform: uppercase; }
 .watch-title h1 { margin: 4px 0 0; font-size: 20px; }
+.replay-back { display: inline-block; margin-bottom: 5px; color: #8fa5a7; font-size: 10px; }
+.replay-back:hover { color: var(--gold); }
+.replay-controls { position: fixed; left: 24px; bottom: 20px; z-index: 30; display: flex; align-items: center; gap: 14px; padding: 9px 10px 9px 13px; border: 1px solid #536d75; background: rgba(12,28,34,.96); box-shadow: 0 8px 24px #0008; }
+.replay-controls > div { display: flex; flex-direction: column; gap: 2px; }
+.replay-controls span { color: #8fa5a7; font-size: 9px; }
+.replay-controls b { color: var(--gold); font: 600 15px 'Rajdhani',sans-serif; }
+.replay-controls button { min-width: 112px; padding: 9px 13px; border: 1px solid var(--gold); background: var(--gold); color: #14252a; font-size: 11px; font-weight: 600; }
+.replay-controls button:disabled { border-color: #49636b; background: #243a40; color: #789398; cursor: default; }
 .watch-stats { display: flex; gap: 18px; align-items: center; }
 .watch-stats > div { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 56px; }
 .watch-stats b { font: 700 16px/1 'Rajdhani', system-ui, sans-serif; }

@@ -36,7 +36,7 @@ const props = defineProps<{
   windCells?: string
   /** 逐格天气：行优先、每格一个字符 '0'..'3'（晴/多云/降雨/风暴）；空串=无天气层 */
   weatherCells?: string
-  /** 观战模式：双方都按"完整可读"画，不套用情报等级/敌方样式，也不画己方航行目的地 */
+  /** 观战模式：双方都按"完整可读"画，不套用情报等级/敌方样式，并按阵营绘制双方航行目的地 */
   spectate?: boolean
   /** 玩家视图只给可见潜艇；观战视图给双方全部潜艇并按阵营着色。 */
   submarines?: Submarine[]
@@ -148,6 +148,20 @@ function enemyAirAt(coord: string) {
   return enemyAirByCoord.value.get(coord) || []
 }
 const reconSectors = computed<ReconSector[]>(() => props.reconTasks.flatMap((task) => task.recon_sectors || []))
+const reconAircraftFactions = computed(() => {
+  const factions = new Map<string, string>()
+  for (const task of props.reconTasks) {
+    const faction = (task.faction || props.playerFaction).toLowerCase()
+    for (const sector of task.recon_sectors || []) factions.set(sector.aircraft_id, faction)
+  }
+  return factions
+})
+function reconAircraftClass(sector: ReconSector) {
+  return [
+    { embarked: sector.status !== 'recon' },
+    props.spectate ? `faction-${reconAircraftFactions.value.get(sector.aircraft_id) || props.playerFaction.toLowerCase()}` : '',
+  ]
+}
 const reconCells = computed(() => new Set(reconSectors.value.flatMap((sector) => sector.sector_hexes || [])))
 const reconCurrentCells = computed(() => new Set(reconSectors.value.flatMap((sector) => sector.current_ring_hexes || [])))
 // 观战时双方扇面同时在场：按阵营上色，美军蓝、日军红，两边叠在同一格用紫色。
@@ -561,10 +575,10 @@ function plannedFleetsAt(coord: string) {
 }
 
 // 自动航行的目的地：舰队设了目的地就一直朝那边开，地图上用虚线连过去 + 插一面小旗，
-// 否则玩家设完目的地就只剩面板里一行字，海图上什么都看不出来。
+// 否则玩家设完目的地就只剩面板里一行字，海图上什么都看不出来。观战时同时绘制双方。
 const navRoutes = computed(() =>
   props.fleets
-    .filter((fleet) => fleet.faction === props.playerFaction && fleet.destination && fleet.destination !== fleet.coord)
+    .filter((fleet) => (props.spectate || fleet.faction === props.playerFaction) && fleet.destination && fleet.destination !== fleet.coord)
     .map((fleet) => ({ fleet, from: center(fleet.coord), to: center(fleet.destination || '') })),
 )
 
@@ -737,18 +751,23 @@ const enemyAirCoords = computed(() => [...enemyAirByCoord.value.keys()])
 
 // 预定航向标记（"这支舰队本回合要去哪"）与自动航行目的地旗标，都按目标格索引。
 const plannedByCoord = computed(() => {
-  const index = new Map<string, string[]>()
+  const index = new Map<string, FleetGroup[]>()
   for (const fleet of props.fleets || []) {
-    if (fleet.faction !== props.playerFaction) continue
+    if (!props.spectate && fleet.faction !== props.playerFaction) continue
     const coord = moveOrder(fleet)?.coord
     if (!coord || coord === fleet.coord) continue
     const list = index.get(coord)
-    if (list) list.push(fleet.fleet_id)
-    else index.set(coord, [fleet.fleet_id])
+    if (list) list.push(fleet)
+    else index.set(coord, [fleet])
   }
   return index
 })
 const navDestByCoord = computed(() => groupByCoord(navRoutes.value, (route) => route.fleet.destination || ''))
+function spectatorFactionClass(factions: string[]) {
+  if (!props.spectate || factions.length === 0) return ''
+  const sides = new Set(factions.map((faction) => faction.toLowerCase()))
+  return sides.size === 1 ? `faction-${[...sides][0]}` : 'faction-both'
+}
 
 // 地形格子上挂着的动态装饰（侦察色块、可走点、预定/目的地标记、距离、当前侦察机）。
 // 每格压成一个签名字符串：绝大多数格子什么也没有，共用同一个空签名，
@@ -782,7 +801,7 @@ const hexSigs = computed(() => {
       Number(isLegal), Number(hovered), Number(inRecon), Number(inCurrent),
       reconSectorClass(hex.coord), reconCurrentClass(hex.coord),
       distance, reconAir, Number(airfieldHere),
-      planned.join(','),
+      planned.map((fleet) => fleet.fleet_id).join(','),
       navDest.map((route) => route.fleet.fleet_id).join(','),
     ].join('|')
   }
@@ -1033,11 +1052,11 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
       <!-- 每格底部的风向小箭头：指向"风吹向"的方向，替代原来只有一个全局风向 -->
       <path v-if="windRotation(hex.coord) !== undefined" class="hex-wind" :transform="'translate(' + hex.x + ' ' + (hex.y + windArrowOffsetY) + ') rotate(' + windRotation(hex.coord) + ')'" d="M-5 0H3M0.5 -3L3.5 0L0.5 3" />
       <circle v-if="selectedMoves.has(hex.coord)" class="legal-dot" :cx="hex.x" :cy="hex.y" r="5" />
-      <g v-if="plannedFleetsAt(hex.coord).length" class="planned-here" :data-planned-here="plannedFleetsAt(hex.coord).join(',')">
+      <g v-if="plannedFleetsAt(hex.coord).length" class="planned-here" :class="spectatorFactionClass(plannedFleetsAt(hex.coord).map((fleet) => fleet.faction))" :data-planned-here="plannedFleetsAt(hex.coord).map((fleet) => fleet.fleet_id).join(',')">
         <circle :cx="hex.x + 24" :cy="hex.y - 20" r="7.5" />
         <path :d="'M' + (hex.x + 24) + ' ' + (hex.y - 24) + ' l3 4 h-6 z'" />
       </g>
-      <g v-if="navDestinationAt(hex.coord).length" class="nav-destination" :data-nav-destination="navDestinationAt(hex.coord).map((route) => route.fleet.fleet_id).join(',')">
+      <g v-if="navDestinationAt(hex.coord).length" class="nav-destination" :class="spectatorFactionClass(navDestinationAt(hex.coord).map((route) => route.fleet.faction))" :data-nav-destination="navDestinationAt(hex.coord).map((route) => route.fleet.fleet_id).join(',')">
         <line :x1="hex.x - 5" :y1="hex.y + 10" :x2="hex.x - 5" :y2="hex.y - 16" />
         <path :d="'M' + (hex.x - 5) + ' ' + (hex.y - 16) + ' h15 l-4 5 4 5 h-15 z'" />
         <title>舰队自动航行目的地</title>
@@ -1062,6 +1081,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
         :x2="route.to.x"
         :y2="route.to.y"
         :data-nav-fleet="route.fleet.fleet_id"
+        :class="spectate ? `faction-${route.fleet.faction.toLowerCase()}` : ''"
       />
     </g>
     <!-- 自下而上的层叠：机场 < 舰队 < 飞行编队 < 云层。机场卡 56×52 居中，几乎占满一个 hex，
@@ -1168,7 +1188,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
         v-for="(sector, index) in reconAircraftAt(coord)"
         :key="sector.aircraft_id"
         class="map-recon-aircraft"
-        :class="{ embarked: sector.status !== 'recon' }"
+        :class="reconAircraftClass(sector)"
         :data-aircraft-id="sector.aircraft_id"
         :data-status="sector.status"
         :data-display-coord="sector.current_coord"

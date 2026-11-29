@@ -140,8 +140,8 @@ func TestGroundCoverMission(t *testing.T) {
 			airborne = true
 		}
 		if plane.Status == "cover" && plane.Coord == "1511" {
-			if plane.Loadout.Weapon() != WeaponAir {
-				t.Fatalf("掩护任务应当挂对空载荷，实际 %s", plane.Loadout)
+			if plane.Loadout != LoadoutTank {
+				t.Fatalf("掩护任务应当使用通用副油箱，实际 %s", plane.Loadout)
 			}
 			return
 		}

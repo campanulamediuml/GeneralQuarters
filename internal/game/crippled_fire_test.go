@@ -2,12 +2,12 @@ package game
 
 import "testing"
 
-// TestSmallFireDoesNotCrippleShip 小型火灾只是本回合封锁作业，下一回合自动扑灭，
-// 不构成重创（规则书 432 行）；只有起火燃烧才强制脱离（规则书 398 行）。
+// TestSmallFireDoesNotCrippleShip 小型火灾封锁航空、岸轰和卸载，但不构成重创；
+// 只有起火燃烧才强制脱离。小火到再下一回合开始才自动扑灭。
 func TestSmallFireDoesNotCrippleShip(t *testing.T) {
 	state := sandboxState(t)
 	unit := state.Units["a-bb-01"]
-	EnsureDamage(unit).Fire = "small"
+	addFire(unit, "small")
 	if unitCrippled(unit) {
 		t.Fatal("满血舰只因小型火灾就被判定重创")
 	}
@@ -15,10 +15,13 @@ func TestSmallFireDoesNotCrippleShip(t *testing.T) {
 	if unit.Withdrawing {
 		t.Fatal("小型火灾不应触发重创脱离")
 	}
-	// 回合开始时自动扑灭。
+	AdvanceShipConditions(&state)
+	if unit.Damage.Fire != "small" {
+		t.Fatalf("小型火灾在下一回合仍应持续：%+v", unit.Damage)
+	}
 	AdvanceShipConditions(&state)
 	if unit.Damage.Fire != "" {
-		t.Fatalf("小型火灾应在下一回合开始扑灭：%+v", unit.Damage)
+		t.Fatalf("小型火灾应在再下一回合开始扑灭：%+v", unit.Damage)
 	}
 }
 

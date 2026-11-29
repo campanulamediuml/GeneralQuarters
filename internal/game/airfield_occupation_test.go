@@ -76,7 +76,7 @@ func TestUnloadingDamagesAirfieldPerPoint(t *testing.T) {
 	airfield := state.Airfields["af-a-moresby"]
 	airfield.Strength = 5
 	state.ShoreSupplies = map[string]int{}
-	state.FleetSessions = map[string]int{"TRS-B": unloadStartTurns}
+	state.FleetSessions = map[string]int{"TRS-B": unloadIntervalFor(state)}
 	state.FleetStays = map[string]string{"TRS-B": airfield.Coord}
 	state.Units = map[string]*Unit{
 		"t1": {ID: "t1", FleetID: "TRS-B", FleetName: "运输队", Name: "运输船1", Type: "TRS", Faction: "B",

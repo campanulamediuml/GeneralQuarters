@@ -258,7 +258,7 @@ func TestMarianasLandingGroups(t *testing.T) {
 		}
 	}
 
-	// 把关岛目标队放到关岛机场格，停满 3 回合后开始卸货。
+	// 把关岛目标队放到关岛机场格，按六回合间隔卸货。
 	const fleet = "TRN1"
 	for _, unit := range state.Units {
 		if unit.FleetID == fleet {
@@ -268,8 +268,8 @@ func TestMarianasLandingGroups(t *testing.T) {
 	if state.FleetSessions == nil {
 		state.FleetSessions = map[string]int{}
 	}
-	state.FleetSessions[fleet] = 3
-	for turn := 0; turn < 12; turn++ {
+	for sessions := 1; sessions <= 24; sessions++ {
+		state.FleetSessions[fleet] = sessions
 		resolveUnloading(&state)
 	}
 	if got := state.ShoreSupplies["A|3361"]; got < 40 {
@@ -304,7 +304,7 @@ func firstUnitOfFleet(state State, fleetID string) string {
 }
 
 // TF58.3 是六艘独立级轻航母：独立、普林斯顿、贝劳伍德、考彭斯、蒙特雷、兰利。
-// 每艘 7 个 F6F + 2 个 TBF，队里另有 8 艘弗莱彻级。
+// 每艘 7 个 F6F + 2 个 TBF，队里另有 12 艘弗莱彻级。
 func TestMarianasLightCarrierGroup(t *testing.T) {
 	scenario, gameMap, catalog, err := LoadScenario("../../content", "_marianas")
 	if err != nil {
@@ -329,8 +329,8 @@ func TestMarianasLightCarrierGroup(t *testing.T) {
 			dd++
 		}
 	}
-	if cvl != 6 || dd != 8 {
-		t.Fatalf("TF58.3 编成 %d 轻航母 + %d 驱逐，期望 6 + 8", cvl, dd)
+	if cvl != 6 || dd != 12 {
+		t.Fatalf("TF58.3 编成 %d 轻航母 + %d 驱逐，期望 6 + 12", cvl, dd)
 	}
 	for name := range want {
 		if !found[name] {

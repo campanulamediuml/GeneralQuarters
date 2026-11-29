@@ -66,7 +66,7 @@ func TestTransferAutoTankIsReported(t *testing.T) {
 	}
 	state.Aircraft[aircraft.ID] = aircraft
 	events := configureAirTask(&state, []*AirUnit{aircraft}, Order{Type: "LAUNCH_TRANSFER", AircraftID: aircraft.ID, Coord: "0304"})
-	if aircraft.Loadout.Weapon() != WeaponTransfer {
+	if aircraft.Loadout != LoadoutTank {
 		t.Fatalf("转场应换成副油箱挂载，实际 %s", aircraft.Loadout)
 	}
 	hinted := false

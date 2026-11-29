@@ -505,7 +505,7 @@
    "picture_mode": "image",
    "kind": "fighter",
    "strength": 2,
-   "range": 10,
+   "range": 15,
    "air_combat": 2,
    "anti_ship": 0,
    "anti_ground": 1
@@ -533,7 +533,7 @@
    "picture_mode": "image",
    "kind": "torpedo_bomber",
    "strength": 1,
-   "range": 14,
+   "range": 9,
    "air_combat": 1,
    "anti_ship": 1,
    "anti_ground": 2

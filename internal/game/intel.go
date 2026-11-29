@@ -110,13 +110,9 @@ func directionVector(heading string) sectorPoint {
 // —— 情报过时（规则书 604–614 行）——
 
 // contactDecayLimit 返回白天某等级的情报在脱离接触后再维持几个回合才衰减一级：
-// 4 级（编成与状态已知）6 回合，3/2/1 级各 3 回合。
-// 也就是从满级往下走 4→3（6 回合）→2（+3）→1（+3）→0 接触消失（+3），
-// 满级情报全须全尾地保留 6 回合后开始一级一级变模糊，15 回合后彻底失去接触。
+// 所有等级均为 3 回合。也就是 4→3→2→1→0 各经过 3 回合，
+// 满级情报在没有持续跟踪刷新时，至多 12 回合彻底失去接触。
 func contactDecayLimit(level int) int {
-	if level >= intelMaxLevel {
-		return 6
-	}
 	return 3
 }
 
@@ -128,7 +124,8 @@ const contactNightDecayTurns = 4
 // decayContactIntel 在回合结束时结算情报过时：
 // 上一回合没有获得该舰队的任何新侦查结果、也没有侦察机持续跟踪时，视为脱离接触。
 // 白天按等级逐级衰减（规则书 604–612 行），每降一级重新计时：
-// 4 级撑 6 回合，之后 3/2/1 级各撑 3 回合，1 级再到期就归零（接触消失）。
+// 4/3/2/1 级各撑 3 回合，1 级再到期就归零（接触消失）。
+// 4 级接触若有侦察机在目标空域实际跟踪，会持续清零过时计数；正在赶往目标的接替者不算。
 // 夜间不逐级衰减：满 4 回合直接归零。
 // 降级不改变显示位置——地图上的算子一直停在最后发现位置，
 // 只是等级越低，玩家能看到的编成信息越少、坐标越不可信。
@@ -156,13 +153,20 @@ func decayContactIntel(state *State) []EngineEvent {
 				}
 				continue
 			}
-			if state.IntelFresh[observer+"|"+fleetID] {
+			key := observer + "|" + fleetID
+			if state.IntelFresh[key] {
 				continue
 			}
 			if reconTrackingFleet(*state, observer, fleetID) {
-				continue
+				if contact.Level < intelMaxLevel {
+					continue
+				}
+				if reconTrackingFleetAtTarget(*state, observer, fleetID) {
+					contact.StaleTurns = 0
+					delete(state.IntelStaleTurns, key)
+					continue
+				}
 			}
-			key := observer + "|" + fleetID
 			if state.IntelStaleTurns == nil {
 				state.IntelStaleTurns = map[string]int{}
 			}
@@ -222,6 +226,27 @@ func reconTrackingFleet(state State, observer, fleetID string) bool {
 	}
 	for _, aircraft := range state.GroundAir {
 		if aircraft.Faction == observer && aircraft.TrackingFleetID == fleetID && airfieldAirborne(aircraft) {
+			return true
+		}
+	}
+	return false
+}
+
+// reconTrackingFleetAtTarget 只认仍在目标空域的 4 级实际接触。
+// 已锁定但仍在逐格赶往舰队的接替者，不会隔空刷新位置或阻止情报衰减。
+func reconTrackingFleetAtTarget(state State, observer, fleetID string) bool {
+	members := fleetMembers(&state, fleetID)
+	if len(members) == 0 {
+		return false
+	}
+	coord := members[0].Coord
+	for _, aircraft := range state.Aircraft {
+		if aircraft != nil && aircraft.Faction == observer && aircraft.Status == "recon" && !aircraft.Returning && aircraft.TrackingFleetID == fleetID && aircraft.Coord == coord && airborne(aircraft) {
+			return true
+		}
+	}
+	for _, aircraft := range state.GroundAir {
+		if aircraft != nil && aircraft.Faction == observer && aircraft.Status == "recon" && !aircraft.Returning && aircraft.TrackingFleetID == fleetID && aircraft.Coord == coord && airfieldAirborne(aircraft) {
 			return true
 		}
 	}

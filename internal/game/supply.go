@@ -32,9 +32,9 @@ func (s Supply) Allows(weapon Weapon) bool {
 }
 
 // Blocks 判断一个具体挂载会不会被补给点卡住。
-// 空载和转场永远放行：转场不是弹药，补给点不给也得让飞机回家。
+// 空载和通用副油箱永远放行：它们不是弹药，补给点不给也得让飞机回家。
 func (s Supply) Blocks(loadout Loadout) bool {
-	if loadout == LoadoutNone || loadout.Weapon() == WeaponTransfer {
+	if loadout == LoadoutNone || loadout.Weapon() == WeaponNone {
 		return false
 	}
 	return !s.Allows(loadout.Weapon())

@@ -402,6 +402,12 @@ func AdvanceAirfields(state *State) []EngineEvent {
 			aircraft := state.GroundAir[aircraftID]
 			switch aircraft.Status {
 			case "service":
+				if aircraft.Unloading {
+					aircraft.Status = "hangar"
+					aircraft.Unloading = false
+					events = append(events, EngineEvent{Type: "air_unload_complete", Audience: airfield.Faction, Text: fmt.Sprintf("%s完成卸载，恢复空载状态", aircraft.Model)})
+					continue
+				}
 				aircraft.Status = "deck"
 				events = append(events, EngineEvent{Type: "airfield_taxi", Audience: airfield.Faction, Text: fmt.Sprintf("%s滑行至%s跑道", aircraft.Model, airfield.Name)})
 			case "deck":
@@ -817,7 +823,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	// 扫射命中同样摧毁机场上的飞机，但不会扣机场生命/岸防。
 	report.GroundLoss += destroyGroundAircraft(state, airfield, strafeHits)
 	for _, group := range groups {
-		events = append(events, resolveDogfight(state, attackers, group, &report)...)
+		events = append(events, resolveWithdrawalDogfight(state, attackers, group, &report)...)
 	}
 	attackersRemaining := len(activeAircraft(state, attackers))
 	report.ID = fmt.Sprintf("air-combat-%x", nextUint64(&state.RNGState))
@@ -1192,7 +1198,7 @@ func ValidateGroundAirOrder(state State, order Order) error {
 			if dest == nil && friendlyCarrierHostAt(state, airfield.Faction, order.Coord, aircraft, len(list)) == nil {
 				return fmt.Errorf("%s无法在%s的航母上降落（机库已满或机型不能上舰）", aircraft.Model, order.Coord)
 			}
-			limit := SortieBaseRange(aircraft.BaseRange, LoadoutTransfer)
+			limit := SortieRangeForTask(aircraft.BaseRange, LoadoutTank, "transfer")
 			if need := Distance(airfield.Coord, order.Coord); need > limit {
 				return fmt.Errorf("%s转场航程%d hex（挂副油箱），飞到%s需要%d hex", aircraft.Model, limit, order.Coord, need)
 			}
@@ -1234,7 +1240,7 @@ func ValidateGroundAirOrder(state State, order Order) error {
 			if dest != nil && !dest.HardensFor(list[0].Kind, unitIsSeaplane(state, list[0])) {
 				return fmt.Errorf("%s无法起降%s", dest.Name, list[0].Model)
 			}
-			if need, limit := Distance(airfield.Coord, order.Coord), SortieBaseRange(list[0].BaseRange, LoadoutTransfer); need > limit {
+			if need, limit := Distance(airfield.Coord, order.Coord), SortieRangeForTask(list[0].BaseRange, LoadoutTank, "transfer"); need > limit {
 				return fmt.Errorf("%s转场航程%d hex，飞到%s需要%d hex", list[0].Model, limit, order.Coord, need)
 			}
 			if dest == nil {
@@ -1474,8 +1480,7 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 				}
 				assignGroundCapMission(aircraft, target)
 			}
-			// 拖进任务栏先校验现有挂载：空载按任务自动配弹走整备；
-			// 已经有挂载但干不了这个任务（鱼雷打岸上、挂炸弹做 CAP/转场）就保留原挂载、只弹提示。
+			// 空载按任务自动配弹；攻击/CAP 挂载不适配时保留并提示，转场则自动改用副油箱。
 			if kind == MissionTransfer {
 				if notice := transferLoadoutNotice(aircraft.Loadout); notice != "" {
 					entry := aircraft.Model + "：" + notice
@@ -1493,12 +1498,18 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 				}
 				continue
 			}
-			// 按任务换挂载：对舰优先鱼雷、对地挂炸弹（规则书 43–63 行）。
+			// 按任务换挂载：对舰优先鱼雷、对地挂炸弹；转场强制使用副油箱。
+			previousLoadout := aircraft.Loadout
+			prepared := aircraft.Loadout != LoadoutNone && !aircraft.Damaged && aircraft.Maintenance == 0 && (aircraft.Status == "deck" || aircraft.Status == "ready" || (aircraft.Status == "hangar" && aircraft.LoadoutManual))
 			applyGroundLoadout(*state, aircraft)
+			loadoutChanged := previousLoadout != aircraft.Loadout
+			if loadoutChanged && previousLoadout != LoadoutNone {
+				// 已经挂弹的飞机换挂载（含转场自动换副油箱）必须重新整备 1 回合。
+				aircraft.Status = "service"
+			}
 			if aircraft.Status == "hangar" {
-				// 机库里已经挂好弹的算子不用再走一遍整备：直接滑行到跑道，少一回合。
-				// 岸基没有升降机，"提前整备好"省的就是这一回合。
-				if aircraft.LoadoutManual && aircraft.Loadout != LoadoutNone {
+				// 挂载没变且已经整备好的旧存档算子可以直接滑行；其他情况先完成整备。
+				if prepared && !loadoutChanged {
 					aircraft.Status = "deck"
 				} else {
 					aircraft.Status = "service"
@@ -2341,6 +2352,9 @@ func advanceGroundRecon(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
 				aircraft.TrackingFleetID = ""
 				aircraft.Returning = true
 				return append(events, EngineEvent{Type: "recon_returning", Audience: aircraft.Faction, Text: aircraft.Model + "燃料达到返航余量，停止跟踪并返航"})
+			}
+			if aircraft.Coord != target {
+				return events
 			}
 			return append(events, resolveGroundTracking(state, aircraft, members)...)
 		}

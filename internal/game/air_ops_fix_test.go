@@ -31,18 +31,73 @@ func TestBurningBlocksLaunchButNotHangarWork(t *testing.T) {
 	}
 }
 
-// TestSmallFireStopsAllAirOperations 小型火灾按规则书 432 行"本回合无法进行航空作业"，
-// 整备也要停——这和"起火燃烧只禁起降"（219 行）是两条不同的规则。
+// TestSmallFireStopsAllAirOperations 小型火灾期间整备也要停；
+// 这和"起火燃烧只禁起降"是两条不同的规则。
 func TestSmallFireStopsAllAirOperations(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["b-cv-01"]
-	EnsureDamage(carrier).Fire = "small"
+	addFire(carrier, "small")
 	if AviationAvailable(carrier) {
 		t.Fatal("小型火灾期间不应进行航空作业（含整备）")
+	}
+	aircraft := state.Aircraft["b-cv-01-fighter-x1"]
+	aircraft.Status = "service"
+	aircraft.ServiceTurns = 0
+	advanceAircraftService(&state)
+	if aircraft.ServiceTurns != 0 {
+		t.Fatal("小型火灾期间机库整备不应推进")
 	}
 	EnsureDamage(carrier).Fire = ""
 	if !AviationAvailable(carrier) {
 		t.Fatal("小火扑灭后应恢复航空作业")
+	}
+}
+
+func TestDeckDamagePausesElevatorsButNotHangarService(t *testing.T) {
+	state := sandboxState(t)
+	carrier := state.Units["b-cv-01"]
+	damageFlightDeck(carrier)
+	if !AviationAvailable(carrier) {
+		t.Fatal("甲板损伤不应禁止机库整备和任务分配")
+	}
+	if elevatorOperationsAvailable(carrier) {
+		t.Fatal("甲板损伤应停止升降机调度")
+	}
+	if reason := launchBlockReason(state, carrier); !strings.Contains(reason, "甲板受损") {
+		t.Fatalf("甲板损伤应阻止起飞，实际：%q", reason)
+	}
+	if reason := landingBlockReason(state, carrier); !strings.Contains(reason, "甲板受损") {
+		t.Fatalf("甲板损伤应阻止降落，实际：%q", reason)
+	}
+
+	servicing := state.Aircraft["b-cv-01-fighter-x1"]
+	servicing.Status = "service"
+	servicing.ServiceTurns = 0
+	advanceAircraftService(&state)
+	if servicing.ServiceTurns != 1 {
+		t.Fatal("甲板损伤期间机库整备仍应推进")
+	}
+	order := Order{Type: "LIFT_TO_DECK", AircraftID: servicing.ID}
+	if err := ValidateAirOrder(state, "B", order); err == nil {
+		t.Fatal("甲板损伤期间不应接受新的提升命令")
+	}
+
+	lifting := state.Aircraft["b-cv-01-fighter-x2"]
+	lifting.Status = "elevator"
+	lifting.TaskID = "cap-TG-B"
+	lifting.TaskKind = "cap"
+	elevator := carrier.Deck.Elevators[0]
+	elevator.Status = "lifting"
+	elevator.AircraftIDs = []string{lifting.ID}
+	completeElevatorCycles(&state)
+	if lifting.Status != "elevator" || elevator.Status != "lifting" {
+		t.Fatal("甲板损伤期间正在运行的升降机也应暂停")
+	}
+
+	carrier.Damage.DeckDamaged = false
+	completeElevatorCycles(&state)
+	if lifting.Status != "deck" || elevator.Status != "idle" {
+		t.Fatal("甲板修复后升降机应完成暂停前的作业")
 	}
 }
 
@@ -68,13 +123,10 @@ func TestReconFormationCanBeRecalledByRadio(t *testing.T) {
 	}
 }
 
-// TestContactDecayWarnsBeforeLoss 各等级的存续回合数固定（4 级 6、其余 3），
+// TestContactDecayWarnsBeforeLoss 各等级都存续 3 回合，
 // 每级到期前一回合发 contact_stale 预警，别让玩家以为坐标还能用。
 func TestContactDecayWarnsBeforeLoss(t *testing.T) {
-	if got := contactDecayLimit(intelMaxLevel); got != 6 {
-		t.Fatalf("4 级情报应存续 6 回合，实际 %d", got)
-	}
-	for level := 1; level < intelMaxLevel; level++ {
+	for level := 1; level <= intelMaxLevel; level++ {
 		if got := contactDecayLimit(level); got != 3 {
 			t.Fatalf("%d 级情报应每 3 回合降一级，实际 %d", level, got)
 		}

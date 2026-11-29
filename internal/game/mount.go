@@ -8,24 +8,24 @@ import (
 
 // —— 挂载（规则书 43–63、80–83 行）——
 //
-// 挂载不是飞机类型，而是同一架飞机在某个任务下的武装配置，由两个维度组成：
-//   1. 武器：侦察 / 对空 / 鱼雷 / 炸弹 / 转场；
-//   2. 是否挂副油箱：除"重型炸弹"外都可手动选择。
+// 挂载由两个维度组成：
+//   1. 武器：无武器 / 侦察 / 对空 / 鱼雷 / 炸弹 / 反潜深弹；
+//   2. 是否挂副油箱：除“重型炸弹”外都可手动选择。
 //
-// 哪些组合可选由机种和飞机的对地/对舰能力共同决定：攻击机没有对空选项，
-// 水上飞机只有侦察与转场；炸弹/鱼雷还要看飞机本身有没有对地/对舰值，见 LoadoutOptions。
+// CAP、护航、侦察和转场共用同一个“副油箱”挂载；转场的额外航程由任务给予。
+// 哪些组合可选由机种和飞机的对地/对舰能力共同决定。
 
 // Weapon 是一次出击的武器配置（不含副油箱）。
 type Weapon string
 
 const (
+	WeaponNone    Weapon = ""        // 无武器：对空与搜索能力由机种和任务决定
 	WeaponRecon   Weapon = "recon"   // 侦察：无武装，靠眼睛
 	WeaponAir     Weapon = "air"     // 对空：战斗机空战/护航
 	WeaponTorpedo Weapon = "torpedo" // 鱼雷
 	WeaponBomb    Weapon = "bomb"    // 炸弹（反舰/对地）
 	// WeaponDepthCharge 是反潜深水炸弹：只有反潜巡逻用得上，母舰的弹药库提供。
 	WeaponDepthCharge Weapon = "depth_charge"
-	WeaponTransfer    Weapon = "transfer" // 转场：不携带任何武器（战斗机除外）
 )
 
 // Loadout 是武器 + 副油箱的组合。
@@ -35,12 +35,14 @@ const (
 	// LoadoutNone 是"空载"：机库里的默认状态，没有弹、没有副油箱，航程就是机种基础航程。
 	// 空载算子不会自己开始整备：玩家在机库里选一套挂载才是整备的开始。
 	LoadoutNone Loadout = ""
-	// 侦察
+	// LoadoutTank 是通用副油箱：CAP、护航、侦察和转场共用。
+	LoadoutTank Loadout = "tank"
+	// 以下三个 ID 只用于读取旧存档；新命令和新快照统一使用 LoadoutTank。
 	LoadoutReconTank Loadout = "recon+tank"
+	LoadoutAirTank   Loadout = "air+tank"
+	LoadoutTransfer  Loadout = "transfer+tank"
 	LoadoutRecon     Loadout = "recon"
-	// 对空
-	LoadoutAirTank Loadout = "air+tank"
-	LoadoutAir     Loadout = "air"
+	LoadoutAir       Loadout = "air"
 	// 鱼雷
 	LoadoutTorpedoTank Loadout = "torpedo+tank"
 	LoadoutTorpedo     Loadout = "torpedo"
@@ -50,16 +52,39 @@ const (
 	// 反潜深弹
 	LoadoutDepthChargeTank Loadout = "depth_charge+tank"
 	LoadoutDepthCharge     Loadout = "depth_charge"
-	// 转场：规则书 59 行，始终挂副油箱
-	LoadoutTransfer Loadout = "transfer+tank"
 )
+
+// NormalizeLoadout 把旧版按任务分别命名的副油箱挂载合并成通用副油箱。
+func NormalizeLoadout(loadout Loadout) Loadout {
+	switch loadout {
+	case LoadoutTank, LoadoutReconTank, LoadoutAirTank, LoadoutTransfer:
+		return LoadoutTank
+	default:
+		return loadout
+	}
+}
+
+// NormalizeLoadouts 迁移旧存档，不重算空中算子的现有燃油。
+func NormalizeLoadouts(state *State) {
+	if state == nil {
+		return
+	}
+	for _, aircraft := range state.Aircraft {
+		aircraft.Loadout = NormalizeLoadout(aircraft.Loadout)
+	}
+	for _, aircraft := range state.GroundAir {
+		aircraft.Loadout = NormalizeLoadout(aircraft.Loadout)
+	}
+}
 
 // Weapon 返回挂载对应的武器。
 func (l Loadout) Weapon() Weapon {
-	switch l {
-	case LoadoutReconTank, LoadoutRecon:
+	switch NormalizeLoadout(l) {
+	case LoadoutTank:
+		return WeaponNone
+	case LoadoutRecon:
 		return WeaponRecon
-	case LoadoutAirTank, LoadoutAir:
+	case LoadoutAir:
 		return WeaponAir
 	case LoadoutTorpedoTank, LoadoutTorpedo:
 		return WeaponTorpedo
@@ -68,12 +93,17 @@ func (l Loadout) Weapon() Weapon {
 	case LoadoutDepthChargeTank, LoadoutDepthCharge:
 		return WeaponDepthCharge
 	}
-	return WeaponTransfer
+	return WeaponNone
 }
 
 // HasTank 返回该挂载是否挂副油箱。
 func (l Loadout) HasTank() bool {
-	return l == LoadoutReconTank || l == LoadoutAirTank || l == LoadoutTorpedoTank || l == LoadoutBombTank || l == LoadoutDepthChargeTank || l == LoadoutTransfer
+	switch NormalizeLoadout(l) {
+	case LoadoutTank, LoadoutTorpedoTank, LoadoutBombTank, LoadoutDepthChargeTank:
+		return true
+	default:
+		return false
+	}
 }
 
 // CarriesWeapon 判断挂载是否带弹药（决定投弹后能否获得轻载加成）。
@@ -89,40 +119,40 @@ func (l Loadout) IsHeavyBomb() bool {
 
 // Label 是给玩家看的名字。
 func (l Loadout) Label() string {
+	l = NormalizeLoadout(l)
 	if l == LoadoutNone {
 		return "无挂载"
 	}
-	names := map[Weapon]string{WeaponRecon: "侦察", WeaponAir: "对空", WeaponTorpedo: "鱼雷", WeaponBomb: "炸弹", WeaponDepthCharge: "反潜深弹", WeaponTransfer: "转场"}
+	if l == LoadoutTank {
+		return "副油箱"
+	}
+	names := map[Weapon]string{WeaponRecon: "侦察", WeaponAir: "对空", WeaponTorpedo: "鱼雷", WeaponBomb: "炸弹", WeaponDepthCharge: "反潜深弹"}
 	name := names[l.Weapon()]
 	if l.IsHeavyBomb() {
 		return "重型炸弹"
 	}
-	if l.HasTank() && l.Weapon() != WeaponTransfer {
+	if l.HasTank() {
 		return name + "（副油箱）"
-	}
-	if l.Weapon() == WeaponTransfer {
-		return "转场（副油箱）"
 	}
 	return name
 }
 
-// LoadoutOrder 是界面上的展示顺序（规则书要求的排列）。
+// LoadoutOrder 是界面上的展示顺序。
 var LoadoutOrder = []Loadout{
 	LoadoutDepthChargeTank,
-	LoadoutReconTank,
-	LoadoutAirTank,
+	LoadoutTank,
 	LoadoutTorpedoTank,
 	LoadoutBombTank,
 	LoadoutBomb,
 	LoadoutTorpedo,
 	LoadoutAir,
-	LoadoutTransfer,
+	LoadoutRecon,
+	LoadoutDepthCharge,
 }
 
 // LoadoutOptions 返回某个机种可选的挂载。
 //
-// 攻击机（俯冲/鱼雷轰炸机）没有对空选项，但可以挂侦察载荷去搜索；
-// 水上飞机只有侦察与转场。
+// 攻击机没有对空选项，但可以使用通用副油箱执行搜索；水上飞机还可挂反潜深弹。
 //
 // 弹药挂载由飞机自己的对地/对舰值把关，而不是只看机种：
 //   - 炸弹：对地 > 0 或对舰 > 0 才能挂（炸弹既能炸机场也能炸船）；
@@ -138,37 +168,31 @@ func LoadoutOptions(kind string, seaplane bool, antiGround, antiShip int) []Load
 // B-26 是水平轰炸机，但能挂鱼雷；B-25 / B-17 没有这个能力，仍然只有炸弹。
 func LoadoutOptionsFor(kind string, seaplane bool, antiGround, antiShip int, torpedoCapable bool) []Loadout {
 	if seaplane {
-		// 水上侦察机/飞行艇也能挂深弹做反潜巡逻（PBY 这类就是大西洋上的反潜主力）。
-		return []Loadout{LoadoutReconTank, LoadoutDepthChargeTank, LoadoutDepthCharge, LoadoutTransfer}
+		return []Loadout{LoadoutTank, LoadoutDepthChargeTank, LoadoutDepthCharge}
 	}
 	canBomb := antiGround > 0 || antiShip > 0
 	canTorpedo := antiShip > 0 && (kind == "torpedo_bomber" || torpedoCapable)
 	var options []Loadout
 	switch kind {
 	case "fighter":
-		options = []Loadout{LoadoutAirTank, LoadoutAir, LoadoutTransfer}
+		options = []Loadout{LoadoutTank, LoadoutAir}
 		if canBomb {
-			// 战斗轰炸型：有对地/对舰值的战斗机可以带炸弹，但默认仍是护航对空。
-			options = []Loadout{LoadoutAirTank, LoadoutAir, LoadoutBombTank, LoadoutBomb, LoadoutTransfer}
+			options = []Loadout{LoadoutTank, LoadoutAir, LoadoutBombTank, LoadoutBomb}
 		}
 	case "dive_bomber":
-		// 俯冲轰炸机只能挂炸弹或反潜深弹：D3A1/SBD 都没有鱼雷挂架。
-		options = []Loadout{LoadoutReconTank, LoadoutDepthChargeTank, LoadoutDepthCharge, LoadoutBombTank, LoadoutBomb, LoadoutTransfer}
+		options = []Loadout{LoadoutTank, LoadoutDepthChargeTank, LoadoutDepthCharge, LoadoutBombTank, LoadoutBomb}
 	case "level_bomber", "medium_bomber", "heavy_bomber", "strategic_bomber":
-		// 水平轰炸机默认挂炸弹；只有显式带鱼雷挂架的机型（B-26）才多出鱼雷选项。
-		// B-25 / B-17 没有鱼雷挂架，不能因为同样是水平轰炸机就跟着沾上。
 		if torpedoCapable && kind != "strategic_bomber" {
-			options = []Loadout{LoadoutReconTank, LoadoutDepthChargeTank, LoadoutDepthCharge, LoadoutTorpedoTank, LoadoutBombTank, LoadoutBomb, LoadoutTorpedo, LoadoutTransfer}
+			options = []Loadout{LoadoutTank, LoadoutDepthChargeTank, LoadoutDepthCharge, LoadoutTorpedoTank, LoadoutBombTank, LoadoutBomb, LoadoutTorpedo}
 		} else {
-			options = []Loadout{LoadoutReconTank, LoadoutDepthChargeTank, LoadoutDepthCharge, LoadoutBombTank, LoadoutBomb, LoadoutTransfer}
+			options = []Loadout{LoadoutTank, LoadoutDepthChargeTank, LoadoutDepthCharge, LoadoutBombTank, LoadoutBomb}
 		}
 	case "torpedo_bomber":
-		// 攻击机可以带侦察载荷：没有专用侦察机时，俯冲/鱼雷轰炸机就是搜索主力。
-		options = []Loadout{LoadoutReconTank, LoadoutDepthChargeTank, LoadoutDepthCharge, LoadoutTorpedoTank, LoadoutBombTank, LoadoutBomb, LoadoutTorpedo, LoadoutTransfer}
+		options = []Loadout{LoadoutTank, LoadoutDepthChargeTank, LoadoutDepthCharge, LoadoutTorpedoTank, LoadoutBombTank, LoadoutBomb, LoadoutTorpedo}
 	case "recon":
-		options = []Loadout{LoadoutDepthChargeTank, LoadoutDepthCharge, LoadoutReconTank, LoadoutTransfer}
+		options = []Loadout{LoadoutTank, LoadoutDepthChargeTank, LoadoutDepthCharge}
 	default:
-		options = []Loadout{LoadoutTransfer}
+		options = []Loadout{LoadoutTank}
 	}
 	return filterAmmoLoadouts(options, canBomb, canTorpedo)
 }
@@ -186,7 +210,7 @@ func LoadoutOptionsWithSupply(kind string, seaplane bool, antiGround, antiShip i
 	}
 	kept := make([]Loadout, 0, len(options))
 	for _, option := range options {
-		// 转场不是弹药，任何补给点都得放行。
+		// 通用副油箱不是弹药，任何补给点都得放行。
 		if supply.Blocks(option) {
 			continue
 		}
@@ -196,7 +220,7 @@ func LoadoutOptionsWithSupply(kind string, seaplane bool, antiGround, antiShip i
 }
 
 // filterAmmoLoadouts 按飞机能力删掉挂不了的弹药，其余选项原样保留。
-// 转场永远保留：就算飞机没有武装，也得能飞回后方。
+// 通用副油箱永远保留：就算飞机没有武装，也得能飞回后方。
 func filterAmmoLoadouts(options []Loadout, canBomb, canTorpedo bool) []Loadout {
 	filtered := make([]Loadout, 0, len(options))
 	for _, option := range options {
@@ -219,10 +243,10 @@ func filterAmmoLoadouts(options []Loadout, canBomb, canTorpedo bool) []Loadout {
 //
 // 规则：
 //   - 对舰攻击：鱼雷机优先鱼雷；俯冲/水平轰炸机优先炸弹；B-26 的鱼雷需要手动选。
-//   - 对地攻击：挂炸弹；战斗机挂对空。
-//   - 侦察：侦察挂载。
-//   - CAP / 护航：对空挂载。
-//   - 转场：转场挂载。
+//   - 对地攻击：挂炸弹；战斗机使用通用副油箱护航。
+//   - 侦察：通用副油箱。
+//   - CAP / 护航：通用副油箱。
+//   - 转场：通用副油箱，航程加成由任务提供。
 //
 // 对地与对舰的区别由 targetKind 表达（StrikeTargetShip / StrikeTargetAirfield）。
 // antiGround / antiShip 用来排除飞机根本挂不了的弹药（对地 0、对舰 0 的飞机没有炸弹）。
@@ -257,8 +281,8 @@ func preferredWeapon(options []Loadout, kind, taskKind string, targetKind Strike
 	}
 	switch taskKind {
 	case "cap":
-		// 机库待命（还没有任务）不是转场：按机种的主武器给一个合法挂载，
-		// 否则轰炸机会一直顶着"转场"挂载，航程虚高 30%，飞到一半就以为回不了家。
+		// 机库待命时按机种的主武器给一个合法挂载；没有弹药时使用通用副油箱。
+		// 不能让轰炸机一直保留转场任务航程。
 		switch kind {
 		case "fighter":
 			return WeaponAir
@@ -286,7 +310,7 @@ func preferredWeapon(options []Loadout, kind, taskKind string, targetKind Strike
 		}
 		return WeaponRecon
 	case "transfer":
-		return WeaponTransfer
+		return WeaponNone
 	case "attack":
 		// 战斗机在攻击编队里是护航，仍然挂对空。
 		if kind == "fighter" {
@@ -325,6 +349,13 @@ func preferredWeapon(options []Loadout, kind, taskKind string, targetKind Strike
 
 // bestLoadout 在候选里找指定武器的挂载，优先带副油箱。
 func bestLoadout(options []Loadout, weapon Weapon) (Loadout, bool) {
+	if weapon == WeaponAir || weapon == WeaponRecon || weapon == WeaponNone {
+		for _, option := range options {
+			if NormalizeLoadout(option) == LoadoutTank {
+				return option, true
+			}
+		}
+	}
 	for _, option := range options {
 		if option.Weapon() == weapon && option.HasTank() {
 			return option, true
@@ -351,10 +382,14 @@ func ValidateLoadoutFor(kind string, seaplane bool, antiGround, antiShip int, lo
 // ValidateLoadoutWithSupply 再校验补给点的弹药：补给点不给的东西挂不上。
 // "该去哪儿挂"的说明由调用方用 SupplyRefusal 补，那里才知道母舰/机场叫什么。
 func ValidateLoadoutWithSupply(kind string, seaplane bool, antiGround, antiShip int, loadout Loadout, torpedoCapable bool, supply Supply) error {
-	// 空载永远合法：把挂载清空等于"卸弹回机库"，是玩家的一个合法选择。
+	// 空载永远合法：把挂载清空等于“卸弹回机库”，是玩家的一个合法选择。
 	if loadout == LoadoutNone {
 		return nil
 	}
+	if loadout == LoadoutAirTank && kind != "fighter" {
+		return fmt.Errorf("%s无法挂载%s", kind, loadout.Label())
+	}
+	loadout = NormalizeLoadout(loadout)
 	for _, option := range LoadoutOptionsWithSupply(kind, seaplane, antiGround, antiShip, torpedoCapable, supply) {
 		if option == loadout {
 			return nil
@@ -363,19 +398,13 @@ func ValidateLoadoutWithSupply(kind string, seaplane bool, antiGround, antiShip 
 	return fmt.Errorf("%s无法挂载%s", kind, loadout.Label())
 }
 
-// SortieBaseRange 返回某种挂载下的"正常航程"（不含备用油）。
-//
-//   - 转场：base × 1.3 × 1.7 = base × 2.21（副油箱与转场加成是乘算，规则书 59 行）；
-//   - 重型炸弹（炸弹且不挂副油箱）：base × 0.7，规则书 82 行；
-//   - 其余：挂了副油箱就是 base × 1.3，没挂就是 base。
+// SortieBaseRange 返回挂载本身的正常航程，不包含任务加成或备用油。
+//   - 重型炸弹（炸弹且不挂副油箱）：base × 0.7；
+//   - 携带副油箱：base × 1.3；
+//   - 其余：base。
 func SortieBaseRange(base int, loadout Loadout) int {
 	if base < 0 {
 		base = 0
-	}
-	if loadout == LoadoutTransfer {
-		// 转场：副油箱 1.3 × 转场加成 1.7 = 2.21，只做一次最终四舍五入。
-		// 中间不取整，否则 9×1.3=11.7→12、12×1.7=20.4→20 会把两步误差叠起来。
-		return roundRatio(base, 221, 100)
 	}
 	if loadout.IsHeavyBomb() {
 		return roundRatio(base, 7, 10)
@@ -386,22 +415,36 @@ func SortieBaseRange(base int, loadout Loadout) int {
 	return base
 }
 
-// MountedFuel 按挂载建立满油账本：副油箱里程、机内里程分开记账。
+// SortieRangeForTask 在挂载航程上叠加任务修正。只有转场任务提供 ×1.7 加成。
+func SortieRangeForTask(base int, loadout Loadout, taskKind string) int {
+	if taskKind == "transfer" && loadout.HasTank() {
+		return roundRatio(base, 221, 100)
+	}
+	return SortieBaseRange(base, loadout)
+}
+
+// MountedFuel 按挂载建立不含任务加成的满油账本。
 func MountedFuel(base int, loadout Loadout) Fuel {
+	return MountedFuelForTask(base, loadout, "")
+}
+
+// MountedFuelForTask 按挂载和任务建立满油账本，副油箱与转场加成分开记账。
+func MountedFuelForTask(base int, loadout Loadout, taskKind string) Fuel {
 	if base < 0 {
 		base = 0
 	}
-	total := SortieBaseRange(base, loadout)
+	total := SortieRangeForTask(base, loadout, taskKind)
 	internal := base
 	if loadout.IsHeavyBomb() {
-		// 重型炸弹没有副油箱，而且总航程被砍了 30%：全部里程按机内记账。
 		internal = total
 	}
 	fuel := Fuel{Internal: internal, Reserve: ReserveRange}
 	if !loadout.IsHeavyBomb() {
-		if extra := total - internal; extra > 0 {
-			fuel.Tank = extra
+		tankRange := SortieBaseRange(base, loadout)
+		if loadout.HasTank() && tankRange > base {
+			fuel.Tank = tankRange - base
 		}
+		fuel.Internal = total - fuel.Tank
 	}
 	return fuel
 }
@@ -484,7 +527,7 @@ func applyLoadout(state State, aircraft *AirUnit) {
 	if aircraft == nil || aircraft.Launched {
 		return
 	}
-	// 规则书 59 行：转场不携带任何武器，只挂副油箱再吃那 30% 转场加成。
+	// 转场不携带任何武器，强制使用通用副油箱；额外航程由任务计算。
 	// 手动挂载在转场任务里必须让位：以前被 LoadoutManual 一挡，
 	// 校验按 2.21× 放行、飞机实际只带 1.3× 的油，飞到半路就透支。
 	manual := aircraft.LoadoutManual
@@ -523,6 +566,7 @@ func applyLoadoutChoice(aircraft *AirUnit, loadout Loadout) {
 	if aircraft == nil {
 		return
 	}
+	aircraft.Unloading = false
 	base := aircraft.BaseRange
 	if base <= 0 {
 		base = aircraft.MaxRange
@@ -530,7 +574,7 @@ func applyLoadoutChoice(aircraft *AirUnit, loadout Loadout) {
 	aircraft.Loadout = loadout
 	aircraft.TankDropped = false
 	aircraft.Bombed = false
-	fuel := MountedFuel(base, loadout)
+	fuel := MountedFuelForTask(base, loadout, aircraft.TaskKind)
 	aircraft.Fuel = fuel
 	aircraft.MaxRange = fuel.Available()
 	aircraft.RemainingRange = fuel.Available()
@@ -641,8 +685,7 @@ func ApplyLoadoutOrder(state *State, order Order) []EngineEvent {
 			if airfieldAirborne(ground) {
 				continue
 			}
-			applyGroundLoadoutChoice(ground, loadout)
-			ground.LoadoutManual = loadout != LoadoutNone
+			armGroundAircraft(ground, loadout)
 			count++
 			continue
 		}
@@ -666,24 +709,29 @@ func ApplyLoadoutOrder(state *State, order Order) []EngineEvent {
 //
 // 整备位置跟着算子现在的位置走：机库里的在机库整备（status service），
 // 甲板上的在甲板整备（status service + DeckService），整备完都变成待发。
-// 空载（LoadoutNone）不是一次整备：卸掉弹和副油箱，状态退回 hangar/deck。
+// 空载（LoadoutNone）也需要 1 回合卸载；完成后机库算子回到 hangar，甲板算子回到 deck。
 func armAircraft(aircraft *AirUnit, loadout Loadout) {
 	if aircraft == nil {
 		return
 	}
 	if loadout == LoadoutNone {
+		if aircraft.Loadout == LoadoutNone {
+			aircraft.LoadoutManual = false
+			aircraft.Armed = false
+			if aircraft.Status != "service" {
+				aircraft.Unloading = false
+			}
+			return
+		}
 		applyLoadoutChoice(aircraft, LoadoutNone)
+		aircraft.Unloading = true
 		aircraft.LoadoutManual = false
 		aircraft.Armed = false
 		aircraft.ServiceTurns = 0
-		if aircraft.Status == "service" {
-			if aircraft.DeckService {
-				aircraft.Status = "deck"
-			} else {
-				aircraft.Status = "hangar"
-			}
-		}
-		aircraft.DeckService = false
+		aircraft.LiftRequested = false
+		deckService := aircraft.Status == "deck" || aircraft.Status == "ready" || aircraft.DeckService
+		aircraft.Status = "service"
+		aircraft.DeckService = deckService
 		return
 	}
 	// 同一套挂载、而且已经整备好了：不重新开工，避免"点一下下拉框又白等一回合"。
@@ -789,7 +837,7 @@ func refillFuelForLoadout(aircraft *AirUnit) {
 	if base <= 0 {
 		base = aircraft.MaxRange
 	}
-	fuel := MountedFuel(base, aircraft.Loadout)
+	fuel := MountedFuelForTask(base, aircraft.Loadout, aircraft.TaskKind)
 	aircraft.Fuel = fuel
 	aircraft.MaxRange = fuel.Available()
 	aircraft.RemainingRange = fuel.Available()
@@ -805,7 +853,7 @@ func refillGroundFuelForLoadout(aircraft *AirfieldAirUnit) {
 	if base <= 0 {
 		base = aircraft.MaxRange
 	}
-	fuel := MountedFuel(base, aircraft.Loadout)
+	fuel := MountedFuelForTask(base, aircraft.Loadout, aircraft.TaskKind)
 	aircraft.Fuel = fuel
 	aircraft.MaxRange = fuel.Available()
 	aircraft.RemainingRange = fuel.Available()
@@ -821,20 +869,21 @@ func taskTargetKind(state State, aircraft *AirUnit) StrikeTarget {
 }
 
 // loadoutTaskMismatch 返回"这架飞机的挂载干不了这个任务"的原因，空串表示没问题。
-// 只提示、不拦命令：鱼雷打岸上、挂炸弹做 CAP、挂着炸弹/鱼雷转场都属于这类错配，
-// 飞机照样能飞过去，只是投不出弹或者干不了这活。
+// 只提示、不拦命令：鱼雷打岸上、挂炸弹做 CAP 属于这类错配。
+// 转场不在这里保留错配挂载，而是由 applyLoadout/applyGroundLoadout 强制换成副油箱并重新整备。
 func loadoutTaskMismatch(kind, taskKind string, targetKind StrikeTarget, loadout Loadout) string {
 	if loadout == LoadoutNone {
 		// 空载还没选弹：整备时会按任务配弹，不算错配。
 		return ""
 	}
 	weapon := loadout.Weapon()
+	genericTank := NormalizeLoadout(loadout) == LoadoutTank
 	switch taskKind {
 	case "attack":
 		if kind == "fighter" {
-			// 攻击编队里的战斗机是护航，只带对空挂载。
-			if weapon != WeaponAir {
-				return "护航战斗机只能带对空挂载"
+			// 攻击编队里的战斗机是护航；通用副油箱不影响其空战能力。
+			if weapon != WeaponAir && !genericTank {
+				return "护航战斗机只能带对空挂载或副油箱"
 			}
 			return ""
 		}
@@ -849,17 +898,16 @@ func loadoutTaskMismatch(kind, taskKind string, targetKind StrikeTarget, loadout
 		}
 		return ""
 	case "cap", "cover":
-		if weapon != WeaponAir {
+		if weapon != WeaponAir && !genericTank {
 			return "挂着炸弹/鱼雷执行不了CAP"
 		}
 		return ""
 	case "transfer":
-		// 转场一定要换成副油箱（航程不换挂载算不出来），所以不算错配：
-		// 由任务自动卸弹、改挂副油箱，提示一句"已经帮你换了"就够了。
+		// 转场强制使用同一个通用副油箱，额外航程来自任务。
 		return ""
 	case "recon":
-		if weapon != WeaponRecon {
-			return "侦察任务需要侦察挂载"
+		if weapon != WeaponRecon && !genericTank {
+			return "侦察任务需要副油箱或侦察挂载"
 		}
 		return ""
 	case "asw":
@@ -959,11 +1007,30 @@ func strikeLoadoutMismatchHint(entries []string) string {
 	return "这个机队有些挂载不适合这个任务（" + strings.Join(entries, "；") + "）。飞过去也投不出弹，要换弹得先回机库/跑道重新整备。"
 }
 
+// armGroundAircraft 与舰载机一致：任何实际挂载变化（包括卸载）都先整备 1 回合。
+func armGroundAircraft(aircraft *AirfieldAirUnit, loadout Loadout) {
+	if aircraft == nil {
+		return
+	}
+	if aircraft.Loadout == loadout {
+		aircraft.LoadoutManual = loadout != LoadoutNone
+		if aircraft.Status != "service" {
+			aircraft.Unloading = false
+		}
+		return
+	}
+	applyGroundLoadoutChoice(aircraft, loadout)
+	aircraft.Unloading = loadout == LoadoutNone
+	aircraft.LoadoutManual = loadout != LoadoutNone
+	aircraft.Status = "service"
+}
+
 // applyGroundLoadoutChoice 用指定挂载重建机场飞机的满油航程。
 func applyGroundLoadoutChoice(aircraft *AirfieldAirUnit, loadout Loadout) {
 	if aircraft == nil {
 		return
 	}
+	aircraft.Unloading = false
 	base := aircraft.BaseRange
 	if base <= 0 {
 		base = aircraft.MaxRange
@@ -971,7 +1038,7 @@ func applyGroundLoadoutChoice(aircraft *AirfieldAirUnit, loadout Loadout) {
 	aircraft.Loadout = loadout
 	aircraft.TankDropped = false
 	aircraft.Bombed = false
-	fuel := MountedFuel(base, loadout)
+	fuel := MountedFuelForTask(base, loadout, aircraft.TaskKind)
 	aircraft.Fuel = fuel
 	aircraft.MaxRange = fuel.Available()
 	aircraft.SetRange(fuel.Available())

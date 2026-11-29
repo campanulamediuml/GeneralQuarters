@@ -117,12 +117,8 @@ func AviationAvailable(unit *Unit) bool {
 		return false
 	}
 	damage := EnsureDamage(unit)
-	// 甲板损伤只阻止"起飞/降落"本身，不阻止升降机调度：否则一次中弹就会让整艘航母永远无法整备，
-	// 甲板修复永远等不到，机体还会卡在 service/elevator 状态里。
-	// 火焰要分两种（本作规则把它们当两件事）：
-	//   - 小型火灾：规则书 432 行"本回合无法进行航空作业"，整备也要停；
-	//   - 起火燃烧：规则书 219 行只禁止"在上面起降"，整备和升降机调度照常。
-	// 起降分别由 launchBlockReason / landingBlockReason 判定。
+	// 甲板损伤停止升降机和起降，但机库整备继续；起降另由 launchBlockReason / landingBlockReason 判定。
+	// 小型火灾连整备也停止；起火燃烧只禁止起降，整备和升降机调度照常。
 	if damage.Disabled || damage.Tilt || damage.DeckDestroyed || damage.Fire == "small" {
 		return false
 	}
@@ -133,6 +129,18 @@ func AviationAvailable(unit *Unit) bool {
 		}
 	}
 	return available > 0
+}
+
+func elevatorOperationsAvailable(unit *Unit) bool {
+	return AviationAvailable(unit) && !EnsureDamage(unit).DeckDamaged
+}
+
+func carrierSmallFire(state State, aircraft *AirUnit) bool {
+	if aircraft == nil {
+		return false
+	}
+	carrier := state.Units[aircraft.CarrierID]
+	return carrier != nil && EnsureDamage(carrier).Fire == "small"
 }
 
 func airOrderIDs(order Order) []string {
@@ -190,7 +198,7 @@ func aircraftForOrder(state State, faction string, order Order) ([]*AirUnit, *Un
 	// 编队级命令（改目标、改攻法、调优先级、开关循环、无线电召回）只改编队参数，
 	// 不要求这条船现在能做航空作业：编队里可能有一条船甲板被打穿，但另一条船完好在天上。
 	// 以前这里一刀切，结果是"翔鹤甲板被摧毁 → 连给瑞鹤的编队选目标都选不了"。
-	// 同理，"收回机库"只是把甲板/待发的算子交给升降机，甲板炸了也能收。
+	// "收回机库"也允许先取消纯机库整备；真正需要升降机的甲板算子会在下面单独检查。
 	relaxed := groupLevelOrder(order.Type) || order.Type == "RETURN_TO_HANGAR"
 	if !relaxed && !AviationAvailable(carrier) {
 		// 把具体原因说出来：倾斜/起火/甲板摧毁以前一律报"损伤状态无法执行航空作业"，
@@ -267,7 +275,7 @@ func validateCarrierTransferRange(state State, aircraftList []*AirUnit, carrier 
 		if aircraft == nil || airborne(aircraft) {
 			continue
 		}
-		limit := SortieBaseRange(aircraft.BaseRange, LoadoutTransfer)
+		limit := SortieRangeForTask(aircraft.BaseRange, LoadoutTank, "transfer")
 		if need > limit {
 			return fmt.Errorf("%s转场航程%d hex（副油箱+转场加成），到%s需要%d hex", aircraft.Model, limit, coord, need)
 		}
@@ -501,6 +509,9 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 		return nil
 	case "LIFT_TO_DECK":
 		// 机库 → 甲板栏：不是派任务，是把算子送上甲板待命（可以空载上去再甲板整备）。
+		if !elevatorOperationsAvailable(carrier) {
+			return fmt.Errorf("%s%s", carrier.Name, elevatorBlockReason(state, carrier))
+		}
 		for _, aircraft := range aircraftList {
 			if aircraft.DeckService {
 				return fmt.Errorf("%s正在甲板上整备，等这一轮整备完成再操作", aircraft.Model)
@@ -523,6 +534,10 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 		return fmt.Errorf("整备和提升必须绑定航空任务，请把飞机拖入任务栏")
 	case "RETURN_TO_HANGAR":
 		for _, aircraft := range aircraftList {
+			needsElevator := aircraft.Status != "service" || aircraft.DeckService
+			if needsElevator && !elevatorOperationsAvailable(carrier) {
+				return fmt.Errorf("%s%s", carrier.Name, elevatorBlockReason(state, carrier))
+			}
 			if airborne(aircraft) {
 				return fmt.Errorf("%s正在执行任务，不能直接撤回：请等它完成任务返航，或对编队下达召回", aircraft.Model)
 			}
@@ -608,7 +623,7 @@ func deckUsed(state State, carrierID string) int {
 }
 
 // launchBlockReason 返回这艘航空舰本回合不能放飞的原因（空串表示可以放飞）。
-// 起火/甲板损伤只挡起降、不挡整备；玩家看到的提示必须和实际被拦下的动作一致。
+// 起火和甲板损伤都挡起降；机库整备与升降机是否在别处被阻塞，由各自入口分别判断。
 func launchBlockReason(state State, carrier *Unit) string {
 	if carrier == nil || carrier.Deck == nil || carrier.Deck.Length <= 0 {
 		return "没有可用飞行甲板"
@@ -624,7 +639,7 @@ func launchBlockReason(state State, carrier *Unit) string {
 	case damage.DeckDestroyed:
 		return "飞行甲板已被摧毁，无法起飞"
 	case damage.DeckDamaged:
-		return "飞行甲板受损，本回合无法起飞"
+		return "飞行甲板受损，无法起飞"
 	case carrier.Deck.Operation == "recover":
 		return "正在回收飞机，不能同时起飞"
 	}
@@ -966,8 +981,8 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 		}
 		// 拖进任务栏先校验现有挂载：
 		//   - 空载：按任务自动配弹并走整备流程（下面 applyLoadout）；
-		//   - 已经有挂载、但干不了这个任务（鱼雷打岸上、挂炸弹做 CAP/转场）：保留原挂载和
-		//     整备进度，只弹一条提示，命令照收。
+		//   - 已有挂载不适合攻击/CAP：保留原挂载和整备进度，只提示；
+		//   - 转场：强制改用副油箱，已有其他挂载时重新整备 1 回合。
 		if kind == MissionTransfer {
 			if notice := transferLoadoutNotice(aircraft.Loadout); notice != "" {
 				entry := aircraft.Model + "：" + notice
@@ -1461,7 +1476,7 @@ func completeElevatorCycles(state *State) []EngineEvent {
 	events := []EngineEvent{}
 	for _, carrierID := range sortedUnitIDs(state.Units) {
 		carrier := state.Units[carrierID]
-		if carrier.Deck == nil {
+		if carrier.Deck == nil || !elevatorOperationsAvailable(carrier) {
 			continue
 		}
 		for _, elevator := range carrier.Deck.Elevators {
@@ -1629,11 +1644,23 @@ func advanceAircraftService(state *State) []EngineEvent {
 	// 有没有任务都不影响这件事——整备是"这架飞机"的状态，不是任务的一个阶段。
 	for _, id := range sortedAirUnitIDs(*state) {
 		aircraft := state.Aircraft[id]
-		if aircraft == nil || aircraft.Status != "service" || aircraft.ServiceTurns >= 1 {
+		if aircraft == nil || aircraft.Status != "service" || aircraft.ServiceTurns >= 1 || carrierSmallFire(*state, aircraft) {
 			continue
 		}
 		// 整备只要 1 回合（规则书 240–256 行：整备、提升、起飞各 1 回合）。
 		aircraft.ServiceTurns++
+		if aircraft.Unloading {
+			if aircraft.DeckService {
+				aircraft.Status = "deck"
+			} else {
+				aircraft.Status = "hangar"
+			}
+			aircraft.Unloading = false
+			aircraft.DeckService = false
+			aircraft.LiftRequested = false
+			events = append(events, EngineEvent{Type: "air_unload_complete", Audience: aircraft.Faction, Text: aircraft.Model + "完成卸载，恢复空载状态"})
+			continue
+		}
 		if !serviceComplete(aircraft) {
 			continue
 		}
@@ -1740,7 +1767,7 @@ func scheduleElevators(state *State) []EngineEvent {
 	events = append(events, advanceAircraftService(state)...)
 	for _, carrierID := range sortedUnitIDs(state.Units) {
 		carrier := state.Units[carrierID]
-		if !AviationAvailable(carrier) {
+		if !elevatorOperationsAvailable(carrier) {
 			continue
 		}
 		reserved := 0
@@ -1947,7 +1974,7 @@ func AdvanceAviation(state *State) []EngineEvent {
 			}
 			// 甲板上换弹/挂弹：整备走完就地转成"甲板待发"，这一步必须赶在本次放飞之前，
 			// 否则甲板整备会比机库整备多拖一个回合。
-			if aircraft.Status == "service" && aircraft.DeckService && serviceComplete(aircraft) {
+			if aircraft.Status == "service" && aircraft.DeckService && serviceComplete(aircraft) && !carrierSmallFire(*state, aircraft) {
 				aircraft.Status = "deck"
 				if aircraft.Seaplane {
 					aircraft.Status = "ready"
@@ -2151,10 +2178,25 @@ func aviationBlockReason(state State, unit *Unit) string {
 		return "失去动力，无法进行航空作业"
 	case damage.DeckDestroyed:
 		return "飞行甲板已被摧毁，无法起降"
+	case damage.DeckDamaged:
+		return "飞行甲板受损，暂停升降机和起降作业"
 	case damage.Tilt:
 		return "舰体倾斜，暂停起降作业"
 	case damage.Fire != "":
 		return "舰上起火，暂停起降作业"
+	}
+	return ""
+}
+
+func elevatorBlockReason(state State, unit *Unit) string {
+	if unit == nil || unit.Deck == nil {
+		return "母舰没有可用升降机"
+	}
+	if reason := aviationBlockReason(state, unit); reason != "" {
+		return reason
+	}
+	if !AviationAvailable(unit) {
+		return "没有可用升降机"
 	}
 	return ""
 }
@@ -2184,7 +2226,7 @@ func landingBlockReason(state State, carrier *Unit) string {
 	case damage.DeckDestroyed:
 		return "飞行甲板已被摧毁，无法降落"
 	case damage.DeckDamaged:
-		return "飞行甲板受损，本回合无法降落"
+		return "飞行甲板受损，无法降落"
 	case damage.Tilt:
 		return "舰体倾斜，暂停起降作业"
 	case damage.Fire != "":

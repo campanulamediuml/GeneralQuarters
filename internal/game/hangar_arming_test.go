@@ -87,8 +87,8 @@ func TestRearmSameLoadoutKeepsReadiness(t *testing.T) {
 	}
 }
 
-// 空载不算整备：选"无挂载"就是卸弹回机库，状态直接退回去。
-func TestClearLoadoutUnarmsAircraft(t *testing.T) {
+// 卸载也需要一个整备回合；完成后才回到机库空载状态。
+func TestClearLoadoutRequiresService(t *testing.T) {
 	state := sandboxState(t)
 	plane := state.Aircraft["a2-cv-01-dive_bomber-x1"]
 	applyArm(t, &state, []string{plane.ID}, LoadoutBombTank)
@@ -96,11 +96,15 @@ func TestClearLoadoutUnarmsAircraft(t *testing.T) {
 		t.Fatalf("前置状态不对：%s", plane.Status)
 	}
 	applyArm(t, &state, []string{plane.ID}, LoadoutNone)
-	if plane.Status != "hangar" || plane.Loadout != LoadoutNone || plane.Armed {
-		t.Fatalf("卸弹后应回机库空载：status=%s loadout=%q armed=%v", plane.Status, plane.Loadout, plane.Armed)
+	if plane.Status != "service" || plane.Loadout != LoadoutNone || plane.Armed || plane.ServiceTurns != 0 {
+		t.Fatalf("卸载应先进入一整回合整备：status=%s loadout=%q armed=%v service=%d", plane.Status, plane.Loadout, plane.Armed, plane.ServiceTurns)
 	}
 	if plane.LoadoutManual {
 		t.Fatal("空载不该保留手动挂载标记")
+	}
+	advanceAircraftService(&state)
+	if plane.Status != "hangar" || plane.ServiceTurns != 1 {
+		t.Fatalf("卸载完成后才应回到机库：status=%s service=%d", plane.Status, plane.ServiceTurns)
 	}
 	if plane.MaxRange != plane.BaseRange {
 		t.Fatalf("空载航程应回到基础航程：%d", plane.MaxRange)

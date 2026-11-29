@@ -131,6 +131,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		Objectives:  scenario.Objectives, MaxTurns: scenario.MaxTurns, Turn: 1, Timeline: scenario.Timeline,
 		// 舰队规模上限跟剧本走：马里亚纳的航母特混大队开局就 29 艘，按默认 20 艘根本编不回去。
 		FleetMaxShips:      scenario.FleetMaxShips,
+		UnloadInterval:     scenario.UnloadInterval,
 		WithdrawDirections: scenario.WithdrawDirections,
 		// 天气刷新间隔以前漏拷进状态，导致生产环境天气系统从来没跑起来（只有测试里
 		// 手动设过 WeatherTurns）。这里补上，新房间开局就能铺云。
@@ -1480,8 +1481,8 @@ func armedTaskMatches(taskKind string, aircraft *AirUnit) bool {
 	return false
 }
 
-// advanceTurnStart 对应规则书 169 行的"回合开始状态处理"：
-// 上一回合的小型火灾已经由损管阶段扑灭（火灾只持续一回合），这里负责清掉本回合的无线电记录。
+// advanceTurnStart 对应规则书的"回合开始状态处理"：清掉每个编队在本回合的无线电记录。
+// 小火与甲板损伤的持续计时统一由 AdvanceShipConditions 处理。
 func advanceTurnStart(state *State) {
 	// 每个空中编队每回合各有一次无线电机会，回合开始时清空"已发射"记录。
 	state.RadioUsed = map[string]string{}

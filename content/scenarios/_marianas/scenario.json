@@ -1,6 +1,6 @@
 {
  "id": "_marianas",
- "version": 5,
+ "version": 8,
  "name": "马里亚纳 · 1944年6月（架空：8 艘舰队航母 vs 联合舰队五群）",
  "map": "_marianas",
  "units": "marianas",
@@ -11,6 +11,7 @@
  "weather_turns": 6,
  "max_turns": 360,
  "fleet_max_ships": 45,
+ "unload_interval": 6,
  "wind": "E",
  "doctrines": {
   "A": "us",
@@ -22,7 +23,7 @@
   "launch_start": "05:30",
   "recover_by": "19:40"
  },
- "description": "架空历史：1944 年 6 月，美军第 58 特混舰队进入马里亚纳海域，日军以联合舰队主力组织反击。\n\n美军投入第 58.1、58.2、58.3 特混大队、第 52 特混舰队、4 个护航航母群和 3 个登陆运输队。日军投入甲、乙、丙、丁四支航母任务群及栗田第一游击部队；乙部队使用旧式飞机和王牌机组。本剧本对陆奥的存续、信浓的建成与参战时间，以及部分舰船和航空队配置作了架空调整。\n\n- 美军目标：在塞班（2763）、天宁（2962）、关岛（3361）各投送 40 点物资。\n- 每个地点结算时仍有至少 40 点，由美军获得 40 VP，否则日军获得 40 VP。\n- 第 360 回合按双方 VP 比值结算；一方全军覆没时立即判另一方胜利。\n- 美军必须完成全部三个登陆目标才可获得战略胜利，缺少任意一个时最高为战术胜利。\n\n美军部署于塞班以东约 550 海里；日军通用部署区分别位于西北和西南、帕劳以北，各支舰队会随机进入任一区域的合法海格，并可在部署阶段自由调整。地图包含马里亚纳、菲律宾、特鲁克和硫磺岛，圣贝纳迪诺与苏里高海峡可通行。\n\n全图共 278 艘舰船，舰队上限 45 艘。美军有 28 艘、日军有 24 艘可部署潜艇，双方另有 3 艘随机巡逻潜艇。详细编成、基地、机组熟练度和战果表见《剧本/马里亚纳.md》。",
+ "description": "架空历史：1944 年 6 月，美军第 58 特混舰队进入马里亚纳海域，日军以联合舰队主力组织反击。\n\n美军投入第 58.1、58.2、58.3 特混大队、第 52 特混舰队、4 个护航航母群和 3 个登陆运输队。日军投入甲、乙、丙、丁四支航母任务群及栗田第一游击部队；乙部队使用旧式飞机和王牌机组。本剧本对陆奥的存续、信浓的建成与参战时间，以及部分舰船和航空队配置作了架空调整。\n\n- 美军目标：在塞班（2763）、天宁（2962）、关岛（3361）各投送 40 点物资。\n- 每个地点结算时仍有至少 40 点，由美军获得 40 VP，否则日军获得 40 VP。\n- 第 360 回合按双方 VP 比值结算；一方全军覆没时立即判另一方胜利。\n- 美军必须完成全部三个登陆目标才可获得战略胜利，缺少任意一个时最高为战术胜利。\n\n美军部署于塞班以东约 550 海里；日军通用部署区分别位于西北和西南、帕劳以北，各支舰队会随机进入任一区域的合法海格，并可在部署阶段自由调整。地图包含马里亚纳、菲律宾、特鲁克和硫磺岛，圣贝纳迪诺与苏里高海峡可通行。\n\n全图共 302 艘舰船，舰队上限 45 艘。美军每支舰队均编有 12 艘驱逐舰。美军有 28 艘、日军有 24 艘可部署潜艇，双方另有 3 艘随机巡逻潜艇。详细编成、基地、机组熟练度和战果表见《剧本/马里亚纳.md》。",
  "deploy_zones": [
   {
    "faction": "A",
@@ -2264,6 +2265,198 @@
    "fleet_id": "TF58.3",
    "fleet_name": "第58.3特混大队（轻航母）",
    "ship": "us-cvl-06"
+  },
+  {
+   "id": "us-dd-93",
+   "faction": "A",
+   "name": "弗莱彻号93",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（轻航母）",
+   "ship": "us-dd-32"
+  },
+  {
+   "id": "us-dd-94",
+   "faction": "A",
+   "name": "弗莱彻号94",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（轻航母）",
+   "ship": "us-dd-32"
+  },
+  {
+   "id": "us-dd-95",
+   "faction": "A",
+   "name": "弗莱彻号95",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（轻航母）",
+   "ship": "us-dd-32"
+  },
+  {
+   "id": "us-dd-96",
+   "faction": "A",
+   "name": "弗莱彻号96",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（轻航母）",
+   "ship": "us-dd-32"
+  },
+  {
+   "id": "us-dd-97",
+   "faction": "A",
+   "name": "弗莱彻号97",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-40"
+  },
+  {
+   "id": "us-dd-98",
+   "faction": "A",
+   "name": "弗莱彻号98",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-40"
+  },
+  {
+   "id": "us-dd-99",
+   "faction": "A",
+   "name": "弗莱彻号99",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-40"
+  },
+  {
+   "id": "us-dd-100",
+   "faction": "A",
+   "name": "弗莱彻号100",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-40"
+  },
+  {
+   "id": "us-de-17",
+   "faction": "A",
+   "name": "护航驱逐舰17",
+   "fleet_id": "CVE1",
+   "fleet_name": "护航航母群1",
+   "ship": "us-de-04"
+  },
+  {
+   "id": "us-de-18",
+   "faction": "A",
+   "name": "护航驱逐舰18",
+   "fleet_id": "CVE1",
+   "fleet_name": "护航航母群1",
+   "ship": "us-de-04"
+  },
+  {
+   "id": "us-de-19",
+   "faction": "A",
+   "name": "护航驱逐舰19",
+   "fleet_id": "CVE1",
+   "fleet_name": "护航航母群1",
+   "ship": "us-de-04"
+  },
+  {
+   "id": "us-de-20",
+   "faction": "A",
+   "name": "护航驱逐舰20",
+   "fleet_id": "CVE1",
+   "fleet_name": "护航航母群1",
+   "ship": "us-de-04"
+  },
+  {
+   "id": "us-de-21",
+   "faction": "A",
+   "name": "护航驱逐舰21",
+   "fleet_id": "CVE2",
+   "fleet_name": "护航航母群2",
+   "ship": "us-de-08"
+  },
+  {
+   "id": "us-de-22",
+   "faction": "A",
+   "name": "护航驱逐舰22",
+   "fleet_id": "CVE2",
+   "fleet_name": "护航航母群2",
+   "ship": "us-de-08"
+  },
+  {
+   "id": "us-de-23",
+   "faction": "A",
+   "name": "护航驱逐舰23",
+   "fleet_id": "CVE2",
+   "fleet_name": "护航航母群2",
+   "ship": "us-de-08"
+  },
+  {
+   "id": "us-de-24",
+   "faction": "A",
+   "name": "护航驱逐舰24",
+   "fleet_id": "CVE2",
+   "fleet_name": "护航航母群2",
+   "ship": "us-de-08"
+  },
+  {
+   "id": "us-de-25",
+   "faction": "A",
+   "name": "护航驱逐舰25",
+   "fleet_id": "CVE3",
+   "fleet_name": "护航航母群3",
+   "ship": "us-de-12"
+  },
+  {
+   "id": "us-de-26",
+   "faction": "A",
+   "name": "护航驱逐舰26",
+   "fleet_id": "CVE3",
+   "fleet_name": "护航航母群3",
+   "ship": "us-de-12"
+  },
+  {
+   "id": "us-de-27",
+   "faction": "A",
+   "name": "护航驱逐舰27",
+   "fleet_id": "CVE3",
+   "fleet_name": "护航航母群3",
+   "ship": "us-de-12"
+  },
+  {
+   "id": "us-de-28",
+   "faction": "A",
+   "name": "护航驱逐舰28",
+   "fleet_id": "CVE3",
+   "fleet_name": "护航航母群3",
+   "ship": "us-de-12"
+  },
+  {
+   "id": "us-de-29",
+   "faction": "A",
+   "name": "护航驱逐舰29",
+   "fleet_id": "CVE4",
+   "fleet_name": "护航航母群4",
+   "ship": "us-de-16"
+  },
+  {
+   "id": "us-de-30",
+   "faction": "A",
+   "name": "护航驱逐舰30",
+   "fleet_id": "CVE4",
+   "fleet_name": "护航航母群4",
+   "ship": "us-de-16"
+  },
+  {
+   "id": "us-de-31",
+   "faction": "A",
+   "name": "护航驱逐舰31",
+   "fleet_id": "CVE4",
+   "fleet_name": "护航航母群4",
+   "ship": "us-de-16"
+  },
+  {
+   "id": "us-de-32",
+   "faction": "A",
+   "name": "护航驱逐舰32",
+   "fleet_id": "CVE4",
+   "fleet_name": "护航航母群4",
+   "ship": "us-de-16"
   }
  ],
  "air_deployments": [
@@ -4903,6 +5096,102 @@
   },
   {
    "id": "us-cve-16-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cve-16",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-01-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-02-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-03-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-04-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-05-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-06-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-07-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-08-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-09-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-10-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-10",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-11-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-11",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-12-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-12",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-13-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-13",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-14-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-14",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-15-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-15",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-16-tbf-x4",
    "unit": "tbf",
    "carrier": "us-cve-16",
    "skill": "veteran"

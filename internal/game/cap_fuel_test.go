@@ -23,6 +23,41 @@ func TestCAPReturnsHomeWhenFuelRunsLow(t *testing.T) {
 	}
 }
 
+// TestCAPReinforcementKeepsIndependentFuel 后加入的满油 CAP 不继承老组余油，两组各自消耗。
+func TestCAPReinforcementKeepsIndependentFuel(t *testing.T) {
+	state := sandboxState(t)
+	carrier := state.Units["b-cv-01"]
+	veteran := state.Aircraft["b-cv-01-fighter-x1"]
+	veteran.Status = "cap"
+	veteran.Launched = true
+	veteran.TaskID = "cap-TG-B"
+	veteran.TaskKind = "cap"
+	veteran.Coord = carrier.Coord
+	veteran.OriginCoord = carrier.Coord
+	veteran.SetRange(3)
+
+	reinforcement := state.Aircraft["b-cv-01-fighter-x2"]
+	reinforcement.Status = "deck"
+	reinforcement.ServiceTurns = 1
+	reinforcement.Launched = false
+	applyLoadoutChoice(reinforcement, LoadoutAir)
+	reinforcement.LoadoutManual = true
+	order := Order{Type: "LAUNCH_CAP", AircraftID: reinforcement.ID}
+	if err := ValidateAirOrder(state, "B", order); err != nil {
+		t.Fatalf("新 CAP 算子加入失败：%v", err)
+	}
+	ApplyAirOrder(&state, order)
+	fullRange := reinforcement.MaxRange
+	if veteran.Range() != 3 || reinforcement.Range() != fullRange {
+		t.Fatalf("加入 CAP 时余油被同步：老组=%d，新组=%d/%d", veteran.Range(), reinforcement.Range(), fullRange)
+	}
+
+	AdvanceAviation(&state)
+	if veteran.Range() != 2 || reinforcement.Range() != fullRange-1 {
+		t.Fatalf("CAP 推进后两者应独立耗油：老组=%d（期望2），新组=%d（期望%d）", veteran.Range(), reinforcement.Range(), fullRange-1)
+	}
+}
+
 // TestCAPKeepsPatrollingWithFuel 油量充足时 CAP 不应提前返航。
 func TestCAPKeepsPatrollingWithFuel(t *testing.T) {
 	state := sandboxState(t)

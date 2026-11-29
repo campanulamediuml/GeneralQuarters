@@ -1,6 +1,6 @@
 {
  "id": "_coral_real",
- "version": 44,
+ "version": 45,
  "name": "珊瑚海 · 1942年5月（25海里/hex）",
  "map": "_coral_real",
  "units": "sandbox",
@@ -10,6 +10,7 @@
  "turns_per_day": 72,
  "weather_turns": 6,
  "max_turns": 360,
+ "unload_interval": 6,
  "doctrines": {
   "A": "us",
   "B": "japan"

@@ -64,11 +64,13 @@ export interface FlightDeck {
 
 export interface ShipDamage {
   fire?: 'small' | 'burning'
+  small_fire_turns?: number
   flooding?: number[]
   disabled?: boolean
   tilt?: boolean
   oil_leak?: boolean
   deck_damaged?: boolean
+  deck_damage_turns?: number
   deck_destroyed?: boolean
   elevator_damage?: number
   torpedo_disabled?: boolean
@@ -560,6 +562,20 @@ export interface SubmarineBattle {
   submarine_escaped: boolean
   discovered: boolean
   summary: string
+}
+
+export interface ReplayInfo {
+  room_id: string
+  scenario_id: string
+  turn: number
+  created_at: string
+  updated_at: string
+  players: Player[]
+}
+
+export type SpectatorView = Omit<GameView, 'you' | 'orders'> & {
+  spectator?: boolean
+  replay?: { earliest_turn: number; latest_turn: number }
 }
 
 export interface GameView {

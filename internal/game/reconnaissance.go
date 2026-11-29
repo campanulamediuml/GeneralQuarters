@@ -22,19 +22,13 @@ func canSearch(aircraft AirUnit) bool {
 	return aircraft.Kind == "recon" || aircraft.Kind == "dive_bomber" || aircraft.Kind == "torpedo_bomber"
 }
 
-// ReconRadiusLimit 是侦察机的最远搜索半径：按"不含备用油"的航程折半，
-// 备用油只够回家，不能拿来搜索（规则书 69 行）。
+// ReconRadiusLimit 是侦察机的最远搜索半径：按侦察任务“副油箱航程”的一半计算，
+// 备用油只够回家，不能拿来搜索；转场任务加成不影响侦察半径。
 func ReconRadiusLimit(aircraft AirUnit) int {
-	// 规则书 571 行：搜索半径按“转场挂载”的航程折半。
-	// 必须用机种基础航程 BaseRange 换算，不能用当前挂载的 MaxRange——同一机型的飞机
-	// 挂载/燃油状态不同，会算出两个不同的上限（快照显示 11、校验却拒 >10），玩家照着面板填就被拒。
 	base := aircraft.BaseRange
 	if base <= 0 {
 		base = aircraft.MaxRange
 	}
-	// 按侦察任务实际会挂的那套算（recon + 副油箱），不是转场挂载：
-	// 用转场航程 ÷2 算出来的半径，飞机根本飞不到——燃油会在半路把它叫回来，
-	// 于是面板写着 12 hex、实际只能扫 10 hex。
 	loadout := LoadoutForTaskFor(aircraft.Kind, aircraft.Seaplane, aircraft.AntiGround, aircraft.AntiShip, "recon", StrikeTargetShip, aircraft.TorpedoCapable)
 	limit := SortieBaseRange(base, loadout) / 2
 	if limit < 1 {
@@ -325,6 +319,9 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 				aircraft.TrackingFleetID = ""
 				aircraft.Returning = true
 				events = append(events, EngineEvent{Type: "recon_returning", Audience: aircraft.Faction, Text: aircraft.Model + "燃料达到返航余量，停止跟踪并返航"})
+				return events
+			}
+			if aircraft.Coord != target {
 				return events
 			}
 			return append(events, resolveTracking(state, aircraft, members)...)
@@ -1002,6 +999,94 @@ func reconExposureChance(state State, recon *AirUnit) float64 {
 	return chance
 }
 
+// reconSectorCoversCoord 按这架飞机当前实际使用的搜索扇面判断目标是否在覆盖范围内。
+// 搜索时母舰移动会带动扇面顶点，因此接替判定也必须使用母舰当前位置。
+func reconSectorCoversCoord(state *State, aircraft *AirUnit, coord string) bool {
+	if aircraft == nil || aircraft.ReconRadius <= 0 {
+		return false
+	}
+	origin := aircraft.OriginCoord
+	if carrier := state.Units[aircraft.CarrierID]; carrier != nil {
+		origin = carrier.Coord
+	}
+	return containsCoord(ReconSectorHexes(state.Map, origin, aircraft.Heading, aircraft.SectorWidth, aircraft.ReconRadius), coord)
+}
+
+func groundReconSectorCoversCoord(state *State, aircraft *AirfieldAirUnit, coord string) bool {
+	if aircraft == nil || aircraft.ReconRadius <= 0 {
+		return false
+	}
+	return containsCoord(ReconSectorHexes(state.Map, aircraft.OriginCoord, aircraft.Heading, aircraft.SectorWidth, aircraft.ReconRadius), coord)
+}
+
+// handoffReconTracking 在跟踪机被 CAP 击退后安排接替，不刷新情报或移动任何飞机。
+// 优先使用同任务的全部空闲侦察机；没有时才使用扇面覆盖目标的其他任务空闲机。
+func handoffReconTracking(state *State, recon *AirUnit, fleetID string) []EngineEvent {
+	if recon == nil || fleetID == "" {
+		return nil
+	}
+	recon.TrackingFleetID = ""
+	members := fleetMembers(state, fleetID)
+	if len(members) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(state.Aircraft))
+	for id := range state.Aircraft {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	idle := make([]*AirUnit, 0)
+	sameTask := make([]*AirUnit, 0)
+	for _, id := range ids {
+		other := state.Aircraft[id]
+		if other == nil || other.ID == recon.ID || other.Faction != recon.Faction || other.Status != "recon" || other.Returning || other.TrackingFleetID != "" || !airborne(other) {
+			continue
+		}
+		idle = append(idle, other)
+		if recon.TaskID != "" && other.TaskID == recon.TaskID {
+			sameTask = append(sameTask, other)
+		}
+	}
+	groundIdle := make([]*AirfieldAirUnit, 0)
+	groundSameTask := make([]*AirfieldAirUnit, 0)
+	for _, id := range sortedGroundAirIDsAll(*state) {
+		other := state.GroundAir[id]
+		if other == nil || other.Faction != recon.Faction || other.Status != "recon" || other.Returning || other.TrackingFleetID != "" || !airfieldAirborne(other) {
+			continue
+		}
+		groundIdle = append(groundIdle, other)
+		if recon.TaskID != "" && other.TaskID == recon.TaskID {
+			groundSameTask = append(groundSameTask, other)
+		}
+	}
+	candidates := sameTask
+	groundCandidates := groundSameTask
+	if len(candidates)+len(groundCandidates) == 0 {
+		for _, other := range idle {
+			if other.TaskID == "" || other.TaskID == recon.TaskID || !reconSectorCoversCoord(state, other, members[0].Coord) {
+				continue
+			}
+			candidates = append(candidates, other)
+		}
+		for _, other := range groundIdle {
+			if other.TaskID == "" || other.TaskID == recon.TaskID || !groundReconSectorCoversCoord(state, other, members[0].Coord) {
+				continue
+			}
+			groundCandidates = append(groundCandidates, other)
+		}
+	}
+	events := make([]EngineEvent, 0, len(candidates)+len(groundCandidates))
+	for _, other := range candidates {
+		other.TrackingFleetID = fleetID
+		events = append(events, EngineEvent{Type: "recon_relief", Audience: other.Faction, Text: fmt.Sprintf("%s从%s前往%s接替跟踪敌方舰队", other.Model, other.Coord, members[0].Coord)})
+	}
+	for _, other := range groundCandidates {
+		other.TrackingFleetID = fleetID
+		events = append(events, EngineEvent{Type: "recon_relief", Audience: other.Faction, Text: fmt.Sprintf("%s从%s前往%s接替跟踪敌方舰队", other.Model, other.Coord, members[0].Coord)})
+	}
+	return events
+}
+
 // resolveReconExposure 回合末处理跟踪中的侦察机：暴露判定 + 敌方 CAP 尝试攻击。
 func resolveReconExposure(state *State) []EngineEvent {
 	events := []EngineEvent{}
@@ -1015,6 +1100,10 @@ func resolveReconExposure(state *State) []EngineEvent {
 	for _, id := range ids {
 		recon := state.Aircraft[id]
 		if recon == nil || recon.TrackingFleetID == "" {
+			continue
+		}
+		members := fleetMembers(state, recon.TrackingFleetID)
+		if len(members) == 0 || recon.Coord != members[0].Coord {
 			continue
 		}
 		enemy := opposingFaction(recon.Faction)
@@ -1052,10 +1141,14 @@ func resolveReconExposure(state *State) []EngineEvent {
 		if probabilityRoll(&state.RNGState) > chance {
 			continue
 		}
+		trackedFleetID := recon.TrackingFleetID
 		outcome, hitEvents := applyAircraftHit(state, recon)
 		events = append(events, hitEvents...)
 		if outcome != "" {
 			events = append(events, EngineEvent{Type: "recon_intercepted", Audience: enemy, Text: "CAP 攻击跟踪中的侦察机：" + outcome})
+		}
+		if outcome != "" && outcome != "无效果" {
+			events = append(events, handoffReconTracking(state, recon, trackedFleetID)...)
 		}
 	}
 	return events

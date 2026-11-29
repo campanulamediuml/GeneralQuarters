@@ -1,11 +1,12 @@
 openapi: 3.0.3
 info:
   title: General Quarters HTTP API
-  version: 0.3.0
+  version: 0.4.0
   description: |-
-    大厅、健康检查和观战 token 解析接口。
+    大厅、健康检查、观战 token 解析和历史回放接口。
     创建房间只生成空房间；A/B 玩家都凭 token 和指定阵营加入，分别取得独立会话。
-    房间内的 state、events、commands、ready 与观战统一使用 WebSocket，不再提供 HTTP 接口。
+    实时房间内的 state、events、commands、ready 与观战统一使用 WebSocket，不再提供 HTTP 接口。
+    回放是只读 HTTP 接口，直接读取逐回合历史快照，不改变实时房间。
     WebSocket RPC、快照和增量补丁契约见仓库根目录 API.md；OpenAPI 3.0 不描述这些帧协议。
 servers:
   - url: /
@@ -13,6 +14,7 @@ tags:
   - name: System
   - name: Rooms
   - name: Spectator
+  - name: Replay
 paths:
   /healthz:
     get:
@@ -111,6 +113,53 @@ paths:
                 properties:
                   room_id: {type: string}
         '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/replays:
+    get:
+      tags: [Replay]
+      summary: 列出最近对局历史
+      description: 只包含有玩家加入的房间，按最近活动倒序。返回玩家名称、剧本 ID 和最新回合。
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: 最近对局列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [replays]
+                properties:
+                  replays:
+                    type: array
+                    items: {$ref: '#/components/schemas/ReplayInfo'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+  /api/v1/replays/{roomID}/turns/{turn}:
+    get:
+      tags: [Replay]
+      summary: 读取指定回合的全知观战快照
+      description: 返回该回合的双方完整视图、截至该回合的战报和 replay.earliest_turn/latest_turn。不包含 join_token，不修改实时房间。
+      parameters:
+        - name: roomID
+          in: path
+          required: true
+          schema: {type: string}
+        - name: turn
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: 历史观战快照，字段与 WebSocket 观战全量视图一致
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
 components:
   responses:
     BadRequest:
@@ -134,6 +183,23 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    ReplayInfo:
+      type: object
+      required: [room_id, scenario_id, turn, created_at, updated_at, players]
+      properties:
+        room_id: {type: string}
+        scenario_id: {type: string}
+        turn: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        players:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string}
+              faction: {type: string, enum: [A, B]}
+              name: {type: string}
     Error:
       type: object
       required: [error]

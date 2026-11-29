@@ -55,13 +55,76 @@ func TestTransportUnloadsAutomaticallyAfterThreeTurns(t *testing.T) {
 // 风暴天卸载间隔翻倍：每 6 回合才卸 1 点。
 func TestUnloadIntervalDoublesInStorm(t *testing.T) {
 	for sessions := 3; sessions <= 12; sessions++ {
-		due := unloadDue(sessions, true)
+		due := unloadDue(sessions, true, defaultUnloadInterval)
 		want := (sessions-3)%6 == 0
 		if due != want {
 			t.Fatalf("风暴天第 %d 回合卸货判定应为 %v，实际 %v", sessions, want, due)
 		}
 	}
-	if !unloadDue(3, false) || unloadDue(4, false) || !unloadDue(6, false) || !unloadDue(9, false) {
+	if !unloadDue(3, false, defaultUnloadInterval) || unloadDue(4, false, defaultUnloadInterval) || !unloadDue(6, false, defaultUnloadInterval) || !unloadDue(9, false, defaultUnloadInterval) {
 		t.Fatal("正常天气应按每 3 回合卸 1 点")
+	}
+}
+
+func TestMarianasTransportConfiguration(t *testing.T) {
+	for sessions := 1; sessions <= 30; sessions++ {
+		if got, want := unloadDue(sessions, false, 6), sessions >= 6 && (sessions-6)%6 == 0; got != want {
+			t.Fatalf("马里亚纳第 %d 个停留回合卸货判定为 %v，期望 %v", sessions, got, want)
+		}
+		if got, want := unloadDue(sessions, true, 6), sessions >= 6 && (sessions-6)%12 == 0; got != want {
+			t.Fatalf("马里亚纳风暴天第 %d 个停留回合卸货判定为 %v，期望 %v", sessions, got, want)
+		}
+	}
+
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_marianas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.UnloadInterval != 6 || unloadIntervalFor(state) != 6 {
+		t.Fatalf("马里亚纳卸载间隔为 %d，期望 6", state.UnloadInterval)
+	}
+	transports := 0
+	for _, unit := range state.Units {
+		if unit.Type != "TRS" {
+			continue
+		}
+		transports++
+		if unit.Strength != 2 || unit.MaxStrength != 2 || unit.Card.DamageControl != 0 || unit.Card.HeavyAA != 1 || unit.Card.LightAA != 4 {
+			t.Errorf("%s 属性为生命 %d/%d、损管 %d、防空 %.1f/%.1f", unit.Name, unit.Strength, unit.MaxStrength, unit.Card.DamageControl, unit.Card.HeavyAA, unit.Card.LightAA)
+		}
+	}
+	if transports != 36 {
+		t.Fatalf("马里亚纳运输船数量为 %d，期望 36", transports)
+	}
+}
+
+func TestCoralTransportConfiguration(t *testing.T) {
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_coral_real")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.UnloadInterval != 6 {
+		t.Fatalf("珊瑚海卸载间隔为 %d，期望 6", state.UnloadInterval)
+	}
+	transports := 0
+	for _, unit := range state.Units {
+		if unit.Type != "TRS" {
+			continue
+		}
+		transports++
+		if unit.Strength != 2 || unit.MaxStrength != 2 || unit.Card.DamageControl != 0 || unit.Card.HeavyAA != 0 || unit.Card.LightAA != 1 {
+			t.Errorf("%s 属性为生命 %d/%d、损管 %d、防空 %.1f/%.1f", unit.Name, unit.Strength, unit.MaxStrength, unit.Card.DamageControl, unit.Card.HeavyAA, unit.Card.LightAA)
+		}
+	}
+	if transports != 10 {
+		t.Fatalf("珊瑚海运输船数量为 %d，期望 10", transports)
 	}
 }

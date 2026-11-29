@@ -2,8 +2,8 @@ package game
 
 import "testing"
 
-// 岸基没有升降机：机库里提前挂好弹的算子不必再走一遍机库整备，拖进任务栏直接滑行。
-func TestGroundPreparedAircraftSkipsHangarService(t *testing.T) {
+// 岸基换挂载也需要先整备一回合，再滑行、起飞。
+func TestGroundChangedLoadoutRequiresService(t *testing.T) {
 	state := sandboxState(t)
 	plane := state.GroundAir["af-b-fighter-1"]
 	if plane == nil {
@@ -14,21 +14,24 @@ func TestGroundPreparedAircraftSkipsHangarService(t *testing.T) {
 		t.Fatalf("机场选挂载被拒：%v", err)
 	}
 	ApplyLoadoutOrder(&state, arm)
-	if plane.Loadout != LoadoutAirTank || !plane.LoadoutManual {
-		t.Fatalf("机场挂载没生效：%+v", plane)
+	if plane.Loadout != LoadoutAirTank || !plane.LoadoutManual || plane.Status != "service" {
+		t.Fatalf("机场换挂载后应先整备：%+v", plane)
 	}
 	cap := Order{Type: "LAUNCH_CAP", AircraftIDs: []string{plane.ID}}
 	if err := ValidateGroundAirOrder(state, cap); err != nil {
 		t.Fatalf("CAP 被拒：%v", err)
 	}
 	ApplyGroundAirOrder(&state, cap)
-	if plane.Status != "deck" {
-		t.Fatalf("提前挂好弹的岸基算子应直接滑行，实际 %s", plane.Status)
+	if plane.Status != "service" {
+		t.Fatalf("整备中的岸基算子不能跳过整备：%s", plane.Status)
 	}
-	// 滑行→跑道待命→起飞都在这一回合走完：比没挂弹的算子少一整回合（20 分钟）。
+	AdvanceAirfields(&state)
+	if plane.Status != "deck" {
+		t.Fatalf("一整回合后应完成整备并滑行，实际 %s", plane.Status)
+	}
 	AdvanceAirfields(&state)
 	if plane.Status != "cap" {
-		t.Fatalf("提前挂弹的算子应当下回合起飞，实际 %s", plane.Status)
+		t.Fatalf("滑行完成后应升空，实际 %s", plane.Status)
 	}
 }
 
@@ -83,4 +86,24 @@ func TestGroundLiftToDeckTaxisToRunway(t *testing.T) {
 		t.Fatalf("跑道待命的算子应该直接起飞，实际 %s", plane.Status)
 	}
 	// 滑行/待命不占起降名额：起飞前 OpsRemaining 还是满的。
+}
+
+func TestGroundUnloadRequiresService(t *testing.T) {
+	state := sandboxState(t)
+	plane := state.GroundAir["af-b-dive_bomber-1"]
+	plane.Status = "hangar"
+	plane.LoadoutManual = true
+	applyGroundLoadoutChoice(plane, LoadoutBombTank)
+	order := Order{Type: "SET_LOADOUT", AircraftID: plane.ID, Loadout: string(LoadoutNone)}
+	if err := ValidateOrder(state, "B", order); err != nil {
+		t.Fatalf("机场卸载被拒：%v", err)
+	}
+	ApplyLoadoutOrder(&state, order)
+	if plane.Status != "service" || plane.Loadout != LoadoutNone {
+		t.Fatalf("卸载应先进入整备：%+v", plane)
+	}
+	AdvanceAirfields(&state)
+	if plane.Status != "hangar" || plane.Loadout != LoadoutNone || plane.LoadoutManual {
+		t.Fatalf("卸载完成后应留在停机位空载：%+v", plane)
+	}
 }

@@ -123,6 +123,7 @@ func TestDamageRepairsAndOrganizationConfusion(t *testing.T) {
 	damage := EnsureDamage(unit)
 	damage.Fire = "small"
 	damage.DeckDamaged = true
+	unit.Card.DamageControl = 10
 	damage.Flooding = []int{1}
 	unit.Confusion = 2
 	order := Order{Type: "REORGANIZE_HEX", Coord: unit.Coord, Assignments: map[string]string{}}

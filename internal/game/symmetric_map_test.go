@@ -133,8 +133,8 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	if state.Year != 1943 {
 		t.Fatalf("剧本年份为 %d，期望 1943", state.Year)
 	}
-	if len(state.Aircraft) != 161 {
-		t.Fatalf("航母舰载机总数为 %d，期望 161", len(state.Aircraft))
+	if len(state.Aircraft) != 177 {
+		t.Fatalf("航母舰载机与重巡水侦总数为 %d，期望 177", len(state.Aircraft))
 	}
 	airGroups := map[string]map[string]int{}
 	for _, aircraft := range state.Aircraft {
@@ -181,5 +181,45 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	}
 	if len(state.GroundAir) != 78 {
 		t.Fatalf("机场驻机总数为 %d，期望 78", len(state.GroundAir))
+	}
+
+	for _, fleetID := range []string{"BLUE1", "BLUE2", "RED1", "RED2"} {
+		counts := map[string]int{}
+		for _, unit := range state.Units {
+			if unit.FleetID == fleetID {
+				counts[unit.Type]++
+			}
+		}
+		if counts["CV"] != 2 || counts["CA"] != 4 || counts["DD"] != 6 {
+			t.Errorf("%s 编成应为 2 CV＋4 CA＋6 DD，实际 %v", fleetID, counts)
+		}
+	}
+	for _, unit := range state.Units {
+		switch unit.Type {
+		case "CA":
+			if unit.Strength != 4 || unit.Card.DamageControl != 2 || unit.Card.HeavyAA != 2 || unit.Card.LightAA != 4 {
+				t.Errorf("%s 的重巡属性不正确", unit.Name)
+			}
+			expectedModel := "OS2U 翠鸟"
+			if unit.Faction == "B" {
+				expectedModel = "E13A 零式水侦"
+			}
+			seaplanes := 0
+			for _, aircraft := range state.Aircraft {
+				if aircraft.CarrierID == unit.ID {
+					seaplanes++
+					if aircraft.Model != expectedModel || aircraft.Kind != "recon" || !aircraft.Seaplane {
+						t.Errorf("%s 的水侦配置不正确：%+v", unit.Name, aircraft)
+					}
+				}
+			}
+			if seaplanes != 1 || unit.Card.Aircraft != 1 {
+				t.Errorf("%s 应携带 1 架水侦，实际算子 %d、卡面 %d", unit.Name, seaplanes, unit.Card.Aircraft)
+			}
+		case "DD":
+			if unit.Card.HeavyAA != 2 || unit.Card.LightAA != 4 {
+				t.Errorf("%s 的驱逐舰防空为 %.1f/%.1f，期望 2/4", unit.Name, unit.Card.HeavyAA, unit.Card.LightAA)
+			}
+		}
 	}
 }
