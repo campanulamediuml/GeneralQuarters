@@ -18,9 +18,10 @@ func volleyHitRate(t *testing.T, state *State, attacker *Unit, target *Unit, n i
 	for i := 0; i < n; i++ {
 		attacker.Strength = attacker.MaxStrength
 		target.Strength = target.MaxStrength
-		if target.Damage != nil {
-			target.Damage.Fire = ""
-		}
+		attacker.Damage = nil
+		target.Damage = nil
+		state.Units[attacker.ID] = attacker
+		state.Units[target.ID] = target
 		volley, _ := gunneryVolley(state, []Unit{*attacker}, []Unit{*target}, false)
 		hits += len(volley)
 	}

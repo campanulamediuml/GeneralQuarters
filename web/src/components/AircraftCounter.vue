@@ -11,6 +11,7 @@ const emit = defineEmits<{ (event: 'toggle-cycle', aircraft: AirUnit): void }>()
 const friendly = computed(() => props.aircraft.faction === props.playerFaction)
 const range = computed(() => friendly.value ? props.aircraft.remaining_range : props.aircraft.max_range)
 const modelCode = computed(() => props.aircraft.model.split(' ')[0])
+const loadoutBadge = computed(() => props.aircraft.loadout ? (props.aircraft.loadout_label || '挂').slice(0, 1) : '—')
 // 兵牌图片只认服务端下发的 picture（units/*.json 的 aircraft[].picture → /content/...）：
 // 飞机默认按彩图原样渲染，picture_mode=mask 时才切成单色剪影。
 // 前端不再内置矢量备用图：缺图说明内容目录要补，界面就留空。
@@ -38,12 +39,12 @@ const canCycle = computed(() => friendly.value && ['cap', 'cover', 'recon'].incl
 const cycleOn = computed(() => Boolean(props.aircraft.on_cycle))
 const cycleLabel = computed(() => (cycleOn.value ? '自动循环已开启，点击取消' : '自动循环已关闭，点击开启'))
 // 飞行员熟练度：新/普/老/精各占一个字，放在机型名前面。
-// 熟练度不改卡面数值，只决定 DC 临场发挥那一掷的骰子档位，角标负责让人一眼看出这队是谁在飞。
+// 熟练度不改卡面数值，只决定 50% 触发后的七档移动量，角标负责让人一眼看出这队是谁在飞。
 // 角标一个字、说明里的档位名，同样查服务端文案表；默认按"普通"。
 const skillKey = computed(() => props.aircraft.skill || 'regular')
 const skillBadge = computed(() => label('skill_badge', skillKey.value))
 const skillLabel = computed(() => label('skill_label', skillKey.value))
-// 档位名和规则书同一套：无加成 / 2 骰劣势 / 单骰 / 2 骰优势。
+// 档位名和规则书同一套：50% 触发后在新手 -1 / 普通 0 / 老兵 +1 / 王牌 +2 档。
 const skillTier = computed(() => label('skill_tier', skillKey.value))
 const modelTitle = computed(() => skillBadge.value ? `${props.aircraft.model} · 飞行员：${skillLabel.value}（${skillTier.value}）` : props.aircraft.model)
 </script>
@@ -56,7 +57,7 @@ const modelTitle = computed(() => skillBadge.value ? `${props.aircraft.model} ·
     :data-range-value="range"
     :data-stack-count="stackCount || 1"
     :aria-label="`${aircraft.model}${stackCount && stackCount > 1 ? `，${stackCount}个算子` : ''}，对空${aircraft.air_combat}，对地${aircraft.anti_ground}，对舰${aircraft.anti_ship}，机体${aircraft.strength}，${friendly ? '剩余' : '最大'}航程${range}`"
-    :title="`${aircraft.model} · ${kindLabel}`"
+    :title="`${aircraft.model} · ${kindLabel} · ${aircraft.loadout_label || '无挂载'}${aircraft.damaged ? ' · 机体损伤' : ''}`"
   >
     <div class="aircraft-ratings">
       <span title="对空能力">{{ aircraft.air_combat }}</span>
@@ -82,7 +83,7 @@ const modelTitle = computed(() => skillBadge.value ? `${props.aircraft.model} ·
         :data-aircraft-picture="aircraft.picture"
         :style="{ '--aircraft-picture': `url('${pictureURL}')` }"
       />
-      <span class="aircraft-loadout" title="挂载：未配置">—</span>
+      <span class="aircraft-loadout" :title="`挂载：${aircraft.loadout_label || '无挂载'}`">{{ loadoutBadge }}</span>
     </div>
     <div class="aircraft-footer">
       <strong

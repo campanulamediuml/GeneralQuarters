@@ -26,14 +26,19 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	for _, cell := range gameMap.Cells {
 		cells[cell.Coord] = cell
 	}
-	if len(cells) != 6 {
-		t.Fatalf("特殊地形格数量为 %d，期望 6", len(cells))
+	if len(cells) != 54 {
+		t.Fatalf("特殊地形格数量为 %d，期望 54", len(cells))
 	}
+	terrainCounts := map[string]int{}
 	for coord, cell := range cells {
+		terrainCounts[cell.Terrain]++
 		mirror, ok := cells[symmetricMirrorCoord(t, coord)]
 		if !ok || mirror.Terrain != cell.Terrain {
 			t.Errorf("地形格 %s 没有同类型的中心对称格", coord)
 		}
+	}
+	if terrainCounts["island"] != 6 || terrainCounts["reef"] != 24 || terrainCounts["shoal"] != 24 {
+		t.Errorf("地形数量应为 6 岛屿＋24 暗礁＋24 浅滩，实际 %v", terrainCounts)
 	}
 	for _, zone := range scenario.DeployZones {
 		found := false
@@ -50,6 +55,20 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	state, err := NewState(scenario, gameMap, catalog, 42)
 	if err != nil {
 		t.Fatalf("建局失败：%v", err)
+	}
+	if state.WeatherTurns != 6 || len(state.Map.Clouds) != 60*60 {
+		t.Fatalf("对称剧本应启用初始云层：weather_turns=%d，云层长度=%d", state.WeatherTurns, len(state.Map.Clouds))
+	}
+	cloudCounts := [4]int{}
+	for index := range len(state.Map.Clouds) {
+		layers := int(state.Map.Clouds[index])
+		if layers < 0 || layers >= len(cloudCounts) {
+			t.Fatalf("开局云层数应为 0–3，实际 %d", layers)
+		}
+		cloudCounts[layers]++
+	}
+	if cloudCounts[1] == 0 || cloudCounts[2] == 0 || cloudCounts[3] == 0 {
+		t.Fatalf("开局应包含多云、降雨和风暴，实际各档数量 %v", cloudCounts)
 	}
 	for fleet, anchors := range map[string][]string{
 		"BLUE1": {"4349", "5216"},
@@ -108,16 +127,17 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	}
 	carriers := map[string]struct {
 		name                    string
+		skill                   string
 		fighters, dive, torpedo int
 	}{
-		"sym-a-cv-01": {name: "企业", fighters: 8, dive: 10, torpedo: 6},
-		"sym-a-cv-02": {name: "大黄蜂", fighters: 8, dive: 10, torpedo: 6},
-		"sym-a-cv-03": {name: "约克城", fighters: 8, dive: 10, torpedo: 6},
-		"sym-a-cv-04": {name: "萨拉托加", fighters: 7, dive: 9, torpedo: 6},
-		"sym-b-cv-01": {name: "赤城", fighters: 6, dive: 7, torpedo: 4},
-		"sym-b-cv-02": {name: "加贺", fighters: 6, dive: 7, torpedo: 5},
-		"sym-b-cv-03": {name: "飞龙", fighters: 5, dive: 7, torpedo: 4},
-		"sym-b-cv-04": {name: "苍龙", fighters: 5, dive: 7, torpedo: 4},
+		"sym-a-cv-01": {name: "企业", skill: "veteran", fighters: 8, dive: 10, torpedo: 6},
+		"sym-a-cv-02": {name: "大黄蜂", skill: "regular", fighters: 8, dive: 10, torpedo: 6},
+		"sym-a-cv-03": {name: "约克城", skill: "veteran", fighters: 8, dive: 10, torpedo: 6},
+		"sym-a-cv-04": {name: "萨拉托加", skill: "regular", fighters: 7, dive: 9, torpedo: 6},
+		"sym-b-cv-01": {name: "赤城", skill: "ace", fighters: 6, dive: 7, torpedo: 4},
+		"sym-b-cv-02": {name: "加贺", skill: "ace", fighters: 6, dive: 7, torpedo: 5},
+		"sym-b-cv-03": {name: "飞龙", skill: "veteran", fighters: 5, dive: 7, torpedo: 4},
+		"sym-b-cv-04": {name: "苍龙", skill: "veteran", fighters: 5, dive: 7, torpedo: 4},
 	}
 	for id, expected := range carriers {
 		carrier := state.Units[id]
@@ -138,8 +158,12 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	}
 	airGroups := map[string]map[string]int{}
 	for _, aircraft := range state.Aircraft {
-		if aircraft.Skill != "regular" {
-			t.Errorf("%s 的飞行员熟练度为 %q，期望 regular", aircraft.ID, aircraft.Skill)
+		expectedSkill := "regular"
+		if carrier, ok := carriers[aircraft.CarrierID]; ok {
+			expectedSkill = carrier.skill
+		}
+		if aircraft.Skill != expectedSkill {
+			t.Errorf("%s 的飞行员熟练度为 %q，期望 %s", aircraft.ID, aircraft.Skill, expectedSkill)
 		}
 		if airGroups[aircraft.CarrierID] == nil {
 			airGroups[aircraft.CarrierID] = map[string]int{}
@@ -197,8 +221,12 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	for _, unit := range state.Units {
 		switch unit.Type {
 		case "CA":
-			if unit.Strength != 4 || unit.Card.DamageControl != 2 || unit.Card.HeavyAA != 2 || unit.Card.LightAA != 4 {
-				t.Errorf("%s 的重巡属性不正确", unit.Name)
+			wantHeavyAA, wantLightAA := 2.0, 4.0
+			if unit.Faction == "A" {
+				wantHeavyAA, wantLightAA = 4, 12
+			}
+			if unit.Strength != 4 || unit.Card.DamageControl != 2 || unit.Card.HeavyAA != wantHeavyAA || unit.Card.LightAA != wantLightAA {
+				t.Errorf("%s 的重巡属性不正确：防空 %.1f/%.1f，期望 %.1f/%.1f", unit.Name, unit.Card.HeavyAA, unit.Card.LightAA, wantHeavyAA, wantLightAA)
 			}
 			expectedModel := "OS2U 翠鸟"
 			if unit.Faction == "B" {
@@ -216,9 +244,84 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 			if seaplanes != 1 || unit.Card.Aircraft != 1 {
 				t.Errorf("%s 应携带 1 架水侦，实际算子 %d、卡面 %d", unit.Name, seaplanes, unit.Card.Aircraft)
 			}
+		case "CV":
+			if unit.Faction == "A" && (unit.Card.HeavyAA != 11 || unit.Card.LightAA != 24) {
+				t.Errorf("%s 的美军航母防空为 %.1f/%.1f，期望 11/24", unit.Name, unit.Card.HeavyAA, unit.Card.LightAA)
+			}
 		case "DD":
 			if unit.Card.HeavyAA != 2 || unit.Card.LightAA != 4 {
 				t.Errorf("%s 的驱逐舰防空为 %.1f/%.1f，期望 2/4", unit.Name, unit.Card.HeavyAA, unit.Card.LightAA)
+			}
+		}
+	}
+}
+
+func TestSymmetricShipSpeeds(t *testing.T) {
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_symmetric")
+	if err != nil {
+		t.Fatalf("加载剧本失败：%v", err)
+	}
+	state, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatalf("建局失败：%v", err)
+	}
+
+	escortCycle := []int{2, 2, 3}
+	seenEscorts := map[string]bool{}
+	for _, definition := range catalog.Units {
+		switch definition.Type {
+		case "CA", "CL", "DD":
+			key := definition.Faction + "/" + definition.Type
+			seenEscorts[key] = true
+			if definition.Card.SpeedClass != "normal" || !reflect.DeepEqual(definition.Card.MoveCycle, escortCycle) {
+				t.Errorf("%s %s 应为 32 节普通速度档，实际速度档 %s、周期 %v", definition.Faction, definition.Type, definition.Card.SpeedClass, definition.Card.MoveCycle)
+			}
+		}
+	}
+	for _, faction := range []string{"A", "B"} {
+		for _, shipType := range []string{"CA", "CL", "DD"} {
+			if !seenEscorts[faction+"/"+shipType] {
+				t.Errorf("缺少 %s %s 的舰船定义", faction, shipType)
+			}
+		}
+	}
+
+	carrierCycles := map[string][]int{
+		"sym-a-cv-01": {2, 2, 2, 3, 2, 2, 3},
+		"sym-a-cv-02": {2, 2, 2, 3, 2, 2, 3},
+		"sym-a-cv-03": {2, 2, 2, 3, 2, 2, 3},
+		"sym-a-cv-04": {2, 2, 2, 3},
+		"sym-b-cv-01": {2, 2, 3, 2, 3},
+		"sym-b-cv-02": {2, 3, 3},
+		"sym-b-cv-03": {2, 2, 2, 2, 3},
+		"sym-b-cv-04": {2, 2, 2, 2, 2, 3},
+	}
+	for id, want := range carrierCycles {
+		carrier := state.Units[id]
+		if carrier == nil {
+			t.Errorf("缺少航母 %s", id)
+			continue
+		}
+		if carrier.Card.SpeedClass != "normal" || !reflect.DeepEqual(carrier.Card.MoveCycle, want) {
+			t.Errorf("%s 的现实航速配置错误：速度档 %s、周期 %v，期望 normal、%v", carrier.Name, carrier.Card.SpeedClass, carrier.Card.MoveCycle, want)
+		}
+	}
+}
+
+func TestSymmetricShipRadars(t *testing.T) {
+	_, _, catalog, err := LoadScenario("../../content", "_symmetric")
+	if err != nil {
+		t.Fatalf("加载剧本失败：%v", err)
+	}
+	for _, definition := range catalog.Units {
+		switch definition.Faction {
+		case "A":
+			if definition.Card.FireControlRadar != nil && *definition.Card.FireControlRadar {
+				t.Errorf("美军 %s 不应配置火控雷达", definition.Name)
+			}
+		case "B":
+			if definition.Card.SurfaceRadar || definition.Card.AirRadar {
+				t.Errorf("日军 %s 不应配置水面搜索雷达或对空雷达：surface=%t air=%t", definition.Name, definition.Card.SurfaceRadar, definition.Card.AirRadar)
 			}
 		}
 	}

@@ -20,7 +20,7 @@ func TestSweepIdleRoomsFreesActorButKeepsHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer database.Close()
-	app := New(database, testContentRoot(t), false)
+	app := New(database, testContentRoot(t), false, "")
 	mux := http.NewServeMux()
 	app.RegisterRoutes(mux)
 	server := httptest.NewServer(mux)
@@ -50,6 +50,8 @@ func TestSweepIdleRoomsFreesActorButKeepsHistory(t *testing.T) {
 	}
 
 	app.sweepIdleRooms(ctx)
+	// 关闭 WebSocket 的 defer 会补发离线通知；它不得把刚删除的 actor 重新创建出来。
+	app.postRoom(roomMsg{kind: msgConnect, roomID: created.RoomID, playerID: created.PlayerID, connected: false})
 
 	if _, ok := app.actors.Load(created.RoomID); ok {
 		t.Fatal("闲置房间的 actor 还挂在内存里")
@@ -90,7 +92,7 @@ func TestSweepIdleRoomsKeepsConnectedRoom(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer database.Close()
-	app := New(database, testContentRoot(t), false)
+	app := New(database, testContentRoot(t), false, "")
 	mux := http.NewServeMux()
 	app.RegisterRoutes(mux)
 	server := httptest.NewServer(mux)

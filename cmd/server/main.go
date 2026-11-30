@@ -60,7 +60,7 @@ func main() {
 	if info, err := os.Stat(webDir); err != nil || !info.IsDir() {
 		log.Fatalf("前端产物目录不存在：%s（先 cd web && ./node_modules/.bin/vite build，或在配置里写 web_dir）", webDir)
 	}
-	app := server.New(database, cfg.ContentDir(), cfg.SecureCookie)
+	app := server.New(database, cfg.ContentDir(), cfg.SecureCookie, filepath.Join(cfg.DataDir, "logs"))
 	app.RegisterRoutes(mux)
 	// 重启后双方 ready 标记还在库里、却没人再发 ready，回合结算会永远等不到触发。
 	runCtx, stopRun := context.WithCancel(context.Background())

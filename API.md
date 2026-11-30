@@ -237,7 +237,7 @@ Content-Type: application/json
 | `SET_LOADOUT` | `aircraft_ids, loadout` | 设置挂载；可用 ID 读取算子的 `loadout_options`，空串卸弹 |
 | `LIFT_TO_DECK` | `aircraft_ids` | 舰载算子排队上甲板；机场算子表示滑行到跑道 |
 | `RETURN_TO_HANGAR` | `aircraft_ids` | 取消未升空算子的任务或上甲板请求，并安排返回机库 |
-| `RECOVER_AIR` | `aircraft_ids` | 直接回收空中 CAP；其他任务按自动返航或无线电召回处理 |
+| `RECOVER_AIR` | `aircraft_ids` | 将空中 CAP 加入所属舰队共享的等待降落队列；回合结算时自动分配可用航母，实际着舰后才改绑接收舰；其他任务按自动返航或无线电召回处理 |
 | `LAUNCH_CAP` | `aircraft_ids` | 战斗机执行 CAP；机场 CAP 只守本机场，远程掩护使用 `LAUNCH_COVER` |
 | `LAUNCH_COVER` | `aircraft_ids, coord?` | 战斗机掩护指定 hex；留空时为本机场上空 |
 | `LAUNCH_RECON` | `aircraft_ids, heading, sector_width, task_id?, lane?` | 新建扇面侦察；加入已有组时继承其参数 |
@@ -301,7 +301,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `you, players, join_token` | 当前玩家、房间玩家及在线/ready 状态；双方玩家都获得 `join_token`，可用于邀请和观战 |
 | `orders, events` | 仅本玩家本回合的待结算命令；当前阵营可见事件 |
 | `units, fleets` | 当前阵营可见舰船及舰队投影；己方包含完整卡面和 `legal_moves`，敌方按情报等级裁剪 |
-| `aviation` | 舰载航空：`carriers` 为母舰设施与算子，`tasks` 为任务编队 |
+| `aviation` | 舰载航空：`carriers` 为母舰设施与算子，`tasks` 为任务编队，`landing_queues` 为按 `fleet_id` 分组的共享等待降落队列 |
 | `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子 |
 | `ground_aircraft, ground_tasks` | 机场算子的通用航空投影、机场任务编队 |
 | `enemy_air` | 已发现的敌方空中编队接触，不包含其内部调度数据 |
@@ -322,7 +322,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 - `units[]` 与舰队成员使用舰船 ID。`card.speed_class` 是基础速度档，`effective_speed` 是计入损伤后的当前速度档；`card.move_cycle`、`move_cooldown` 和 `legal_moves` 用于移动展示。
 - 舰船 `damage.small_fire_turns` 和 `deck_damage_turns` 是跨回合损伤计时。小火禁止整备、升降机、起降、岸轰和卸载；甲板损伤只禁止升降机和起降，机库整备仍可继续。甲板损伤计时结束后，每回合以普通 DCT 判定修复。
 - 敌方 `fleets[]` 的 `contact_level/contact_size/contact_stale_turns` 描述情报等级、规模和未刷新回合数。低等级不会返回完整舰船卡。
-- `aviation.carriers[]` 包含机库/甲板占用、作业状态、阻塞原因、升降机和算子。`aviation.tasks[]` 与 `ground_tasks[]` 包含任务阶段、完整算子、坐标、目标、优先级和返航预估。
+- `aviation.carriers[]` 包含机库/甲板占用、作业状态、阻塞原因、升降机和算子。`aviation.landing_queues[].aircraft[]` 包含已经抵达舰队上空但尚未着舰的攻击、侦察和 CAP 等算子；其 `status="recovery"` 且 `returning=true`，等待期间不算入甲板或机库占用。实际着舰后离开队列并改绑 `carrier_id`。`aviation.tasks[]` 与 `ground_tasks[]` 包含任务阶段、完整算子、坐标、目标、优先级和返航预估；侦察任务没有飞机且未启用自动循环时会被删除，不返回 0/0 的空任务。
 - 算子的 `loadout_options/loadout_label` 由服务端生成。`aircraft[].status` 是单个算子的作业状态，`tasks[].phase` 是编队阶段，两者不能混用。
 - 侦察任务的逐机几何位于 `recon_sectors[]`；距离参考为 `distance_reference:{origin,max_distance,cells[]}`。`tasks[].retired=true` 表示合并舰队后已撤销的侦察模板：飞机仍会完成本次飞行，但该任务不再占用航空面板栏位。
 - `clock` 包含 `day/time/night/service_open/launch_open/service_start/launch_start/recover_by/turn_minutes/night_in_turns`；剧本没有时间线时为 null。

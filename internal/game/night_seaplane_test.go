@@ -22,6 +22,24 @@ func loadNightMarianas(t *testing.T) State {
 	return state
 }
 
+func loadNightSymmetric(t *testing.T) State {
+	t.Helper()
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_symmetric")
+	if err != nil {
+		t.Fatalf("加载剧本失败：%v", err)
+	}
+	state, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatalf("建局失败：%v", err)
+	}
+	state.Turn = 48
+	state.Night = true
+	if state.LaunchWindowOpen() {
+		t.Fatal("对称剧本第 48 回合应是夜间")
+	}
+	return state
+}
+
 func TestNightSeaplaneLandingExempt(t *testing.T) {
 	state := loadNightMarianas(t)
 	state.Night = true
@@ -259,5 +277,67 @@ func TestNightSeaplaneAirfieldDiscoveryHalved(t *testing.T) {
 	ratio := float64(night) / float64(day)
 	if math.Abs(ratio-0.5) > 0.06 {
 		t.Fatalf("夜间机场发现 %d、白天 %d（比例 %.2f），期望折半", night, day, ratio)
+	}
+}
+
+func TestNightSeaplaneActuallyLaunchesForBothFactions(t *testing.T) {
+	tests := []struct {
+		name  string
+		id    string
+		ready bool
+	}{
+		{name: "美军 PBY 整备后自动起飞", id: "af-a-pby-3131-pby-1"},
+		{name: "美军 PBY 已就绪直接起飞", id: "af-a-pby-3131-pby-1", ready: true},
+		{name: "日军 H6K 整备后自动起飞", id: "af-b-h6k-3030-h6k-1"},
+		{name: "日军 H6K 已就绪直接起飞", id: "af-b-h6k-3030-h6k-1", ready: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			state := loadNightSymmetric(t)
+			aircraft := state.GroundAir[test.id]
+			if aircraft == nil || !fromSeaplaneBase(state, aircraft) {
+				t.Fatalf("%s 不是水上飞机基地算子", test.id)
+			}
+			if test.ready {
+				aircraft.TaskKind = "recon"
+				applyGroundLoadout(state, aircraft)
+				aircraft.TaskKind = ""
+				aircraft.Status = "ready"
+			}
+			order := Order{Type: "LAUNCH_RECON", AircraftIDs: []string{test.id}, Heading: "E", SectorWidth: 60}
+			if err := ValidateGroundAirOrder(state, order); err != nil {
+				t.Fatalf("夜间侦察命令未通过：%v", err)
+			}
+			ApplyGroundAirOrder(&state, order)
+			if !test.ready {
+				for range 3 {
+					AdvanceAirfields(&state)
+				}
+			}
+			if !airfieldAirborne(aircraft) || aircraft.Status != "recon" {
+				t.Fatalf("夜间水机没有实际升空：status=%s task=%s", aircraft.Status, aircraft.TaskID)
+			}
+		})
+	}
+}
+
+func TestNightSeaplaneCycleRestarts(t *testing.T) {
+	state := loadNightSymmetric(t)
+	aircraft := state.GroundAir["af-a-pby-3131-pby-1"]
+	aircraft.Status = "hangar"
+	aircraft.OnCycle = true
+	aircraft.CycleKind = string(MissionRecon)
+	aircraft.CycleHeading = "E"
+	aircraft.CycleSector = 60
+
+	restartCycledGroundTask(&state, aircraft)
+	if aircraft.Status != "service" || !aircraft.OnCycle {
+		t.Fatalf("夜间水机循环没有重新整备：status=%s cycle=%t", aircraft.Status, aircraft.OnCycle)
+	}
+	for range 3 {
+		AdvanceAirfields(&state)
+	}
+	if !airfieldAirborne(aircraft) || aircraft.Status != "recon" {
+		t.Fatalf("夜间水机循环没有再次升空：status=%s", aircraft.Status)
 	}
 }

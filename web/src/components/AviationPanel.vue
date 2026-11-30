@@ -11,6 +11,7 @@ type AirCommandType = 'LAUNCH_CAP' | 'LAUNCH_ASW' | 'LAUNCH_RECON' | 'LAUNCH_STR
 type CommandOptions = { heading?: ReconHeading; sector_width?: 60 | 120; task_id?: string; coord?: string; task_kind?: string; loadout?: string; disperse?: boolean; cycle?: boolean; lane?: number }
 type TaskLane = { id: string; name: string; kind: string; slot?: number }
 type AirZone = 'hangar' | 'deck' | 'elevator'
+type AircraftStack = { aircraft: AirUnit; ids: string[] }
 
 const props = defineProps<{ aviation: AviationView; units: Unit[]; fleetId: string; targets: StrikeTarget[]; playerFaction: Player['faction']; focusUnitId?: string; selectedAircraftId?: string; busy: boolean; clock?: import('../types').GameClock | null; locked?: boolean; airfield?: GroundAirStatus | null; radioTasks?: { task_id: string; kind: string; coord: string; airborne: number; used: boolean; chance: number; distance: number }[] }>()
 
@@ -109,6 +110,7 @@ const carriers = computed(() => {
   return props.aviation.carriers.filter((carrier) => fleetCarrierIDs.value.has(carrier.unit_id))
 })
 const tasks = computed(() => (props.fleetId ? props.aviation.tasks.filter((task) => task.fleet_id === props.fleetId || (!task.fleet_id && fleetCarrierIDs.value.has(task.carrier_id))) : props.aviation.tasks).filter((task) => !task.retired))
+const landingAircraft = computed(() => props.aviation.landing_queues?.find((queue) => queue.fleet_id === props.fleetId)?.aircraft || [])
 const selectedCarrierID = ref('')
 const selectionMode = ref<'single' | 'type'>('single')
 const expandStacks = ref(false)
@@ -186,16 +188,57 @@ function counterSelection(aircraft: AirUnit, stackIDs: string[]) {
   if (selectionMode.value === 'single') return [aircraft.id]
   const carrier = carriers.value.find((item) => item.unit_id === aircraft.carrier_id)
   if (!carrier) return stackIDs
-  return carrier.aircraft.filter((item) => item.definition_id === aircraft.definition_id && item.status === aircraft.status).map((item) => item.id)
+  const key = aircraftStackKey(aircraft)
+  return carrier.aircraft.filter((item) => aircraftStackKey(item) === key).map((item) => item.id)
 }
 
-function selectCounter(aircraft: AirUnit, stackIDs: string[] = [aircraft.id]) {
-  if (!['hangar', 'service', 'deck', 'ready'].includes(aircraft.status)) {
+function currentCarrierAircraftIDs(ids: string[]) {
+  const own = new Set(selectedCarrier.value?.aircraft.map((aircraft) => aircraft.id) || [])
+  return ids.filter((id) => own.has(id))
+}
+
+function selectedTaskStack(task: AirTask, stack: AircraftStack): AircraftStack | undefined {
+  const ids = stack.aircraft.status === 'cap' ? stack.ids : currentCarrierAircraftIDs(stack.ids)
+  const aircraft = task.aircraft.find((item) => item.id === ids[0])
+  return aircraft ? { aircraft, ids } : undefined
+}
+
+function notifyNoOwnAircraft() {
+  selectionHint.value = `${selectedCarrier.value?.name || '当前母舰'}在这组飞机中没有自己的飞机`
+}
+
+function selectTaskCounter(task: AirTask, stack: AircraftStack) {
+  const selected = selectedTaskStack(task, stack)
+  if (!selected) {
+    notifyNoOwnAircraft()
+    return
+  }
+  const ids = selected.aircraft.status === 'cap' && selectionMode.value === 'single' ? [selected.aircraft.id] : selected.ids
+  selectCounter(selected.aircraft, ids, selected.aircraft.status === 'cap')
+}
+
+function startTaskDrag(task: AirTask, stack: AircraftStack, event: DragEvent) {
+  if (refuseLocked()) {
+    event.preventDefault()
+    return
+  }
+  const selected = selectedTaskStack(task, stack)
+  if (!selected) {
+    event.preventDefault()
+    notifyNoOwnAircraft()
+    return
+  }
+  const ids = selected.aircraft.status === 'cap' && selectionMode.value === 'single' ? [selected.aircraft.id] : selected.ids
+  startDrag(selected.aircraft, event, ids, selected.aircraft.status === 'cap')
+}
+
+function selectCounter(aircraft: AirUnit, stackIDs: string[] = [aircraft.id], exactGroup = false) {
+  if (!['hangar', 'service', 'deck', 'ready', 'cap'].includes(aircraft.status)) {
     emit('selectAircraft', aircraft.id)
     return
   }
   selectionHint.value = ''
-  const group = counterSelection(aircraft, stackIDs)
+  const group = exactGroup ? stackIDs : counterSelection(aircraft, stackIDs)
   const allSelected = group.every((id) => selectedIDs.value.includes(id))
   if (selectionMode.value === 'single') {
     selectedIDs.value = allSelected ? [] : group
@@ -208,12 +251,13 @@ function selectCounter(aircraft: AirUnit, stackIDs: string[] = [aircraft.id]) {
 
 let dragPreview: HTMLElement | undefined
 
-function startDrag(aircraft: AirUnit, event: DragEvent, stackIDs: string[] = [aircraft.id]) {
+function startDrag(aircraft: AirUnit, event: DragEvent, stackIDs: string[] = [aircraft.id], exactGroup = false) {
   if (refuseLocked()) {
     event.preventDefault()
     return
   }
-  if (!selectedIDs.value.includes(aircraft.id)) selectedIDs.value = counterSelection(aircraft, stackIDs)
+  if (exactGroup) selectedIDs.value = [...stackIDs]
+  else if (!selectedIDs.value.includes(aircraft.id)) selectedIDs.value = counterSelection(aircraft, stackIDs)
   else if (selectionMode.value === 'type') selectedIDs.value = [...new Set([...selectedIDs.value, ...counterSelection(aircraft, stackIDs)])]
   draggingIDs.value = [...selectedIDs.value]
   if (event.dataTransfer && event.currentTarget instanceof HTMLElement) {
@@ -249,7 +293,13 @@ function assignTarget(target: string, taskID = '') {
     return
   }
   selectionHint.value = ''
-  if (target === 'hangar') emitBatch('RETURN_TO_HANGAR', ids)
+  if (target === 'hangar') {
+    const capIDs = ids.filter((id) => tasks.value.some((task) => task.kind === 'cap' && task.aircraft.some((aircraft) => aircraft.id === id && aircraft.status === 'cap')))
+    const groundIDs = ids.filter((id) => !capIDs.includes(id))
+    if (capIDs.length) emit('command', 'RECOVER_AIR', capIDs)
+    if (groundIDs.length) emit('command', 'RETURN_TO_HANGAR', groundIDs)
+    selectedIDs.value = []
+  }
   else if (target === 'cap') emitBatch('LAUNCH_CAP', ids)
   else if (target.startsWith('cover-')) emitBatch('LAUNCH_COVER', ids)
   else if (target.startsWith('asw-')) emitBatch('LAUNCH_ASW', ids)
@@ -288,8 +338,11 @@ function withdrawableIDs(task: AirTask) {
 
 function withdrawTaskAircraft(task: AirTask) {
   if (refuseLocked()) return
-  const ids = withdrawableIDs(task)
-  if (!ids.length) return
+  const ids = currentCarrierAircraftIDs(withdrawableIDs(task))
+  if (!ids.length) {
+    notifyNoOwnAircraft()
+    return
+  }
   selectedIDs.value = ids
   emitBatch('RETURN_TO_HANGAR', ids)
 }
@@ -306,7 +359,7 @@ function dropOnTask(task: AirTask, lane: TaskLane) {
 
 function recover(aircraftIDs: string[]) {
   if (refuseLocked()) return
-  emit('command', 'RECOVER_AIR', aircraftIDs)
+  if (aircraftIDs.length) emit('command', 'RECOVER_AIR', aircraftIDs)
 }
 
 // 返航倒计时：引擎按"走完任务再回家要几回合"和"距天黑还剩几回合"折算过，
@@ -508,11 +561,9 @@ function elevatorStacks(elevator: { aircraft_ids?: string[] }) {
   return [...stacks.values()]
 }
 
-// 叠加只合并"同型同状态"的算子；损伤/检修必须进 key。
-// 以前 key 里没有这两个字段，一个机库里坏了一架的 B-17 会被并进健康那叠，
-// 叠卡片只画第一架的标记，"损"标签就整个消失了——舰载机和岸基机都会中招。
+// 叠加和同型批量选择使用同一个状态键，避免把不同挂载或损伤的飞机混在一起操作。
 function aircraftStackKey(aircraft: AirUnit, extra = '') {
-  return `${aircraft.definition_id}|${aircraft.status}|${aircraft.task_id || ''}|${aircraft.elevator_id || ''}|${aircraft.damaged ? 'dmg' : 'ok'}|${aircraft.maintenance || 0}|${aircraft.deck_service ? 'dsvc' : ''}|${aircraft.lift_requested ? 'lift' : ''}${extra}`
+  return `${aircraft.definition_id}|${aircraft.status}|${aircraft.task_id || ''}|${aircraft.elevator_id || ''}|${aircraft.loadout || ''}|${aircraft.damaged ? 'dmg' : 'ok'}|${aircraft.maintenance || 0}|${aircraft.deck_service ? 'dsvc' : ''}|${aircraft.lift_requested ? 'lift' : ''}${extra}`
 }
 
 function aircraftStacks(zone: AirZone) {
@@ -527,15 +578,27 @@ function aircraftStacks(zone: AirZone) {
   return [...stacks.values()]
 }
 
-function taskAircraftStacks(task: AirTask) {
+function stackAircraft(aircraftList: AirUnit[]) {
   const stacks = new Map<string, { aircraft: AirUnit; ids: string[] }>()
-  for (const aircraft of task.aircraft) {
+  for (const aircraft of aircraftList) {
     const key = aircraftStackKey(aircraft, `|${aircraft.remaining_range}`)
     const stack = stacks.get(key)
     if (stack) stack.ids.push(aircraft.id)
     else stacks.set(key, { aircraft, ids: [aircraft.id] })
   }
   return [...stacks.values()]
+}
+
+function taskAircraftStacks(task: AirTask) {
+  return stackAircraft(task.aircraft)
+}
+
+const landingStacks = computed(() => stackAircraft(landingAircraft.value))
+
+function landingHint(aircraft: AirUnit) {
+  const labels: Record<string, string> = { attack: '攻击返航', recon: '侦察返航', cap: 'CAP返航', cover: '掩护返航', asw: '反潜返航' }
+  const source = labels[aircraft.task_kind || '']
+  return `${source || '等待降落'} · 剩余航程 ${aircraft.remaining_range}`
 }
 
 function counterHint(aircraft: AirUnit) {
@@ -561,25 +624,29 @@ function counterHint(aircraft: AirUnit) {
   const airborne = ['cap', 'asw', 'recon', 'attack', 'attack_holding', 'cover', 'transfer'].includes(aircraft.status)
   if (airborne && aircraft.returning) return `返航中 · 剩余航程 ${aircraft.remaining_range}${loadout}`
   if (aircraft.status === 'attack_holding') return `出击中 · 等待编队 · 剩余航程 ${aircraft.remaining_range}${loadout}`
+  if (aircraft.status === 'cap') return `CAP巡逻中 · 可拖回等待降落 · 剩余航程 ${aircraft.remaining_range}${loadout}`
   if (airborne) return `出击中 · 剩余航程 ${aircraft.remaining_range}${loadout}`
   return '拖至任务栏开始整备'
 }
 
 function hangarCounterHint(aircraft: AirUnit) {
+  const loadout = aircraft.loadout ? aircraft.loadout_label || loadoutOptionLabel(aircraft, aircraft.loadout) : '无挂载'
+  if (aircraft.damaged) return `${loadout} · 机体损伤，修复后才能出动`
+  if ((aircraft.maintenance || 0) > 0) return `${loadout} · 检修还需 ${aircraft.maintenance} 回合`
   if (aircraft.task_id) {
     const task = tasks.value.find((item) => item.id === aircraft.task_id)
-    return `已加入${task ? taskTitle(task) : '航空任务'} · 整备中`
+    return `${loadout} · 已加入${task ? taskTitle(task) : '航空任务'} · 整备中`
   }
-  if (aircraft.status === 'service' && aircraft.lift_requested) return '整备完成后提升到甲板'
-  if (aircraft.status === 'service') return '机库整备中 · 可拖回取消'
-  if (aircraft.lift_requested) return '等待升降机提升'
+  if (aircraft.status === 'service' && aircraft.lift_requested) return `${loadout} · 整备完成后提升到甲板`
+  if (aircraft.status === 'service') return `${loadout} · 机库整备中 · 可拖回取消`
+  if (aircraft.lift_requested) return `${loadout} · 等待升降机提升`
   // 机场没有升降机：挂弹之后只能走"滑行到跑道"那条自动流程。
   if (airfieldMode.value) {
     // 岸基提前挂好弹的话，拖进任务栏可以直接滑行（省掉机库整备那一回合）。
-    return aircraft.loadout ? '已挂载 · 拖入任务栏可直接滑行' : '选挂载挂弹 · 或直接拖入任务栏'
+    return aircraft.loadout ? `${loadout} · 已整备 · 拖入任务栏可直接滑行` : '无挂载 · 选挂载挂弹，或直接拖入任务栏'
   }
   // 机库里没有挂载就是没开工：选一套挂载才开始整备（空载不算整备）。
-  return aircraft.loadout ? '已整备 · 拖到甲板栏待发' : '选挂载开始整备 · 或直接拖入任务栏'
+  return aircraft.loadout ? `${loadout} · 已整备 · 拖到甲板栏待发` : '无挂载 · 选挂载开始整备，或直接拖入任务栏'
 }
 
 // 机库里的算子拖到甲板栏：只是排队提升，真正的提升动作在回合结束时由升降机执行。
@@ -641,7 +708,7 @@ function operationName(carrier: CarrierAirStatus) {
           <article v-for="task in laneTasks(lane)" :key="task.id" class="air-task with-air-task-counters" :class="{ prioritized: task.priority === 1, 'recon-task': task.kind === 'recon' }" :data-task-id="task.id" :data-phase="task.phase" @click.stop="selectTask(task)" @dragover.prevent.stop="dragOver = `task-${task.id}`" @dragleave="dragOver = ''" @drop.prevent.stop="dropOnTask(task, lane)">
             <div class="air-task-counters" @click.stop>
               <div v-for="stack in taskAircraftStacks(task)" :key="`${stack.aircraft.id}-${stack.aircraft.status}`" :data-task-aircraft-id="stack.aircraft.id" :data-status="stack.aircraft.status">
-                <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: selectedAircraftId && stack.ids.includes(selectedAircraftId) }" :draggable="['service', 'deck', 'ready'].includes(stack.aircraft.status)" @click="selectCounter(stack.aircraft)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @dragstart="['service', 'deck', 'ready'].includes(stack.aircraft.status) && startDrag(stack.aircraft, $event, stack.ids)" @dragend="endDrag" />
+                <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: (selectedAircraftId && stack.ids.includes(selectedAircraftId)) || stack.ids.some((id) => selectedIDs.includes(id)) }" :draggable="['service', 'deck', 'ready', 'cap'].includes(stack.aircraft.status)" @click="selectTaskCounter(task, stack)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @dragstart="['service', 'deck', 'ready', 'cap'].includes(stack.aircraft.status) && startTaskDrag(task, stack, $event)" @dragend="endDrag" />
                 <small>{{ counterHint(stack.aircraft) }}</small>
                 <select
                   v-if="['hangar', 'service', 'deck', 'ready'].includes(stack.aircraft.status)"
@@ -654,7 +721,7 @@ function operationName(carrier: CarrierAirStatus) {
                 >
                   <option v-for="option in loadoutOptionsFor(stack.aircraft)" :key="option" :value="option">{{ loadoutOptionLabel(stack.aircraft, option) }}</option>
                 </select>
-                <button v-if="stack.aircraft.status === 'cap'" :disabled="busy" @click.stop="recover(stack.ids)">{{ airfieldMode ? '着陆并回收' : '着舰并排队下降' }}</button>
+                <button v-if="stack.aircraft.status === 'cap'" :disabled="busy" @click.stop="recover(stack.ids)">{{ airfieldMode ? '着陆并回收' : '加入舰队回收队列' }}</button>
               </div>
             </div>
             <aside class="air-task-content">
@@ -709,6 +776,18 @@ function operationName(carrier: CarrierAirStatus) {
           <small v-if="lane.kind === 'recon'">60° · 自动侦察航程</small>
         </div>
         <small v-if="departedCount(lane)" class="lane-departed-hint">{{ departedCount(lane) }} 支编队已出发 · 在地图上点编队牌改目标 / 召回</small>
+      </section>
+
+      <section v-if="selectedCarrier" class="fleet-landing-queue mission-landing" data-landing-queue @dragover.prevent.stop @drop.prevent.stop="assignTarget('hangar')">
+        <header><span>降落队列</span><small>全舰队共享 · {{ landingAircraft.length }} 架</small></header>
+        <div v-if="landingStacks.length" class="fleet-landing-list">
+          <div v-for="stack in landingStacks" :key="stack.aircraft.id" :data-landing-aircraft-id="stack.aircraft.id">
+            <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :cycle-clickable="false" />
+            <small>{{ landingHint(stack.aircraft) }}</small>
+          </div>
+        </div>
+        <div v-else class="fleet-landing-empty">暂无等待降落飞机</div>
+        <p>自动分配给当回合可降落且有空位的航母；实际着舰后改绑接收舰</p>
       </section>
 
       <section v-if="selectedCarrier" class="air-storage-zone flight-deck-zone mission-deck" :class="{ 'drop-active': dragOver === 'deck' }" data-deck-zone @dragover.prevent="dragOver = 'deck'" @dragleave="dragOver = ''" @drop.prevent="liftToDeck">
@@ -780,9 +859,21 @@ function operationName(carrier: CarrierAirStatus) {
       </section>
 
       <section v-if="selectedCarrier" class="air-storage-zone hangar-zone mission-hangar" :class="{ 'drop-active': dragOver === 'hangar' }" data-drop-target="hangar" @click="assignTarget('hangar')" @dragover.prevent="dragOver = 'hangar'" @dragleave="dragOver = ''" @drop.prevent="assignTarget('hangar')">
-        <header><div><span class="section-kicker">HANGAR</span><h3>机库 / 任务整备</h3></div><strong>{{ hangarText(selectedCarrier) }}</strong></header>
+        <header class="hangar-header">
+          <div class="hangar-heading"><span class="section-kicker">HANGAR</span><h3>机库 / 任务整备</h3></div>
+          <div class="hangar-selection-tools" @click.stop>
+            <span class="hangar-selection-count">已选 <b>{{ selectedIDs.length }}</b></span>
+            <div class="hangar-selection-mode" role="group" aria-label="航空单位选择模式">
+              <button :class="{ active: selectionMode === 'single' }" :aria-pressed="selectionMode === 'single'" title="每次选择一个算子" @click="selectionMode = 'single'; selectedIDs = []">单选</button>
+              <button :class="{ active: selectionMode === 'type' }" :aria-pressed="selectionMode === 'type'" title="选择同机型、同挂载、同任务及损伤状态的算子" @click="selectionMode = 'type'; selectedIDs = []">同型选择</button>
+            </div>
+            <button :class="{ active: expandStacks }" @click="expandStacks = !expandStacks; selectedIDs = []">{{ expandStacks ? '合并堆叠' : '展开堆叠' }}</button>
+            <button class="clear-selection" :disabled="!selectedIDs.length" @click="selectedIDs = []">清除</button>
+          </div>
+          <strong>{{ hangarText(selectedCarrier) }}</strong>
+        </header>
         <div class="air-counter-grid">
-          <div v-for="stack in aircraftStacks('hangar')" :key="stack.aircraft.id" class="air-counter-item" :data-aircraft-id="stack.aircraft.id" :data-status="stack.aircraft.status" :data-stack-count="stack.ids.length">
+          <div v-for="stack in aircraftStacks('hangar')" :key="stack.aircraft.id" class="air-counter-item" :data-aircraft-id="stack.aircraft.id" :data-status="stack.aircraft.status" :data-loadout="stack.aircraft.loadout || ''" :data-damaged="String(Boolean(stack.aircraft.damaged))" :data-stack-count="stack.ids.length">
             <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: stack.ids.some((id) => selectedIDs.includes(id)), selectable: !stack.aircraft.task_id }" :draggable="!stack.aircraft.task_id" @click.stop="!stack.aircraft.task_id && selectCounter(stack.aircraft, stack.ids)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @dragstart="!stack.aircraft.task_id && startDrag(stack.aircraft, $event, stack.ids)" @dragend="endDrag" />
             <span class="air-no-action">{{ hangarCounterHint(stack.aircraft) }}</span>
             <!-- 机库里选挂载就开始整备：不需要先把算子拖进任务栏。 -->
@@ -804,11 +895,6 @@ function operationName(carrier: CarrierAirStatus) {
         </div>
       </section>
 
-      <aside class="air-selection-toolbar mission-controls">
-        <header><span>航空单位选择模式</span><b>{{ selectedIDs.length }}</b></header>
-        <div><button :class="{ active: selectionMode === 'single' }" title="单选" @click="selectionMode = 'single'; selectedIDs = []"><span>▣</span><small>单选</small></button><button :class="{ active: selectionMode === 'type' }" title="同型全选" @click="selectionMode = 'type'; selectedIDs = []"><span>▦</span><small>同型全选</small></button></div>
-        <footer><button :class="{ active: expandStacks }" @click="expandStacks = !expandStacks; selectedIDs = []">{{ expandStacks ? '合并叠加' : '展开叠加' }}</button><button class="clear-selection" @click="selectedIDs = []">清除</button></footer>
-      </aside>
 
       <aside class="carrier-roster mission-roster">
         <button v-for="carrier in carriers" :key="carrier.unit_id" :class="{ active: selectedCarrierID === carrier.unit_id, airfield: isAirfield(carrier) }" :data-roster-id="carrier.unit_id" @click="selectCarrier(carrier)">

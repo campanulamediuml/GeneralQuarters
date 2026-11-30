@@ -168,3 +168,22 @@ func TestTimelineWindows(t *testing.T) {
 		}
 	}
 }
+
+func TestNightParkingClearsEmptyFleetReconTasks(t *testing.T) {
+	state := loadNightSymmetric(t)
+	state.ReconTasks = map[string]*ReconTaskTemplate{
+		"recon-empty-1": {ID: "recon-empty-1", Faction: "A", FleetID: "BLUE1", Heading: "NW", SectorWidth: 120, ReconRadius: 8, Lane: 1},
+		"recon-empty-2": {ID: "recon-empty-2", Faction: "A", FleetID: "BLUE1", Heading: "NE", SectorWidth: 120, ReconRadius: 8, Lane: 2},
+	}
+
+	parkAircraftForNight(&state)
+	if len(state.ReconTasks) != 0 {
+		t.Fatalf("夜间仍保留 %d 个舰队侦察模板", len(state.ReconTasks))
+	}
+	view := VisibleAviation(state, "A")
+	for _, task := range view.Tasks {
+		if task.Kind == string(MissionRecon) && len(task.Aircraft) == 0 {
+			t.Fatalf("夜间面板仍显示空侦察任务：%+v", task)
+		}
+	}
+}

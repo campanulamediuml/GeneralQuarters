@@ -1,14 +1,59 @@
 {
  "id": "_symmetric",
- "version": 2,
+ "version": 3,
  "name": "对称海域 · 60×60",
  "rows": 60,
  "cols": 60,
  "cells": [
   {
+   "coord": "0126",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "0316",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "0957",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "1021",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "1029",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "1121",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "1158",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
    "coord": "1212",
    "terrain": "island",
    "name": "红方基地岛"
+  },
+  {
+   "coord": "1352",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "1604",
+   "terrain": "shoal",
+   "name": ""
   },
   {
    "coord": "1629",
@@ -16,9 +61,119 @@
    "name": "红方前进岛二"
   },
   {
+   "coord": "1736",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "1834",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "1839",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "1842",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "1941",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "2130",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "2159",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "2452",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
    "coord": "2517",
    "terrain": "island",
    "name": "红方前进岛一"
+  },
+  {
+   "coord": "2748",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "2857",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "2917",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "2921",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "2940",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3027",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3044",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "3117",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "3134",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3221",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3240",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "3244",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "3304",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3413",
+   "terrain": "reef",
+   "name": ""
   },
   {
    "coord": "3644",
@@ -26,14 +181,99 @@
    "name": "蓝方前进岛一"
   },
   {
+   "coord": "3709",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "4002",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "4031",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "4220",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "4319",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "4322",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "4327",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "4425",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
    "coord": "4532",
    "terrain": "island",
    "name": "蓝方前进岛二"
   },
   {
+   "coord": "4557",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "4809",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
    "coord": "4949",
    "terrain": "island",
    "name": "蓝方基地岛"
+  },
+  {
+   "coord": "5003",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "5040",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "5132",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "5140",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "5204",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "5845",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "6035",
+   "terrain": "shoal",
+   "name": ""
   }
  ]
 }

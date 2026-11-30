@@ -309,3 +309,33 @@ func TestDeckFullKeepsLiftRequestQueued(t *testing.T) {
 		t.Fatalf("甲板空出来后应开始提升，实际 %s", plane.Status)
 	}
 }
+
+func TestRecoveredAircraftReturnsToHangarEmpty(t *testing.T) {
+	state := sandboxState(t)
+	plane := state.Aircraft["a2-cv-01-dive_bomber-x1"]
+	carrier := state.Units[plane.CarrierID]
+	elevator := carrier.Deck.Elevators[0]
+	plane.Status = "elevator"
+	plane.ElevatorID = elevator.ID
+	plane.Loadout = LoadoutBombTank
+	plane.LoadoutManual = true
+	plane.ServiceTurns = 1
+	plane.Armed = true
+	plane.Bombed = true
+	plane.TankDropped = true
+	elevator.Status = "lowering"
+	elevator.AircraftIDs = []string{plane.ID}
+
+	completeElevatorCycles(&state)
+	if plane.Status != "hangar" || plane.Loadout != LoadoutNone || plane.LoadoutManual || plane.Armed || plane.ServiceTurns != 0 {
+		t.Fatalf("返航入机库后应为空载未整备：%+v", plane)
+	}
+	if plane.Bombed || plane.TankDropped || plane.MaxRange != plane.BaseRange {
+		t.Fatalf("返航后不应保留上一轮挂载状态：%+v", plane)
+	}
+
+	applyArm(t, &state, []string{plane.ID}, LoadoutBombTank)
+	if plane.Status != "service" || plane.Loadout != LoadoutBombTank || plane.ServiceTurns != 0 {
+		t.Fatalf("机库选择挂载后才应开始整备：%+v", plane)
+	}
+}

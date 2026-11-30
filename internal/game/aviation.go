@@ -20,6 +20,17 @@ func syncEmbarkedAircraft(state *State) {
 	}
 }
 
+func syncAttackHoldingPositions(state *State) {
+	for _, aircraft := range state.Aircraft {
+		if aircraft.Status != "attack_holding" || aircraft.Returning {
+			continue
+		}
+		if carrier := state.Units[aircraft.CarrierID]; carrier != nil {
+			aircraft.Coord = carrier.Coord
+		}
+	}
+}
+
 func EnsureAviation(state *State) {
 	for _, unit := range state.Units {
 		if unit.Card.HangarCapacity <= 0 {
@@ -110,6 +121,7 @@ func EnsureAviation(state *State) {
 		}
 	}
 	syncEmbarkedAircraft(state)
+	pruneEmptyReconTasks(state)
 }
 
 func AviationAvailable(unit *Unit) bool {
@@ -555,26 +567,9 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 		}
 		return nil
 	case "RECOVER_AIR":
-		counts := map[string]int{}
 		for _, aircraft := range aircraftList {
 			if aircraft.Status != "cap" {
 				return fmt.Errorf("只有空中的CAP算子可以主动回收，侦察和攻击算子需要完成任务后返航")
-			}
-			counts[aircraft.CarrierID]++
-		}
-		for carrierID, count := range counts {
-			ship := state.Units[carrierID]
-			if ship == nil || ship.Deck == nil || ship.Deck.Operation != "" {
-				return fmt.Errorf("回收母舰甲板本回合已经进行其他作业，不能再降落")
-			}
-			if !AviationAvailable(ship) {
-				return fmt.Errorf("回收母舰损伤状态无法降落")
-			}
-			if reason := landingBlockReason(state, ship); reason != "" && !strings.HasPrefix(reason, "甲板已满") {
-				return fmt.Errorf("%s%s", ship.Name, reason)
-			}
-			if deckUsed(state, carrierID)+count > ship.Deck.Length {
-				return fmt.Errorf("%s的飞行甲板没有足够空间接收降落算子", ship.Name)
 			}
 		}
 		return nil
@@ -1394,19 +1389,18 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 		return []EngineEvent{{Type: "strike_dispersion_set", Audience: carrier.Faction, Text: "攻击编队改为" + mode}}
 	case "RECOVER_AIR":
 		for _, aircraft := range aircraftList {
-			aircraft.Status = "recovery"
-			aircraft.Launched = false
-			// 规则书 190 行：主动回收的飞机会取消循环任务。
+			mother := state.Units[aircraft.CarrierID]
+			coord := aircraft.Coord
+			// 主动回收只取消任务并进入舰队共享队列；实际接收舰和甲板容量在回合结算时确定。
 			disarmTaskCycle(aircraft)
 			clearAirTask(aircraft)
-			mother := state.Units[aircraft.CarrierID]
-			if mother == nil {
-				continue
+			enterFleetLandingQueue(aircraft, mother)
+			if aircraft.Coord == "" {
+				aircraft.Coord = coord
 			}
-			mother.Card.Aircraft++
-			mother.Deck.Operation = "recover"
+			aircraft.Launched = false
 		}
-		return []EngineEvent{{Type: "air_recovered", Audience: carrier.Faction, Text: fmt.Sprintf("%d个CAP算子已降落在各自母舰甲板，等待升降机下降", len(aircraftList))}}
+		return []EngineEvent{{Type: "air_recovery_queued", Audience: carrier.Faction, Text: fmt.Sprintf("%d个CAP算子已进入舰队等待降落队列", len(aircraftList))}}
 	case "SET_AIR_CYCLE":
 		// 规则书 191 行：开关自动任务循环。开启时立刻保留当前任务参数，
 		// 这样即使在空中的算子也可以"这一轮落回来之后继续"。
@@ -1509,7 +1503,7 @@ func completeElevatorCycles(state *State) []EngineEvent {
 					aircraft.Status = "hangar"
 					aircraft.LiftRequested = false
 					aircraft.DeckService = false
-					aircraft.ServiceTurns = 0
+					resetRecoveredAircraftLoadout(aircraft)
 				}
 				aircraft.ElevatorID = ""
 			}
@@ -1999,6 +1993,7 @@ func AdvanceAviation(state *State) []EngineEvent {
 			}
 			continue
 		}
+		events = append(events, searchStrikeAircraft(state, aircraft)...)
 		switch aircraft.Status {
 		case "recovery":
 			events = append(events, advanceAircraftReturn(state, aircraft)...)
@@ -2245,6 +2240,26 @@ func landingBlockReason(state State, carrier *Unit) string {
 	return ""
 }
 
+func enterFleetLandingQueue(aircraft *AirUnit, carrier *Unit) {
+	if aircraft == nil {
+		return
+	}
+	if carrier != nil {
+		aircraft.OriginFleetID = FleetKey(carrier)
+		aircraft.Coord = carrier.Coord
+	}
+	aircraft.Status = "recovery"
+	aircraft.Returning = true
+	aircraft.TrackingFleetID = ""
+}
+
+func resetRecoveredAircraftLoadout(aircraft *AirUnit) {
+	applyLoadoutChoice(aircraft, LoadoutNone)
+	aircraft.LoadoutManual = false
+	aircraft.Armed = false
+	aircraft.ServiceTurns = 0
+}
+
 func LandAircraft(state *State, aircraft *AirUnit, carrier *Unit) {
 	if aircraft == nil || carrier == nil || aircraft.Status == "elevator" || aircraft.Status == "hangar" {
 		return
@@ -2414,7 +2429,11 @@ func landOnCarrier(state *State, aircraft *AirUnit, carrier *Unit) {
 	}
 	// 任务循环：CAP／空中掩护／侦察降落后会自动重新整备再升空（规则书 188 行）。
 	// 必须在 LandAircraft 之前抄循环参数——它内部会 clearAirTask 清空航向/扇面/半径。
-	if kind := cycleKindForStatus(aircraft.Status); kind != "" {
+	kind := cycleKindForStatus(aircraft.Status)
+	if kind == "" && aircraft.Status == "recovery" {
+		kind = aircraft.TaskKind
+	}
+	if kind != "" {
 		// 规则书 188 行：这些任务默认自动循环；玩家手动关掉（CycleOptOut）的例外。
 		if !aircraft.CycleOptOut {
 			aircraft.OnCycle = true
@@ -2656,7 +2675,7 @@ func projectReconSector(state State, aircraft *AirUnit) ReconSector {
 func VisibleAviation(state State, faction string) AviationView {
 	EnsureAviation(&state)
 	ensureReconTaskTemplates(&state)
-	view := AviationView{Carriers: []CarrierAirStatus{}, Tasks: []AirTask{}}
+	view := AviationView{Carriers: []CarrierAirStatus{}, Tasks: []AirTask{}, LandingQueues: []FleetLandingQueue{}}
 	for _, unit := range state.Units {
 		if unit.Faction != faction || unit.Deck == nil {
 			continue
@@ -2718,6 +2737,27 @@ func VisibleAviation(state State, faction string) AviationView {
 			}
 		}
 		view.Carriers = append(view.Carriers, carrier)
+	}
+	landingGroups := map[string][]AirUnit{}
+	for _, id := range sortedAirUnitIDs(state) {
+		aircraft := state.Aircraft[id]
+		if aircraft == nil || aircraft.Faction != faction || aircraft.Status != "recovery" || !aircraft.Returning {
+			continue
+		}
+		fleetID := aircraftFleetKey(state, aircraft)
+		if fleetID == "" {
+			fleetID = aircraft.OriginFleetID
+		}
+		projection := withLoadoutView(*aircraft, SupplyOfAircraft(state, aircraft))
+		landingGroups[fleetID] = append(landingGroups[fleetID], withLoadoutAttack(projection))
+	}
+	fleetIDs := make([]string, 0, len(landingGroups))
+	for fleetID := range landingGroups {
+		fleetIDs = append(fleetIDs, fleetID)
+	}
+	sort.Strings(fleetIDs)
+	for _, fleetID := range fleetIDs {
+		view.LandingQueues = append(view.LandingQueues, FleetLandingQueue{FleetID: fleetID, Aircraft: landingGroups[fleetID]})
 	}
 	groups := map[string][]*AirUnit{}
 	for _, aircraft := range state.Aircraft {
@@ -2892,31 +2932,6 @@ func VisibleAviation(state State, faction string) AviationView {
 		}
 		if task.AirborneCount > 0 && task.CurrentCoord != "" {
 			task.DistanceReference = BuildDistanceReference(state.Map, task.CurrentCoord, 8)
-		}
-		view.Tasks = append(view.Tasks, task)
-	}
-	// 舰队拆分复制出来、尚未分配飞机的侦察模板也要显示，玩家可以直接把飞机拖进去。
-	for _, template := range sortedReconTaskTemplates(&state) {
-		if template.Faction != faction || state.RetiredReconTasks[template.ID] || len(groups[template.ID]) > 0 {
-			continue
-		}
-		carrierIDs := []string{}
-		for _, unitID := range sortedUnitIDs(state.Units) {
-			unit := state.Units[unitID]
-			if unit != nil && unit.Faction == faction && FleetKey(unit) == template.FleetID && unit.Card.HangarCapacity > 0 {
-				carrierIDs = append(carrierIDs, unit.ID)
-			}
-		}
-		task := AirTask{
-			ID: template.ID, Kind: string(MissionRecon), Phase: "preparing", Name: "扇面侦察",
-			FleetID: template.FleetID, AircraftIDs: []string{}, Aircraft: []AirUnit{}, ReconSectors: []ReconSector{},
-			CarrierIDs: carrierIDs, Priority: template.Priority, Lane: template.Lane, Faction: faction,
-			Heading: template.Heading, SectorWidth: template.SectorWidth, ReconRadius: template.ReconRadius,
-		}
-		if len(carrierIDs) > 0 {
-			task.CarrierID = carrierIDs[0]
-			task.OriginCoord = state.Units[carrierIDs[0]].Coord
-			task.CurrentCoord = task.OriginCoord
 		}
 		view.Tasks = append(view.Tasks, task)
 	}

@@ -16,7 +16,7 @@ go run ./cmd/server -config ./generalquarters.json
 `GQ_WEB_DIR`、`GQ_WATCH_HTML`、`GQ_TURN_COMPRESS_INTERVAL`、`GQ_TURN_COMPRESS_BATCH` 可以临时覆盖文件里的值。
 
 数据目录里会有 `generalquarters.db`、启动快照备份 `backups/`（只保留最近 `backup_keep` 份，设为 `0` 就不备份）
-和 `content/`（剧本、单位、地图、图片）。这个目录可以直接挂到卷上。
+和 `content/`（剧本、单位、地图、图片）。对舰投弹的逐骰诊断保存到 `logs/<对局token>/strike-rolls.jsonl`，每条带 token 和回合号，不进入战报或 WebSocket。这个目录可以直接挂到卷上。
 
 `content/` 和前端 `web/dist` 都**不再编进二进制**，服务端启动时只检查它们存在：
 

@@ -38,6 +38,7 @@ type Server struct {
 	hub           *hub
 	actors        sync.Map
 	secure        bool
+	logDir        string
 	resolveOrders func(*game.State, []game.Order) []game.EngineEvent
 	// 观战页已经是前端 SPA 路由（/watch/{token}），服务端只负责把 token 解析成 room_id。
 }
@@ -273,19 +274,19 @@ func (a *roomActor) sendLocked(msg roomMsg) bool {
 	}
 }
 
-func (a *roomActor) post(msg roomMsg) (full bool) {
+func (a *roomActor) post(msg roomMsg) (accepted, full bool) {
 	a.lifecycle.RLock()
 	defer a.lifecycle.RUnlock()
 	select {
 	case <-a.stopping:
-		return false
+		return false, false
 	default:
 	}
 	select {
 	case a.msgs <- msg:
-		return false
+		return true, false
 	default:
-		return true
+		return false, true
 	}
 }
 
@@ -459,12 +460,12 @@ type errorResponse struct {
 	ErrorParams map[string]string `json:"error_params,omitempty"`
 }
 
-func New(store *store.Store, contentDir string, secureCookie bool) *Server {
+func New(store *store.Store, contentDir string, secureCookie bool, logDir string) *Server {
 	display, displayErr := game.LoadDisplay(contentDir)
 	if displayErr != nil {
 		log.Printf("读取展示文案失败：%v", displayErr)
 	}
-	s := &Server{store: store, contentDir: contentDir, secure: secureCookie, display: display, resolveOrders: game.ResolveOrders}
+	s := &Server{store: store, contentDir: contentDir, secure: secureCookie, logDir: logDir, display: display, resolveOrders: game.ResolveOrders}
 	s.hub = newHub()
 	// 进程刚起来，谁都不在线：库里留着的 connected=1 全是上一次的残留，先清零。
 	// 不清的话，"没人在线"这个条件永远不成立，闲置房间一个也回收不掉。
@@ -929,7 +930,7 @@ func (s *Server) doSettle(msg roomMsg) {
 		return
 	}
 	room.State.Turn = room.Turn + 1
-	resolved, err := s.store.Resolve(ctx, room, room.State, events)
+	resolved, err := s.storeResolvedRoom(ctx, room, events)
 	if err != nil {
 		return
 	}
@@ -1023,7 +1024,7 @@ func (s *Server) doReady(msg roomMsg) roomReply {
 			return roomError(http.StatusInternalServerError, "回合结算失败，请重试")
 		}
 		room.State.Turn = room.Turn + 1
-		resolved, err := s.store.Resolve(ctx, room, room.State, events)
+		resolved, err := s.storeResolvedRoom(ctx, room, events)
 		if err != nil {
 			return roomError(http.StatusConflict, err.Error())
 		}
@@ -1251,8 +1252,24 @@ func (s *Server) askRoom(msg roomMsg) roomReply {
 
 // postRoom 把一条不需要应答的消息交给房间 worker。队列满了就丢掉这条：
 // 在线状态这类消息会被下一次连接或推送纠正，不值得为它阻塞一个 socket goroutine。
+// 离线通知是例外：清理器关闭连接后它才发出，绝不能为这条通知重新创建刚回收的 actor。
 func (s *Server) postRoom(msg roomMsg) {
-	if s.roomActor(msg.roomID).post(msg) {
+	if msg.kind == msgConnect && !msg.connected {
+		if value, ok := s.actors.Load(msg.roomID); ok {
+			accepted, full := value.(*roomActor).post(msg)
+			if accepted {
+				return
+			}
+			if full {
+				log.Printf("房间 %s 的消息队列已满，丢弃 %s", msg.roomID, msg.kind)
+			}
+		}
+		if err := s.store.SetConnected(context.Background(), msg.playerID, false); err != nil {
+			log.Printf("房间 %s 的玩家离线状态落库失败：%v", msg.roomID, err)
+		}
+		return
+	}
+	if _, full := s.roomActor(msg.roomID).post(msg); full {
 		log.Printf("房间 %s 的消息队列已满，丢弃 %s", msg.roomID, msg.kind)
 	}
 }

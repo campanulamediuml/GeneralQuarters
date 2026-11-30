@@ -142,7 +142,7 @@ func setupTestServer(t *testing.T, options ...func(*Server)) (*testClient, strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := New(database, testContentRoot(t), false)
+	app := New(database, testContentRoot(t), false, "")
 	for _, option := range options {
 		option(app)
 	}

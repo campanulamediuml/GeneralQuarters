@@ -17,17 +17,16 @@ func TestPilotSkillFromID(t *testing.T) {
 	}
 }
 
-// 熟练度不再是卡面数值的加减，而是 DC 判定的骰子档位：
-// 新手无加成，普通 2 骰取劣，老兵单骰，王牌 2 骰取优。
+// 熟练度不改卡面数值，只在 50% 触发后移动统一七档表。
 func TestPilotDiceAdvantageTiers(t *testing.T) {
 	cases := map[string]struct {
 		level int
 		label string
 	}{
-		PilotRookie:  {-1, "无加成"},
-		PilotRegular: {0, "2 骰劣势"},
-		PilotVeteran: {1, "单骰"},
-		PilotAce:     {2, "2 骰优势"},
+		PilotRookie:  {-1, "50% 触发：降 1 档"},
+		PilotRegular: {0, "不变"},
+		PilotVeteran: {1, "50% 触发：升 1 档"},
+		PilotAce:     {2, "50% 触发：升 2 档"},
 	}
 	for skill, want := range cases {
 		if got := PilotDiceAdvantage(skill); got != want.level {
@@ -43,8 +42,8 @@ func TestPilotDiceAdvantageTiers(t *testing.T) {
 	}
 }
 
-// 部署时把熟练度落到算子上：同一机型的两种熟练度卡面数值一样（差值只在 DC 掷骰里），
-// 但 Skill 字段必须能投影出去，前端角标和 DC 判定都要认它。
+// 部署时把熟练度落到算子上：同一机型的不同熟练度卡面数值一样，
+// 但 Skill 字段必须能投影出去，前端角标和临场判定都要认它。
 func TestDeploymentAppliesPilotSkill(t *testing.T) {
 	scenario := ScenarioDefinition{
 		ID: "t", Version: 1, Units: "t",

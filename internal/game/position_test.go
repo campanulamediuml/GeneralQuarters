@@ -147,8 +147,15 @@ func TestHalfGunsSkipsSingleGunShips(t *testing.T) {
 	if hits, events := gunneryVolley(state, []Unit{*attacker}, []Unit{*target}, true); len(hits) != 0 || len(events) != 0 {
 		t.Fatalf("炮击值 1 的船在压制轮不该开火：hits=%d events=%v", len(hits), events)
 	}
-	// 满火力时正常开火。
-	if _, events := gunneryVolley(state, []Unit{*attacker}, []Unit{*target}, false); len(events) != 1 {
-		t.Fatalf("满火力时应该有齐射事件：%v", events)
+	// 满火力时正常开火；命中后的损伤事件紧随齐射，不影响齐射次数。
+	_, events := gunneryVolley(state, []Unit{*attacker}, []Unit{*target}, false)
+	volleys := 0
+	for _, event := range events {
+		if event.Type == "gunnery_volley" {
+			volleys++
+		}
+	}
+	if volleys != 1 {
+		t.Fatalf("满火力时应该有1次齐射事件：%v", events)
 	}
 }

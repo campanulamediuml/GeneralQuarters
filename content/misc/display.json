@@ -80,10 +80,10 @@
       "ace": "王牌"
     },
     "skill_tier": {
-      "rookie": "无加成",
-      "regular": "2 骰劣势（25%）",
-      "veteran": "单骰（50%）",
-      "ace": "2 骰优势（75%）"
+      "rookie": "50% 触发：降 1 档",
+      "regular": "50% 触发：不变",
+      "veteran": "50% 触发：升 1 档",
+      "ace": "50% 触发：升 2 档"
     },
     "contact_size": {
       "small": "小型舰队",

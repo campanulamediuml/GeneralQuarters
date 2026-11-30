@@ -118,7 +118,8 @@ func sortedUnitsForCycle(units map[string]*Unit) []*Unit {
 }
 
 // restartCycledGroundTask 让降落回机库的循环算子重新进入整备。
-// 损伤、检修、时间窗未开都只算"等"，不算失败；机场失守或跑道打光才结束循环并留一条战报。
+// 损伤、检修、时间窗未开都只算"等"，不算失败；基地水机的夜间循环不受时间窗限制。
+// 机场失守或跑道打光才结束循环并留一条战报。
 func restartCycledGroundTask(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
 	if aircraft == nil || !aircraft.OnCycle || aircraft.Status != "hangar" {
 		return nil
@@ -126,7 +127,7 @@ func restartCycledGroundTask(state *State, aircraft *AirfieldAirUnit) []EngineEv
 	if aircraft.Damaged || aircraft.Maintenance > 0 {
 		return nil
 	}
-	if !state.ServiceWindowOpen() {
+	if !state.ServiceWindowOpen() && !fromSeaplaneBase(*state, aircraft) {
 		return nil
 	}
 	ok, reason := canRestartGroundCycle(*state, aircraft)

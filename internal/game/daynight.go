@@ -497,7 +497,7 @@ func clearCycleParams(aircraft *AirUnit) {
 // parkAircraftForNight 把舰上（未升空）的算子全部解除任务并收回机库。
 // 夜间的航空作业窗口已经关闭，留着任务只会让界面出现"甲板上有任务、又不能放飞、
 // 又拖不回机库"的死状态。升降机/回收中的算子不打断，它们下一回合自然落回机库。
-// 任务和自动循环一起清掉：第二天 04:00 重新分配，昨天的 CAP/侦察循环不会自己续上。
+// 任务、自动循环和舰队侦察模板一起清掉：第二天 04:00 重新分配，昨天的 CAP/侦察循环不会自己续上。
 func parkAircraftForNight(state *State) []EngineEvent {
 	parked := 0
 	for _, id := range sortedAirUnitIDs(*state) {
@@ -546,6 +546,8 @@ func parkAircraftForNight(state *State) []EngineEvent {
 		aircraft.Status = "hangar"
 		parked++
 	}
+	// 舰队的侦察模板也只供本次航空作业使用；夜间连同空任务一起撤销，避免面板留下 0/0 的待发编队。
+	clear(state.ReconTasks)
 	if parked == 0 {
 		return nil
 	}

@@ -18,7 +18,7 @@ func stalledFixture(t *testing.T) (*testClient, *store.Store, *Server, string, f
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := New(database, testContentRoot(t), false)
+	app := New(database, testContentRoot(t), false, "")
 	mux := http.NewServeMux()
 	app.RegisterRoutes(mux)
 	httpServer := httptest.NewServer(mux)
@@ -38,7 +38,7 @@ func stalledFixture(t *testing.T) (*testClient, *store.Store, *Server, string, f
 // 巡检要覆盖的恰恰是重启后 ready 标记还留在库里的那种情况，测试也必须按重启来造。
 func restartServer(t *testing.T, database *store.Store) *Server {
 	t.Helper()
-	return New(database, testContentRoot(t), false)
+	return New(database, testContentRoot(t), false, "")
 }
 
 // 重启之后双方 ready 标记还在库里，但不会再有 ready 请求触发结算：

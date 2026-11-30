@@ -22,7 +22,7 @@ func TestDeployToBattlePatchMerges(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer database.Close()
-	app := New(database, testContentRoot(t), false)
+	app := New(database, testContentRoot(t), false, "")
 	mux := http.NewServeMux()
 	app.RegisterRoutes(mux)
 	server := httptest.NewServer(mux)

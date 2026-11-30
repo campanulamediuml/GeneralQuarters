@@ -15,8 +15,40 @@ func reconTaskID(aircraft *AirUnit) string {
 	return ""
 }
 
+func pruneEmptyReconTasks(state *State) {
+	if state == nil {
+		return
+	}
+	used := map[string]bool{}
+	for _, aircraft := range state.Aircraft {
+		if aircraft == nil {
+			continue
+		}
+		if aircraft.TaskKind == string(MissionRecon) && aircraft.TaskID != "" {
+			used[aircraft.TaskID] = true
+		}
+		if aircraft.OnCycle && aircraft.CycleKind == string(MissionRecon) && aircraft.CycleTaskID != "" {
+			used[aircraft.CycleTaskID] = true
+		}
+	}
+	for id := range state.ReconTasks {
+		if !used[id] {
+			delete(state.ReconTasks, id)
+		}
+	}
+	for id := range state.RetiredReconTasks {
+		if !used[id] {
+			delete(state.RetiredReconTasks, id)
+		}
+	}
+}
+
 func ensureReconTaskTemplates(state *State) {
 	if state == nil {
+		return
+	}
+	pruneEmptyReconTasks(state)
+	if !state.ServiceWindowOpen() {
 		return
 	}
 	if state.ReconTasks == nil {
@@ -135,6 +167,7 @@ func fleetHasAviationShip(state State, fleetID string) bool {
 }
 
 func splitFleetReconTasks(state *State, oldFleetID, newFleetID string) {
+	defer pruneEmptyReconTasks(state)
 	templates := reconTemplatesForFleet(state, oldFleetID)
 	if len(templates) == 0 {
 		return
@@ -199,6 +232,7 @@ func limitFleetReconTasks(state *State, fleetID string) {
 }
 
 func mergeFleetReconTasks(state *State, sourceFleetIDs []string, targetFleetID string) {
+	defer pruneEmptyReconTasks(state)
 	seen := map[string]bool{}
 	for _, fleetID := range sourceFleetIDs {
 		if seen[fleetID] {
@@ -213,6 +247,7 @@ func mergeFleetReconTasks(state *State, sourceFleetIDs []string, targetFleetID s
 }
 
 func reorganizeFleetReconTasks(state *State, sourceFleetIDs, targetFleetIDs []string) {
+	defer pruneEmptyReconTasks(state)
 	if len(targetFleetIDs) == 0 {
 		return
 	}
@@ -289,10 +324,18 @@ func joinFleetReconTask(state *State, aircraft *AirUnit, carrier *Unit, matchSou
 		return false
 	}
 	templates := reconTemplatesForFleet(state, FleetKey(carrier))
+	oldTaskID := reconTaskID(aircraft)
+	if len(templates) == 0 && matchSource {
+		// 拆分后原飞机仍在原任务中，本分队不预先保留空模板；飞机返航加入时再创建本地任务。
+		if source := state.ReconTasks[oldTaskID]; source != nil {
+			created := cloneReconTaskToFleet(state, source, FleetKey(carrier))
+			created.Lane = 1
+			templates = []*ReconTaskTemplate{created}
+		}
+	}
 	if len(templates) == 0 {
 		return false
 	}
-	oldTaskID := reconTaskID(aircraft)
 	targetIndex := 0
 	if matchSource {
 		if source := state.ReconTasks[oldTaskID]; source != nil {

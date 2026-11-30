@@ -36,70 +36,39 @@ func airCombatChance(attacker, defender int) float64 {
 	}
 }
 
-// dcCheckRate 是 DC 判定的通过率（%）：空战开始和投弹前各掷一次，成功了这一次出手 +1。
-// 原版是每架飞机单独做 DC 判定，成功才吃加成；这里不按机型给不同 DC 值——
-// 航空算子只有空战/对舰/对地/航程/强度五个数，再加一个 DC 值等于凭空造第六个维度。
-// 变量而不是常量：少数回归测试要把 DC 固定成必过/必不过，避免随机数序列漂移。
-var dcCheckRate = 50.0
+// pilotTriggerRate 是临场发挥触发率（%）。变量形式供回归测试固定为必触发或不触发。
+var pilotTriggerRate = 50.0
 
-// dcCheck 按普通熟练度掷 DC：2 骰取劣，通过率 25%。
-// 0/100 这两种"必不过/必过"的值不消耗随机数，测试固定结果时不会打乱后续掷骰序列。
-func dcCheck(state *State) bool {
-	return dcCheckWithSkill(state, PilotRegular)
-}
-
-// dcCheckWithSkill 按飞行员熟练度掷 DC：新手无加成，普通 2 骰取劣（25%），
-// 老兵单骰（50%），王牌 2 骰取优（75%）。过了这一次，该次出手的对空/对舰值 +1。
-//
-// 熟练度不再加减卡面数值：机型值写死在卡上，人的差别全在这一掷里。
-func dcCheckWithSkill(state *State, skill string) bool {
-	if NormalizePilotSkill(skill) == PilotRookie {
+func pilotTrigger(state *State) bool {
+	if pilotTriggerRate <= 0 {
 		return false
 	}
-	if dcCheckRate <= 0 {
-		return false
-	}
-	if dcCheckRate >= 100 {
+	if pilotTriggerRate >= 100 {
 		return true
 	}
-	advantage := PilotDiceAdvantage(skill)
-	rolls := advantage
-	if advantage <= 0 {
-		// 劣势：2 骰取劣，通过率 25%。
-		rolls = 2
-	}
-	if rolls < 1 {
-		rolls = 1
-	}
-	best := probabilityRoll(&state.RNGState)
-	for i := 1; i < rolls; i++ {
-		roll := probabilityRoll(&state.RNGState)
-		if advantage >= 2 {
-			if roll < best {
-				best = roll
-			}
-		} else if roll > best {
-			best = roll
-		}
-	}
-	return best < dcCheckRate
+	return probabilityRoll(&state.RNGState) < pilotTriggerRate
 }
 
-// rollDCBonus 为一场空战里的每架飞机各掷一次 DC，成功的记 +1 空战值。
-// 每场空战单独掷，不跨场次保留：雷达前出拦截、投弹后的第二轮回战都会重新判定。
-func rollDCBonus(state *State, groups ...[]*AirUnit) map[string]int {
-	bonus := map[string]int{}
+func rollPilotTier(state *State, skill string, base DiceTier) (DiceTier, bool) {
+	if !pilotTrigger(state) {
+		return base.Clamp(), false
+	}
+	return base.Shift(PilotDiceAdvantage(skill)), true
+}
+
+// 同一架飞机在同一场空战中只判定一次触发，并用于它在该阶段的所有攻击。
+func rollPilotTiers(state *State, groups ...[]*AirUnit) map[string]DiceTier {
+	tiers := map[string]DiceTier{}
 	for _, group := range groups {
 		for _, aircraft := range group {
 			if !operationalAircraft(state, aircraft) {
 				continue
 			}
-			if dcCheckWithSkill(state, aircraft.Skill) {
-				bonus[aircraft.ID] = 1
-			}
+			tier, _ := rollPilotTier(state, aircraft.Skill, DiceTierNormal)
+			tiers[aircraft.ID] = tier
 		}
 	}
-	return bonus
+	return tiers
 }
 
 func operationalAircraft(state *State, aircraft *AirUnit) bool {
@@ -227,7 +196,7 @@ func guestCAPPenalty(state State, interceptor *AirUnit, escorts, ownFighters int
 	return -1
 }
 
-func performAirAttack(state *State, attacker *AirUnit, targets []*AirUnit, attackerBonus int, dcBonus map[string]int, hitUnits map[string]bool, report *AirCombatReport, attackerSide bool) []EngineEvent {
+func performAirAttack(state *State, attacker *AirUnit, targets []*AirUnit, attackerBonus int, pilotTiers map[string]DiceTier, hitUnits map[string]bool, report *AirCombatReport, attackerSide bool) []EngineEvent {
 	if !operationalAircraft(state, attacker) {
 		return nil
 	}
@@ -235,9 +204,8 @@ func performAirAttack(state *State, attacker *AirUnit, targets []*AirUnit, attac
 	if target == nil {
 		return nil
 	}
-	// DC 加成对攻防双方都生效：过了判定的那架飞机这一场空战就是 +1。
-	chance := airCombatChance(attacker.AirCombat+attackerBonus+dcBonus[attacker.ID], target.AirCombat+dcBonus[target.ID])
-	if probabilityRoll(&state.RNGState) >= chance {
+	chance := airCombatChance(attacker.AirCombat+attackerBonus, target.AirCombat)
+	if hit, _ := rollDiceTier(state, chance, pilotTiers[attacker.ID]); !hit {
 		return nil
 	}
 	hitUnits[target.ID] = true
@@ -353,12 +321,11 @@ func resolveDogfightPhase(state *State, attackers, defenders []*AirUnit, report 
 		bomberPenalty = -1
 		capBonus = 1
 	}
-	// 空战开始：每架参战飞机掷一次 DC，成功的这一场空战值 +1（双方都算）。
-	dcBonus := rollDCBonus(state, attackers, defenders)
+	pilotTiers := rollPilotTiers(state, attackers, defenders)
 	for _, col := range cols {
 		// 1) 护航战斗机轮流攻击本列 CAP
 		for _, escort := range col.escort {
-			events = append(events, performAirAttack(state, escort, col.cap, 0, dcBonus, hitUnits, report, true)...)
+			events = append(events, performAirAttack(state, escort, col.cap, 0, pilotTiers, hitUnits, report, true)...)
 		}
 		// 2) CAP 轮流攻击本列护航；没有护航时攻击本列轰炸机
 		targets := col.escort
@@ -366,15 +333,15 @@ func resolveDogfightPhase(state *State, attackers, defenders []*AirUnit, report 
 			targets = col.bomber
 		}
 		for _, cap := range col.cap {
-			events = append(events, performAirAttack(state, cap, targets, 0, dcBonus, hitUnits, report, false)...)
+			events = append(events, performAirAttack(state, cap, targets, 0, pilotTiers, hitUnits, report, false)...)
 		}
 		// 3) 轰炸机与 CAP 轮流交战
 		for _, bomber := range col.bomber {
-			events = append(events, performAirAttack(state, bomber, col.cap, bomberPenalty, dcBonus, hitUnits, report, true)...)
+			events = append(events, performAirAttack(state, bomber, col.cap, bomberPenalty, pilotTiers, hitUnits, report, true)...)
 		}
 		if !withdrawal {
 			for _, cap := range col.cap {
-				events = append(events, performAirAttack(state, cap, col.bomber, capBonus, dcBonus, hitUnits, report, false)...)
+				events = append(events, performAirAttack(state, cap, col.bomber, capBonus, pilotTiers, hitUnits, report, false)...)
 			}
 		}
 	}
@@ -820,8 +787,7 @@ func isTorpedoAttack(aircraft *AirUnit) bool {
 // 战略轰炸机始终算；B-26 这类带 high_altitude_bomber 标记的机型只在挂炸弹时算。
 // 轻防空免疫是另一条判定（更宽，含中型/水平轰炸机），见 ignoresLightAA。
 // bombAttackDisadvantage 判断这次对舰投弹是不是"鱼雷机挂炸弹"。
-// 鱼雷机没有俯冲轰炸能力（挂架和瞄准具都是为低空雷击准备的），挂炸弹时只能低空水平投弹，
-// 对舰命中判定要取劣势（掷两次取差）。挂鱼雷、或者老存档没写挂载信息的，都不受影响。
+// 鱼雷机没有俯冲轰炸能力，挂炸弹只能低空水平投弹，在七档表上降 1 档。
 func bombAttackDisadvantage(aircraft *AirUnit) bool {
 	if aircraft == nil || aircraft.Kind != "torpedo_bomber" {
 		return false
@@ -829,30 +795,28 @@ func bombAttackDisadvantage(aircraft *AirUnit) bool {
 	return aircraft.Loadout != LoadoutNone && aircraft.Loadout.Weapon() == WeaponBomb
 }
 
-// strikeDisadvantageDice 返回一次对舰投弹的判定骰数：普通 1 骰，鱼雷机挂炸弹 2 骰取劣，
-// 夜间实际发生空袭时统一为 3 骰取劣，不与挂载惩罚叠成 4 骰。
-func strikeDisadvantageDice(state State, attacker *AirUnit) int {
-	if state.Night {
-		return 3
-	}
+func strikeBaseDiceTier(state State, attacker *AirUnit) DiceTier {
+	tier := DiceTierNormal
 	if bombAttackDisadvantage(attacker) {
-		return 2
+		tier = tier.Shift(-1)
 	}
-	return 1
+	if state.Night {
+		tier = tier.Shift(-2)
+	}
+	return tier
 }
 
-// strikeRollHits 掷一次对舰命中判定；多骰取劣时所有判定都通过才算命中。
-// 2 骰把 50% 命中率降为 25%，夜间 3 骰则降为 12.5%。
+// 保留旧测试辅助入口；实际战斗统一使用 DiceTier。
 func strikeRollHits(state *State, chance float64, dice int) bool {
+	hit, _ := rollStrikeDetailed(state, chance, dice)
+	return hit
+}
+
+func rollStrikeDetailed(state *State, chance float64, dice int) (bool, []float64) {
 	if dice < 1 {
 		dice = 1
 	}
-	for range dice {
-		if probabilityRoll(&state.RNGState) >= chance {
-			return false
-		}
-	}
-	return true
+	return rollDiceTier(state, chance, DiceTier(1-dice))
 }
 
 func isHighAltitudeBomber(aircraft *AirUnit) bool {
@@ -1015,18 +979,26 @@ func resolveBombingOn(state *State, attacker *AirUnit, target *Unit, mixed, capR
 		return nil
 	}
 	events := []EngineEvent{}
-	antiShip := EffectiveAntiShip(attacker.Loadout, attacker.AntiShip)
+	baseAttack := EffectiveAntiShip(attacker.Loadout, attacker.AntiShip)
+	antiShip := baseAttack
 	if attacker.Confusion && antiShip > 0 {
 		antiShip--
 	}
-	// 投弹前每架飞机掷一次 DC：过了这一次的对舰攻击值 +1（原版"投弹 DC"）。
-	// 当前挂载没有对舰攻击值时不判定，不能用临场发挥凭空造出一次攻击。
-	if antiShip > 0 && dcCheckWithSkill(state, attacker.Skill) {
-		antiShip++
-	}
 	chance := strikeHitChance(*state, attacker, target, mixed, capRemaining)
-	// 夜间在实际投弹这一回合生效；与鱼雷机挂炸弹的 2 骰取劣不叠加。
-	dice := strikeDisadvantageDice(*state, attacker)
+	tier := strikeBaseDiceTier(*state, attacker)
+	pilotTriggered := false
+	if antiShip > 0 {
+		tier, pilotTriggered = rollPilotTier(state, attacker.Skill, tier)
+	}
+	dice, advantage := tier.rollSpec()
+	attackValue := antiShip
+	rollLog := &StrikeRollLog{
+		AttackerID: attacker.ID, AttackerModel: attacker.Model, AttackerFaction: attacker.Faction, TaskID: attacker.TaskID,
+		TargetID: target.ID, TargetName: target.Name, TargetFleetID: target.FleetID, TargetFleetName: target.FleetName, Coord: target.Coord,
+		Loadout: attacker.Loadout, Skill: attacker.Skill, Confusion: attacker.Confusion, Night: state.Night,
+		BaseAttack: baseAttack, AttackValue: attackValue, PilotTriggered: pilotTriggered, Chance: chance, Dice: dice, DiceTier: int(tier), Advantage: advantage,
+		Attempts: []StrikeRollAttempt{},
+	}
 	hits := 0
 	// 记录尝试次数，即使 0 命中也要让战报/动画知道"确实投弹了"，而不是看起来漏结算。
 	report.BombAttempts += antiShip
@@ -1036,7 +1008,9 @@ func resolveBombingOn(state *State, attacker *AirUnit, target *Unit, mixed, capR
 		}
 	}
 	for ; antiShip > 0; antiShip-- {
-		if !strikeRollHits(state, chance, dice) {
+		hit, rolls := rollDiceTier(state, chance, tier)
+		rollLog.Attempts = append(rollLog.Attempts, StrikeRollAttempt{Attack: len(rollLog.Attempts) + 1, Rolls: rolls, Hit: hit})
+		if !hit {
 			continue
 		}
 		hits++
@@ -1067,11 +1041,13 @@ func resolveBombingOn(state *State, attacker *AirUnit, target *Unit, mixed, capR
 			report.TargetAllocations[index].Hits += hits
 		}
 	}
-	nightNote := ""
-	if state.Night {
-		nightNote = "（夜间 3 骰取劣）"
+	rollLog.Hits = hits
+	events = append(events, EngineEvent{Type: "strike_roll_log", StrikeRoll: rollLog})
+	tierNote := ""
+	if tier != DiceTierNormal {
+		tierNote = fmt.Sprintf("（%s）", tier.String())
 	}
-	events = append(events, EngineEvent{Type: "strike_bombing", Audience: "all", Text: fmt.Sprintf("%s攻击%s：命中率%.1f%%，命中%d次%s", attacker.Model, target.Name, chance, hits, nightNote)})
+	events = append(events, EngineEvent{Type: "strike_bombing", Audience: "all", Text: fmt.Sprintf("%s攻击%s：命中率%.1f%%，命中%d次%s", attacker.Model, target.Name, chance, hits, tierNote)})
 	// 规则书 83 行：携带炸弹或鱼雷的飞机攻击后变为轻载，剩余航程 +20%。
 	markBombed(attacker)
 	return events
@@ -1398,6 +1374,7 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) []EngineEvent {
 	if aircraft.Coord != carrier.Coord {
 		return nil
 	}
+	enterFleetLandingQueue(aircraft, carrier)
 	// 夜航摔毁判定（规则书 520–524 行）：夜间降落航母每个算子额外 70% 摔毁，
 	// 机场 20%（机场落地在 landAtAirfield 里做）。摔毁先于降落判定，否则夜间返航永远是安全的。
 	// 舰队自带的水上飞机也走这条：夜里吊车回收照样难，只有"从水上飞机基地出发的水上飞机"

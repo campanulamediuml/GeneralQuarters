@@ -107,3 +107,30 @@ func TestGroundUnloadRequiresService(t *testing.T) {
 		t.Fatalf("卸载完成后应留在停机位空载：%+v", plane)
 	}
 }
+
+func TestRecoveredGroundAircraftReturnsToHangarEmpty(t *testing.T) {
+	state := sandboxState(t)
+	plane := state.GroundAir["af-b-dive_bomber-1"]
+	plane.Status = "recovery"
+	plane.Loadout = LoadoutBombTank
+	plane.LoadoutManual = true
+	plane.Bombed = true
+	plane.TankDropped = true
+
+	AdvanceAirfields(&state)
+	if plane.Status != "hangar" || plane.Loadout != LoadoutNone || plane.LoadoutManual {
+		t.Fatalf("岸基飞机返航后应为空载：%+v", plane)
+	}
+	if plane.Bombed || plane.TankDropped || plane.MaxRange != plane.BaseRange {
+		t.Fatalf("岸基飞机返航后不应保留上一轮挂载状态：%+v", plane)
+	}
+
+	arm := Order{Type: "SET_LOADOUT", AircraftID: plane.ID, Loadout: string(LoadoutBombTank)}
+	if err := ValidateOrder(state, "B", arm); err != nil {
+		t.Fatalf("返航飞机选择挂载被拒：%v", err)
+	}
+	ApplyLoadoutOrder(&state, arm)
+	if plane.Status != "service" || plane.Loadout != LoadoutBombTank {
+		t.Fatalf("机库选择挂载后才应开始整备：%+v", plane)
+	}
+}

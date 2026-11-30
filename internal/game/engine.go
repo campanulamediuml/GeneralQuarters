@@ -397,7 +397,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		// 空载算子没有副油箱，航程就是机种基础航程；玩家把它拖进任务栏时再按任务自动配。
 		initialLoadout := LoadoutNone
 		fuel := MountedFuel(definition.Range, initialLoadout)
-		// 机型数值只由机型决定；飞行员熟练度不改数值，只决定 DC 判定的骰子档位。
+		// 机型数值只由机型决定；飞行员熟练度不改数值，只决定触发后的七档移动量。
 		// 1942 年及以前日军机组的精锐加成也走熟练度（掷骰升一档），不再加到卡面上。
 		skill := elitePilotSkill(state, carrier.Faction, deployment.Skill)
 		state.Aircraft[deployment.ID] = &AirUnit{
@@ -416,7 +416,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		return state, err
 	}
 	EnsureAviation(&state)
-	// 天气系统开启的剧本开局铺一次云：70%/20%/10% 三层独立撒点。
+	// 天气系统开启的剧本开局铺一次云：10% 多云、5% 降雨、1% 风暴，其余晴朗。
 	EnsureWeather(&state)
 	// 开局就要按当前风向与朝向算一次甲板长度：否则第一回合快照里 heading 已经是
 	// 初始朝向，deck_length 却还是没修正的 base，玩家按它规划会差 2 架。
@@ -1377,6 +1377,8 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 	// 自动航行（规则书 280–283 行）：手动移动与自动移动共用移动机会，
 	// 所以放在手动位移之后统一结算——本回合手动动过的舰队自动航行自然不生效。
 	events = append(events, resolveAutoNavigation(state)...)
+	// 航空推进先于舰队移动；仍在母舰上空集结的攻击编队要跟随本回合的新位置。
+	syncAttackHoldingPositions(state)
 	// 移动会改写舰艏朝向，甲板长度依赖朝向（规则书 817–824 行）：不重算的话，
 	// 快照里会出现"朝向已经变 SW、甲板长度还按旧 NE 算"的自相矛盾状态，
 	// 玩家按快照规划下一回合的起降会失败。

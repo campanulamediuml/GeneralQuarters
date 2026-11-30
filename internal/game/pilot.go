@@ -4,13 +4,12 @@ import "strings"
 
 // —— 飞行员熟练度 ——
 //
-// 机型卡讲的是"这架飞机能做什么"，熟练度讲的是"坐在里面的人什么水平"。
-// 熟练度不改写任何卡面数值：空战查表和投弹命中率只认机型值，人的差别全在
-// DC 临场发挥这一掷上——过了就给这一次出手 +1，没过按原值打。
+// 熟练度不改写卡面数值和攻击次数。每个算子先做一次 50% 临场发挥判定，
+// 触发后在统一七档表上移动：新手 -1、普通 0、老兵 +1、王牌 +2。
+// 未触发时不移动档位，挂载、夜间等修正仍正常生效。
 //
-// 1942 年及以前日军的"精锐机组"（FactionRules.ElitePilotBonus）也走这条路径：
-// 把掷骰档位升一档，而不是往对空/对舰值上加 1。1944 年日军飞行队被打空、
-// 补充兵只飞过几十小时，这层差距按【机队】写，靠剧本的 skill 字段体现。
+// 1942 年及以前日军的"精锐机组"（FactionRules.ElitePilotBonus）把熟练度升一档，
+// 1944 年起不再适用。机队熟练度由剧本的 skill 字段决定。
 const (
 	PilotRookie  = "rookie"
 	PilotRegular = "regular"
@@ -44,11 +43,7 @@ func PilotSkillLabel(skill string) string {
 	return "普通"
 }
 
-// PilotDiceAdvantage 返回熟练度在 DC 判定上的骰子档位：
-// 新手 -1 = 无加成、普通 0 = 2 骰取劣（25%）、老兵 1 = 单骰（50%）、王牌 2 = 2 骰取优（75%）。
-//
-// 熟练度不再加减卡面数值：机型值定死在卡上，飞行员之间的差别只体现在 DC 这一掷——
-// 通过就给这一次出手 +1，没过就没有。和机库优势用的是同一套"骰子优/劣"语言。
+// PilotDiceAdvantage 返回熟练度触发后在七档表上的移动量。
 func PilotDiceAdvantage(skill string) int {
 	switch NormalizePilotSkill(skill) {
 	case PilotRookie:
@@ -61,17 +56,17 @@ func PilotDiceAdvantage(skill string) int {
 	return 1
 }
 
-// PilotAdvantageLabel 是给界面看的档位名：无加成 / 2 骰劣势 / 单骰 / 2 骰优势。
 func PilotAdvantageLabel(skill string) string {
-	switch PilotDiceAdvantage(skill) {
-	case -1:
-		return "无加成"
-	case 0:
-		return "2 骰劣势"
-	case 2:
-		return "2 骰优势"
+	switch NormalizePilotSkill(skill) {
+	case PilotRookie:
+		return "50% 触发：降 1 档"
+	case PilotVeteran:
+		return "50% 触发：升 1 档"
+	case PilotAce:
+		return "50% 触发：升 2 档"
+	default:
+		return "不变"
 	}
-	return "单骰"
 }
 
 // elitePilotSkill 把"开战初期精锐机组"折进熟练度档位：1942 年及以前日军机组

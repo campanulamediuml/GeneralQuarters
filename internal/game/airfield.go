@@ -415,6 +415,8 @@ func AdvanceAirfields(state *State) []EngineEvent {
 				events = append(events, EngineEvent{Type: "airfield_ready", Audience: airfield.Faction, Text: fmt.Sprintf("%s在%s跑道待命", aircraft.Model, airfield.Name)})
 			case "recovery":
 				aircraft.Status = "hangar"
+				applyGroundLoadoutChoice(aircraft, LoadoutNone)
+				aircraft.LoadoutManual = false
 			}
 		}
 		airfield.OpsRemaining = budget
@@ -457,7 +459,8 @@ func launchReadyGroundTasks(state *State) []EngineEvent {
 			}
 			// 时间线同样管机场：05:20 之前跑道上的算子只能待命（以前这里漏了闸，
 			// 机场侦察机能在 00:40 起飞，而母舰甲板上的飞机要等到 05:20）。
-			if !state.LaunchWindowOpen() {
+			// 水上飞机基地的水上飞机适用夜间起降例外，不受回收截止时刻限制。
+			if !state.LaunchWindowOpen() && !fromSeaplaneBase(*state, aircraft) {
 				continue
 			}
 			// 起飞才是跑道作业：每架扣一次起降名额，用完就留在跑道待命，下回合再走。
@@ -760,15 +763,15 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		if aircraft.Confusion && antiGround > 0 {
 			antiGround--
 		}
-		// 当前挂载没有对地攻击值时不判定，不能用临场发挥凭空造出一次攻击。
-		if antiGround > 0 && dcCheckWithSkill(state, aircraft.Skill) {
-			antiGround++
+		tier := DiceTierNormal
+		if antiGround > 0 {
+			tier, _ = rollPilotTier(state, aircraft.Skill, tier)
 		}
 		chance := groundHitChance(*state, airfield, groundAircraftView(aircraft), capRemaining)
 		hits := 0
 		report.BombAttempts += antiGround
 		for ; antiGround > 0; antiGround-- {
-			if probabilityRoll(&state.RNGState) >= chance {
+			if hit, _ := rollDiceTier(state, chance, tier); !hit {
 				continue
 			}
 			hits++
@@ -811,9 +814,10 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 			continue
 		}
 		chance := groundHitChance(*state, airfield, groundAircraftView(aircraft), capRemaining)
+		tier, _ := rollPilotTier(state, aircraft.Skill, DiceTierNormal)
 		report.StrafeAttempts++
 		hits := 0
-		if probabilityRoll(&state.RNGState) < chance {
+		if hit, _ := rollDiceTier(state, chance, tier); hit {
 			hits = 1
 			strafeHits++
 			report.StrafeHits++
@@ -1516,7 +1520,7 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 				}
 			}
 			if aircraft.Status == "ready" && !((kind == MissionStrike || kind == MissionTransfer) && aircraft.TargetCoord == "") {
-				if !state.LaunchWindowOpen() {
+				if !state.LaunchWindowOpen() && !fromSeaplaneBase(*state, aircraft) {
 					events = append(events, EngineEvent{Type: "air_launch_delayed", Audience: airfield.Faction, Text: aircraft.Model + state.launchWindowHint()})
 					continue
 				}
@@ -1713,6 +1717,7 @@ func AdvanceGroundAir(state *State) []EngineEvent {
 			events = append(events, restartCycledGroundTask(state, aircraft)...)
 			continue
 		}
+		events = append(events, searchGroundStrikeAircraft(state, aircraft)...)
 		switch aircraft.Status {
 		case "cap":
 			// CAP 和空中掩护是同一套机制：飞向指定目标（舰队或机场）上空，

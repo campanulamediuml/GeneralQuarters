@@ -726,7 +726,7 @@ type AirUnit struct {
 	Name         string `json:"name"`
 	Model        string `json:"model"`
 	Kind         string `json:"kind"`
-	// Skill 是飞行员熟练度（rookie/regular/veteran/ace，缺省按普通）；它只决定 DC 掷骰档位，
+	// Skill 是飞行员熟练度（rookie/regular/veteran/ace，缺省按普通）；它只决定触发后的七档移动量，
 	// 不改对空/对舰数值，部署时精锐机组规则已经折进这一档。
 	Skill string `json:"skill"`
 	// Picture/PictureMode 由 aircraft[].picture/picture_mode 注入；老存档缺图时前端回退到内置剪影。
@@ -945,8 +945,14 @@ type AirTask struct {
 }
 
 type AviationView struct {
-	Carriers []CarrierAirStatus `json:"carriers"`
-	Tasks    []AirTask          `json:"tasks"`
+	Carriers      []CarrierAirStatus  `json:"carriers"`
+	Tasks         []AirTask           `json:"tasks"`
+	LandingQueues []FleetLandingQueue `json:"landing_queues"`
+}
+
+type FleetLandingQueue struct {
+	FleetID  string    `json:"fleet_id"`
+	Aircraft []AirUnit `json:"aircraft"`
 }
 
 type CarrierAirStatus struct {
@@ -1217,10 +1223,42 @@ type Order struct {
 	Engagement string `json:"engagement"`
 }
 
+type StrikeRollAttempt struct {
+	Attack int       `json:"attack"`
+	Rolls  []float64 `json:"rolls"`
+	Hit    bool      `json:"hit"`
+}
+
+type StrikeRollLog struct {
+	AttackerID      string              `json:"attacker_id"`
+	AttackerModel   string              `json:"attacker_model"`
+	AttackerFaction string              `json:"attacker_faction"`
+	TaskID          string              `json:"task_id"`
+	TargetID        string              `json:"target_id"`
+	TargetName      string              `json:"target_name"`
+	TargetFleetID   string              `json:"target_fleet_id"`
+	TargetFleetName string              `json:"target_fleet_name"`
+	Coord           string              `json:"coord"`
+	Loadout         Loadout             `json:"loadout"`
+	Skill           string              `json:"skill"`
+	Confusion       bool                `json:"confusion"`
+	Night           bool                `json:"night"`
+	BaseAttack      int                 `json:"base_attack"`
+	AttackValue     int                 `json:"attack_value"`
+	PilotTriggered  bool                `json:"pilot_triggered"`
+	Chance          float64             `json:"chance_percent"`
+	Dice            int                 `json:"dice_per_attack"`
+	DiceTier        int                 `json:"dice_tier"`
+	Advantage       bool                `json:"advantage"`
+	Attempts        []StrikeRollAttempt `json:"attempts"`
+	Hits            int                 `json:"hits"`
+}
+
 type EngineEvent struct {
-	Type     string `json:"type"`
-	Text     string `json:"text"`
-	Audience string `json:"audience"`
+	Type       string         `json:"type"`
+	Text       string         `json:"text"`
+	Audience   string         `json:"audience"`
+	StrikeRoll *StrikeRollLog `json:"-"`
 }
 
 func ParseCoord(coord string) (int, int, error) {

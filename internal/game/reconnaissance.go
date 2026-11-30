@@ -334,6 +334,7 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 	scannedRings := map[int]bool{}
 	for steps > 0 {
 		if aircraft.Returning && aircraft.Coord == carrier.Coord {
+			enterFleetLandingQueue(aircraft, carrier)
 			crashed, riskEvents := resolveLandingRisk(state, aircraft)
 			events = append(events, riskEvents...)
 			if crashed {
@@ -373,6 +374,7 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 		steps--
 	}
 	if aircraft.Returning && aircraft.Coord == carrier.Coord {
+		enterFleetLandingQueue(aircraft, carrier)
 		crashed, riskEvents := resolveLandingRisk(state, aircraft)
 		events = append(events, riskEvents...)
 		if !crashed && landIfCapacity(state, aircraft, carrier) {

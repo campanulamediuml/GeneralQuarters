@@ -96,8 +96,8 @@ func TestCAPLaunchPriorityAndElevatorRecovery(t *testing.T) {
 	if state.Aircraft["b-cv-01-fighter-x1"].Priority != 1 || state.Aircraft["b-cv-01-fighter-x2"].Priority != 1 || state.Aircraft["b-cv-01-fighter-x1"].TaskID != "cap-TG-B" || state.Aircraft["b-cv-01-fighter-x2"].TaskID != "cap-TG-B" || state.Units["b-cv-01"].Card.Aircraft != initialCarrierAircraft-2 {
 		t.Fatal("CAP编组、优先级或载机数错误")
 	}
-	if err := ValidateAirOrder(state, "B", Order{Type: "RECOVER_AIR", AircraftID: "b-cv-01-fighter-x1"}); err == nil {
-		t.Fatal("同回合起飞后仍允许降落")
+	if err := ValidateAirOrder(state, "B", Order{Type: "RECOVER_AIR", AircraftID: "b-cv-01-fighter-x1"}); err != nil {
+		t.Fatalf("刚起飞的CAP也应能进入等待降落队列，而不是直接着舰：%v", err)
 	}
 	ApplyAirOrder(&state, Order{Type: "PRIORITIZE_AIR_TASK", AircraftID: "b-cv-01-fighter-x2"})
 	view := VisibleAviation(state, "B")
@@ -117,16 +117,37 @@ func TestCAPLaunchPriorityAndElevatorRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	ApplyAirOrder(&state, recover)
-	if state.Aircraft["b-cv-01-fighter-x1"].Status != "recovery" || state.Units["b-cv-01"].Card.Aircraft != initialCarrierAircraft-1 {
-		t.Fatal("回收飞机没有先降落到甲板")
+	first := state.Aircraft["b-cv-01-fighter-x1"]
+	if first.Status != "recovery" || !first.Returning || state.Units["b-cv-01"].Card.Aircraft != initialCarrierAircraft-2 || deckUsed(state, "b-cv-01") != 0 {
+		t.Fatal("手动回收应先进入等待降落队列，而不是直接占用原母舰甲板")
+	}
+	secondRecover := Order{Type: "RECOVER_AIR", AircraftID: "b-cv-01-fighter-x2"}
+	if err := ValidateAirOrder(state, "B", secondRecover); err != nil {
+		t.Fatalf("同回合继续回收另一架CAP不应被甲板作业状态拒绝：%v", err)
+	}
+	ApplyAirOrder(&state, secondRecover)
+	second := state.Aircraft["b-cv-01-fighter-x2"]
+	if second.Status != "recovery" || !second.Returning || deckUsed(state, "b-cv-01") != 0 {
+		t.Fatal("第二架CAP也应先进入等待降落队列")
+	}
+	view = VisibleAviation(state, "B")
+	if len(view.LandingQueues) != 1 || len(view.LandingQueues[0].Aircraft) != 2 || view.LandingQueues[0].FleetID != "TG-B" {
+		t.Fatalf("两架CAP应出现在同一个舰队回收队列：%+v", view.LandingQueues)
 	}
 	AdvanceAviation(&state)
-	if state.Aircraft["b-cv-01-fighter-x1"].Status != "elevator" || state.Units["b-cv-01"].Deck.Elevators[0].Status != "lowering" {
-		t.Fatal("回收飞机没有占用升降机下降")
+	for _, id := range []string{"b-cv-01-fighter-x1", "b-cv-01-fighter-x2"} {
+		if state.Aircraft[id].Status != "elevator" {
+			t.Fatalf("回收飞机没有占用升降机下降：%s=%s", id, state.Aircraft[id].Status)
+		}
+	}
+	if state.Units["b-cv-01"].Deck.Elevators[0].Status != "lowering" {
+		t.Fatal("回收飞机没有启动升降机下降")
 	}
 	AdvanceAviation(&state)
-	if state.Aircraft["b-cv-01-fighter-x1"].Status != "hangar" || state.Aircraft["b-cv-01-fighter-x1"].Priority != 0 {
-		t.Fatal("升降机下降完成后未回到机库")
+	for _, id := range []string{"b-cv-01-fighter-x1", "b-cv-01-fighter-x2"} {
+		if state.Aircraft[id].Status != "hangar" || state.Aircraft[id].Priority != 0 {
+			t.Fatalf("升降机下降完成后未回到机库：%s=%s", id, state.Aircraft[id].Status)
+		}
 	}
 }
 
@@ -545,8 +566,14 @@ func TestRecoverCAPAcrossCarriers(t *testing.T) {
 	for _, id := range []string{"b-cv-02-fighter-x1", "b-cv-03-fighter-x1"} {
 		aircraft := state.Aircraft[id]
 		carrier := state.Units[aircraft.CarrierID]
-		if aircraft.Status != "recovery" || aircraft.TaskID != "" || carrier.Deck.Operation != "recover" {
-			t.Fatalf("跨母舰回收状态错误：%+v %+v", aircraft, carrier)
+		if aircraft.Status != "recovery" || !aircraft.Returning || aircraft.TaskID != "" || carrier.Deck.Operation != "" {
+			t.Fatalf("跨母舰回收应先进入共享队列：%+v %+v", aircraft, carrier)
+		}
+	}
+	AdvanceAviation(&state)
+	for _, id := range []string{"b-cv-02-fighter-x1", "b-cv-03-fighter-x1"} {
+		if aircraft := state.Aircraft[id]; aircraft.Status != "elevator" || aircraft.Returning {
+			t.Fatalf("队列飞机应在回合结算时着舰并开始下降：%+v", aircraft)
 		}
 	}
 }

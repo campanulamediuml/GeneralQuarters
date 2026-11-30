@@ -27,7 +27,7 @@ func runWithdrawalCombat(seed uint64, escorted, withdrawal bool) (State, AirComb
 }
 
 func TestWithdrawalCAPDoesNotAttackTwice(t *testing.T) {
-	disableDCCheck(t)
+	disablePilotTrigger(t)
 	fullCombatDidMore := false
 	for seed := uint64(1); seed <= 64; seed++ {
 		_, fullReport := runWithdrawalCombat(seed, false, false)
@@ -47,7 +47,7 @@ func TestWithdrawalCAPDoesNotAttackTwice(t *testing.T) {
 }
 
 func TestWithdrawalEscortScreensBomberFromSecondCAPAttack(t *testing.T) {
-	disableDCCheck(t)
+	disablePilotTrigger(t)
 	fullCombatHitBomber := false
 	for seed := uint64(1); seed <= 64; seed++ {
 		fullState, _ := runWithdrawalCombat(seed, true, false)

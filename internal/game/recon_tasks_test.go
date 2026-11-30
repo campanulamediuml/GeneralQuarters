@@ -114,7 +114,7 @@ func TestReorganizeHexMergeAlsoKeepsTwoReconTasks(t *testing.T) {
 	}
 }
 
-func TestSplitFleetCopiesReconTasksWithoutCopyingAircraft(t *testing.T) {
+func TestSplitFleetPrunesEmptyReconCopies(t *testing.T) {
 	state := reconOrganizationState(31)
 	for id, template := range state.ReconTasks {
 		if template.FleetID == "fleet-b" {
@@ -133,22 +133,15 @@ func TestSplitFleetCopiesReconTasksWithoutCopyingAircraft(t *testing.T) {
 	state.Aircraft["a-nw-plane"].CarrierID = movedCarrier.ID
 
 	ApplySplitFleet(&state, Order{Type: "SPLIT_FLEET", UnitID: "cv-a", SplitIDs: []string{movedCarrier.ID}})
+	VisibleAviation(state, "A")
 	newFleetID := FleetKey(movedCarrier)
 	oldTasks := retainedReconTaskIDs(state, "fleet-a")
 	newTasks := retainedReconTaskIDs(state, newFleetID)
-	if len(oldTasks) != 2 || len(newTasks) != 2 || len(state.ReconTasks) != 4 {
-		t.Fatalf("拆分应由两个模板复制成四个，实际旧 %v 新 %v", oldTasks, newTasks)
+	if len(oldTasks) != 2 || len(newTasks) != 0 || len(state.ReconTasks) != 2 {
+		t.Fatalf("拆分后不应保留无飞机的空任务，实际旧 %v 新 %v", oldTasks, newTasks)
 	}
 	if len(state.Aircraft) != 2 {
-		t.Fatalf("复制任务不能复制飞机，实际有 %d 个算子", len(state.Aircraft))
-	}
-	for _, id := range newTasks {
-		if heading := state.ReconTasks[id].Heading; heading != "W" && heading != "NW" {
-			t.Fatalf("复制模板参数错误：%+v", state.ReconTasks[id])
-		}
-		if len(taskAircraft(state, id)) != 0 {
-			t.Fatalf("复制出来的模板不应直接占有原飞机：%s", id)
-		}
+		t.Fatalf("拆分任务不能复制飞机，实际有 %d 个算子", len(state.Aircraft))
 	}
 	if got := state.Aircraft["a-nw-plane"].TaskID; got != "a-nw" {
 		t.Fatalf("正在执行任务的飞机仍应保留原任务，实际 %s", got)
@@ -192,7 +185,7 @@ func TestRetiredReconAircraftJoinsRandomRetainedCycleAfterLanding(t *testing.T) 
 	}
 }
 
-func TestSplitReconTemplateAcceptsAircraftAndLandingJoinsLocalCopy(t *testing.T) {
+func TestSplitReconLandingCreatesLocalTaskAndAcceptsAircraft(t *testing.T) {
 	state := reconOrganizationState(51)
 	for id, template := range state.ReconTasks {
 		if template.FleetID == "fleet-b" {
@@ -210,24 +203,28 @@ func TestSplitReconTemplateAcceptsAircraftAndLandingJoinsLocalCopy(t *testing.T)
 	state.Units[movedCarrier.ID] = movedCarrier
 	state.Aircraft["a-nw-plane"].CarrierID = movedCarrier.ID
 	ApplySplitFleet(&state, Order{Type: "SPLIT_FLEET", UnitID: "cv-a", SplitIDs: []string{movedCarrier.ID}})
+	VisibleAviation(state, "A")
 	newFleetID := FleetKey(movedCarrier)
-	newTasks := retainedReconTaskIDs(state, newFleetID)
+	if newTasks := retainedReconTaskIDs(state, newFleetID); len(newTasks) != 0 {
+		t.Fatalf("新分队不应提前保留空任务，实际 %v", newTasks)
+	}
 
 	aircraft := state.Aircraft["a-nw-plane"]
 	aircraft.Coord = movedCarrier.Coord
 	landOnCarrier(&state, aircraft, movedCarrier)
-	if got := aircraft.TaskID; got != newTasks[0] && got != newTasks[1] {
-		t.Fatalf("拆分后飞机降落应加入本分队的任务副本，实际 %s", got)
+	newTasks := retainedReconTaskIDs(state, newFleetID)
+	if len(newTasks) != 1 || aircraft.TaskID != newTasks[0] {
+		t.Fatalf("拆分后飞机降落应创建并加入本分队任务，实际飞机 %s、任务 %v", aircraft.TaskID, newTasks)
 	}
 	if state.ReconTasks[aircraft.TaskID].Heading != "NW" {
-		t.Fatalf("应加入同方向的复制模板，实际 %s", state.ReconTasks[aircraft.TaskID].Heading)
+		t.Fatalf("应创建同方向的本地任务，实际 %s", state.ReconTasks[aircraft.TaskID].Heading)
 	}
 
 	newPlane := &AirUnit{ID: "new-plane", CarrierID: movedCarrier.ID, Faction: "A", Kind: "dive_bomber", Model: "SBD", Status: "hangar", BaseRange: 12}
 	state.Aircraft[newPlane.ID] = newPlane
 	ApplyAirOrder(&state, Order{Type: "LAUNCH_RECON", AircraftIDs: []string{newPlane.ID}, TaskID: newTasks[0]})
 	if newPlane.TaskID != newTasks[0] || newPlane.Heading != state.ReconTasks[newTasks[0]].Heading {
-		t.Fatalf("空任务模板应能接受飞机并继承参数：%+v", newPlane)
+		t.Fatalf("新建任务应能接受飞机并继承参数：%+v", newPlane)
 	}
 }
 
@@ -244,5 +241,36 @@ func TestReconTemplateIDsRemainUnique(t *testing.T) {
 		}
 		seen[id] = true
 		state.ReconTasks[id] = &ReconTaskTemplate{ID: id, Faction: "A", FleetID: fmt.Sprintf("fleet-%d", index)}
+	}
+}
+
+func TestVisibleAviationPrunesReconTasksWithoutAircraft(t *testing.T) {
+	state := reconOrganizationState(71)
+	delete(state.Aircraft, "a-w-plane")
+	state.ReconTasks["legacy-empty"] = &ReconTaskTemplate{ID: "legacy-empty", Faction: "A", FleetID: "fleet-a", Heading: "E", Lane: 1}
+
+	view := VisibleAviation(state, "A")
+	if state.ReconTasks["a-w"] != nil || state.ReconTasks["legacy-empty"] != nil {
+		t.Fatalf("无飞机任务没有被清理：%v", retainedReconTaskIDs(state, "fleet-a"))
+	}
+	for _, task := range view.Tasks {
+		if task.ID == "a-w" || task.ID == "legacy-empty" {
+			t.Fatalf("空任务仍出现在面板：%+v", task)
+		}
+	}
+	if len(state.ReconTasks) != 3 {
+		t.Fatalf("仍有飞机的三个任务不应受影响，实际 %v", retainedReconTaskIDs(state, "fleet-a"))
+	}
+}
+
+func TestReconTaskWithActiveCycleIsNotEmpty(t *testing.T) {
+	state := reconOrganizationState(72)
+	aircraft := state.Aircraft["a-w-plane"]
+	clearAirTask(aircraft)
+	aircraft.Status = "hangar"
+
+	VisibleAviation(state, "A")
+	if state.ReconTasks["a-w"] == nil {
+		t.Fatal("仍有飞机启用自动循环的任务不应被清空")
 	}
 }

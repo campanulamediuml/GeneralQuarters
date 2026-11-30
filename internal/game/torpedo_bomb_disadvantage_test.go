@@ -65,21 +65,22 @@ func TestTorpedoBomberBombDisadvantage(t *testing.T) {
 	}
 }
 
-func TestNightFleetStrikeUsesThreeDiceDisadvantage(t *testing.T) {
+func TestNightFleetStrikeUsesDiceTierTable(t *testing.T) {
 	state := State{}
 	dive := &AirUnit{Kind: "dive_bomber", Loadout: LoadoutBomb}
 	torpedoBomb := &AirUnit{Kind: "torpedo_bomber", Loadout: LoadoutBomb}
-	if got := strikeDisadvantageDice(state, dive); got != 1 {
-		t.Fatalf("白天普通对舰投弹应为1骰，实际%d", got)
+	if got := strikeBaseDiceTier(state, dive); got != DiceTierNormal {
+		t.Fatalf("白天普通对舰投弹应为普通档，实际%s", got)
 	}
-	if got := strikeDisadvantageDice(state, torpedoBomb); got != 2 {
-		t.Fatalf("白天鱼雷机挂炸弹应为2骰取劣，实际%d", got)
+	if got := strikeBaseDiceTier(state, torpedoBomb); got != DiceTier2Disadvantage {
+		t.Fatalf("白天鱼雷机挂炸弹应为2骰劣势，实际%s", got)
 	}
 	state.Night = true
-	for _, attacker := range []*AirUnit{dive, torpedoBomb} {
-		if got := strikeDisadvantageDice(state, attacker); got != 3 {
-			t.Fatalf("夜间%s对舰投弹应为3骰取劣，实际%d", attacker.Kind, got)
-		}
+	if got := strikeBaseDiceTier(state, dive); got != DiceTier3Disadvantage {
+		t.Fatalf("夜间俯冲轰炸应为3骰劣势，实际%s", got)
+	}
+	if got := strikeBaseDiceTier(state, torpedoBomb); got != DiceTier4Disadvantage {
+		t.Fatalf("夜间与挂载应叠加为4骰劣势，实际%s", got)
 	}
 
 	// 50% 单骰命中经过 3 骰取劣后为 12.5%。

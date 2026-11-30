@@ -351,6 +351,7 @@ func gunneryChance(state State, attacker, target *Unit, enemies []Unit) float64 
 
 // gunneryVolley 结算一轮齐射。halfGuns 为真时是被压住阵位的第一轮炮战：
 // 只有一半火炮能开火，每艘船的炮击值向下取整（炮击值 1 的船这一轮打不出来）。
+// 每次命中立即结算损伤；下一艘开火前刷新存活目标，沉没攻击方不会留下待结算命中。
 func gunneryVolley(state *State, attackers, enemies []Unit, halfGuns bool) ([]Hit, []EngineEvent) {
 	hits := []Hit{}
 	events := []EngineEvent{}
@@ -359,6 +360,10 @@ func gunneryVolley(state *State, attackers, enemies []Unit, halfGuns bool) ([]Hi
 		return hits, events
 	}
 	for _, attacker := range attackers {
+		enemies = aliveUnits(state, enemies)
+		if len(enemies) == 0 {
+			break
+		}
 		weapon := state.Units[attacker.ID]
 		if weapon == nil || weapon.Card.Gunnery <= 0 {
 			continue
@@ -381,10 +386,13 @@ func gunneryVolley(state *State, attackers, enemies []Unit, halfGuns bool) ([]Hi
 		}
 		chance := gunneryChance(*state, weapon, target, enemies)
 		count := 0
+		damageEvents := []EngineEvent{}
 		for shot := 0; shot < shots; shot++ {
 			if probabilityRoll(&state.RNGState) < chance {
-				hits = append(hits, Hit{AttackerID: weapon.ID, TargetID: target.ID, Cause: HitShell})
+				hit := Hit{AttackerID: weapon.ID, TargetID: target.ID, Cause: HitShell}
+				hits = append(hits, hit)
 				count++
+				damageEvents = append(damageEvents, applyHits(state, []Hit{hit})...)
 			}
 		}
 		label := ""
@@ -392,6 +400,7 @@ func gunneryVolley(state *State, attackers, enemies []Unit, halfGuns bool) ([]Hi
 			label = "（阵位被压住，半数火炮）"
 		}
 		events = append(events, EngineEvent{Type: "gunnery_volley", Audience: "all", Text: fmt.Sprintf("%s%s炮击%s：%d次判定，命中率%.1f%%，命中%d次", weapon.Name, label, target.Name, shots, chance, count)})
+		events = append(events, damageEvents...)
 	}
 	return hits, events
 }
@@ -429,6 +438,10 @@ func torpedoVolley(state *State, attackers, enemies []Unit) ([]Hit, []EngineEven
 		return hits, events
 	}
 	for _, attacker := range attackers {
+		enemies = aliveUnits(state, enemies)
+		if len(enemies) == 0 {
+			break
+		}
 		weapon := state.Units[attacker.ID]
 		if weapon == nil || weapon.Card.TorpedoSalvos <= 0 || EnsureDamage(weapon).TorpedoDisabled {
 			continue
@@ -437,13 +450,17 @@ func torpedoVolley(state *State, attackers, enemies []Unit) ([]Hit, []EngineEven
 		chance := torpedoChance(*state, weapon, &target)
 		weapon.Card.TorpedoSalvos--
 		count := 0
+		damageEvents := []EngineEvent{}
 		for shot := 0; shot < 4; shot++ {
 			if probabilityRoll(&state.RNGState) < chance {
-				hits = append(hits, Hit{AttackerID: weapon.ID, TargetID: target.ID, Cause: HitTorpedo})
+				hit := Hit{AttackerID: weapon.ID, TargetID: target.ID, Cause: HitTorpedo}
+				hits = append(hits, hit)
 				count++
+				damageEvents = append(damageEvents, applyHits(state, []Hit{hit})...)
 			}
 		}
 		events = append(events, EngineEvent{Type: "torpedo_volley", Audience: "all", Text: fmt.Sprintf("%s向%s齐射4枚鱼雷：命中率%.1f%%，命中%d次", weapon.Name, target.Name, chance, count)})
+		events = append(events, damageEvents...)
 	}
 	return hits, events
 }
@@ -618,13 +635,11 @@ func resolveSurfaceBattle(state *State, coord string, factions map[string][]Unit
 		for _, hit := range torpedoHits {
 			hitTargets[surprised][hit.TargetID] = true
 		}
-		events = append(events, applyHits(state, torpedoHits)...)
 		openingHits, openingEvents := gunneryVolley(state, factions[winner], factions[surprised], takeHalf(winner))
 		events = append(events, openingEvents...)
 		for _, hit := range openingHits {
 			hitTargets[surprised][hit.TargetID] = true
 		}
-		events = append(events, applyHits(state, openingHits)...)
 	}
 	leftHits, leftEvents := gunneryVolley(state, factions[left], factions[right], takeHalf(left))
 	rightHits, rightEvents := gunneryVolley(state, factions[right], factions[left], takeHalf(right))
@@ -636,7 +651,6 @@ func resolveSurfaceBattle(state *State, coord string, factions map[string][]Unit
 	for _, hit := range rightHits {
 		hitTargets[left][hit.TargetID] = true
 	}
-	events = append(events, applyHits(state, append(leftHits, rightHits...))...)
 	for _, faction := range names {
 		enemy := right
 		if faction == right {

@@ -62,8 +62,7 @@ func TestTorpedoLoadoutZeroesAntiGround(t *testing.T) {
 	}
 }
 
-// 熟练度加成也不能把鱼雷机的对地值救回来：临场发挥的 +1 只加在有效攻击值上，
-// 挂鱼雷时对地仍然是 0——否则"精英机组带鱼雷炸机场"就成了规则漏洞。
+// 熟练度只移动命中档位，挂鱼雷时对地仍然是 0，不会因精英机组而恢复攻击。
 func TestPilotSkillCannotRestoreTorpedoGroundAttack(t *testing.T) {
 	unit := AirUnit{Model: "九七舰攻", Skill: PilotAce, AirCombat: 6, AntiShip: 5,
 		AntiGround: 4, Loadout: LoadoutTorpedo}
@@ -77,10 +76,10 @@ func TestPilotSkillCannotRestoreTorpedoGroundAttack(t *testing.T) {
 	}
 }
 
-func TestZeroAttackValueSkipsPilotBonus(t *testing.T) {
-	previous := dcCheckRate
-	dcCheckRate = 100
-	t.Cleanup(func() { dcCheckRate = previous })
+func TestZeroAttackValueSkipsPilotTrigger(t *testing.T) {
+	previous := pilotTriggerRate
+	pilotTriggerRate = 100
+	t.Cleanup(func() { pilotTriggerRate = previous })
 
 	for _, loadout := range []Loadout{LoadoutNone, LoadoutReconTank, LoadoutAirTank, LoadoutTransfer, LoadoutDepthCharge} {
 		state := sandboxState(t)
@@ -91,7 +90,7 @@ func TestZeroAttackValueSkipsPilotBonus(t *testing.T) {
 		report := &AirCombatReport{}
 		resolveBombingOn(&state, attacker, target, false, true, report)
 		if report.BombAttempts != 0 {
-			t.Fatalf("%s 对舰不应获得临场加成，投弹数为 %d", loadout.Label(), report.BombAttempts)
+			t.Fatalf("%s 对舰攻击值为0时不应投弹，投弹数为 %d", loadout.Label(), report.BombAttempts)
 		}
 
 		groundState := sandboxState(t)
@@ -104,7 +103,7 @@ func TestZeroAttackValueSkipsPilotBonus(t *testing.T) {
 		resolveGroundStrike(&groundState, "ground-task", airfield.Coord)
 		groundReport := groundState.AirCombats[len(groundState.AirCombats)-1]
 		if groundReport.BombAttempts != 0 {
-			t.Fatalf("%s 对地不应获得临场加成，投弹数为 %d", loadout.Label(), groundReport.BombAttempts)
+			t.Fatalf("%s 对地攻击值为0时不应投弹，投弹数为 %d", loadout.Label(), groundReport.BombAttempts)
 		}
 	}
 }
