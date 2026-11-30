@@ -3,6 +3,7 @@
 本文描述当前服务端实现的 HTTP、WebSocket、命令和快照契约。游戏规则见 `规则书.md`，剧本说明见 `剧本/README.md` 及同目录的独立剧本文档；本文不重复战斗公式。
 
 - 在线速查：`GET /api/docs`
+- 完整在线协议文档：`/api-docs`
 - 大厅 HTTP 的机器可读定义：`GET /api/v1/openapi.yaml`；WebSocket 契约以本文为准
 - 架构与存储设计：`DESIGN.md`
 
@@ -77,7 +78,7 @@ Content-Type: application/json
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
-| `scenario_id` | 否 | `_coral_real` 或 `_marianas`；默认 `_coral_real` |
+| `scenario_id` | 否 | `_coral_real`、`_marianas` 或 `_symmetric`；默认 `_coral_real` |
 | `solo` | 否 | `true` 创建只允许一个玩家席位的单人沙盒；默认双人房 |
 
 成功返回 201，不设置会话 Cookie，也不返回 `player_id`：
@@ -280,7 +281,7 @@ CAP 和侦察只能召回，不能在空中改任务或改目标。通信成功�
 - 战斗阶段只接受 `ready:true`；`ready:false` 返回 400。
 - `phase == "deploy"` 时允许用 `ready:false` 撤销部署完成状态。除此之外，部署命令和战斗命令一样，在 ready 后会被锁定，不会自动撤销 ready。
 - 双方完成部署后，`phase` 从 `deploy` 变为 `battle`，回合仍为 1。该次回执包含 `phase:"battle"`。
-- 部署阶段只允许 `SET_MOVE`、`CLEAR_MOVE`、`MERGE_FLEET`、`REORGANIZE_HEX` 和 `DEPLOY_SUB`。未部署完本方潜艇时不能完成部署。
+- 部署阶段只允许 `SET_MOVE`、`CLEAR_MOVE`、`MERGE_FLEET`、`REORGANIZE_HEX`、`SPLIT_FLEET` 和 `DEPLOY_SUB`。未部署完本方潜艇时不能完成部署。
 
 回执示例：
 

@@ -3,11 +3,15 @@ import HomeView from './views/HomeView.vue'
 import GameView from './views/GameView.vue'
 import WatchView from './views/WatchView.vue'
 import ReplayListView from './views/ReplayListView.vue'
+import ManualView from './views/ManualView.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: HomeView },
+    { path: '/rules', component: ManualView, props: { document: 'rules' } },
+    { path: '/guide', component: ManualView, props: { document: 'guide' } },
+    { path: '/api-docs', component: ManualView, props: { document: 'api' } },
     { path: '/replays', component: ReplayListView },
     { path: '/replay/:roomID', component: WatchView, props: (route) => ({ roomID: String(route.params.roomID), replay: true }) },
     { path: '/game/:roomID', component: GameView, props: true },

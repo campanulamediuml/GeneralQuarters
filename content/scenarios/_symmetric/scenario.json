@@ -1,6 +1,6 @@
 {
  "id": "_symmetric",
- "version": 7,
+ "version": 8,
  "name": "对称海域 · 1943年（美日对抗，60×60）",
  "map": "_symmetric",
  "units": "symmetric",
@@ -22,7 +22,7 @@
   "launch_start": "05:30",
   "recover_by": "19:40"
  },
- "description": "1943年架空美日航母对抗。60×60中央对称海域，美军位于东南、日军位于西北，双方各有两支航母战斗群、三座大型普通机场和三座水上飞机基地。美军通用部署区位于4349和5216，日军对称部署区位于1812和0945，半径均为8 hex；每支舰队开局从本阵营两个区域的合法海格中随机选点，部署阶段也可在任一区域调整位置。全图以开阔海面为主，另有24个暗礁和24个浅滩，全部按地图中心成对镜像，并避开岛屿、机场和开局部署区，保留充足的侦察、迂回和舰队机动空间。开局按通用规则铺设0–3层云，云层每3回合移动一次。\n\n日军第一战斗群为赤城、加贺，第二战斗群为飞龙、苍龙；美军第一战斗群为企业、大黄蜂，第二战斗群为约克城、萨拉托加。每支战斗群另有4艘重巡洋舰和6艘驱逐舰，每艘重巡搭载1个水上侦察机算子；美军使用OS2U，日军使用E13A。\n\n双方航母均按各自机库容量满编。赤城、加贺机组为精锐，飞龙、苍龙为老手；企业、约克城为老手，大黄蜂、萨拉托加为普通。企业、大黄蜂、约克城各搭载8个战斗机、10个俯冲轰炸机和6个鱼雷机算子；萨拉托加为7／9／6；赤城为6／7／4，加贺为6／7／5，飞龙、苍龙各为5／7／4。美军使用F4F、SBD和TBF，日军使用A6M2、D3A1和B5N2。美军普通机场位于4949、3644、4532，每座配置4个P-40、2个B-25和2个B-26算子；日军普通机场位于1212、2517、1629，每座配置4个A6M2和8个G4M算子。美军水上飞机基地位于3131、4120、5060，各有3个PBY卡特里娜算子；日军对称基地位于3030、2041、1101，各有3个H6K飞行艇算子。\n\n地图、编队数量、机场属性与胜利条件保持对称，舰船性能、机库容量和机型性能保留美日差异。美军舰船不配置火控雷达；日军舰船不配置水面搜索雷达和对空雷达。第240回合按双方VP比值结算，一方全军覆没时立即判另一方胜利。",
+ "description": "1943年架空美日航母对抗。60×60中央对称海域，美军位于东南、日军位于西北，双方各有两支航母战斗群、三座大型普通机场和三座水上飞机基地。美军通用部署区位于4349和5216，日军对称部署区位于1812和0945，半径均为8 hex；每支舰队开局从本阵营两个区域的合法海格中随机选点，部署阶段也可在任一区域调整位置。全图以开阔海面为主，另有24个暗礁和24个浅滩，全部按地图中心成对镜像，并避开岛屿、机场和开局部署区，保留充足的侦察、迂回和舰队机动空间。开局按通用规则铺设0–3层云，云层每3回合移动一次。\n\n日军第一战斗群为赤城、加贺，第二战斗群为飞龙、苍龙；美军第一战斗群为企业、大黄蜂，第二战斗群为约克城、萨拉托加。每支战斗群另有4艘重巡洋舰和6艘驱逐舰，每艘重巡搭载1个水上侦察机算子；美军使用OS2U，日军使用E13A。\n\n双方航母按剧本编制配置舰载机。赤城、加贺机组为精锐，飞龙、苍龙为老手；企业、约克城为老手，大黄蜂、萨拉托加为普通。企业、大黄蜂、约克城各搭载10个战斗机、8个俯冲轰炸机和4个鱼雷机算子；萨拉托加为10／6／4；赤城为6／7／4，加贺为6／7／5，飞龙、苍龙各为5／7／4。美军使用F4F、SBD和TBF，日军使用A6M2、D3A1和B5N2。美军普通机场位于4949、3644、4532，每座配置4个P-40、2个B-25和2个B-26算子；日军普通机场位于1212、2517、1629，每座配置4个A6M2和8个G4M算子。美军水上飞机基地位于3131、4120、5060，各有3个PBY卡特里娜算子；日军对称基地位于3030、2041、1101，各有3个H6K飞行艇算子。\n\n地图、编队数量、机场属性与胜利条件保持对称，舰船性能、机库容量和机型性能保留美日差异。美军舰船不配置火控雷达；日军舰船不配置水面搜索雷达和对空雷达。第240回合按双方VP比值结算，一方全军覆没时立即判另一方胜利。",
  "objectives": [
   {
    "id": "victory-points",
@@ -704,26 +704,14 @@
    "skill": "veteran"
   },
   {
-   "id": "sym-a-cv-01-dive_bomber-x9",
-   "unit": "dive_bomber",
+   "id": "sym-a-cv-01-fighter-x9",
+   "unit": "fighter",
    "carrier": "sym-a-cv-01",
    "skill": "veteran"
   },
   {
-   "id": "sym-a-cv-01-dive_bomber-x10",
-   "unit": "dive_bomber",
-   "carrier": "sym-a-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-a-cv-01-torpedo_bomber-x5",
-   "unit": "tbf",
-   "carrier": "sym-a-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-a-cv-01-torpedo_bomber-x6",
-   "unit": "tbf",
+   "id": "sym-a-cv-01-fighter-x10",
+   "unit": "fighter",
    "carrier": "sym-a-cv-01",
    "skill": "veteran"
   },
@@ -848,26 +836,14 @@
    "skill": "regular"
   },
   {
-   "id": "sym-a-cv-02-dive_bomber-x9",
-   "unit": "dive_bomber",
+   "id": "sym-a-cv-02-fighter-x9",
+   "unit": "fighter",
    "carrier": "sym-a-cv-02",
    "skill": "regular"
   },
   {
-   "id": "sym-a-cv-02-dive_bomber-x10",
-   "unit": "dive_bomber",
-   "carrier": "sym-a-cv-02",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-02-torpedo_bomber-x5",
-   "unit": "tbf",
-   "carrier": "sym-a-cv-02",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-02-torpedo_bomber-x6",
-   "unit": "tbf",
+   "id": "sym-a-cv-02-fighter-x10",
+   "unit": "fighter",
    "carrier": "sym-a-cv-02",
    "skill": "regular"
   },
@@ -992,26 +968,14 @@
    "skill": "veteran"
   },
   {
-   "id": "sym-a-cv-03-dive_bomber-x9",
-   "unit": "dive_bomber",
+   "id": "sym-a-cv-03-fighter-x9",
+   "unit": "fighter",
    "carrier": "sym-a-cv-03",
    "skill": "veteran"
   },
   {
-   "id": "sym-a-cv-03-dive_bomber-x10",
-   "unit": "dive_bomber",
-   "carrier": "sym-a-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-a-cv-03-torpedo_bomber-x5",
-   "unit": "tbf",
-   "carrier": "sym-a-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-a-cv-03-torpedo_bomber-x6",
-   "unit": "tbf",
+   "id": "sym-a-cv-03-fighter-x10",
+   "unit": "fighter",
    "carrier": "sym-a-cv-03",
    "skill": "veteran"
   },
@@ -1118,32 +1082,20 @@
    "skill": "regular"
   },
   {
-   "id": "sym-a-cv-04-dive_bomber-x7",
-   "unit": "dive_bomber",
+   "id": "sym-a-cv-04-fighter-x8",
+   "unit": "fighter",
    "carrier": "sym-a-cv-04",
    "skill": "regular"
   },
   {
-   "id": "sym-a-cv-04-dive_bomber-x8",
-   "unit": "dive_bomber",
+   "id": "sym-a-cv-04-fighter-x9",
+   "unit": "fighter",
    "carrier": "sym-a-cv-04",
    "skill": "regular"
   },
   {
-   "id": "sym-a-cv-04-dive_bomber-x9",
-   "unit": "dive_bomber",
-   "carrier": "sym-a-cv-04",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-04-torpedo_bomber-x5",
-   "unit": "tbf",
-   "carrier": "sym-a-cv-04",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-04-torpedo_bomber-x6",
-   "unit": "tbf",
+   "id": "sym-a-cv-04-fighter-x10",
+   "unit": "fighter",
    "carrier": "sym-a-cv-04",
    "skill": "regular"
   },

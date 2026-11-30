@@ -1,13 +1,13 @@
 openapi: 3.0.3
 info:
   title: General Quarters HTTP API
-  version: 0.4.0
+  version: 0.4.1
   description: |-
     大厅、健康检查、观战 token 解析和历史回放接口。
     创建房间只生成空房间；A/B 玩家都凭 token 和指定阵营加入，分别取得独立会话。
     实时房间内的 state、events、commands、ready 与观战统一使用 WebSocket，不再提供 HTTP 接口。
     回放是只读 HTTP 接口，直接读取逐回合历史快照，不改变实时房间。
-    WebSocket RPC、快照和增量补丁契约见仓库根目录 API.md；OpenAPI 3.0 不描述这些帧协议。
+    WebSocket RPC、快照和增量补丁契约见在线完整文档 /api-docs；OpenAPI 3.0 不描述这些帧协议。
 servers:
   - url: /
 tags:
@@ -213,7 +213,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        scenario_id: {type: string, enum: [_coral_real, _marianas], default: _coral_real}
+        scenario_id: {type: string, enum: [_coral_real, _marianas, _symmetric], default: _coral_real}
         solo: {type: boolean, default: false, description: true 创建只允许一个玩家席位的单人沙盒，false 创建双人房}
     JoinRoomRequest:
       type: object

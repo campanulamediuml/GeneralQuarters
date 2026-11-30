@@ -77,8 +77,10 @@ async function joinGame() {
         <span>GENERAL QUARTERS</span>
       </div>
       <div class="home-nav-actions">
+        <RouterLink class="nav-doc" to="/rules">规则书</RouterLink>
+        <RouterLink class="nav-doc" to="/guide">操作指引</RouterLink>
         <RouterLink class="nav-doc replay-entry" to="/replays">观看回放 <span>▶</span></RouterLink>
-        <a class="nav-doc" href="/api/docs" target="_blank">API 文档 <span>↗</span></a>
+        <RouterLink class="nav-doc api-entry" to="/api-docs" target="_blank">API 文档 <span>↗</span></RouterLink>
       </div>
     </nav>
 
@@ -144,8 +146,9 @@ async function joinGame() {
 </template>
 
 <style scoped>
-.home-nav-actions{display:flex;align-items:center;gap:24px}
+.home-nav-actions{display:flex;align-items:center;gap:20px}
 .replay-entry{padding:7px 11px;border:1px solid #49636b;color:var(--gold)}
 .replay-entry:hover{border-color:var(--gold);background:#d7bb7b0d}
-@media(max-width:520px){.home-nav-actions{gap:10px}.home-nav-actions .nav-doc{font-size:11px}.replay-entry{padding:6px 8px}}
+@media(max-width:760px){.home-nav{height:auto;min-height:98px;padding:20px 0;align-items:flex-start;flex-direction:column;gap:17px}.home-nav-actions{width:100%;justify-content:space-between;gap:10px}.home-nav-actions .nav-doc{font-size:11px}.replay-entry{padding:6px 8px}}
+@media(max-width:420px){.home-nav-actions .api-entry{display:none}}
 </style>

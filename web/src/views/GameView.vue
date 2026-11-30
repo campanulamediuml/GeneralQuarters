@@ -56,8 +56,6 @@ function showLoadoutHint(text: string) {
 }
 const socketStatus = ref<'connecting' | 'online' | 'offline'>('connecting')
 const copied = ref(false)
-const watchCopied = ref(false)
-const watchPath = computed(() => state.value?.join_token ? '/watch/' + state.value.join_token : '')
 let socket: WebSocket | undefined
 let stateRequest = 0
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined
@@ -1125,15 +1123,6 @@ async function copyToken() {
   setTimeout(() => { copied.value = false }, 1500)
 }
 
-// 观战链接直接用房间邀请 token：/watch/{token} 由服务端解析成房间，
-// 不用把 16 位房间 ID 这种"复杂 hash"发给旁观者。
-async function copyWatchLink() {
-  if (!watchPath.value) return
-  await navigator.clipboard.writeText(location.origin + watchPath.value)
-  watchCopied.value = true
-  setTimeout(() => { watchCopied.value = false }, 1500)
-}
-
 onMounted(() => {
   // 服务端推来一份新视图就直接落地；首帧按"初始"处理，不重播历史战报。
   onPushedState((view) => applyState(view, !state.value))
@@ -1208,7 +1197,6 @@ onUnmounted(() => {
           <span>对手还没进房，把房间 token 发给他：</span>
           <button class="token-display" @click="copyToken"><code>{{ state.join_token }}</code><span>{{ copied ? '已复制' : '复制' }}</span></button>
           <small>首页「或凭邀请加入」填这个就能进</small>
-          <a v-if="watchPath" class="watch-link" :href="watchPath" target="_blank" rel="noreferrer">观战页 ↗</a>
         </div>
 
         <p v-if="outcomeText" class="outcome-banner" role="status">{{ outcomeText }}</p>
@@ -1350,7 +1338,7 @@ onUnmounted(() => {
                 <summary><span>战局 / 房间</span><b>{{ readyCount }} / {{ state.players.length }} 就绪</b></summary>
                 <div class="map-lobby-content">
                   <section class="side-card commander-card"><div class="section-kicker">YOUR COMMAND</div><div class="commander-line"><div class="faction-seal" :class="`seal-${state.you.faction.toLowerCase()}`">{{ state.you.faction }}</div><div><h2>{{ state.you.name }}</h2><span>{{ state.you.faction === 'A' ? '苍蓝舰队' : '赤红舰队' }} · 参战玩家</span></div></div><div class="room-code"><span>ROOM</span><code>{{ state.room_id }}</code></div></section>
-                  <section v-if="state.join_token" class="side-card invite-card"><div><span class="section-kicker">INVITE PLAYER</span></div><button class="token-display" @click="copyToken"><code>{{ state.join_token }}</code><span>{{ copied ? '已复制' : '复制' }}</span></button><div v-if="watchPath" class="watch-row"><a :href="watchPath" target="_blank" rel="noreferrer">观战页 ↗</a><button @click="copyWatchLink">{{ watchCopied ? '链接已复制' : '复制观战链接' }}</button></div></section>
+                  <section v-if="state.join_token" class="side-card invite-card"><div><span class="section-kicker">INVITE PLAYER</span></div><button class="token-display" @click="copyToken"><code>{{ state.join_token }}</code><span>{{ copied ? '已复制' : '复制' }}</span></button></section>
                   <section class="side-card orders-card"><div class="side-card-head"><span class="section-kicker">PENDING ORDERS</span><span>{{ state.orders.length }}</span></div><div v-if="state.orders.length" class="order-list"><div v-for="order in state.orders" :key="order.unit_id || order.task_id"><span>{{ order.task_id ? `任务 ${order.task_id}` : unitName(order.unit_id) }}</span><code>{{ order.type === 'MERGE_FLEET' ? `整编 → ${unitName(order.target_unit_id || '')}` : order.type === 'REORGANIZE_HEX' ? `整编hex ${order.coord}` : order.type === 'RECALL_AIR' ? '无线电召回' : order.type === 'RETASK_AIR' ? `无线电改令 → ${order.task_kind}` : `预定 → ${order.coord}` }}</code><button aria-label="取消命令" @click="clearOrder(order)">×</button></div></div><p v-else class="empty-copy">尚未下达移动或整编命令</p>
                     <div class="supply-summary"><span>滩头物资</span><b>{{ shoreSupplyTotal }}</b><small v-for="(value, coord) in state.shore_supplies || {}" :key="coord">{{ coord }}:{{ value }}</small></div>
                     <div v-if="enemyShoreSupplyTotal" class="supply-summary enemy-supplies"><span>敌方滩头物资</span><b>{{ enemyShoreSupplyTotal }}</b><small v-for="(value, coord) in state.enemy_shore_supplies || {}" :key="coord">{{ coord }}:{{ value }}</small><small class="supply-hint">可派舰队岸轰清除</small></div>
@@ -1378,7 +1366,7 @@ onUnmounted(() => {
             </div>
           </article>
           <div class="document-grid"><article><h2>当前通信沙盒</h2><p>选择己方舰队，再把舰队拖到相邻绿色hex下达移动命令，点击目标hex不会移动。到达可移动时机后由服务器立即生效，普通/快速舰队移动后等待3回合，纯高速驱逐舰2回合，慢速6回合，极慢9回合；底条黄色表示可移动，蓝色表示已移动或冷却中，右上角箭头表示舰队朝向。</p><p>同一hex存在多个舰队时，点击hex弹出舰队列表。选择舰队可查看成员，选择整编可将任意两个同阵营舰队合并，整编同样由服务器立即生效。</p></article><article><h2>坐标与地形</h2><p>hex使用ABCD坐标，AB为行、CD为列。当前只能拖动至相邻且可通行的hex。暗礁一律不可进入；机场格与浅滩只有含 CV/CVL/CVE 的舰队不能进入，纯水面舰队可以靠岸靠滩并实施岸轰。蓝灰色虚线仅用于距离参考，不代表可移动。</p><p>完整规则见项目《规则书.md》；两个剧本的简报、编成与结算见《剧本/README.md》。</p></article></div></section>
-        <section v-else-if="activePanel === 'settings'" class="workspace-page"><span class="section-kicker">SETTINGS</span><h1>作战室设置</h1><div class="settings-grid"><div class="side-card"><h2>当前会话</h2><p>指挥官：{{ state.you.name }}</p><p>阵营：{{ state.you.faction }} · 内部房间 ID：<code>{{ state.room_id }}</code></p><p v-if="state.join_token">房间 token：<code>{{ state.join_token }}</code></p><p v-if="watchPath">观战地址：<a :href="watchPath" target="_blank" rel="noreferrer">{{ watchPath }} ↗</a></p><p>连接方式：{{ socketStatus === 'online' ? 'WebSocket实时同步' : 'WebSocket重连中' }}</p></div><div class="side-card"><h2>地图与资源</h2><p>坐标格式：ABCD（行 + 列）</p><p>地图与剧本从服务器持久化内容目录载入。</p><a class="secondary-link" href="/api/docs" target="_blank">查看API与AI扩展文档 ↗</a></div></div></section>
+        <section v-else-if="activePanel === 'settings'" class="workspace-page"><span class="section-kicker">SETTINGS</span><h1>作战室设置</h1><div class="settings-grid"><div class="side-card"><h2>当前会话</h2><p>指挥官：{{ state.you.name }}</p><p>阵营：{{ state.you.faction }} · 内部房间 ID：<code>{{ state.room_id }}</code></p><p v-if="state.join_token">房间 token：<code>{{ state.join_token }}</code></p><p>连接方式：{{ socketStatus === 'online' ? 'WebSocket实时同步' : 'WebSocket重连中' }}</p></div><div class="side-card"><h2>地图与资源</h2><p>坐标格式：ABCD（行 + 列）</p><p>地图与剧本从服务器持久化内容目录载入。</p><RouterLink class="secondary-link" to="/api-docs" target="_blank">查看API与AI扩展文档 ↗</RouterLink></div></div></section>
         <AviationPanel v-else-if="activePanel === 'aviation'" :key="selectedAirfield ? 'airfield-' + selectedAirfield.unit_id : 'fleet'" :aviation="aviationCarriers ?? state.aviation" :units="ownUnits" :fleet-id="aviationFleetId" :targets="strikeTargets" :player-faction="state.you.faction" :focus-unit-id="aviationFocusID" :selected-aircraft-id="selectedAirTaskID" :busy="actionBusy || locked" :locked="locked" :airfield="selectedAirfield" :radio-tasks="state.radio_tasks" :clock="state.clock" @command="airCommand" @select-aircraft="selectAircraft" @select-target="chooseStrikeTarget" @night-eta="openStrikeEta" />
         <ResultsPanel v-else-if="activePanel === 'results'" :state="state" />
         <section v-else class="workspace-page"><span class="section-kicker">EVENT LOG</span><h1>日志信息</h1><div class="full-log"><div v-for="event in orderedEvents" :key="event.id" class="full-log-row"><span>T{{ String(event.turn).padStart(2, '0') }}</span><code>#{{ event.id }}</code><p>{{ event.text }}</p><time>{{ new Date(event.created_at).toLocaleTimeString() }}</time></div></div></section>

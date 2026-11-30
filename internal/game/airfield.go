@@ -3151,15 +3151,12 @@ func hexHitModifier(state State, coord string) float64 {
 
 // bombardTargetIsCoastal 决定一次舰炮命中落在岸炮还是跑道上：按两者剩余点数
 // 加权摇一次，命中只结算被选中的那一项——不会一炮同时削岸炮、伤跑道、炸驻机。
-// 岸炮清零后全部落在跑道，跑道打空后全部落在岸炮。
+// 跑道生命值降至 0 后先清除剩余岸炮；岸炮清零后仍可继续轰击跑道至负数。
 func bombardTargetIsCoastal(rng *uint64, airfield *Airfield) bool {
 	if airfield.Coastal <= 0 {
 		return false
 	}
-	total := airfield.Coastal + airfield.Strength
-	if total <= 0 {
-		return false
-	}
+	total := airfield.Coastal + max(airfield.Strength, 0)
 	return int(nextUint64(rng)%uint64(total)) < airfield.Coastal
 }
 
@@ -3190,11 +3187,6 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 		enemyFaction := OppositeFaction(bombardFaction)
 		chance := 25.0 + hexHitModifier(*state, airfield.Coord)
 		for shot := 0; shot < ship.Card.Gunnery; shot++ {
-			// 机场和岸炮都已经打空、滩头也没货可打时，剩下的炮不必再开火：
-			// 否则命中会"凭空"落到已经报废的跑道上，继续销毁已经没有意义的驻机。
-			if airfield.Strength <= 0 && airfield.Coastal <= 0 && shoreSupplies(*state, enemyFaction, airfield.Coord) <= 0 {
-				break
-			}
 			if chance <= 0 || probabilityRoll(&state.RNGState) >= chance {
 				continue
 			}
@@ -3220,12 +3212,8 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 			if ship.Type == "BB" {
 				damage, aircraft = 2, 2
 			}
-			appliedDamage := damage
-			if airfield.Strength-appliedDamage < 0 {
-				appliedDamage = airfield.Strength
-			}
-			airfield.Strength -= appliedDamage
-			airfieldDamage += appliedDamage
+			airfield.Strength -= damage
+			airfieldDamage += damage
 			groundLoss += destroyGroundAircraft(state, airfield, aircraft)
 		}
 	}

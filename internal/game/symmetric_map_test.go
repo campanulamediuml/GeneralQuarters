@@ -130,10 +130,10 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 		skill                   string
 		fighters, dive, torpedo int
 	}{
-		"sym-a-cv-01": {name: "企业", skill: "veteran", fighters: 8, dive: 10, torpedo: 6},
-		"sym-a-cv-02": {name: "大黄蜂", skill: "regular", fighters: 8, dive: 10, torpedo: 6},
-		"sym-a-cv-03": {name: "约克城", skill: "veteran", fighters: 8, dive: 10, torpedo: 6},
-		"sym-a-cv-04": {name: "萨拉托加", skill: "regular", fighters: 7, dive: 9, torpedo: 6},
+		"sym-a-cv-01": {name: "企业", skill: "veteran", fighters: 10, dive: 8, torpedo: 4},
+		"sym-a-cv-02": {name: "大黄蜂", skill: "regular", fighters: 10, dive: 8, torpedo: 4},
+		"sym-a-cv-03": {name: "约克城", skill: "veteran", fighters: 10, dive: 8, torpedo: 4},
+		"sym-a-cv-04": {name: "萨拉托加", skill: "regular", fighters: 10, dive: 6, torpedo: 4},
 		"sym-b-cv-01": {name: "赤城", skill: "ace", fighters: 6, dive: 7, torpedo: 4},
 		"sym-b-cv-02": {name: "加贺", skill: "ace", fighters: 6, dive: 7, torpedo: 5},
 		"sym-b-cv-03": {name: "飞龙", skill: "veteran", fighters: 5, dive: 7, torpedo: 4},
@@ -146,15 +146,15 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 			continue
 		}
 		want := expected.fighters + expected.dive + expected.torpedo
-		if carrier.Card.Aircraft != carrier.Card.HangarCapacity || carrier.Card.Aircraft != want {
-			t.Errorf("%s 的舰载机数／机库容量为 %d／%d，期望满编 %d", expected.name, carrier.Card.Aircraft, carrier.Card.HangarCapacity, want)
+		if carrier.Card.Aircraft != want || carrier.Card.Aircraft > carrier.Card.HangarCapacity {
+			t.Errorf("%s 的舰载机数／机库容量为 %d／%d，期望编制 %d", expected.name, carrier.Card.Aircraft, carrier.Card.HangarCapacity, want)
 		}
 	}
 	if state.Year != 1943 {
 		t.Fatalf("剧本年份为 %d，期望 1943", state.Year)
 	}
-	if len(state.Aircraft) != 177 {
-		t.Fatalf("航母舰载机与重巡水侦总数为 %d，期望 177", len(state.Aircraft))
+	if len(state.Aircraft) != 169 {
+		t.Fatalf("航母舰载机与重巡水侦总数为 %d，期望 169", len(state.Aircraft))
 	}
 	airGroups := map[string]map[string]int{}
 	for _, aircraft := range state.Aircraft {

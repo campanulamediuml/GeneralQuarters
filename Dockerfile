@@ -3,6 +3,7 @@ WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
+COPY 规则书.md 操作指引.md API.md /app/
 RUN npm run build
 
 FROM docker.m.daocloud.io/library/golang:1.25-alpine AS go-build
@@ -22,7 +23,7 @@ COPY --from=go-build /out/general-quarters /usr/local/bin/general-quarters
 COPY content /app/content
 COPY --from=web-build /app/web/dist /app/web/dist
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh && chmod -R a+rX /app/content /app/web/dist
 # 环境变量只是"没挂配置文件"时的兜底默认值；正式配置用 -config 或 GQ_CONFIG 指向挂进来的 JSON。
 # 注意：改了配置文件里的 listen 端口，也要同步改下面的 HEALTHCHECK 和 compose 的 ports。
 ENV GQ_DATA_DIR=/data GQ_DB_PATH=/data/generalquarters.db PORT=8080

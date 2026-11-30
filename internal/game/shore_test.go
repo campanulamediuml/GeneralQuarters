@@ -94,9 +94,10 @@ func TestShoreBombardmentDamagesAirfieldAndChargesConfusion(t *testing.T) {
 		}
 	}
 	state.FleetStays = map[string]string{"TG-A": airfield.Coord}
+	airfield.Coastal = 0
+	airfield.Strength = 1
 	before := airfield.Strength
 	beforeGround := len(sortedGroundAirIDs(state, airfield.ID))
-	airfield.Coastal = 0
 	// 用固定种子（52）保证本场齐射至少命中 2 次，否则断言"没掉血"会是测试本身失效。
 	state.RNGState = 52
 	events := resolveShoreBombardment(&state)
@@ -106,8 +107,8 @@ func TestShoreBombardmentDamagesAirfieldAndChargesConfusion(t *testing.T) {
 	if airfield.Strength >= before {
 		t.Fatalf("岸轰应减少机场生命值：%d -> %d", before, airfield.Strength)
 	}
-	if airfield.Strength < 0 {
-		t.Fatalf("机场生命值不应跌破 0：%d", airfield.Strength)
+	if airfield.Strength >= 0 {
+		t.Fatalf("岸轰应能持续把机场生命值打到负数：%d", airfield.Strength)
 	}
 	if airfield.Coastal != 0 {
 		t.Fatalf("岸炮已清零，命中不该再落回岸炮：%d", airfield.Coastal)
@@ -147,6 +148,12 @@ func TestBombardTargetWeightsFollowRemainingPoints(t *testing.T) {
 			t.Fatal("跑道打空后不该再有命中落在跑道上")
 		}
 	}
+	airfield.Strength = -20
+	for i := 0; i < 200; i++ {
+		if !bombardTargetIsCoastal(&rng, airfield) {
+			t.Fatal("跑道已是负数且岸炮仍在时，落点权重不能变成负数")
+		}
+	}
 }
 
 // TestBombardHitOnCoastalSparesRunway 落在岸炮的命中只削岸炮：跑道不掉血、驻机不被摧毁。
@@ -159,8 +166,9 @@ func TestBombardHitOnCoastalSparesRunway(t *testing.T) {
 		}
 	}
 	state.FleetStays = map[string]string{"TG-A": airfield.Coord}
-	// 跑道已经打空：落点全在岸炮上。
+	// 跑道已经打空：岸炮未清零前，落点全在岸炮上。
 	airfield.Strength = 0
+	airfield.Coastal = 1000
 	beforeCoastal := airfield.Coastal
 	beforeGround := len(sortedGroundAirIDs(state, airfield.ID))
 	state.RNGState = 7
