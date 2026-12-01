@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"testing"
 )
 
@@ -87,6 +88,91 @@ func TestAirfieldBusycycle(t *testing.T) {
 	AdvanceAirfields(&state)
 	if aircraft.Status != "cap" || aircraft.Coord != "0207" {
 		t.Fatalf("整备完成的机场编队应当自动起飞：status=%s coord=%s", aircraft.Status, aircraft.Coord)
+	}
+}
+
+func TestThreeRunwaysLaunch36AircraftPerTurn(t *testing.T) {
+	airfield := &Airfield{ID: "af", Faction: "A", Name: "三跑道机场", Coord: "0101", Type: AirfieldLarge, Runways: 3, Strength: 15, MaxStrength: 15, HangarCapacity: AirfieldHangarUnlimited}
+	state := State{Airfields: map[string]*Airfield{"af": airfield}, GroundAir: map[string]*AirfieldAirUnit{}}
+	for index := 0; index < 37; index++ {
+		id := fmt.Sprintf("f4f-%02d", index+1)
+		state.GroundAir[id] = &AirfieldAirUnit{ID: id, AirfieldID: airfield.ID, Faction: "A", Model: "F4F", Kind: "fighter", Status: "ready", TaskID: "cap", TaskKind: "cap"}
+	}
+
+	AdvanceAirfields(&state)
+	airborneCount := 0
+	for _, aircraft := range state.GroundAir {
+		if aircraft.Status == "cap" {
+			airborneCount++
+		}
+	}
+	if airborneCount != 36 || airfield.OpsRemaining != 0 {
+		t.Fatalf("三条跑道首回合应起飞 36 个算子：升空=%d 剩余额度=%d", airborneCount, airfield.OpsRemaining)
+	}
+	if state.GroundAir["f4f-37"].Status != "ready" {
+		t.Fatalf("第 37 个算子应等待下一回合，实际 %s", state.GroundAir["f4f-37"].Status)
+	}
+
+	AdvanceAirfields(&state)
+	if state.GroundAir["f4f-37"].Status != "cap" {
+		t.Fatalf("第 37 个算子应在下一回合起飞，实际 %s", state.GroundAir["f4f-37"].Status)
+	}
+}
+
+func TestRunwaysHaveIndependentLaunchAndRecoveryDirections(t *testing.T) {
+	airfield := &Airfield{ID: "af", Faction: "A", Name: "三跑道机场", Coord: "0101", Type: AirfieldLarge, Runways: 3, Strength: 15, MaxStrength: 15, HangarCapacity: AirfieldHangarUnlimited}
+	state := State{Airfields: map[string]*Airfield{"af": airfield}, GroundAir: map[string]*AirfieldAirUnit{}}
+	for index := 0; index < 24; index++ {
+		id := fmt.Sprintf("cap-%02d", index+1)
+		state.GroundAir[id] = &AirfieldAirUnit{ID: id, AirfieldID: airfield.ID, Faction: "A", Model: "F4F", Kind: "fighter", Status: "ready", TaskID: "cap", TaskKind: "cap", MaxRange: 30, RemainingRange: 30}
+	}
+	for index := 0; index < 13; index++ {
+		id := fmt.Sprintf("recon-%02d", index+1)
+		state.GroundAir[id] = &AirfieldAirUnit{ID: id, AirfieldID: airfield.ID, Faction: "A", Model: "SOC", Kind: "recon", Status: "recon", TaskID: "recon", TaskKind: "recon", Coord: airfield.Coord, OriginCoord: airfield.Coord, Returning: true, MaxRange: 30, RemainingRange: 30}
+	}
+
+	AdvanceAirfields(&state)
+	AdvanceGroundAir(&state)
+
+	landed := 0
+	waiting := 0
+	for _, aircraft := range state.GroundAir {
+		if aircraft.Kind != "recon" {
+			continue
+		}
+		if aircraft.Status == "recovery" {
+			landed++
+		} else if aircraft.Status == "recon" && aircraft.Returning {
+			waiting++
+		}
+	}
+	if landed != 12 || waiting != 1 {
+		t.Fatalf("两条跑道起飞后，第三条应降落 12 个并让第 13 个等待：降落=%d 等待=%d", landed, waiting)
+	}
+	if airfield.OpsRemaining != 0 {
+		t.Fatalf("三条跑道各完成一回合作业后总额度应为 0，实际 %d", airfield.OpsRemaining)
+	}
+}
+
+func TestImmediateGroundLaunchConsumesRunwayAllowance(t *testing.T) {
+	airfield := &Airfield{ID: "af", Faction: "A", Name: "三跑道机场", Coord: "0101", Type: AirfieldLarge, Runways: 3, Strength: 15, MaxStrength: 15, HangarCapacity: AirfieldHangarUnlimited, OpsRemaining: 1}
+	state := State{Airfields: map[string]*Airfield{"af": airfield}, GroundAir: map[string]*AirfieldAirUnit{}}
+	for _, id := range []string{"f4f-1", "f4f-2"} {
+		state.GroundAir[id] = &AirfieldAirUnit{ID: id, AirfieldID: airfield.ID, Faction: "A", Model: "F4F", Kind: "fighter", Status: "ready"}
+	}
+
+	for _, id := range []string{"f4f-1", "f4f-2"} {
+		order := Order{Type: "LAUNCH_CAP", AircraftID: id}
+		if err := ValidateGroundAirOrder(state, order); err != nil {
+			t.Fatalf("跑道待命飞机分配 CAP 不应被拒：%v", err)
+		}
+		ApplyGroundAirOrder(&state, order)
+	}
+	if state.GroundAir["f4f-1"].Status != "cap" || airfield.OpsRemaining != 0 {
+		t.Fatalf("首个立即起飞应消耗一次额度：status=%s ops=%d", state.GroundAir["f4f-1"].Status, airfield.OpsRemaining)
+	}
+	if state.GroundAir["f4f-2"].Status != "ready" {
+		t.Fatalf("额度耗尽后不应继续立即起飞，实际 %s", state.GroundAir["f4f-2"].Status)
 	}
 }
 

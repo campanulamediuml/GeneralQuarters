@@ -563,7 +563,7 @@ function elevatorStacks(elevator: { aircraft_ids?: string[] }) {
 
 // 叠加和同型批量选择使用同一个状态键，避免把不同挂载或损伤的飞机混在一起操作。
 function aircraftStackKey(aircraft: AirUnit, extra = '') {
-  return `${aircraft.definition_id}|${aircraft.status}|${aircraft.task_id || ''}|${aircraft.elevator_id || ''}|${aircraft.loadout || ''}|${aircraft.damaged ? 'dmg' : 'ok'}|${aircraft.maintenance || 0}|${aircraft.deck_service ? 'dsvc' : ''}|${aircraft.lift_requested ? 'lift' : ''}${extra}`
+  return `${aircraft.definition_id}|${aircraft.status}|${aircraft.task_id || ''}|${aircraft.elevator_id || ''}|${aircraft.loadout || ''}|${aircraft.damaged ? 'dmg' : 'ok'}|${aircraft.maintenance || 0}|${aircraft.deck_service ? 'dsvc' : ''}|${aircraft.lift_requested ? 'lift' : ''}|${aircraft.deck_arrived ? 'newdeck' : ''}|${aircraft.landing_wait ? 'newlanding' : ''}${extra}`
 }
 
 function aircraftStacks(zone: AirZone) {
@@ -598,7 +598,8 @@ const landingStacks = computed(() => stackAircraft(landingAircraft.value))
 function landingHint(aircraft: AirUnit) {
   const labels: Record<string, string> = { attack: '攻击返航', recon: '侦察返航', cap: 'CAP返航', cover: '掩护返航', asw: '反潜返航' }
   const source = labels[aircraft.task_kind || '']
-  return `${source || '等待降落'} · 剩余航程 ${aircraft.remaining_range}`
+  const phase = aircraft.landing_wait ? '下一回合着舰' : '等待甲板接收'
+  return `${source || '等待降落'} · ${phase} · 剩余航程 ${aircraft.remaining_range}`
 }
 
 function counterHint(aircraft: AirUnit) {
@@ -613,7 +614,7 @@ function counterHint(aircraft: AirUnit) {
   if (aircraft.status === 'recovery') return airfieldMode.value ? '已着陆 · 即将回机库' : '已着舰 · 等待升降机下降'
   if (aircraft.status === 'deck' || aircraft.status === 'ready') {
     if (airfieldMode.value) return aircraft.task_id ? '跑道待飞 · 可拖回机库取消任务' : '可拖入任务立即放飞'
-    if (aircraft.task_id) return '甲板待飞 · 可拖回排队下降'
+    if (aircraft.task_id) return aircraft.deck_arrived ? '甲板待飞 · 下一回合放飞 · 可拖回排队下降' : '甲板待飞 · 可拖回排队下降'
     // 空载的甲板算子还没挂弹：要么选挂载在甲板整备，要么直接拖进任务栏自动配挂载出击。
     if (!aircraft.loadout) return '空载 · 选挂载整备 / 拖入任务直接出击'
     return '甲板待发 · 可拖入任务立即放飞'
@@ -679,7 +680,7 @@ function hangarText(carrier: CarrierAirStatus) {
 
 function deckUsageText(carrier: CarrierAirStatus) {
   if (isSeaplaneBase(carrier)) return `水上起降位 ${carrier.deck_length} · ${carrier.deck_used} 个算子`
-  if (isAirfield(carrier)) return `${carrier.deck_length} 条跑道 · ${carrier.deck_used} 个算子`
+  if (isAirfield(carrier)) return `${carrier.deck_used} 个待命 · 起降 ${carrier.deck_length * 12}/回合`
   return `${carrier.deck_used} / ${carrier.deck_length}`
 }
 

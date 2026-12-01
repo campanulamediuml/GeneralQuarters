@@ -89,7 +89,7 @@ func TestStrikeRollLogRecordsTriggeredPilotTier(t *testing.T) {
 		t.Fatalf("精锐触发后应记录3骰优势：%+v", rollLog)
 	}
 	if rollLog.AttackValue != 3 || len(rollLog.Attempts) != 3 || report.BombAttempts != 3 {
-		t.Fatalf("熟练度不应增加投弹次数：attack=%d attempts=%d report=%d", rollLog.AttackValue, len(rollLog.Attempts), report.BombAttempts)
+		t.Fatalf("轰炸机普通炸弹应使用表列攻击值，熟练度不应增加投弹次数：attack=%d attempts=%d report=%d", rollLog.AttackValue, len(rollLog.Attempts), report.BombAttempts)
 	}
 	for _, attempt := range rollLog.Attempts {
 		if len(attempt.Rolls) < 1 || len(attempt.Rolls) > 3 {

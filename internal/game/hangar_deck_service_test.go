@@ -26,10 +26,14 @@ func TestEmptyDeckAircraftServicesBeforeLaunch(t *testing.T) {
 	if plane.Status != "service" || !plane.DeckService {
 		t.Fatalf("甲板整备第一回合不该放飞：status=%s", plane.Status)
 	}
-	// 下一回合整备完成，当回合转成甲板待发并放飞。
+	// 下一回合只完成甲板整备并转为待发，再下一回合才放飞。
+	AdvanceAviation(&state)
+	if plane.Status != "deck" || !plane.DeckArrived {
+		t.Fatalf("甲板整备完成后应先待命，实际 %+v", plane)
+	}
 	AdvanceAviation(&state)
 	if plane.Status != "cap" {
-		t.Fatalf("甲板整备完成后应当放飞，实际 %s", plane.Status)
+		t.Fatalf("独立放飞阶段后应当升空，实际 %s", plane.Status)
 	}
 }
 

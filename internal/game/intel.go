@@ -35,7 +35,7 @@ func intelErrorRadius(level int) int {
 // visualContactRange 是"不需要任何侦察手段、直接目视就能看见"的距离。
 // VisibleUnits 按这个距离把敌方舰队画到地图上，所以情报侧必须用同一个半径记接触，
 // 否则会出现"地图上看得到舰队、点下去服务端说没有情报、不能打"的割裂。
-const visualContactRange = 2
+const visualContactRange = 1
 
 // intelMaxLevel 是情报等级上限：4 级包含完整成员表、误差为 0（规则书 585–600 行）。
 const intelMaxLevel = 4

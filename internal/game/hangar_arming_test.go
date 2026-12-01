@@ -244,8 +244,12 @@ func TestDragToTaskStillRunsFullPipeline(t *testing.T) {
 	for turn := 0; turn < 3; turn++ {
 		AdvanceAviation(&state)
 	}
+	if plane.Status != "deck" || !plane.DeckArrived {
+		t.Fatalf("提升完成后应先在甲板等待，实际 %+v", plane)
+	}
+	AdvanceAviation(&state)
 	if plane.Status != "cap" {
-		t.Fatalf("三个回合后应已升空执行CAP，实际 %s", plane.Status)
+		t.Fatalf("独立放飞阶段后应已升空执行CAP，实际 %s", plane.Status)
 	}
 }
 
@@ -268,8 +272,12 @@ func TestPreparedAircraftSkipsExtraService(t *testing.T) {
 		t.Fatalf("第一回合就应上升降机，实际 %s", plane.Status)
 	}
 	AdvanceAviation(&state)
+	if plane.Status != "deck" || !plane.DeckArrived {
+		t.Fatalf("第二回合应只完成提升，实际 %+v", plane)
+	}
+	AdvanceAviation(&state)
 	if plane.Status != "cap" {
-		t.Fatalf("第二回合就应升空，实际 %s", plane.Status)
+		t.Fatalf("第三回合才应在独立放飞阶段升空，实际 %s", plane.Status)
 	}
 }
 

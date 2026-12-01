@@ -144,9 +144,13 @@ func restartCycledTask(state *State, aircraft *AirUnit) []EngineEvent {
 	if carrierSmallFire(*state, aircraft) {
 		return nil
 	}
-	// 注意：这里不再预先算"天黑前飞不完一轮就不放飞"。
-	// 规则是"能放飞就放飞，飞出去发现回不来就掉头"，由每一回合的召回判定负责收手，
-	// 而不是让服务器替玩家判断"今天这一轮值不值得"。
+	// 从本回合整备开始，依次预留提升、甲板待命后放飞、至少一回合执勤与返航、
+	// 排队着舰以及下降回机库的时间。完整流程排不进今天就留在机库，保留循环但不高频刷提示。
+	const preparationAndLoweringTurns = 4
+	requiredTurns := preparationAndLoweringTurns + cycleSortieTurns(*state, aircraft)
+	if requiredTurns >= turnsUntilNight(*state) {
+		return nil
+	}
 	ok, reason := canRestartCycle(*state, aircraft)
 	if !ok {
 		disarmTaskCycle(aircraft)

@@ -232,8 +232,15 @@ func TestAssignedTasksUseElevatorsBeforeLaunch(t *testing.T) {
 	}
 
 	AdvanceAviation(&state)
+	for _, id := range []string{"b-cv-01-fighter-x1", "b-cv-01-fighter-x2", "b-cv-04-dive_bomber-x1", "air-b-11"} {
+		if state.Aircraft[id].Status != "deck" && state.Aircraft[id].Status != "ready" || !state.Aircraft[id].DeckArrived {
+			t.Fatalf("第三回合应只完成提升并留在甲板待命：%+v", state.Aircraft[id])
+		}
+	}
+
+	AdvanceAviation(&state)
 	if state.Aircraft["b-cv-01-fighter-x1"].Status != "cap" || state.Aircraft["b-cv-04-dive_bomber-x1"].Status != "recon" || state.Aircraft["air-b-11"].Status != "recon" {
-		t.Fatal("第三回合任务未在提升完成后放飞")
+		t.Fatal("第四回合任务未在独立放飞阶段升空")
 	}
 	if state.Aircraft["b-cv-04-dive_bomber-x1"].OriginCoord != "0208" || state.Aircraft["b-cv-04-dive_bomber-x1"].ReconDistance != 0 || state.Aircraft["air-b-11"].SectorWidth != 120 {
 		t.Fatal("自动起飞没有使用保存的侦察配置和实际母舰位置")
@@ -307,22 +314,25 @@ func TestCapAndReconJoiningLaterKeepIndependentStages(t *testing.T) {
 				t.Fatalf("新加入的算子应重新开始机库整备：%d", state.Aircraft[test.secondID].ServiceTurns)
 			}
 			AdvanceAviation(&state)
-			// 第一架放飞，第二架此时才整备完成（ServiceTurns=1）：整备、提升、放飞各占一回合，
-			// "后加入的算子"要多等一回合上甲板，这符合规则书 240–244 行。
-			if state.Aircraft[test.firstID].Status != test.airborne || state.Aircraft[test.secondID].Status != "service" {
-				t.Fatalf("第一架放飞时带走了第二架：第一架=%s 第二架=%s", state.Aircraft[test.firstID].Status, state.Aircraft[test.secondID].Status)
+			// 第一架只完成提升并在甲板待命，第二架此时才整备完成。
+			if state.Aircraft[test.firstID].Status != "deck" || state.Aircraft[test.secondID].Status != "service" {
+				t.Fatalf("提升完成不应同回合放飞：第一架=%s 第二架=%s", state.Aircraft[test.firstID].Status, state.Aircraft[test.secondID].Status)
 			}
 			AdvanceAviation(&state)
-			if state.Aircraft[test.secondID].Status != "elevator" {
-				t.Fatalf("第二架没有轮到自己提升：%s", state.Aircraft[test.secondID].Status)
+			if state.Aircraft[test.firstID].Status != test.airborne || state.Aircraft[test.secondID].Status != "elevator" {
+				t.Fatalf("第一架应独立放飞，第二架同时开始提升：第一架=%s 第二架=%s", state.Aircraft[test.firstID].Status, state.Aircraft[test.secondID].Status)
 			}
 			tasks := VisibleAviation(state, "B").Tasks
 			if len(tasks) != 1 || tasks[0].AirborneCount != 1 || tasks[0].Phase != "lifting" {
 				t.Fatalf("分批任务投影没有保留部分升空和提升中：%+v", tasks)
 			}
 			AdvanceAviation(&state)
+			if state.Aircraft[test.secondID].Status != "deck" {
+				t.Fatalf("第二架提升完成后应先在甲板等待：%+v", state.Aircraft[test.secondID])
+			}
+			AdvanceAviation(&state)
 			if state.Aircraft[test.secondID].Status != test.airborne {
-				t.Fatalf("第二架没有在自己的提升完成后放飞：%+v", state.Aircraft[test.secondID])
+				t.Fatalf("第二架没有在独立放飞阶段升空：%+v", state.Aircraft[test.secondID])
 			}
 		})
 	}
@@ -350,11 +360,21 @@ func TestSingleElevatorBatchesAndDeckLengthDelay(t *testing.T) {
 		t.Fatalf("甲板长度没有限制本次提升数量：%+v", elevator)
 	}
 	AdvanceAviation(&state)
-	if state.Aircraft["b-cv-04-fighter-x1"].Status != "cap" || state.Aircraft["zz-test-02"].Status != "elevator" || state.Aircraft["zz-test-03"].Status != "service" {
-		t.Fatalf("单升降机没有按甲板容量连续排队：%s/%s/%s", state.Aircraft["b-cv-04-fighter-x1"].Status, state.Aircraft["zz-test-02"].Status, state.Aircraft["zz-test-03"].Status)
+	if state.Aircraft["b-cv-04-fighter-x1"].Status != "deck" || state.Aircraft["zz-test-02"].Status != "service" || state.Aircraft["zz-test-03"].Status != "service" {
+		t.Fatalf("提升完成后应先留在甲板：%s/%s/%s", state.Aircraft["b-cv-04-fighter-x1"].Status, state.Aircraft["zz-test-02"].Status, state.Aircraft["zz-test-03"].Status)
 	}
-	AdvanceAviation(&state)
-	AdvanceAviation(&state)
+	for range 8 {
+		allLaunched := true
+		for _, id := range []string{"b-cv-04-fighter-x1", "zz-test-02", "zz-test-03"} {
+			if state.Aircraft[id].Status != "cap" {
+				allLaunched = false
+			}
+		}
+		if allLaunched {
+			return
+		}
+		AdvanceAviation(&state)
+	}
 	for _, id := range []string{"b-cv-04-fighter-x1", "zz-test-02", "zz-test-03"} {
 		if state.Aircraft[id].Status != "cap" {
 			t.Fatalf("排队算子没有最终独立放飞：%s=%s", id, state.Aircraft[id].Status)
@@ -387,18 +407,22 @@ func TestAttackFormationWaitsForOtherCarrier(t *testing.T) {
 		t.Fatal("各舰没有独立调度甲板与升降机")
 	}
 	AdvanceAviation(&state)
-	if state.Aircraft["b-cv-01-dive_bomber-x1"].Status != "attack_holding" || state.Aircraft["b-cv-01-torpedo_bomber-x1"].Status != "attack_holding" || state.Aircraft["b-cv-02-dive_bomber-x1"].Status != "service" {
-		t.Fatal("攻击机不应在编队未到齐时离场")
+	if state.Aircraft["b-cv-01-dive_bomber-x1"].Status != "deck" || state.Aircraft["b-cv-01-torpedo_bomber-x1"].Status != "deck" || state.Aircraft["b-cv-02-dive_bomber-x1"].Status != "service" {
+		t.Fatal("提升完成的攻击机应先留在甲板，不能同回合升空")
 	}
 	initialRange := state.Aircraft["b-cv-01-dive_bomber-x1"].RemainingRange
 	state.Units["b-cv-02"].Deck.Length = 6
 	AdvanceAviation(&state)
-	if state.Aircraft["b-cv-01-dive_bomber-x1"].RemainingRange != initialRange-1 || state.Aircraft["b-cv-01-dive_bomber-x1"].Status != "attack_holding" || state.Aircraft["b-cv-02-dive_bomber-x1"].Status != "elevator" {
-		t.Fatal("等待中的攻击机没有按回合消耗1航程，或另一艘航母没有独立提升")
+	if state.Aircraft["b-cv-01-dive_bomber-x1"].RemainingRange != initialRange || state.Aircraft["b-cv-01-dive_bomber-x1"].Status != "attack_holding" || state.Aircraft["b-cv-02-dive_bomber-x1"].Status != "elevator" {
+		t.Fatal("首批攻击机没有在独立阶段升空，或另一艘航母没有独立提升")
+	}
+	AdvanceAviation(&state)
+	if state.Aircraft["b-cv-01-dive_bomber-x1"].RemainingRange != initialRange-1 || state.Aircraft["b-cv-01-dive_bomber-x1"].Status != "attack_holding" || state.Aircraft["b-cv-02-dive_bomber-x1"].Status != "deck" {
+		t.Fatal("等待中的攻击机没有按回合消耗1航程，或最后一批没有先留在甲板")
 	}
 	AdvanceAviation(&state)
 	if state.Aircraft["b-cv-01-dive_bomber-x1"].RemainingRange != initialRange-2 || state.Aircraft["b-cv-01-dive_bomber-x1"].Status != "attack" || state.Aircraft["b-cv-02-dive_bomber-x1"].Status != "attack" {
-		t.Fatal("最后一批飞机到齐后整个攻击编队没有离场")
+		t.Fatal("最后一批飞机升空后整个攻击编队没有离场")
 	}
 	tasks := VisibleAviation(state, "B").Tasks
 	if len(tasks) != 1 || tasks[0].Phase != "launching" || len(tasks[0].CarrierIDs) != 2 || tasks[0].AirborneCount != 3 {

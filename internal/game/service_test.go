@@ -2,8 +2,8 @@ package game
 
 import "testing"
 
-// 规则书 240–244 行：普通整备 3 回合——机库加油整备、提升到甲板、起飞，各占一回合。
-func TestNormalServiceTakesThreeTurns(t *testing.T) {
+// 机库整备、升降机提升和甲板放飞分别结算；提升完成的当回合不能顺带起飞。
+func TestNormalServiceSeparatesLiftAndLaunch(t *testing.T) {
 	state := sandboxState(t)
 	order := Order{Type: "LAUNCH_CAP", AircraftIDs: []string{"b-cv-01-fighter-x1"}}
 	if err := ValidateAirOrder(state, "B", order); err != nil {
@@ -24,10 +24,15 @@ func TestNormalServiceTakesThreeTurns(t *testing.T) {
 	if aircraft.Status != "elevator" {
 		t.Fatalf("第 2 回合应开始提升：%s", aircraft.Status)
 	}
-	// 第 3 回合：提升完成并放飞。
+	// 第 3 回合：提升完成，只在甲板待命。
+	AdvanceAviation(&state)
+	if aircraft.Status != "deck" || !aircraft.DeckArrived {
+		t.Fatalf("第 3 回合应完成提升但暂不放飞：%+v", aircraft)
+	}
+	// 第 4 回合：执行独立的甲板放飞。
 	AdvanceAviation(&state)
 	if aircraft.Status != "cap" {
-		t.Fatalf("第 3 回合应完成提升并放飞：%s", aircraft.Status)
+		t.Fatalf("第 4 回合应完成放飞：%s", aircraft.Status)
 	}
 }
 

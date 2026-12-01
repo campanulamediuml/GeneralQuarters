@@ -244,7 +244,7 @@ Content-Type: application/json
 | `SET_LOADOUT` | `aircraft_ids, loadout` | 设置挂载；可用 ID 读取算子的 `loadout_options`，空串卸弹 |
 | `LIFT_TO_DECK` | `aircraft_ids` | 舰载算子排队上甲板；机场算子表示滑行到跑道 |
 | `RETURN_TO_HANGAR` | `aircraft_ids` | 取消未升空算子的任务或上甲板请求，并安排返回机库 |
-| `RECOVER_AIR` | `aircraft_ids` | 将空中 CAP 加入所属舰队共享的等待降落队列；回合结算时自动分配可用航母，实际着舰后才改绑接收舰；其他任务按自动返航或无线电召回处理 |
+| `RECOVER_AIR` | `aircraft_ids` | 将空中 CAP 加入所属舰队共享的等待降落队列；下一回合结算时才分配可用航母并实际着舰，成功后才改绑接收舰；其他任务按自动返航或无线电召回处理 |
 | `LAUNCH_CAP` | `aircraft_ids` | 战斗机执行 CAP；机场 CAP 只守本机场，远程掩护使用 `LAUNCH_COVER` |
 | `LAUNCH_COVER` | `aircraft_ids, coord?` | 战斗机掩护指定 hex；留空时为本机场上空 |
 | `LAUNCH_RECON` | `aircraft_ids, heading, sector_width, task_id?, lane?` | 新建扇面侦察；加入已有组时继承其参数 |
@@ -258,7 +258,9 @@ Content-Type: application/json
 
 批量任务的主体、机型、作业阶段、母舰或机场限制不完全相同，均由服务端校验。攻击编队可以跨同一舰队的母舰并混合攻击机与护航战斗机；已离场编队不能再加入飞机。侦察半径由服务端按机型和燃料计算，命令不接受 `recon_radius`。
 
-通用副油箱的挂载 ID 为 `tank`，CAP、护航、侦察和转场共用，不再分别使用 `air+tank`、`recon+tank`、`transfer+tank`。挂载本身的航程系数为 ×1.3；只有 `transfer` 任务额外给予 ×1.7 转场加成。客户端应渲染服务端下发的 `loadout_options`，不要自行生成旧挂载 ID。
+航母提升和放飞是不同回合的作业。算子的 `deck_arrived=true` 表示刚完成提升或甲板整备，本次结算不能放飞；下一回合由服务端自动处理。返航算子的 `landing_wait=true` 表示刚抵达舰队上空、正在等待降落；实际着舰留到下一次航空推进，此时才按当前昼夜和备用油判定事故。甲板满、正在起飞或刚完成一批下降时，其余飞机继续排队耗油，不提前判着舰事故。下一回合即将入夜时，服务端拒绝新的直接起飞并暂停自动放飞；自动循环若排不下完整出击和回收流程，会留在机库等待。
+
+通用副油箱的挂载 ID 为 `tank`，CAP、护航、侦察和转场共用，不再分别使用 `air+tank`、`recon+tank`、`transfer+tank`。挂载本身的航程系数为 ×1.3；只有 `transfer` 任务额外给予 ×1.7 转场加成。客户端应渲染服务端下发的 `loadout_options`，不要自行生成旧挂载 ID。机型是否有炸弹挂架由剧本的 `bomb_capable` 配置决定，再与母舰/机场的弹药限制取交集；战斗机只有 `bomb+tank`，没有重型炸弹 `bomb` 选项，直接提交也会被拒绝。
 
 `SET_STRIKE_TARGET` 不会自动更换已有挂载。目标 hex 同时存在机场和舰队时，`target_fleet_id` 用来明确选择舰队；省略时按服务端的目标优先级处理。已经升空的编队改目标应使用 `RETARGET_AIR`，不要用它绕过无线电判定。
 

@@ -77,7 +77,11 @@ func TestCAPMissionCycleRestarts(t *testing.T) {
 	carrier := state.Units["b-cv-01"]
 	carrier.Deck.Operation = ""
 	AdvanceAviation(&state)
-	// 返航 → 着舰(recovery) → 升降机下降(elevator) → 机库(hangar) 任一步都算进入回收流程
+	if cap.Status != "recovery" || !cap.LandingWait {
+		t.Fatalf("CAP 抵达后应先进入等待降落队列：%+v", cap)
+	}
+	AdvanceAviation(&state)
+	// 返航入队 → 下一回合着舰(recovery) → 升降机下降(elevator) → 机库(hangar)
 	switch cap.Status {
 	case "recovery", "elevator", "hangar", "service":
 	default:

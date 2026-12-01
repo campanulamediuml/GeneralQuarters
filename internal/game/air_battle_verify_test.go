@@ -53,7 +53,7 @@ func TestAirStrikeBaseRate(t *testing.T) {
 		attacker := addAttacker(state, "a1", "dive_bomber", 1, 4, LoadoutBombTank)
 		report := &AirCombatReport{}
 		resolveBombingWave(state, []*AirUnit{attacker}, []Unit{*state.Units["bb-a"]}, false, true, report)
-		totalShots += 4
+		totalShots += report.BombAttempts
 		totalHits += report.StrikeHits
 	}
 	if rate := float64(totalHits) / float64(totalShots); math.Abs(rate-0.25) > 0.04 {

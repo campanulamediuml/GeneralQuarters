@@ -474,9 +474,14 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 			if !ready {
 				return nil
 			}
-			// 甲板/待发算子会立刻起飞，同样受剧本的放飞时间窗限制。
-			if !state.LaunchWindowOpen() {
-				return fmt.Errorf("%s", state.launchWindowHint())
+			for _, aircraft := range aircraftList {
+				if aircraft.DeckArrived {
+					return nil
+				}
+			}
+			// 甲板/待发算子会立刻起飞，同样受剧本的放飞时间窗和临入夜限制。
+			if reason := launchTimeBlockReason(state); reason != "" {
+				return fmt.Errorf("%s", reason)
 			}
 			return validateLaunchCapacity(state, aircraftList)
 		}
@@ -619,6 +624,16 @@ func deckUsed(state State, carrierID string) int {
 
 // launchBlockReason 返回这艘航空舰本回合不能放飞的原因（空串表示可以放飞）。
 // 起火和甲板损伤都挡起降；机库整备与升降机是否在别处被阻塞，由各自入口分别判断。
+func launchTimeBlockReason(state State) string {
+	if !state.LaunchWindowOpen() {
+		return state.launchWindowHint()
+	}
+	if nightFallsWithinTurns(state, 1) {
+		return "下一回合即将入夜，本回合取消放飞"
+	}
+	return ""
+}
+
 func launchBlockReason(state State, carrier *Unit) string {
 	if carrier == nil || carrier.Deck == nil || carrier.Deck.Length <= 0 {
 		return "没有可用飞行甲板"
@@ -1215,6 +1230,8 @@ func launchAirTask(state *State, aircraftList []*AirUnit) []EngineEvent {
 		carrier := state.Units[carrierID]
 		for _, aircraft := range group {
 			aircraft.Launched = true
+			aircraft.DeckArrived = false
+			aircraft.LandingWait = false
 			aircraft.NightWarned = false
 			aircraft.Status = aircraft.TaskKind
 			if aircraft.TaskKind == "attack" {
@@ -1225,6 +1242,8 @@ func launchAirTask(state *State, aircraftList []*AirUnit) []EngineEvent {
 			// 起飞顶点一律记下来：任务卡要显示"目标 / 起飞位置"，以前只有侦察和攻击记，
 			// CAP、掩护、转场的任务卡就只剩一个当前坐标，玩家分不清它是从哪条船起飞的。
 			aircraft.OriginCoord = carrier.Coord
+			aircraft.OriginCarrierID = carrier.ID
+			aircraft.OriginFleetID = FleetKey(carrier)
 			// 反潜巡逻从起飞那一刻就站在母舰上空：回合开始的潜艇战要按这个位置判定有没有航空支援。
 			if aircraft.TaskKind == "asw" {
 				aircraft.Coord = carrier.Coord
@@ -1304,7 +1323,7 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 		status := aircraftList[0].Status
 		taskEvents := configureAirTask(state, aircraftList, order)
 		if status == "deck" || status == "ready" {
-			// 甲板上已经整备好的算子直接拖进任务栏就是"整备完毕、直接出击"。
+			// 已在甲板等待过的整备好算子可以直接出击；刚提升或刚完成甲板整备的算子等到下一回合。
 			// 空载（没有油弹）或者刚被任务换了挂载的算子还不能飞：在甲板上原地整备一轮。
 			launchable := true
 			for _, aircraft := range aircraftList {
@@ -1314,6 +1333,16 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 				}
 			}
 			if launchable {
+				waiting := false
+				for _, aircraft := range aircraftList {
+					if aircraft.DeckArrived {
+						waiting = true
+						break
+					}
+				}
+				if waiting {
+					return append(taskEvents, EngineEvent{Type: "air_task_assigned", Audience: carrier.Faction, Text: fmt.Sprintf("%d个甲板算子加入%s任务，下一回合放飞", len(aircraftList), aircraftList[0].TaskKind)})
+				}
 				return append(taskEvents, launchAirTask(state, aircraftList)...)
 			}
 			for _, aircraft := range aircraftList {
@@ -1499,13 +1528,17 @@ func completeElevatorCycles(state *State) []EngineEvent {
 					if aircraft.Seaplane {
 						aircraft.Status = "ready"
 					}
+					aircraft.DeckArrived = true
 					aircraft.LiftRequested = false
 					aircraft.DeckService = false
 				} else {
 					aircraft.Status = "hangar"
+					aircraft.DeckArrived = false
+					aircraft.LandingWait = false
 					aircraft.LiftRequested = false
 					aircraft.DeckService = false
 					resetRecoveredAircraftLoadout(aircraft)
+					carrier.Deck.LoweringCompleted = true
 				}
 				aircraft.ElevatorID = ""
 			}
@@ -1561,11 +1594,15 @@ func taskWaitsForTarget(aircraft *AirUnit) bool {
 
 func launchReadyTasks(state *State) []EngineEvent {
 	events := []EngineEvent{}
-	groups := sortedTaskGroups(*state, func(aircraft *AirUnit) bool { return aircraft.Status == "deck" || aircraft.Status == "ready" })
-	// 剧本时间线：launch_start 之前谁都不许起飞（珊瑚海 05:20 第一轮升空）。
+	groups := sortedTaskGroups(*state, func(aircraft *AirUnit) bool {
+		return (aircraft.Status == "deck" || aircraft.Status == "ready") && !aircraft.DeckArrived
+	})
+	// 剧本时间线：launch_start 之前谁都不许起飞；下一回合入夜时也不再安排新放飞。
 	// 甲板上的算子原地等，到点自动放飞，不需要玩家重新下命令。
-	if len(groups) > 0 && !state.LaunchWindowOpen() {
-		return []EngineEvent{{Type: "air_launch_delayed", Audience: groups[0][0].Faction, Text: state.launchWindowHint()}}
+	if len(groups) > 0 {
+		if reason := launchTimeBlockReason(*state); reason != "" {
+			return []EngineEvent{{Type: "air_launch_delayed", Audience: groups[0][0].Faction, Text: reason}}
+		}
 	}
 	for _, taskMembers := range groups {
 		// 攻击/转场编队没有目标就不放飞：飞机留在甲板等目标，而不是升空到舰队上空
@@ -1906,6 +1943,11 @@ func AdvanceAviation(state *State) []EngineEvent {
 		// Launched 的语义是"本回合刚从甲板放飞"（taskPhase 用它区分 launching / active），
 		// 所以每回合要重置；判断"现在是否在空中"请用 airborne(status)，不要用这个字段。
 		aircraft.Launched = false
+		// 回合开始时已经在甲板上的算子度过了独立待命阶段；本次 completeElevatorCycles
+		// 新提升的算子会重新标为 DeckArrived，因而不会在同一回合被放飞。
+		if aircraft.Status == "deck" || aircraft.Status == "ready" {
+			aircraft.DeckArrived = false
+		}
 		// 前出拦截标记必须在这里统一清空，不能放到下面的逐机循环里：
 		// 攻击编队排在 CAP 前面被处理时会当场触发空袭结算，此时后面那些 CAP 还带着
 		// 上一回合的 true，会被 strikeCAPGroups 直接跳过——表现为"CAP 明明在目标 hex
@@ -1975,6 +2017,7 @@ func AdvanceAviation(state *State) []EngineEvent {
 				if aircraft.Seaplane {
 					aircraft.Status = "ready"
 				}
+				aircraft.DeckArrived = true
 				aircraft.DeckService = false
 				events = append(events, EngineEvent{Type: "air_service_complete", Audience: aircraft.Faction, Text: aircraft.Model + "完成甲板加油整备，可以出击"})
 			}
@@ -2102,6 +2145,7 @@ func AdvanceAviation(state *State) []EngineEvent {
 	for _, unit := range state.Units {
 		if unit.Deck != nil {
 			unit.Deck.Operation = ""
+			unit.Deck.LoweringCompleted = false
 		}
 	}
 	closeFinishedTasks(state)
@@ -2232,6 +2276,8 @@ func landingBlockReason(state State, carrier *Unit) string {
 		return "失去动力，无法进行航空作业"
 	case carrier.Deck.Operation == "launch":
 		return "本回合正在放飞，甲板不能同时回收"
+	case carrier.Deck.LoweringCompleted:
+		return "本回合升降机已完成下降，下一批飞机从下一回合开始着舰"
 	case deckUsed(state, carrier.ID) >= carrier.Deck.Length:
 		return fmt.Sprintf("甲板已满（%d/%d），需要先清出整备或回收位置", deckUsed(state, carrier.ID), carrier.Deck.Length)
 	case carrier.Card.HangarCapacity > 0 && aboardAircraft(state, carrier.ID) >= carrier.Card.HangarCapacity:
@@ -2252,6 +2298,7 @@ func enterFleetLandingQueue(aircraft *AirUnit, carrier *Unit) {
 	}
 	aircraft.Status = "recovery"
 	aircraft.Returning = true
+	aircraft.LandingWait = true
 	aircraft.TrackingFleetID = ""
 }
 
@@ -2269,6 +2316,8 @@ func LandAircraft(state *State, aircraft *AirUnit, carrier *Unit) {
 	aircraft.OriginFleetID = FleetKey(carrier)
 	aircraft.Status = "recovery"
 	aircraft.Launched = false
+	aircraft.LandingWait = false
+	aircraft.DeckArrived = false
 	// 只清空任务参数，保留 TaskID/TaskKind：任务分组依赖它们，清掉会让还在任务栏里的
 	// 算子（含同组其他飞机）整组消失；TaskKind 清掉则整组变成"无类型"，
 	// 既不能放飞也不能重新编队——返航的轰炸机卡在"待分配"就是这么来的。
@@ -2391,18 +2440,50 @@ func alternateAirfield(state *State, aircraft *AirUnit) *Airfield {
 	return candidates[0]
 }
 
-// landIfCapacity 统一着舰入口：先确认甲板真的有空间，再落地，避免同一回合多架返航飞机叠加上限。
-// 甲板满或母舰沉没时，按规则书"尽力飞往最近的可以备降的机场"转场到机场机库；都没有则返回 false 继续盘旋。
-func landIfCapacity(state *State, aircraft *AirUnit, carrier *Unit) bool {
+func americanFleetLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
+	if carrier == nil || aircraft.Faction != "A" || aircraft.Seaplane {
+		return nil
+	}
+	fleetID := FleetKey(carrier)
+	var best *Unit
+	bestDeck, bestHangar := 0, 0
+	for _, id := range sortedUnitIDs(state.Units) {
+		candidate := state.Units[id]
+		if candidate == nil || candidate.Faction != aircraft.Faction || FleetKey(candidate) != fleetID || !CanLandAircraft(*state, candidate) {
+			continue
+		}
+		deckFree := candidate.Deck.Length - deckUsed(*state, candidate.ID)
+		hangarFree := candidate.Card.HangarCapacity - aboardAircraft(*state, candidate.ID)
+		if best == nil || deckFree > bestDeck || (deckFree == bestDeck && hangarFree > bestHangar) ||
+			(deckFree == bestDeck && hangarFree == bestHangar && candidate == carrier && best != carrier) {
+			best, bestDeck, bestHangar = candidate, deckFree, hangarFree
+		}
+	}
+	return best
+}
+
+// landingCarrier 选定本次实际接收飞机的平台；只有选定后才应该判夜间或备用油事故。
+func landingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
+	if host := americanFleetLandingCarrier(state, aircraft, carrier); host != nil {
+		return host
+	}
 	if carrier != nil && CanLandAircraft(*state, carrier) {
-		landOnCarrier(state, aircraft, carrier)
-		return true
+		return carrier
 	}
 	// 同一编队里另一艘航母还能收，就落到那艘上：两艘航母不是一条船，
 	// 一艘甲板在抢修不代表整个编队没地方降落。只接受同格（或相邻一格）的航母，
 	// 远处的航母不能凭空接住这架飞机。水上飞机只能回自己的母舰或机场（见 altLanding）。
 	if host := altLanding(state, aircraft); host != nil && host.ID != aircraft.CarrierID &&
 		Distance(aircraft.Coord, host.Coord) <= 1 {
+		return host
+	}
+	return nil
+}
+
+// landIfCapacity 统一着舰入口：先确认甲板真的有空间，再落地，避免同一回合多架返航飞机叠加上限。
+// 甲板满或母舰沉没时，按规则书"尽力飞往最近的可以备降的机场"转场到机场机库；都没有则返回 false 继续盘旋。
+func landIfCapacity(state *State, aircraft *AirUnit, carrier *Unit) bool {
+	if host := landingCarrier(state, aircraft, carrier); host != nil {
 		aircraft.CarrierID = host.ID
 		landOnCarrier(state, aircraft, host)
 		return true
@@ -2528,7 +2609,7 @@ func landAtAirfield(state *State, aircraft *AirUnit, airfield *Airfield) []Engin
 		// 换一次挂载就会把航程算飞掉。
 		BaseRange: aircraft.BaseRange, Loadout: aircraft.Loadout,
 		MaxRange: aircraft.MaxRange, RemainingRange: aircraft.MaxRange,
-		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround,
+		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround, BombCapable: aircraft.BombCapable,
 		Seaplane: aircraft.Seaplane, AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber,
 		Coord: airfield.Coord, Damaged: damaged, ReconRadiusLimit: max(1, aircraft.MaxRange/2),
 	}

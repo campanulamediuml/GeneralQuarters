@@ -77,6 +77,35 @@ func TestLoopingAircraftRecallBeforeNight(t *testing.T) {
 	}
 }
 
+func TestNightRecallIncludesExtraLandingTurn(t *testing.T) {
+	build := func(turn int) (State, *AirUnit) {
+		state := State{Turn: turn, DayHours: 12, TurnsPerDay: 72}
+		carrier := &Unit{ID: "cv", Faction: "A", Coord: "0505"}
+		state.Units = map[string]*Unit{"cv": carrier}
+		plane := &AirUnit{ID: "cap", CarrierID: "cv", Faction: "A", Model: "F4F", Status: "cap", Coord: carrier.Coord, PatrolCoord: carrier.Coord, TaskID: "cap", TaskKind: "cap"}
+		state.Aircraft = map[string]*AirUnit{"cap": plane}
+		return state, plane
+	}
+
+	boundary, plane := build(19)
+	if got := turnsUntilNight(boundary); got != 5 {
+		t.Fatalf("测试边界应在 5 回合后入夜，实际 %d", got)
+	}
+	if got := TurnsToLanded(boundary, plane); got != 2 {
+		t.Fatalf("母舰上空的 CAP 应需要入队、着舰各一回合，实际 %d", got)
+	}
+	recallLoopingAircraftBeforeNight(&boundary)
+	if !plane.Returning {
+		t.Fatal("新增等待降落回合后，应在距入夜 5 回合时开始返航")
+	}
+
+	early, earlyPlane := build(18)
+	recallLoopingAircraftBeforeNight(&early)
+	if earlyPlane.Returning {
+		t.Fatal("距入夜 6 回合时还不应强制召回母舰上空的 CAP")
+	}
+}
+
 // 天黑不是损失：入夜那一刻还在天上的算子继续飞，返航落地时才逐个判夜间摔毁。
 // 以前这里一刀切"天黑还在天上=坠海"，远程打击波会整波凭空消失。
 func TestNightfallKeepsAircraftFlying(t *testing.T) {

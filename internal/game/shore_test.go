@@ -256,7 +256,8 @@ func TestAirfieldSortieBudget(t *testing.T) {
 	if want := RunwaysAvailable(airfield.Strength, airfield.Runways)*runwaySortiesPerTurn - 1; airfield.OpsRemaining != want {
 		t.Fatalf("起飞应消耗一次跑道作业名额：剩余 %d，期望 %d", airfield.OpsRemaining, want)
 	}
-	// 打断整备会消耗一次通行名额
+	// 打断整备会消耗一次通行名额；清空逐跑道状态以模拟旧存档迁移。
+	airfield.RunwayOperations = nil
 	airfield.OpsRemaining = 1
 	plane.Status = "deck"
 	interruptAirfieldOperations(&state, airfield)
@@ -277,6 +278,10 @@ func TestNightLandingOnCarrierIsRisky(t *testing.T) {
 		state.Units["a2-cv-01"].Deck.Operation = ""
 		state.RNGState = seed
 		advanceAircraftReturn(&state, aircraft)
+		if state.RNGState != seed || aircraft.Status != "recovery" || !aircraft.LandingWait {
+			t.Fatal("抵达舰队上空时只应入队，不应提前判夜间着舰事故")
+		}
+		advanceAircraftReturn(&state, aircraft)
 		if _, still := state.Aircraft[aircraft.ID]; !still {
 			destroyed++
 		}
@@ -296,8 +301,9 @@ func TestDayLandingOnCarrierIsSafe(t *testing.T) {
 		state.Units["a2-cv-01"].Deck.Operation = ""
 		state.RNGState = seed
 		advanceAircraftReturn(&state, aircraft)
+		advanceAircraftReturn(&state, aircraft)
 		if _, still := state.Aircraft[aircraft.ID]; !still {
-			t.Fatalf("白天降落不应摔毁（seed=%d）", seed)
+			t.Fatalf("白天实际降落不应摔毁（seed=%d）", seed)
 		}
 	}
 }

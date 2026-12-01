@@ -45,13 +45,18 @@ func TestTransferLandsWhenHangarHasRoom(t *testing.T) {
 	plane.TargetCoord = "0602"
 	plane.Launched = true
 	applyLoadoutChoice(plane, LoadoutTransfer)
-	// 其他航母都满员，只给 a2-cv-02 腾一个位置。
+	// 其他航母都满员，只给 a2-cv-02 腾一个真实位置，同时修正旧夹具的显示计数。
 	state.Units["a2-cv-02"].Card.Aircraft--
+	state.Units["a2-cv-02"].Card.HangarCapacity++
 
 	AdvanceAviation(&state)
-	// 落地当回合就可能被升降机接走，所以只断言"已经不在空中"。
+	if plane.Status != "recovery" || !plane.Returning || !plane.LandingWait {
+		t.Fatalf("抵达目标后应先进入等待降落队列：%+v", plane)
+	}
+	AdvanceAviation(&state)
+	// 实际着舰当回合就可能被升降机接走，所以只断言"已经不在空中"。
 	if airborne(plane) || plane.CannotLand {
-		t.Fatalf("转场没有降落：status=%s cannot_land=%v", plane.Status, plane.CannotLand)
+		t.Fatalf("转场没有在抵达后的下一回合降落：status=%s cannot_land=%v", plane.Status, plane.CannotLand)
 	}
 	if plane.CarrierID != "a2-cv-02" {
 		t.Fatalf("转场没有落到有机库空位的航母：%s", plane.CarrierID)
@@ -87,11 +92,16 @@ func TestTransferWaitsInAirWhenFleetFull(t *testing.T) {
 		t.Fatalf("没有给出无法降落的事件：%+v", events)
 	}
 
-	// 腾出一个位置之后，下一回合自动落下去。
+	// 腾出一个位置之后先进入降落队列，再在下一回合实际着舰。
 	state.Units["a2-cv-03"].Card.Aircraft--
+	state.Units["a2-cv-03"].Card.HangarCapacity++
+	AdvanceAviation(&state)
+	if plane.Status != "recovery" || !plane.LandingWait {
+		t.Fatalf("腾出机位后应先进入等待降落队列：%+v", plane)
+	}
 	AdvanceAviation(&state)
 	if airborne(plane) || plane.CannotLand {
-		t.Fatalf("腾出机位后仍没有降落：status=%s cannot_land=%v", plane.Status, plane.CannotLand)
+		t.Fatalf("进入队列后的下一回合仍没有降落：status=%s cannot_land=%v", plane.Status, plane.CannotLand)
 	}
 }
 

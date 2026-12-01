@@ -310,9 +310,6 @@ func severeDamageTableFrom(cause HitCause, unit *Unit, attacker *Unit) []string 
 	if unit.Type == "DD" {
 		table = append(table, "sonar_damage")
 	}
-	if unit.Type == "TRS" {
-		table = append(table, "cargo_loss")
-	}
 	// 航母没有装甲防护，不享受"小口径打不穿"的豁免：驱逐舰的炮弹照样能打穿
 	// 航母的严重进水和弹药爆炸。这一条只保护有船体装甲的船。
 	if cause == HitShell && attacker != nil && !IsCarrier(unit) {
@@ -419,15 +416,13 @@ func applySevereDamageResult(state *State, unit *Unit, result string) []EngineEv
 		damage.TorpedoDisabled = true
 	case "sonar_damage":
 		damage.SonarDisabled = true
-	case "cargo_loss":
-		unit.Card.Cargo = int(math.Round(float64(unit.Card.Cargo) / 2))
 	}
 	return events
 }
 
 func damageName(id string) string {
 	names := map[string]string{
-		"small_fire": "小型火灾", "burning": "起火燃烧", "flooding": "进水", "dc_down": "损管能力降低", "ammo_explosion": "弹药爆炸", "oil_leak": "漏油", "severe_flooding": "严重进水", "hull_damage": "船体损伤", "aa_loss": "防空炮组伤亡", "fire_control_radar_damage": "火控雷达损坏", "surface_radar_damage": "对海搜索雷达损坏", "air_radar_damage": "对空雷达损坏", "deck_damage": "飞行甲板损伤", "deck_destroyed": "飞行甲板摧毁", "elevator_damage": "升降机损坏", "avgas_explosion": "航空燃油爆炸", "tilt": "进水倾斜", "hangar_damage": "机库损伤", "main_gun_damage": "主炮毁坏", "torpedo_disabled": "鱼雷发射器毁坏", "torpedo_explosion": "鱼雷爆炸", "sonar_damage": "声呐损坏", "cargo_loss": "物资损失",
+		"small_fire": "小型火灾", "burning": "起火燃烧", "flooding": "进水", "dc_down": "损管能力降低", "ammo_explosion": "弹药爆炸", "oil_leak": "漏油", "severe_flooding": "严重进水", "hull_damage": "船体损伤", "aa_loss": "防空炮组伤亡", "fire_control_radar_damage": "火控雷达损坏", "surface_radar_damage": "对海搜索雷达损坏", "air_radar_damage": "对空雷达损坏", "deck_damage": "飞行甲板损伤", "deck_destroyed": "飞行甲板摧毁", "elevator_damage": "升降机损坏", "avgas_explosion": "航空燃油爆炸", "tilt": "进水倾斜", "hangar_damage": "机库损伤", "main_gun_damage": "主炮毁坏", "torpedo_disabled": "鱼雷发射器毁坏", "torpedo_explosion": "鱼雷爆炸", "sonar_damage": "声呐损坏",
 	}
 	return names[id]
 }
@@ -597,6 +592,16 @@ func shellDamageChance(attacker, target *Unit) float64 {
 	return chances[diff]
 }
 
+// applyTransportCargoLoss 是运输船每次被命中的固定效果，不属于严重伤害表或 DCT。
+func applyTransportCargoLoss(target *Unit) []EngineEvent {
+	if target == nil || target.Type != "TRS" || target.Card.Cargo <= 0 {
+		return nil
+	}
+	before := target.Card.Cargo
+	target.Card.Cargo = int(math.Round(float64(target.Card.Cargo) / 2))
+	return []EngineEvent{{Type: "cargo_loss", Audience: "all", Text: fmt.Sprintf("%s被命中，物资损失%d（%d→%d）", target.Name, before-target.Card.Cargo, before, target.Card.Cargo)}}
+}
+
 // applyGunOrBombHit 结算炮弹和炸弹命中：两者共用防空、甲板与 DCT 流程，
 // 差别在装甲航母的甲板损坏概率（炸弹 25%，规则书 490 行），
 // 以及"整装待发飞机被摧毁"只有炸弹才会发生（规则书 421–423 行）。
@@ -605,6 +610,7 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 	if target == nil {
 		return nil
 	}
+	events := applyTransportCargoLoss(target)
 	target.Card.HeavyAA *= 0.9
 	target.Card.LightAA *= 0.9
 	if IsCarrier(target) && probabilityRoll(&state.RNGState) < deckDamageChance(hit.Cause, target) {
@@ -614,7 +620,6 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 			destroyFlightDeck(target)
 		}
 	}
-	events := []EngineEvent{}
 	if d10(state) > dctValue(state, target, hit.Warned) {
 		events = append(events, severeDamageFrom(state, target, hit.Cause, state.Units[hit.AttackerID])...)
 	}
@@ -667,7 +672,8 @@ func applyTorpedoHit(state *State, hit Hit) []EngineEvent {
 	if target == nil {
 		return nil
 	}
-	events := damageStrength(state, target, 1)
+	events := applyTransportCargoLoss(target)
+	events = append(events, damageStrength(state, target, 1)...)
 	if target.Strength <= 0 {
 		return events
 	}

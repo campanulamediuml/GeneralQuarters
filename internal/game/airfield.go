@@ -393,14 +393,18 @@ func AdvanceAirfields(state *State) []EngineEvent {
 		// 只有真正的起飞/降落才占跑道作业次数（每条可用跑道每回合 12 次）。
 		// 以前这里把整备、滑行、回收各扣一次名额，等于给机场也套了一道"升降机容量"的闸门，
 		// 岸基航空兵反而比航母出动得慢——机场既没有升降机，也不该有这道限制。
-		// OpsRemaining 小于 0 表示"预算已被人为耗尽"（机场被打断作业时扣掉名额），此时本回合不再放行。
-		budget := runways * runwaySortiesPerTurn
-		if airfield.OpsRemaining < 0 {
-			budget = 0
-		}
+		// OpsRemaining 小于 0 表示本回合被整体打断；否则每条跑道重新获得独立的 12 次额度。
+		resetRunwayOperations(airfield)
 		for _, aircraftID := range sortedGroundAirIDs(*state, airfield.ID) {
 			aircraft := state.GroundAir[aircraftID]
 			switch aircraft.Status {
+			case "hangar":
+				// 空袭把正在整备/滑行/待飞的算子挤回机库后，下一回合恢复任务。
+				// 没有任务、已经卸弹或仍需检修的飞机不能被这条自动带走。
+				if aircraft.TaskID != "" && aircraft.Loadout != LoadoutNone && !aircraft.Damaged && aircraft.Maintenance == 0 {
+					aircraft.Status = "deck"
+					events = append(events, EngineEvent{Type: "airfield_taxi", Audience: airfield.Faction, Text: fmt.Sprintf("%s整备恢复，滑行至%s跑道", aircraft.Model, airfield.Name)})
+				}
 			case "service":
 				if aircraft.Unloading {
 					aircraft.Status = "hangar"
@@ -419,7 +423,6 @@ func AdvanceAirfields(state *State) []EngineEvent {
 				aircraft.LoadoutManual = false
 			}
 		}
-		airfield.OpsRemaining = budget
 	}
 	// 整备完成（ready）的机场编队自动起飞，和航母的 launchReadyTasks 保持一致。
 	// 之前只有玩家再发一次命令才会离地，导致机场飞机永远停在跑道上。
@@ -465,11 +468,10 @@ func launchReadyGroundTasks(state *State) []EngineEvent {
 			}
 			// 起飞才是跑道作业：每架扣一次起降名额，用完就留在跑道待命，下回合再走。
 			// 整备和滑行不占名额（规则书 258 行），所以这里才是机场唯一的吞吐闸门。
-			if airfield.OpsRemaining <= 0 {
-				events = append(events, EngineEvent{Type: "airfield_congested", Audience: aircraft.Faction, Text: fmt.Sprintf("%s跑道作业已满，%s顺延到后续回合", airfield.Name, aircraft.Model)})
+			if !useRunwayOperation(airfield, runwayDirectionLaunch) {
+				events = append(events, EngineEvent{Type: "airfield_congested", Audience: aircraft.Faction, Text: fmt.Sprintf("%s起飞跑道作业已满，%s顺延到后续回合", airfield.Name, aircraft.Model)})
 				continue
 			}
-			airfield.OpsRemaining--
 			launchGroundAircraft(state, aircraft, airfield)
 			events = append(events, EngineEvent{Type: "air_launched", Audience: aircraft.Faction, Text: fmt.Sprintf("%s从%s起飞", aircraft.Model, airfield.Name)})
 		}
@@ -758,8 +760,8 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		if !operationalAircraft(state, aircraft) {
 			continue
 		}
-		// 对地值按挂载折算：重型炸弹 +2（规则书 82 行），挂鱼雷为 0——鱼雷打不了机场。
-		antiGround := EffectiveAntiGround(aircraft.Loadout, aircraft.AntiGround)
+		// 对地值按机种与挂载折算：轰炸机重型炸弹 +1，战斗机普通炸弹为 1；挂鱼雷为 0。
+		antiGround := EffectiveAntiGround(aircraft.Kind, aircraft.Loadout, aircraft.AntiGround)
 		if aircraft.Confusion && antiGround > 0 {
 			antiGround--
 		}
@@ -803,8 +805,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	report.AirfieldBefore, report.AirfieldAfter = strengthBefore, airfield.Strength
 	report.AirfieldRunwaysBefore = RunwaysAvailable(strengthBefore, airfield.Runways)
 	report.AirfieldRunwaysAfter = RunwaysAvailable(airfield.Strength, airfield.Runways)
-	// 不挂弹的护航战斗机扫射跑道：固定 1 点对地强度，按基础 20% 判定；
-	// 命中只摧毁地面飞机，不减机场生命值和岸防。扫射机也要先吃轻防空。
+	// 不挂弹的护航战斗机以隐藏强度 1 扫射；命中只影响地面飞机，不减机场生命和岸防。
 	strafeHits := 0
 	for _, aircraft := range attackers {
 		if aircraft.Kind != "fighter" || aircraft.Loadout.Weapon() == WeaponBomb {
@@ -821,11 +822,17 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 			hits = 1
 			strafeHits++
 			report.StrafeHits++
+			outcome, hitEvents := applyGroundStrafeHit(state, airfield, aircraft.Model)
+			switch outcome {
+			case "损伤":
+				report.GroundDamaged++
+			case "摧毁":
+				report.GroundLoss++
+			}
+			events = append(events, hitEvents...)
 		}
 		events = append(events, EngineEvent{Type: "ground_strafe", Audience: "all", Text: fmt.Sprintf("%s扫射%s：命中率%.1f%%，命中%d次", aircraft.Model, airfield.Name, chance, hits)})
 	}
-	// 扫射命中同样摧毁机场上的飞机，但不会扣机场生命/岸防。
-	report.GroundLoss += destroyGroundAircraft(state, airfield, strafeHits)
 	for _, group := range groups {
 		events = append(events, resolveWithdrawalDogfight(state, attackers, group, &report)...)
 	}
@@ -839,8 +846,8 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	default:
 		report.Winner = "draw"
 	}
-	report.Summary = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d、驻机%d，扫射命中%d次），机场生命值%s→%s（跑道%d条），攻击方损失%d",
-		coord, airfield.Name, report.AAHits, report.BombAttempts, report.StrikeHits, report.AirfieldRunwayHits, report.AirfieldCoastal, groundKills, strafeHits,
+	report.Summary = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方损失%d",
+		coord, airfield.Name, report.AAHits, report.BombAttempts, report.StrikeHits, report.AirfieldRunwayHits, report.AirfieldCoastal, groundKills, strafeHits, report.GroundDamaged,
 		formatStrength(report.AirfieldBefore), formatStrength(report.AirfieldAfter),
 		RunwaysAvailable(airfield.Strength, airfield.Runways), report.AttackerLosses)
 	report.Turn = state.Turn
@@ -895,6 +902,38 @@ func destroyGroundAircraft(state *State, airfield *Airfield, n int) int {
 	return destroyed
 }
 
+// applyGroundStrafeHit 对随机地面算子查航空损伤表；地面没有撤退，撤退结果合并为损伤。
+func applyGroundStrafeHit(state *State, airfield *Airfield, attackerModel string) (string, []EngineEvent) {
+	ids := []string{}
+	for _, id := range sortedGroundAirIDs(*state, airfield.ID) {
+		aircraft := state.GroundAir[id]
+		if aircraft != nil && !airfieldAirborne(aircraft) {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return "", nil
+	}
+	target := state.GroundAir[ids[int(nextUint64(&state.RNGState)%uint64(len(ids)))]]
+	outcome := rollAircraftHitOutcome(state, target.Strength)
+	if outcome == "撤退" {
+		outcome = "损伤"
+	}
+	switch outcome {
+	case "损伤":
+		target.Damaged = true
+		target.Maintenance = 0
+		target.Returning = false
+		target.Status = "hangar"
+		target.TaskID = ""
+		target.TaskKind = ""
+		target.TaskLane = 0
+	case "摧毁":
+		delete(state.GroundAir, target.ID)
+	}
+	return outcome, []EngineEvent{{Type: "ground_aircraft_hit", Audience: "all", Text: fmt.Sprintf("%s扫射命中%s：%s", attackerModel, target.Model, outcome)}}
+}
+
 // interruptAirfieldOperations 机场被命中时打断正在进行的整备（规则书 218 行"攻击会造成伤害，影响正在准备的航空任务"）：
 // 跑道上的算子退回机库，并占用一次通行次数；可用通行次数不足时，被挤占的还会顺延到后续回合。
 func interruptAirfieldOperations(state *State, airfield *Airfield) []EngineEvent {
@@ -904,9 +943,7 @@ func interruptAirfieldOperations(state *State, airfield *Airfield) []EngineEvent
 		switch aircraft.Status {
 		case "service", "deck", "ready":
 			aircraft.Status = "hangar"
-			if airfield.OpsRemaining > 0 {
-				airfield.OpsRemaining--
-			}
+			useRunwayOperation(airfield, runwayDirectionLaunch)
 			events = append(events, EngineEvent{Type: "airfield_operations_interrupted", Audience: airfield.Faction, Text: fmt.Sprintf("%s遭到空袭，%s的整备作业中断", airfield.Name, aircraft.Model)})
 		}
 	}
@@ -1530,6 +1567,10 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 					events = append(events, EngineEvent{Type: "air_launch_delayed", Audience: airfield.Faction, Text: aircraft.Model + state.launchWindowHint()})
 					continue
 				}
+				if !useRunwayOperation(airfield, runwayDirectionLaunch) {
+					events = append(events, EngineEvent{Type: "airfield_congested", Audience: airfield.Faction, Text: fmt.Sprintf("%s起飞跑道作业已满，%s顺延到后续回合", airfield.Name, aircraft.Model)})
+					continue
+				}
 				launchGroundAircraft(state, aircraft, airfield)
 				events = append(events, EngineEvent{Type: "air_launched", Audience: airfield.Faction, Text: fmt.Sprintf("%s从%s跑道起飞", aircraft.Model, airfield.Name)})
 			}
@@ -2128,6 +2169,15 @@ func advanceGroundAirReturn(state *State, aircraft *AirfieldAirUnit) (result []E
 	if aircraft.Coord != airfield.Coord {
 		return nil
 	}
+	return landGroundAircraftUsingRunway(state, aircraft, airfield)
+}
+
+func landGroundAircraftUsingRunway(state *State, aircraft *AirfieldAirUnit, airfield *Airfield) []EngineEvent {
+	if RunwaysAvailable(airfield.Strength, airfield.Runways) > 0 && !useRunwayOperation(airfield, runwayDirectionRecovery) {
+		aircraft.Returning = true
+		aircraft.Spend(1)
+		return []EngineEvent{{Type: "airfield_congested", Audience: aircraft.Faction, Text: fmt.Sprintf("%s降落跑道作业已满，%s继续等待（剩余航程%d）", airfield.Name, aircraft.Model, aircraft.Range())}}
+	}
 	return landGroundAircraft(state, aircraft, airfield)
 }
 
@@ -2327,9 +2377,14 @@ func advanceGroundTransfer(state *State, aircraft *AirfieldAirUnit) []EngineEven
 		}
 		return events
 	}
+	completed := true
 	for _, member := range members {
-		events = append(events, landGroundAircraft(state, member, dest)...)
+		events = append(events, landGroundAircraftUsingRunway(state, member, dest)...)
 		if state.GroundAir[member.ID] == nil {
+			continue
+		}
+		if member.Returning && airfieldAirborne(member) {
+			completed = false
 			continue
 		}
 		member.AirfieldID = dest.ID
@@ -2338,7 +2393,9 @@ func advanceGroundTransfer(state *State, aircraft *AirfieldAirUnit) []EngineEven
 		member.TargetCoord = ""
 		member.Returning = false
 	}
-	events = append(events, EngineEvent{Type: "transfer_arrived", Audience: aircraft.Faction, Text: fmt.Sprintf("%s转场抵达%s", aircraft.Model, dest.Name)})
+	if completed {
+		events = append(events, EngineEvent{Type: "transfer_arrived", Audience: aircraft.Faction, Text: fmt.Sprintf("%s转场抵达%s", aircraft.Model, dest.Name)})
+	}
 	return events
 }
 
@@ -2398,7 +2455,7 @@ func advanceGroundRecon(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
 	for steps := 0; steps < groundAirSpeed(*state, aircraft); steps++ {
 		if aircraft.Returning {
 			if aircraft.Coord == airfield.Coord {
-				return append(events, landGroundAircraft(state, aircraft, airfield)...)
+				return append(events, landGroundAircraftUsingRunway(state, aircraft, airfield)...)
 			}
 		} else if aircraft.ReconDistance >= aircraft.ReconRadius || aircraft.Range() <= Distance(aircraft.Coord, airfield.Coord) {
 			aircraft.Returning = true
@@ -2612,7 +2669,7 @@ func GroundAviationView(state State, faction string) AviationView {
 		// 位置会随"已出发的编队还挂在列表里"和随机 tag 的排序一起漂。
 		task := AirTask{ID: taskID, Kind: leader.TaskKind, Name: leader.Model, Priority: leader.Priority, Lane: leader.TaskLane, AircraftIDs: []string{}, Aircraft: []AirUnit{}, CarrierIDs: []string{leader.AirfieldID}, CarrierID: leader.AirfieldID}
 		for _, member := range members {
-			// 任务卡上的对地/对舰要跟着挂载走：切重型炸弹就得当场 +2。
+			// 任务卡上的对地/对舰与实际结算共用同一套挂载折算。
 			unit := withLoadoutView(groundAirUnit(state, member), SupplyOfAirfield(state, member.AirfieldID))
 			task.Aircraft = append(task.Aircraft, withLoadoutAttack(unit))
 			task.AircraftIDs = append(task.AircraftIDs, member.ID)
@@ -2784,7 +2841,7 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 		ID: aircraft.ID, DefinitionID: aircraft.DefinitionID, CarrierID: aircraft.AirfieldID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind,
 		Skill: aircraft.Skill, Picture: aircraft.Picture, PictureMode: aircraft.PictureMode,
 		Status: aircraft.Status, Strength: aircraft.Strength, MaxRange: aircraft.MaxRange, RemainingRange: aircraft.Range(), Fuel: fuel,
-		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround,
+		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround, BombCapable: aircraft.BombCapable,
 		// 陆基机型标记必须带出去：前端靠它区分"航母舰载机"和"机场起降的陆基机"，
 		// 漏掉这面旗子，陆攻的航程块会被画成舰载机的蓝底样式，看着像从航母上起飞的。
 		AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber,

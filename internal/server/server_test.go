@@ -482,7 +482,7 @@ func TestSectorReconCommandPersistsAndAdvances(t *testing.T) {
 		turn   int
 		phase  string
 		status string
-	}{{2, "servicing", "service"}, {3, "lifting", "elevator"}, {4, "launching", "recon"}} {
+	}{{2, "servicing", "service"}, {3, "lifting", "elevator"}, {4, "preparing", "deck"}, {5, "launching", "recon"}} {
 		if status := a.call(t, http.MethodPost, "/api/v1/rooms/"+created.RoomID+"/ready", map[string]any{"ready": true}, nil); status != http.StatusOK {
 			t.Fatal("A ready失败")
 		}
@@ -516,7 +516,7 @@ func TestSectorReconCommandPersistsAndAdvances(t *testing.T) {
 	if status := b.call(t, http.MethodGet, "/api/v1/rooms/"+created.RoomID+"/state", nil, &ready); status != http.StatusOK {
 		t.Fatal("读取结算后的状态失败")
 	}
-	if ready.Turn != 5 || len(ready.Aviation.Tasks) != 1 || ready.Aviation.Tasks[0].Phase != "active" || ready.Aviation.Tasks[0].ReconDistance != 2 || ready.Aviation.Tasks[0].CurrentCoord != "0206" {
+	if ready.Turn != 6 || len(ready.Aviation.Tasks) != 1 || ready.Aviation.Tasks[0].Phase != "active" || ready.Aviation.Tasks[0].ReconDistance != 2 || ready.Aviation.Tasks[0].CurrentCoord != "0206" {
 		t.Fatalf("自动起飞后没有推进侦察航线：%+v", ready.Aviation.Tasks)
 	}
 	persisted, err := store.Open(dbPath)

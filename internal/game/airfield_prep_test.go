@@ -50,3 +50,37 @@ func TestAirfieldPrepNeedsNoElevator(t *testing.T) {
 		}
 	}
 }
+
+func TestAirfieldStrikeInterruptsThenResumesGroundTasks(t *testing.T) {
+	airfield := &Airfield{ID: "af", Faction: "A", Name: "测试机场", Runways: 3, Strength: 15, MaxStrength: 15}
+	planes := map[string]*AirfieldAirUnit{
+		"service": {ID: "service", AirfieldID: "af", Faction: "A", Model: "SBD", Status: "service", TaskID: "strike", TaskKind: "attack", Loadout: LoadoutBombTank},
+		"deck":    {ID: "deck", AirfieldID: "af", Faction: "A", Model: "SBD", Status: "deck", TaskID: "strike", TaskKind: "attack", Loadout: LoadoutBombTank},
+		"ready":   {ID: "ready", AirfieldID: "af", Faction: "A", Model: "SBD", Status: "ready", TaskID: "strike", TaskKind: "attack", Loadout: LoadoutBombTank},
+		"damaged": {ID: "damaged", AirfieldID: "af", Faction: "A", Model: "SBD", Status: "hangar", Loadout: LoadoutBombTank, Damaged: true},
+	}
+	state := State{Airfields: map[string]*Airfield{airfield.ID: airfield}, GroundAir: planes}
+	for _, id := range []string{"service", "deck", "ready"} {
+		if planes[id].Status != id {
+			t.Fatalf("测试初始状态错误：%s", id)
+		}
+	}
+	events := interruptAirfieldOperations(&state, airfield)
+	if len(events) != 3 {
+		t.Fatalf("三个作业中算子都应被打断：%+v", events)
+	}
+	for _, id := range []string{"service", "deck", "ready"} {
+		if planes[id].Status != "hangar" || planes[id].TaskID != "strike" {
+			t.Fatalf("空袭后应退回机库但保留任务：%+v", planes[id])
+		}
+	}
+	AdvanceAirfields(&state)
+	for _, id := range []string{"service", "deck", "ready"} {
+		if planes[id].Status != "deck" || planes[id].TaskID != "strike" {
+			t.Fatalf("下一回合应恢复任务并滑行：%+v", planes[id])
+		}
+	}
+	if planes["damaged"].Status != "hangar" || planes["damaged"].TaskID != "" {
+		t.Fatalf("无任务的损伤飞机不应自动恢复作业：%+v", planes["damaged"])
+	}
+}

@@ -106,6 +106,6 @@ func TestGroundStrikePilotTierDoesNotAddAttempts(t *testing.T) {
 	}
 	report := state.AirCombats[len(state.AirCombats)-1]
 	if report.BombAttempts != 3 {
-		t.Fatalf("熟练度不应增加对地投弹次数，实际 %d", report.BombAttempts)
+		t.Fatalf("轰炸机普通炸弹应使用表列对地值，熟练度不应增加投弹次数，实际 %d", report.BombAttempts)
 	}
 }

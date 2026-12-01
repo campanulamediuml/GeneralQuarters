@@ -61,6 +61,42 @@ func containsDamage(table []string, want string) bool {
 	return false
 }
 
+func TestTransportCargoLossOnEveryHit(t *testing.T) {
+	for _, cause := range []HitCause{HitShell, HitBomb, HitTorpedo} {
+		t.Run(string(cause), func(t *testing.T) {
+			transport := &Unit{ID: "trs", Name: "运输船", Type: "TRS", Faction: "A", Strength: 20, MaxStrength: 20,
+				Card: ShipCard{Cargo: 6, DamageControl: 99}}
+			state := State{RNGState: 7, Units: map[string]*Unit{transport.ID: transport}}
+			for _, want := range []int{3, 2} {
+				var events []EngineEvent
+				if cause == HitTorpedo {
+					events = applyTorpedoHit(&state, Hit{TargetID: transport.ID, Cause: cause})
+				} else {
+					events = applyGunOrBombHit(&state, Hit{TargetID: transport.ID, Cause: cause})
+				}
+				if transport.Card.Cargo != want {
+					t.Fatalf("每次命中都应损失当前货物的一半：实际%d，期望%d", transport.Card.Cargo, want)
+				}
+				cargoEvents := 0
+				for _, event := range events {
+					if event.Type == "cargo_loss" {
+						cargoEvents++
+					}
+					if event.Type == "critical_damage" && strings.Contains(event.Text, "物资") {
+						t.Fatalf("货物损失不应再进入严重伤害战报：%+v", event)
+					}
+				}
+				if cargoEvents != 1 {
+					t.Fatalf("每次命中应有一条直接货物损失战报，实际%d：%+v", cargoEvents, events)
+				}
+			}
+			if table := severeDamageTable(cause, transport); containsDamage(table, "cargo_loss") {
+				t.Fatalf("严重伤害表不应再包含货物损失：%v", table)
+			}
+		})
+	}
+}
+
 // 装甲航母只对炸弹硬：炸弹 25%，炮弹仍按 75%。
 func TestArmoredCarrierDeckDamageChance(t *testing.T) {
 	armored := &Unit{ID: "cv", Type: "CV", Card: ShipCard{ArmoredCarrier: true}}

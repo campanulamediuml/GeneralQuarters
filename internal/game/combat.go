@@ -60,7 +60,7 @@ func detectContacts(state *State) []EngineEvent {
 	return events
 }
 
-// detectVisualContacts 把 visualContactRange 内互相看得见的舰队记成最高等级情报。
+// detectVisualContacts 记录 1 hex 内的自动目视接触，并按统一节奏提升情报。
 // VisibleUnits 会把这些舰队按真实坐标画出来，但如果不留接触记录，
 // 玩家在地图上点得到目标、服务端却判定"没有情报不能盲打"，打击流程就断在这里。
 func detectVisualContacts(state *State) []EngineEvent {

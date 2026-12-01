@@ -335,15 +335,7 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 	for steps > 0 {
 		if aircraft.Returning && aircraft.Coord == carrier.Coord {
 			enterFleetLandingQueue(aircraft, carrier)
-			crashed, riskEvents := resolveLandingRisk(state, aircraft)
-			events = append(events, riskEvents...)
-			if crashed {
-				return events
-			}
-			if landIfCapacity(state, aircraft, carrier) {
-				return append(events, reconRecoveredEvent(aircraft, carrier))
-			}
-			aircraft.Spend(1)
+			events = append(events, EngineEvent{Type: "air_recovery_queued", Audience: aircraft.Faction, Text: aircraft.Model + "完成侦察返航，进入等待降落队列"})
 			return events
 		}
 		if !aircraft.Returning && (aircraft.ReconDistance >= aircraft.ReconRadius || aircraft.Range() <= Distance(aircraft.Coord, carrier.Coord)) {
@@ -375,11 +367,7 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 	}
 	if aircraft.Returning && aircraft.Coord == carrier.Coord {
 		enterFleetLandingQueue(aircraft, carrier)
-		crashed, riskEvents := resolveLandingRisk(state, aircraft)
-		events = append(events, riskEvents...)
-		if !crashed && landIfCapacity(state, aircraft, carrier) {
-			events = append(events, reconRecoveredEvent(aircraft, carrier))
-		}
+		events = append(events, EngineEvent{Type: "air_recovery_queued", Audience: aircraft.Faction, Text: aircraft.Model + "完成侦察返航，进入等待降落队列"})
 	}
 	return events
 }

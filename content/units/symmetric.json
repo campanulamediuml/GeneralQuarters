@@ -827,7 +827,8 @@
    "range": 15,
    "air_combat": 2,
    "anti_ship": 0,
-   "anti_ground": 1
+   "anti_ground": 0,
+   "bomb_capable": true
   },
   {
    "id": "dive_bomber",
@@ -841,7 +842,8 @@
    "range": 13,
    "air_combat": 1,
    "anti_ship": 2,
-   "anti_ground": 2
+   "anti_ground": 2,
+   "bomb_capable": true
   },
   {
    "id": "torpedo_bomber",
@@ -855,7 +857,8 @@
    "range": 9,
    "air_combat": 1,
    "anti_ship": 1,
-   "anti_ground": 2
+   "anti_ground": 2,
+   "bomb_capable": true
   },
   {
    "id": "seaplane",
@@ -884,7 +887,7 @@
    "range": 32,
    "air_combat": 3,
    "anti_ship": 0,
-   "anti_ground": 1
+   "anti_ground": 0
   },
   {
    "id": "a5m",
@@ -912,7 +915,8 @@
    "range": 16,
    "air_combat": 1,
    "anti_ship": 2,
-   "anti_ground": 2
+   "anti_ground": 2,
+   "bomb_capable": true
   },
   {
    "id": "torpedo_bomber",
@@ -926,7 +930,8 @@
    "range": 16,
    "air_combat": 1,
    "anti_ship": 2,
-   "anti_ground": 2
+   "anti_ground": 2,
+   "bomb_capable": true
   },
   {
    "id": "seaplane",
@@ -972,6 +977,7 @@
    "air_combat": 0,
    "anti_ship": 2,
    "anti_ground": 2,
+   "bomb_capable": true,
    "airfield_only": true
   },
   {
@@ -987,6 +993,7 @@
    "air_combat": 0,
    "anti_ship": 2,
    "anti_ground": 2,
+   "bomb_capable": true,
    "airfield_only": true
   },
   {
@@ -1001,7 +1008,8 @@
    "range": 17,
    "air_combat": 2,
    "anti_ship": 0,
-   "anti_ground": 1,
+   "anti_ground": 0,
+   "bomb_capable": true,
    "airfield_only": true
   },
   {
@@ -1032,6 +1040,7 @@
    "air_combat": 2,
    "anti_ship": 1,
    "anti_ground": 2,
+   "bomb_capable": true,
    "airfield_only": true
   },
   {
@@ -1063,6 +1072,7 @@
    "air_combat": 2,
    "anti_ship": 2,
    "anti_ground": 2,
+   "bomb_capable": true,
    "airfield_only": true,
    "torpedo_capable": true,
    "high_altitude_bomber": true
@@ -1080,6 +1090,7 @@
    "air_combat": 3,
    "anti_ship": 1,
    "anti_ground": 2,
+   "bomb_capable": true,
    "airfield_only": true
   },
   {
@@ -1095,6 +1106,7 @@
    "air_combat": 1,
    "anti_ship": 2,
    "anti_ground": 2,
+   "bomb_capable": true,
    "torpedo_capable": true
   }
  ]

@@ -135,6 +135,8 @@ export interface AirUnit {
   air_combat: number
   anti_ship: number
   anti_ground: number
+  /** 剧本配置的炸弹挂架；实际选项还要与补给点限制取交集。 */
+  bomb_capable?: boolean
   seaplane: boolean
   /** 陆基机型：只能在机场起降，航程不按舰载机显示。 */
   airfield_only?: boolean
@@ -147,6 +149,10 @@ export interface AirUnit {
   /** 挂炸弹对舰时按高空轰炸结算：免疫轻防空，但命中率减半。 */
   high_altitude_bomber?: boolean
   launched: boolean
+  /** 刚提升或完成甲板整备；本次结算只待命，下一回合才放飞。 */
+  deck_arrived?: boolean
+  /** 刚抵达舰队上空；下一次航空推进才实际尝试着舰。 */
+  landing_wait?: boolean
   elevator_id?: string
   priority: number
   task_id?: string
@@ -446,6 +452,8 @@ export interface GroundAirUnit {
   air_combat: number
   anti_ship: number
   anti_ground: number
+  /** 剧本配置的炸弹挂架；实际选项还要与补给点限制取交集。 */
+  bomb_capable?: boolean
   /** 陆基机型标记 */
   airfield_only?: boolean
   /** 有鱼雷挂架；挂鱼雷出击时按鱼雷机结算（B-26）。 */

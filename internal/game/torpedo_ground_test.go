@@ -15,7 +15,7 @@ func TestTorpedoLoadoutZeroesAntiGround(t *testing.T) {
 		{LoadoutTorpedo, 4, 0},
 		{LoadoutTorpedoTank, 4, 0},
 		{LoadoutBombTank, 4, 4},
-		{LoadoutBomb, 4, 6}, // 重型炸弹 +2
+		{LoadoutBomb, 4, 5}, // 轰炸机重型炸弹在表列值上 +1
 		{LoadoutAirTank, 4, 0},
 		{LoadoutReconTank, 4, 0},
 		{LoadoutTransfer, 4, 0},
@@ -23,7 +23,7 @@ func TestTorpedoLoadoutZeroesAntiGround(t *testing.T) {
 		{LoadoutNone, 4, 0},
 	}
 	for _, c := range cases {
-		if got := EffectiveAntiGround(c.loadout, c.base); got != c.want {
+		if got := EffectiveAntiGround("torpedo_bomber", c.loadout, c.base); got != c.want {
 			t.Fatalf("%s 对地值应为 %d，实际 %d", c.loadout.Label(), c.want, got)
 		}
 	}
@@ -34,8 +34,8 @@ func TestTorpedoLoadoutZeroesAntiGround(t *testing.T) {
 		t.Fatalf("视图对地应为 0、对舰保持 5：%+v", view)
 	}
 	unit.Loadout = LoadoutBomb
-	if view := withLoadoutAttack(unit); view.AntiGround != 6 {
-		t.Fatalf("重型炸弹视图对地应为 6，实际 %d", view.AntiGround)
+	if view := withLoadoutAttack(unit); view.AntiGround != 5 {
+		t.Fatalf("轰炸机重型炸弹视图对地应为 5，实际 %d", view.AntiGround)
 	}
 
 	shipCases := []struct {
@@ -43,7 +43,7 @@ func TestTorpedoLoadoutZeroesAntiGround(t *testing.T) {
 		want    int
 	}{
 		{LoadoutBombTank, 5},
-		{LoadoutBomb, 7},
+		{LoadoutBomb, 6},
 		{LoadoutTorpedo, 5},
 		{LoadoutTorpedoTank, 5},
 		{LoadoutReconTank, 0},
@@ -53,7 +53,7 @@ func TestTorpedoLoadoutZeroesAntiGround(t *testing.T) {
 		{LoadoutNone, 0},
 	}
 	for _, test := range shipCases {
-		if got := EffectiveAntiShip(test.loadout, 5); got != test.want {
+		if got := EffectiveAntiShip("torpedo_bomber", test.loadout, 5); got != test.want {
 			t.Fatalf("%s 对舰值应为 %d，实际 %d", test.loadout.Label(), test.want, got)
 		}
 		if got := withLoadoutAttackGround(AirfieldAirUnit{Loadout: test.loadout, AntiShip: 5}).AntiShip; got != test.want {
@@ -69,10 +69,10 @@ func TestPilotSkillCannotRestoreTorpedoGroundAttack(t *testing.T) {
 	if view := withLoadoutAttack(unit); view.AntiGround != 0 {
 		t.Fatalf("精锐挂鱼雷时对地仍应为 0，实际 %d", view.AntiGround)
 	}
-	// 熟练度本身不改对地值：挂炸弹时对地就是卡片原值。
+	// 熟练度本身不改对地值：轰炸机挂普通炸弹时使用卡片原值。
 	unit.Loadout = LoadoutBombTank
 	if view := withLoadoutAttack(unit); view.AntiGround != 4 {
-		t.Fatalf("熟练度不该给对地加成，挂炸弹应为 4，实际 %d", view.AntiGround)
+		t.Fatalf("熟练度不该额外给对地加成，挂炸弹应为 4，实际 %d", view.AntiGround)
 	}
 }
 

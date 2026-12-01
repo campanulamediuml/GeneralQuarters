@@ -140,14 +140,10 @@ func aircraftModels(aircraftList []*AirUnit) []string {
 	return models
 }
 
-func applyAircraftHit(state *State, aircraft *AirUnit) (string, []EngineEvent) {
-	if !operationalAircraft(state, aircraft) {
-		return "", nil
-	}
+func rollAircraftHitOutcome(state *State, strength int) string {
 	retreatChance := []int{0, 20, 30, 40, 40}
 	damageChance := []int{0, 20, 30, 30, 20}
 	destroyChance := []int{0, 60, 40, 30, 20}
-	strength := aircraft.Strength
 	if strength < 1 {
 		strength = 1
 	}
@@ -155,20 +151,33 @@ func applyAircraftHit(state *State, aircraft *AirUnit) (string, []EngineEvent) {
 		strength = 4
 	}
 	roll := probabilityRoll(&state.RNGState)
-	outcome := "无效果"
 	switch {
 	case roll < float64(retreatChance[strength]):
-		outcome = "撤退"
+		return "撤退"
+	case roll < float64(retreatChance[strength]+damageChance[strength]):
+		return "损伤"
+	case roll < float64(retreatChance[strength]+damageChance[strength]+destroyChance[strength]):
+		return "摧毁"
+	default:
+		return "无效果"
+	}
+}
+
+func applyAircraftHit(state *State, aircraft *AirUnit) (string, []EngineEvent) {
+	if !operationalAircraft(state, aircraft) {
+		return "", nil
+	}
+	outcome := rollAircraftHitOutcome(state, aircraft.Strength)
+	switch outcome {
+	case "撤退":
 		aircraft.Returning = true
 		aircraft.OpportunityAttack = false
 		aircraft.Maintenance = 1
-	case roll < float64(retreatChance[strength]+damageChance[strength]):
-		outcome = "损伤"
+	case "损伤":
 		aircraft.Returning = true
 		aircraft.OpportunityAttack = false
 		aircraft.Damaged = true
-	case roll < float64(retreatChance[strength]+damageChance[strength]+destroyChance[strength]):
-		outcome = "摧毁"
+	case "摧毁":
 		delete(state.Aircraft, aircraft.ID)
 	}
 	if outcome == "无效果" {
@@ -280,6 +289,23 @@ func resolveDogfightPhase(state *State, attackers, defenders []*AirUnit, report 
 			}
 			if wasted := dropTank(aircraft); wasted > 0 {
 				events = append(events, EngineEvent{Type: "tank_dropped", Audience: aircraft.Faction, Text: fmt.Sprintf("%s爆发空战，抛弃副油箱（损失%d航程）", aircraft.Model, wasted)})
+			}
+		}
+	}
+	if !withdrawal && len(defenders) > 0 {
+		for _, aircraft := range attackers {
+			if aircraft == nil || aircraft.Returning || aircraft.Kind != "fighter" || aircraft.Loadout.Weapon() != WeaponBomb {
+				continue
+			}
+			aircraft.Loadout = LoadoutNone
+			aircraft.OpportunityAttack = false
+			events = append(events, EngineEvent{Type: "bomb_jettisoned", Audience: aircraft.Faction, Text: aircraft.Model + "遭遇CAP，抛弃炸弹转入空战"})
+			for index := 0; index < len(report.Bombers); {
+				if report.Bombers[index].Attacker != aircraft.ID {
+					index++
+					continue
+				}
+				report.Bombers = append(report.Bombers[:index], report.Bombers[index+1:]...)
 			}
 		}
 	}
@@ -983,8 +1009,11 @@ func resolveBombingOn(state *State, attacker *AirUnit, target *Unit, mixed, capR
 		return nil
 	}
 	events := []EngineEvent{}
-	baseAttack := EffectiveAntiShip(attacker.Loadout, attacker.AntiShip)
+	baseAttack := EffectiveAntiShip(attacker.Kind, attacker.Loadout, attacker.AntiShip)
 	antiShip := baseAttack
+	if antiShip <= 0 {
+		return nil
+	}
 	if attacker.Confusion && antiShip > 0 {
 		antiShip--
 	}
@@ -1338,6 +1367,9 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 	} else {
 		pending = append(pending, events...)
 	}
+	if aircraft.OriginCarrierID == "" {
+		aircraft.OriginCarrierID = aircraft.CarrierID
+	}
 	// 母舰彻底没了（沉没/甲板报废）之后选定的备降机场：自己飞过去，到了才降落。
 	if aircraft.DivertAirfield != "" {
 		return advanceAirfieldDivert(state, aircraft)
@@ -1393,14 +1425,32 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 	if aircraft.Coord != carrier.Coord {
 		return nil
 	}
-	enterFleetLandingQueue(aircraft, carrier)
-	// 夜航摔毁判定（规则书 520–524 行）：夜间降落航母每个算子额外 70% 摔毁，
-	// 机场 20%（机场落地在 landAtAirfield 里做）。摔毁先于降落判定，否则夜间返航永远是安全的。
-	// 舰队自带的水上飞机也走这条：夜里吊车回收照样难，只有"从水上飞机基地出发的水上飞机"
-	// 回基地时才免判（那一类走 landAtAirfield）。
+	if aircraft.Status != "recovery" {
+		// 抵达母舰上空只进入共享队列；实际分配接收舰和事故判定留到下一回合。
+		enterFleetLandingQueue(aircraft, carrier)
+		return []EngineEvent{{Type: "air_recovery_queued", Audience: aircraft.Faction, Text: aircraft.Model + "抵达" + carrier.Name + "上空，进入等待降落队列"}}
+	}
+	aircraft.LandingWait = false
+	host := landingCarrier(state, aircraft, carrier)
+	if host == nil {
+		// 没有实际接收舰时不判事故。只在永久失去甲板时启动备降，其余情况继续盘旋耗油。
+		landIfCapacity(state, aircraft, carrier)
+		reason := landingBlockReason(*state, carrier)
+		if reason == "" {
+			reason = "舰队暂无可用甲板或机库空位"
+		}
+		aircraft.Spend(1)
+		return []EngineEvent{{Type: "air_landing_blocked", Audience: aircraft.Faction, Text: fmt.Sprintf("%s无法降落%s：%s（剩余航程%d）", aircraft.Model, carrier.Name, reason, aircraft.Range())}}
+	}
+	if aircraft.Faction == "B" && aircraft.Damaged && host.ID != aircraft.OriginCarrierID {
+		model := aircraft.Model
+		delete(state.Aircraft, aircraft.ID)
+		return []EngineEvent{{Type: "damaged_diversion_crash", Audience: aircraft.Faction, Text: fmt.Sprintf("%s受损，备降非出击母舰%s时因舰务协同失败坠毁", model, host.Name)}}
+	}
+	// 夜航摔毁判定（规则书 520–524 行）：夜间实际着舰时每个算子额外 70% 摔毁。
+	// 舰队自带的水上飞机也走这条；水上飞机基地的回场由 landAtAirfield 单独处理。
 	if state.Night && probabilityRoll(&state.RNGState) < 70 {
 		model := aircraft.Model
-		// 同 resolveLandingRisk：摔毁的算子不占机库位置，放飞时已经扣过了。
 		delete(state.Aircraft, aircraft.ID)
 		return []EngineEvent{{Type: "night_landing_crash", Audience: aircraft.Faction, Text: model + "夜间降落失败，撞上甲板"}}
 	}
@@ -1408,20 +1458,14 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 	if crashed {
 		return riskEvents
 	}
-	if !landIfCapacity(state, aircraft, carrier) {
-		// 降不下去时必须说明原因：否则玩家只看到飞机在母舰上空盘旋、燃油一路掉。
-		reason := landingBlockReason(*state, carrier)
-		if reason == "" {
-			reason = "甲板没有空位"
-		}
-		// 在母舰上空盘旋等甲板也要烧油：以前这里直接 return 不扣油，
-		// 甲板一满，飞机就能永远挂在舰队头顶上不下来（夜里的"空中幽灵"就是这么来的）。
-		riskEvents = append(riskEvents, EngineEvent{Type: "air_landing_blocked", Audience: aircraft.Faction, Text: fmt.Sprintf("%s无法降落%s：%s（剩余航程%d）", aircraft.Model, carrier.Name, reason, aircraft.Range())})
-		aircraft.Spend(1)
-		return riskEvents
-	}
+	aircraft.CarrierID = host.ID
+	landOnCarrier(state, aircraft, host)
+	aircraft.OriginCarrierID = host.ID
 	aircraft.Confusion = false
-	return append(riskEvents, EngineEvent{Type: "air_landed", Audience: aircraft.Faction, Text: strings.Join([]string{aircraft.Model, "返航", carrier.Name, "，等待升降机下降"}, "")})
+	if aircraft.TaskKind == "recon" {
+		return append(riskEvents, reconRecoveredEvent(aircraft, host))
+	}
+	return append(riskEvents, EngineEvent{Type: "air_landed", Audience: aircraft.Faction, Text: strings.Join([]string{aircraft.Model, "返航", host.Name, "，等待升降机下降"}, "")})
 }
 
 func VisibleAirCombats(state State, faction string) []AirCombatReport {

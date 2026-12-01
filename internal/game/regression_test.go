@@ -75,14 +75,14 @@ func TestLandedReconStaysVisibleInTaskBar(t *testing.T) {
 // TestLandingRespectsDeckCapacityWithinOneTurn 回归：同一回合多架飞机返航时必须累计占用甲板，不能超容。
 func TestLandingRespectsDeckCapacityWithinOneTurn(t *testing.T) {
 	state := sandboxState(t)
-	carrier := state.Units["a2-cv-01"]
+	carrier := state.Units["b-cv-01"]
 	carrier.Deck.Operation = ""
 	carrier.Deck.Length = 2
 	state.Aircraft = map[string]*AirUnit{}
 	fleet := []*AirUnit{
-		{ID: "r1", CarrierID: "a2-cv-01", Faction: "A", Kind: "recon", Status: "recon", TaskID: "r", Coord: carrier.Coord, Returning: true, MaxRange: 10, RemainingRange: 5},
-		{ID: "r2", CarrierID: "a2-cv-01", Faction: "A", Kind: "recon", Status: "recon", TaskID: "r", Coord: carrier.Coord, Returning: true, MaxRange: 10, RemainingRange: 5},
-		{ID: "r3", CarrierID: "a2-cv-01", Faction: "A", Kind: "recon", Status: "recon", TaskID: "r", Coord: carrier.Coord, Returning: true, MaxRange: 10, RemainingRange: 5},
+		{ID: "r1", CarrierID: "b-cv-01", Faction: "B", Kind: "recon", Status: "recon", TaskID: "r", Coord: carrier.Coord, Returning: true, MaxRange: 10, RemainingRange: 5},
+		{ID: "r2", CarrierID: "b-cv-01", Faction: "B", Kind: "recon", Status: "recon", TaskID: "r", Coord: carrier.Coord, Returning: true, MaxRange: 10, RemainingRange: 5},
+		{ID: "r3", CarrierID: "b-cv-01", Faction: "B", Kind: "recon", Status: "recon", TaskID: "r", Coord: carrier.Coord, Returning: true, MaxRange: 10, RemainingRange: 5},
 	}
 	for _, aircraft := range fleet {
 		state.Aircraft[aircraft.ID] = aircraft

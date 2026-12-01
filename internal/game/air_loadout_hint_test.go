@@ -36,7 +36,7 @@ func TestDragEmptyPlaneIntoStrikeAutoArms(t *testing.T) {
 	state := sandboxState(t)
 	aircraft := &AirUnit{
 		ID: "tb-empty", CarrierID: "b-cv-01", Faction: "B", Model: "B5N2", Kind: "torpedo_bomber",
-		Status: "hangar", Loadout: LoadoutNone, AntiGround: 2, AntiShip: 4, BaseRange: 10, MaxRange: 10,
+		Status: "hangar", Loadout: LoadoutNone, AntiGround: 2, AntiShip: 4, BombCapable: true, BaseRange: 10, MaxRange: 10,
 	}
 	state.Aircraft[aircraft.ID] = aircraft
 	events := configureAirTask(&state, []*AirUnit{aircraft}, Order{Type: "LAUNCH_STRIKE", AircraftID: aircraft.ID, Coord: "0304"})

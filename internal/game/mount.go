@@ -71,9 +71,21 @@ func NormalizeLoadouts(state *State) {
 	}
 	for _, aircraft := range state.Aircraft {
 		aircraft.Loadout = NormalizeLoadout(aircraft.Loadout)
+		if !aircraft.BombCapable && (aircraft.AntiGround > 0 || aircraft.AntiShip > 0 || aircraft.Loadout.Weapon() == WeaponBomb) {
+			aircraft.BombCapable = true
+		}
 	}
 	for _, aircraft := range state.GroundAir {
 		aircraft.Loadout = NormalizeLoadout(aircraft.Loadout)
+		if !aircraft.BombCapable && (aircraft.AntiGround > 0 || aircraft.AntiShip > 0 || aircraft.Loadout.Weapon() == WeaponBomb) {
+			aircraft.BombCapable = true
+		}
+	}
+	for _, aircraft := range state.ReserveAircraft {
+		aircraft.Loadout = NormalizeLoadout(aircraft.Loadout)
+		if !aircraft.BombCapable && (aircraft.AntiGround > 0 || aircraft.AntiShip > 0 || aircraft.Loadout.Weapon() == WeaponBomb) {
+			aircraft.BombCapable = true
+		}
 	}
 }
 
@@ -154,30 +166,26 @@ var LoadoutOrder = []Loadout{
 //
 // 攻击机没有对空选项，但可以使用通用副油箱执行搜索；水上飞机还可挂反潜深弹。
 //
-// 弹药挂载由飞机自己的对地/对舰值把关，而不是只看机种：
-//   - 炸弹：对地 > 0 或对舰 > 0 才能挂（炸弹既能炸机场也能炸船）；
-//   - 鱼雷：只有鱼雷机且对舰 > 0 才能挂（没有对舰值的飞机挂鱼雷没有意义）。
-//
-// 所以对地 0、对舰 0 的纯制空战斗机只会拿到对空/转场，不会出现炸弹选项；
-// 反过来，有对地/对舰值的战斗轰炸型可以挂炸弹。
+// 弹药挂载由剧本配置的挂架能力决定，再与飞机的攻击值和补给点共同校验。
+// 战斗机基础对地/对舰均为 0 时仍可挂炸弹；零战等机型可由剧本明确禁止。
+// 鱼雷仍要求对舰基础值大于 0，避免挂载后没有任何攻击判定。
 func LoadoutOptions(kind string, seaplane bool, antiGround, antiShip int) []Loadout {
-	return LoadoutOptionsFor(kind, seaplane, antiGround, antiShip, false)
+	return LoadoutOptionsFor(kind, seaplane, antiGround, antiShip, antiGround > 0 || antiShip > 0, false)
 }
 
-// LoadoutOptionsFor 在 LoadoutOptions 的基础上显式传入"这型飞机有没有鱼雷挂架"。
-// B-26 是水平轰炸机，但能挂鱼雷；B-25 / B-17 没有这个能力，仍然只有炸弹。
-func LoadoutOptionsFor(kind string, seaplane bool, antiGround, antiShip int, torpedoCapable bool) []Loadout {
+// LoadoutOptionsFor 显式传入剧本配置的炸弹、鱼雷挂架能力。
+func LoadoutOptionsFor(kind string, seaplane bool, antiGround, antiShip int, bombCapable, torpedoCapable bool) []Loadout {
 	if seaplane {
 		return []Loadout{LoadoutTank, LoadoutDepthChargeTank, LoadoutDepthCharge}
 	}
-	canBomb := antiGround > 0 || antiShip > 0
+	canBomb := bombCapable
 	canTorpedo := antiShip > 0 && (kind == "torpedo_bomber" || torpedoCapable)
 	var options []Loadout
 	switch kind {
 	case "fighter":
 		options = []Loadout{LoadoutTank, LoadoutAir}
 		if canBomb {
-			options = []Loadout{LoadoutTank, LoadoutAir, LoadoutBombTank, LoadoutBomb}
+			options = []Loadout{LoadoutTank, LoadoutAir, LoadoutBombTank}
 		}
 	case "dive_bomber":
 		options = []Loadout{LoadoutTank, LoadoutDepthChargeTank, LoadoutDepthCharge, LoadoutBombTank, LoadoutBomb}
@@ -203,8 +211,8 @@ func LoadoutOptionsFor(kind string, seaplane bool, antiGround, antiShip int, tor
 // 但弹药是补给点给的——护航航母（CVE）的弹药库没有鱼雷，停在它上面的 TBF 只能挂炸弹；
 // 同一架飞机转场到舰队航母（CV/CVL）之后，鱼雷选项就回来了。
 // 所以限制跟着补给点走，不写进机型定义。
-func LoadoutOptionsWithSupply(kind string, seaplane bool, antiGround, antiShip int, torpedoCapable bool, supply Supply) []Loadout {
-	options := LoadoutOptionsFor(kind, seaplane, antiGround, antiShip, torpedoCapable)
+func LoadoutOptionsWithSupply(kind string, seaplane bool, antiGround, antiShip int, bombCapable, torpedoCapable bool, supply Supply) []Loadout {
+	options := LoadoutOptionsFor(kind, seaplane, antiGround, antiShip, bombCapable, torpedoCapable)
 	if len(supply.Blocked) == 0 {
 		return options
 	}
@@ -256,13 +264,13 @@ func DefaultLoadout(kind string, seaplane bool, antiGround, antiShip int, taskKi
 
 // DefaultLoadoutFor 是带鱼雷挂架能力的默认挂载。
 func DefaultLoadoutFor(kind string, seaplane bool, antiGround, antiShip int, taskKind string, targetKind StrikeTarget, torpedoCapable bool) Loadout {
-	return DefaultLoadoutWithSupply(kind, seaplane, antiGround, antiShip, taskKind, targetKind, torpedoCapable, Supply{})
+	return DefaultLoadoutWithSupply(kind, seaplane, antiGround, antiShip, taskKind, targetKind, antiGround > 0 || antiShip > 0, torpedoCapable, Supply{})
 }
 
 // DefaultLoadoutWithSupply 再带上补给点：护航航母上的鱼雷机默认挂炸弹，
 // 不会因为机种是 torpedo_bomber 就被自动配成补给点根本给不出的鱼雷。
-func DefaultLoadoutWithSupply(kind string, seaplane bool, antiGround, antiShip int, taskKind string, targetKind StrikeTarget, torpedoCapable bool, supply Supply) Loadout {
-	options := LoadoutOptionsWithSupply(kind, seaplane, antiGround, antiShip, torpedoCapable, supply)
+func DefaultLoadoutWithSupply(kind string, seaplane bool, antiGround, antiShip int, taskKind string, targetKind StrikeTarget, bombCapable, torpedoCapable bool, supply Supply) Loadout {
+	options := LoadoutOptionsWithSupply(kind, seaplane, antiGround, antiShip, bombCapable, torpedoCapable, supply)
 	if len(options) == 0 {
 		return LoadoutNone
 	}
@@ -371,17 +379,17 @@ func bestLoadout(options []Loadout, weapon Weapon) (Loadout, bool) {
 
 // ValidateLoadout 校验机种和飞机能力是否能挂这个组合。
 func ValidateLoadout(kind string, seaplane bool, antiGround, antiShip int, loadout Loadout) error {
-	return ValidateLoadoutFor(kind, seaplane, antiGround, antiShip, loadout, false)
+	return ValidateLoadoutFor(kind, seaplane, antiGround, antiShip, loadout, antiGround > 0 || antiShip > 0, false)
 }
 
-// ValidateLoadoutFor 校验带鱼雷挂架能力的机型。
-func ValidateLoadoutFor(kind string, seaplane bool, antiGround, antiShip int, loadout Loadout, torpedoCapable bool) error {
-	return ValidateLoadoutWithSupply(kind, seaplane, antiGround, antiShip, loadout, torpedoCapable, Supply{})
+// ValidateLoadoutFor 校验剧本配置的炸弹、鱼雷挂架能力。
+func ValidateLoadoutFor(kind string, seaplane bool, antiGround, antiShip int, loadout Loadout, bombCapable, torpedoCapable bool) error {
+	return ValidateLoadoutWithSupply(kind, seaplane, antiGround, antiShip, loadout, bombCapable, torpedoCapable, Supply{})
 }
 
 // ValidateLoadoutWithSupply 再校验补给点的弹药：补给点不给的东西挂不上。
 // "该去哪儿挂"的说明由调用方用 SupplyRefusal 补，那里才知道母舰/机场叫什么。
-func ValidateLoadoutWithSupply(kind string, seaplane bool, antiGround, antiShip int, loadout Loadout, torpedoCapable bool, supply Supply) error {
+func ValidateLoadoutWithSupply(kind string, seaplane bool, antiGround, antiShip int, loadout Loadout, bombCapable, torpedoCapable bool, supply Supply) error {
 	// 空载永远合法：把挂载清空等于“卸弹回机库”，是玩家的一个合法选择。
 	if loadout == LoadoutNone {
 		return nil
@@ -390,7 +398,7 @@ func ValidateLoadoutWithSupply(kind string, seaplane bool, antiGround, antiShip 
 		return fmt.Errorf("%s无法挂载%s", kind, loadout.Label())
 	}
 	loadout = NormalizeLoadout(loadout)
-	for _, option := range LoadoutOptionsWithSupply(kind, seaplane, antiGround, antiShip, torpedoCapable, supply) {
+	for _, option := range LoadoutOptionsWithSupply(kind, seaplane, antiGround, antiShip, bombCapable, torpedoCapable, supply) {
 		if option == loadout {
 			return nil
 		}
@@ -461,20 +469,34 @@ func roundRatio(value, num, den int) int {
 	return -((-product + den/2) / den)
 }
 
-// AttackBonus 返回挂载带来的对地/对舰攻击值修正（规则书 82 行：重型炸弹 +2）。
+// AttackBonus 返回战斗机炸弹挂载提供的对地/对舰攻击值：普通炸弹 1；重型炸弹 2 仅兼容旧存档。
 func AttackBonus(loadout Loadout) int {
+	if loadout.Weapon() != WeaponBomb {
+		return 0
+	}
 	if loadout.IsHeavyBomb() {
 		return 2
 	}
-	return 0
+	return 1
+}
+
+// effectiveBombAttack 计算机型挂炸弹后的攻击值：战斗机由炸弹提供 1/2 点；
+// 轰炸机的普通炸弹使用表列基础值，重型炸弹在基础值上 +1。
+func effectiveBombAttack(kind string, loadout Loadout, base int) int {
+	if kind == "fighter" {
+		return base + AttackBonus(loadout)
+	}
+	if loadout.IsHeavyBomb() {
+		return base + 1
+	}
+	return base
 }
 
 // EffectiveAntiShip 返回当前挂载实际能用于对舰攻击的值。
-// 炸弹正常结算并保留重型炸弹加成，鱼雷保留基础对舰值，其余挂载不能攻击舰船。
-func EffectiveAntiShip(loadout Loadout, antiShip int) int {
+func EffectiveAntiShip(kind string, loadout Loadout, antiShip int) int {
 	switch loadout.Weapon() {
 	case WeaponBomb:
-		return antiShip + AttackBonus(loadout)
+		return effectiveBombAttack(kind, loadout, antiShip)
 	case WeaponTorpedo:
 		return antiShip
 	default:
@@ -484,30 +506,28 @@ func EffectiveAntiShip(loadout Loadout, antiShip int) int {
 
 // EffectiveAntiGround 返回当前挂载实际能用于对地攻击的值。
 // 只有炸弹能攻击地面目标；侦察、对空、反潜、转场、鱼雷和空载均为 0。
-func EffectiveAntiGround(loadout Loadout, antiGround int) int {
+func EffectiveAntiGround(kind string, loadout Loadout, antiGround int) int {
 	if loadout.Weapon() != WeaponBomb {
 		return 0
 	}
-	return antiGround + AttackBonus(loadout)
+	return effectiveBombAttack(kind, loadout, antiGround)
 }
 
 // withLoadoutAttack 返回"折过挂载加成"的算子副本，只给玩家视图用。
 //
-// state 里存的是基础攻击值，结算时自己会加一次 AttackBonus（对舰见 resolveBombingOn、
-// 对地见 resolveGroundStrike）。视图是另一条路：玩家把挂载切成重型炸弹，卡片上的
-// 对地/对舰就该当场变成 +2，否则只能看到航程缩水，攻击值一点不动，很像没生效。
-// 加成绝不能写进 state：结算再加一次就会变成 +4，还会被状态存档带下去。
+// state 里始终保存基础攻击值；视图与结算都通过 EffectiveAntiShip/EffectiveAntiGround
+// 按机种和当前挂载折算，避免把临时挂载加成写进存档后重复累计。
 func withLoadoutAttack(unit AirUnit) AirUnit {
-	unit.AntiShip = EffectiveAntiShip(unit.Loadout, unit.AntiShip)
-	unit.AntiGround = EffectiveAntiGround(unit.Loadout, unit.AntiGround)
+	unit.AntiShip = EffectiveAntiShip(unit.Kind, unit.Loadout, unit.AntiShip)
+	unit.AntiGround = EffectiveAntiGround(unit.Kind, unit.Loadout, unit.AntiGround)
 	return unit
 }
 
 // withLoadoutAttackGround 是同一个加成在机场算子上的版本：机场那套投影
 // 直接下发 AirfieldAirUnit 本体，不经过 AirUnit。
 func withLoadoutAttackGround(unit AirfieldAirUnit) AirfieldAirUnit {
-	unit.AntiShip = EffectiveAntiShip(unit.Loadout, unit.AntiShip)
-	unit.AntiGround = EffectiveAntiGround(unit.Loadout, unit.AntiGround)
+	unit.AntiShip = EffectiveAntiShip(unit.Kind, unit.Loadout, unit.AntiShip)
+	unit.AntiGround = EffectiveAntiGround(unit.Kind, unit.Loadout, unit.AntiGround)
 	return unit
 }
 
@@ -537,7 +557,7 @@ func applyLoadout(state State, aircraft *AirUnit) {
 	targetKind := strikeTargetKind(state, aircraft)
 	// 补给点给不出鱼雷时（例如停在护航航母上），默认挂载也不能是鱼雷。
 	supply := SupplyOfAircraft(state, aircraft)
-	loadout := LoadoutForTaskWithSupply(aircraft.Kind, aircraft.Seaplane, aircraft.AntiGround, aircraft.AntiShip, aircraft.TaskKind, targetKind, aircraft.TorpedoCapable, supply)
+	loadout := LoadoutForTaskWithSupply(aircraft.Kind, aircraft.Seaplane, aircraft.AntiGround, aircraft.AntiShip, aircraft.TaskKind, targetKind, aircraft.BombCapable, aircraft.TorpedoCapable, supply)
 	applyLoadoutChoice(aircraft, loadout)
 	if manual {
 		// 武器已经卸下来了，这次手动挂载跟着作废：转场结束后按任务自动配。
@@ -591,8 +611,8 @@ func LoadoutForTaskFor(kind string, seaplane bool, antiGround, antiShip int, tas
 }
 
 // LoadoutForTaskWithSupply 再带上补给点的弹药限制。
-func LoadoutForTaskWithSupply(kind string, seaplane bool, antiGround, antiShip int, taskKind string, targetKind StrikeTarget, torpedoCapable bool, supply Supply) Loadout {
-	return DefaultLoadoutWithSupply(kind, seaplane, antiGround, antiShip, taskKind, targetKind, torpedoCapable, supply)
+func LoadoutForTaskWithSupply(kind string, seaplane bool, antiGround, antiShip int, taskKind string, targetKind StrikeTarget, bombCapable, torpedoCapable bool, supply Supply) Loadout {
+	return DefaultLoadoutWithSupply(kind, seaplane, antiGround, antiShip, taskKind, targetKind, bombCapable, torpedoCapable, supply)
 }
 
 // DroppedTank 模拟空战爆发后抛弃副油箱（规则书 48 行）：
@@ -638,7 +658,7 @@ func validateLoadoutOrder(state State, faction string, order Order) error {
 				return fmt.Errorf("已经升空的算子不能更换挂载")
 			}
 			supply := SupplyOfGroundAircraft(state, ground)
-			if err := ValidateLoadoutWithSupply(ground.Kind, false, ground.AntiGround, ground.AntiShip, loadout, ground.TorpedoCapable, supply); err != nil {
+			if err := ValidateLoadoutWithSupply(ground.Kind, false, ground.AntiGround, ground.AntiShip, loadout, ground.BombCapable, ground.TorpedoCapable, supply); err != nil {
 				// 补给点不给的东西，提示要说到"这个机场缺什么"，而不是笼统的"无法挂载"。
 				if refused := supplyRefusal(supply, loadout, SupplySourceLabelGround(state, ground)); refused != nil {
 					return refused
@@ -661,7 +681,7 @@ func validateLoadoutOrder(state State, faction string, order Order) error {
 			return fmt.Errorf("%s还在排队下降，等它回到机库再换挂载", aircraft.Model)
 		}
 		supply := SupplyOfAircraft(state, aircraft)
-		if err := ValidateLoadoutWithSupply(aircraft.Kind, aircraft.Seaplane, aircraft.AntiGround, aircraft.AntiShip, loadout, aircraft.TorpedoCapable, supply); err != nil {
+		if err := ValidateLoadoutWithSupply(aircraft.Kind, aircraft.Seaplane, aircraft.AntiGround, aircraft.AntiShip, loadout, aircraft.BombCapable, aircraft.TorpedoCapable, supply); err != nil {
 			// 母舰的弹药保障不够时，说清楚是哪条船、缺什么、去哪儿能挂上。
 			if refused := supplyRefusal(supply, loadout, SupplySourceLabel(state, aircraft)); refused != nil {
 				return refused
@@ -776,7 +796,7 @@ type LoadoutOption struct {
 // 挂载表、名字都在服务端算，前端只渲染——加一种弹药或一条补给限制时只用改这里。
 // 必须在 withLoadoutAttack 之前调用：挂载加成会改对舰/对地值，选项要按机种原始值算。
 func withLoadoutView(aircraft AirUnit, supply Supply) AirUnit {
-	aircraft.LoadoutOptions = LoadoutOptionsView(aircraft.Kind, aircraft.Seaplane, aircraft.AntiGround, aircraft.AntiShip, aircraft.TorpedoCapable, supply)
+	aircraft.LoadoutOptions = LoadoutOptionsView(aircraft.Kind, aircraft.Seaplane, aircraft.AntiGround, aircraft.AntiShip, aircraft.BombCapable, aircraft.TorpedoCapable, supply)
 	if aircraft.Loadout != LoadoutNone {
 		aircraft.LoadoutLabel = aircraft.Loadout.Label()
 	}
@@ -785,8 +805,8 @@ func withLoadoutView(aircraft AirUnit, supply Supply) AirUnit {
 
 // LoadoutOptionsView 返回下发给界面的挂载选项。
 // 和 ValidateLoadoutWithSupply 走同一个 LoadoutOptionsWithSupply，界面与校验不会分叉。
-func LoadoutOptionsView(kind string, seaplane bool, antiGround, antiShip int, torpedoCapable bool, supply Supply) []LoadoutOption {
-	options := LoadoutOptionsWithSupply(kind, seaplane, antiGround, antiShip, torpedoCapable, supply)
+func LoadoutOptionsView(kind string, seaplane bool, antiGround, antiShip int, bombCapable, torpedoCapable bool, supply Supply) []LoadoutOption {
+	options := LoadoutOptionsWithSupply(kind, seaplane, antiGround, antiShip, bombCapable, torpedoCapable, supply)
 	result := make([]LoadoutOption, 0, len(options))
 	for _, loadout := range options {
 		result = append(result, LoadoutOption{ID: loadout, Label: loadout.Label()})
@@ -818,7 +838,7 @@ func applyGroundLoadout(state State, aircraft *AirfieldAirUnit) {
 			}
 		}
 	}
-	loadout := DefaultLoadoutWithSupply(aircraft.Kind, false, aircraft.AntiGround, aircraft.AntiShip, aircraft.TaskKind, targetKind, aircraft.TorpedoCapable, SupplyOfGroundAircraft(state, aircraft))
+	loadout := DefaultLoadoutWithSupply(aircraft.Kind, false, aircraft.AntiGround, aircraft.AntiShip, aircraft.TaskKind, targetKind, aircraft.BombCapable, aircraft.TorpedoCapable, SupplyOfGroundAircraft(state, aircraft))
 	applyGroundLoadoutChoice(aircraft, loadout)
 	if manual {
 		aircraft.LoadoutManual = false
@@ -881,9 +901,9 @@ func loadoutTaskMismatch(kind, taskKind string, targetKind StrikeTarget, loadout
 	switch taskKind {
 	case "attack":
 		if kind == "fighter" {
-			// 攻击编队里的战斗机是护航；通用副油箱不影响其空战能力。
-			if weapon != WeaponAir && !genericTank {
-				return "护航战斗机只能带对空挂载或副油箱"
+			// 战斗机挂对空/副油箱时是护航，挂炸弹时直接参与投弹。
+			if weapon != WeaponAir && !genericTank && weapon != WeaponBomb {
+				return "战斗机攻击任务需要对空、副油箱或炸弹挂载"
 			}
 			return ""
 		}

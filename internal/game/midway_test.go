@@ -169,12 +169,12 @@ func TestMidwayScenarioLayout(t *testing.T) {
 	}
 	supplyFound := false
 	for _, objective := range state.Objectives {
-		if objective.Kind == ObjectiveSupplies && objective.Faction == "B" && objective.Coord == "2458" && objective.Value == 20 && objective.Points == 10 && objective.BonusVP && !objective.ContestedVP {
+		if objective.Kind == ObjectiveSupplies && objective.Faction == "B" && objective.Coord == "2458" && objective.Value == 20 && objective.Points == 40 && objective.BonusVP && !objective.ContestedVP {
 			supplyFound = true
 		}
 	}
 	if !supplyFound {
-		t.Error("缺少中途岛20点物资、10点额外VP的投送目标")
+		t.Error("缺少中途岛20点物资、40点额外VP的投送目标")
 	}
 	if scores := VictoryPoints(state); scores["A"] != 0 || scores["B"] != 0 {
 		t.Errorf("中途岛初始双方均不应持有投送VP，实际%v", scores)
@@ -183,10 +183,10 @@ func TestMidwayScenarioLayout(t *testing.T) {
 		t.Errorf("未完成额外VP投送时双方均不应得分，实际%v", scores)
 	}
 	state.ShoreSupplies = map[string]int{"B|2458": 20}
-	if scores := VictoryPoints(state); scores["A"] != 0 || scores["B"] != 10 {
-		t.Errorf("投送完成后日军应额外获得10 VP，实际%v", scores)
+	if scores := VictoryPoints(state); scores["A"] != 0 || scores["B"] != 40 {
+		t.Errorf("投送完成后日军应额外获得40 VP，实际%v", scores)
 	}
-	if scores := FinalVictoryPoints(state); scores["A"] != 0 || scores["B"] != 10 {
+	if scores := FinalVictoryPoints(state); scores["A"] != 0 || scores["B"] != 40 {
 		t.Errorf("终局不应重复计算投送VP，实际%v", scores)
 	}
 	delete(state.ShoreSupplies, "B|2458")

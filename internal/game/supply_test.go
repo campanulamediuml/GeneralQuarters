@@ -17,7 +17,7 @@ func TestEscortCarrierSupplyBlocksTorpedo(t *testing.T) {
 	tbf := state.Aircraft["tbf"]
 
 	// 1. 挂载表：CVE 上没有鱼雷，但有炸弹和侦察。
-	options := LoadoutOptionsWithSupply(tbf.Kind, tbf.Seaplane, tbf.AntiGround, tbf.AntiShip, tbf.TorpedoCapable, SupplyOfAircraft(state, tbf))
+	options := LoadoutOptionsWithSupply(tbf.Kind, tbf.Seaplane, tbf.AntiGround, tbf.AntiShip, true, tbf.TorpedoCapable, SupplyOfAircraft(state, tbf))
 	for _, option := range options {
 		if option.Weapon() == WeaponTorpedo {
 			t.Fatalf("护航航母上的挂载表不该有鱼雷：%v", options)
@@ -28,7 +28,7 @@ func TestEscortCarrierSupplyBlocksTorpedo(t *testing.T) {
 	}
 
 	// 2. 默认挂载：对舰攻击退到炸弹，而不是被补给点给不出的鱼雷顶上。
-	if got := LoadoutForTaskWithSupply(tbf.Kind, tbf.Seaplane, tbf.AntiGround, tbf.AntiShip, "attack", StrikeTargetShip, tbf.TorpedoCapable, SupplyOfAircraft(state, tbf)); got != LoadoutBombTank {
+	if got := LoadoutForTaskWithSupply(tbf.Kind, tbf.Seaplane, tbf.AntiGround, tbf.AntiShip, "attack", StrikeTargetShip, true, tbf.TorpedoCapable, SupplyOfAircraft(state, tbf)); got != LoadoutBombTank {
 		t.Fatalf("护航航母上的默认对舰挂载应为炸弹，实际 %s", got)
 	}
 	// applyLoadout 走的是同一条路：分配打击任务时不能自动配鱼雷。
@@ -54,7 +54,7 @@ func TestEscortCarrierSupplyBlocksTorpedo(t *testing.T) {
 	if err := validateLoadoutOrder(state, "A", order); err != nil {
 		t.Fatalf("舰队航母上应当能挂鱼雷：%v", err)
 	}
-	restored := LoadoutOptionsWithSupply(tbf.Kind, tbf.Seaplane, tbf.AntiGround, tbf.AntiShip, tbf.TorpedoCapable, SupplyOfAircraft(state, tbf))
+	restored := LoadoutOptionsWithSupply(tbf.Kind, tbf.Seaplane, tbf.AntiGround, tbf.AntiShip, true, tbf.TorpedoCapable, SupplyOfAircraft(state, tbf))
 	if !containsLoadout(restored, LoadoutTorpedoTank) {
 		t.Fatalf("转场到舰队航母后应当恢复鱼雷挂载：%v", restored)
 	}
@@ -67,7 +67,7 @@ func TestAirfieldSupplyBlocksTorpedo(t *testing.T) {
 			"af": {ID: "af", Faction: "B", Name: "莱城机场", Supply: Supply{Blocked: []Weapon{WeaponTorpedo}}},
 		},
 		GroundAir: map[string]*AirfieldAirUnit{
-			"g4m": {ID: "g4m", AirfieldID: "af", Faction: "B", Kind: "torpedo_bomber", Model: "G4M 一式陆攻", Status: "hangar", AntiShip: 5, AntiGround: 2, BaseRange: 12, MaxRange: 12},
+			"g4m": {ID: "g4m", AirfieldID: "af", Faction: "B", Kind: "torpedo_bomber", Model: "G4M 一式陆攻", Status: "hangar", AntiShip: 5, AntiGround: 2, BombCapable: true, BaseRange: 12, MaxRange: 12},
 		},
 	}
 	order := Order{Type: "SET_LOADOUT", AircraftIDs: []string{"g4m"}, Loadout: string(LoadoutTorpedoTank)}
@@ -86,7 +86,7 @@ func TestAirfieldSupplyBlocksTorpedo(t *testing.T) {
 // 视图要把"能挂什么 + 当前挂的是什么"都算好下发：前端只渲染，
 // 不再维护机种规则和 id→中文名映射表。
 func TestWithLoadoutViewSendsOptionsAndLabel(t *testing.T) {
-	aircraft := AirUnit{Kind: "torpedo_bomber", AntiShip: 5, AntiGround: 2, Loadout: LoadoutBombTank}
+	aircraft := AirUnit{Kind: "torpedo_bomber", AntiShip: 5, AntiGround: 2, BombCapable: true, Loadout: LoadoutBombTank}
 	view := withLoadoutView(aircraft, Supply{Blocked: []Weapon{WeaponTorpedo}})
 	if view.LoadoutLabel != "炸弹（副油箱）" {
 		t.Fatalf("当前挂载中文名应由服务端给，实际 %q", view.LoadoutLabel)
@@ -139,7 +139,7 @@ func TestMarianasEscortCarriersBlockTorpedoes(t *testing.T) {
 			continue
 		}
 		tbfs++
-		options := LoadoutOptionsWithSupply(aircraft.Kind, aircraft.Seaplane, aircraft.AntiGround, aircraft.AntiShip, aircraft.TorpedoCapable, SupplyOfAircraft(state, aircraft))
+		options := LoadoutOptionsWithSupply(aircraft.Kind, aircraft.Seaplane, aircraft.AntiGround, aircraft.AntiShip, aircraft.BombCapable, aircraft.TorpedoCapable, SupplyOfAircraft(state, aircraft))
 		for _, option := range options {
 			if option.Weapon() == WeaponTorpedo {
 				t.Fatalf("%s 停在护航航母上却有鱼雷挂载：%v", aircraft.ID, options)

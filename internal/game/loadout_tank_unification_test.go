@@ -67,6 +67,40 @@ func TestNormalizeLegacyTankLoadoutsPreservesFuel(t *testing.T) {
 	}
 }
 
+func TestNormalizeLegacyReserveAircraftBeforeMidwayEntry(t *testing.T) {
+	state := State{
+		Phase: PhaseBattle,
+		Units: map[string]*Unit{}, Aircraft: map[string]*AirUnit{},
+		ReserveUnits: map[string]*Unit{
+			"cv": {ID: "cv", FleetID: "cv", Faction: "A", Type: "CV", Card: ShipCard{HangarCapacity: 10}},
+		},
+		ReserveAircraft: map[string]*AirUnit{
+			"fighter": {ID: "fighter", CarrierID: "cv", Faction: "A", Kind: "fighter", Model: "F4F-4 野猫", Status: "hangar", AntiGround: 1},
+			"bomber":  {ID: "bomber", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", Model: "SBD-3 无畏", Status: "hangar", AntiGround: 2, AntiShip: 2},
+		},
+	}
+	NormalizeLoadouts(&state)
+	BeginEntryDeployment(&state, "A")
+	if len(state.ReserveAircraft) != 0 {
+		t.Fatal("预备队应全部进入正式舰载机列表")
+	}
+	for _, id := range []string{"fighter", "bomber"} {
+		aircraft := state.Aircraft[id]
+		if aircraft == nil || !aircraft.BombCapable {
+			t.Fatalf("旧预备队%s进场后丢失炸弹能力：%+v", id, aircraft)
+		}
+	}
+	view := VisibleAviation(state, "A")
+	if len(view.Carriers) != 1 || len(view.Carriers[0].Aircraft) != 2 {
+		t.Fatalf("进场飞机应出现在航母面板：%+v", view.Carriers)
+	}
+	for _, aircraft := range view.Carriers[0].Aircraft {
+		if !containsLoadout(LoadoutOptionsWithSupply(aircraft.Kind, false, aircraft.AntiGround, aircraft.AntiShip, aircraft.BombCapable, false, Supply{}), LoadoutBombTank) {
+			t.Fatalf("%s的航母面板没有普通炸弹：%+v", aircraft.Model, aircraft.LoadoutOptions)
+		}
+	}
+}
+
 func TestGenericTankSupportsCapReconAndEscort(t *testing.T) {
 	cases := []struct {
 		kind   string

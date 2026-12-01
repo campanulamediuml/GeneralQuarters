@@ -29,6 +29,10 @@ import (
 const (
 	NightStartHour = 19.6666667 // 19:40 全员回收截止
 	DayStartHour   = 5.3333333  // 05:20 第一轮升空
+
+	// 召回命令次回合才执行，返航前继续搜索还会同时增加回程、减少余量；
+	// 独立等待降落回合再占一回合，因此保留三回合安全余量。
+	nightRecallSafetyTurns = 3
 )
 
 // hourToMinute 把小时数换成"当天第几分钟"。
@@ -238,7 +242,7 @@ func UpdateDayNight(state *State) []EngineEvent {
 // settleDayNightAtTurnEnd 按"下一回合的天色"收尾：
 // 回合结算结束后服务端会把 turn+1 写进快照，night 必须跟那个回合号一致，
 // 否则玩家在 05:20 这一回合看到的还是上一回合的夜间标记（功能上能起飞，界面上却写着夜间）。
-// 入夜坠海也在这里结算：它恰好发生在"回收截止"的那一刻。
+// 入夜不在此判坠海：仍在天上的飞机继续返航，实际着舰时才判夜间事故。
 func settleDayNightAtTurnEnd(state *State) []EngineEvent {
 	if state.TurnsPerDay <= 0 {
 		return nil
@@ -268,8 +272,15 @@ func turnsUntilNight(state State) int {
 	if state.TurnsPerDay <= 0 {
 		return 1 << 20
 	}
+	// 04:00–05:20 是已经开工的黎明前整备时段，不是“即将入夜”。
+	// 自动循环要在这里开始准备，不能把几分钟后的日出误算成当晚的回收截止。
+	preDawnService := state.ServiceWindowOpen() && hourToMinute(clockAt(state)) < hourToMinute(state.LaunchStartHour())
 	for turns := 1; turns <= state.TurnsPerDay; turns++ {
-		if state.nightAt(clockOfTurn(state, state.Turn+turns)) {
+		hour := clockOfTurn(state, state.Turn+turns)
+		if preDawnService && hourToMinute(hour) < hourToMinute(state.LaunchStartHour()) {
+			continue
+		}
+		if state.nightAt(hour) {
 			return turns
 		}
 	}
@@ -308,6 +319,13 @@ func TurnsToLanded(state State, aircraft *AirUnit) int {
 			target = home
 		}
 		distance = Distance(aircraft.Coord, target) + Distance(target, home)
+	}
+	if distance == 0 {
+		if aircraft.Status == "recovery" {
+			return 1
+		}
+		// 抵达舰队上空和实际着舰各占一回合：本回合入队，下一回合才落舰。
+		return 2
 	}
 	return (distance+speed-1)/speed + 1
 }
@@ -396,12 +414,9 @@ func recallLoopingAircraftBeforeNight(state *State) []EngineEvent {
 		// 按"这架飞机自己的计划"折算：走完任务再回家要多少回合 vs 距天黑还剩多少回合。
 		// CAP／侦察这类要一直留在空中的任务，赶不上就掉头——它们本来也没有"打完就回家"的终点。
 		//
-		// 余量要留两回合，不是一回合：
-		//   - 召回在回合结束时登记，飞机下一回合才真的往回飞（这一回合已经往外飞过了）；
-		//   - 侦察机每继续飞一回合，"要回家的回合数"+1、可用回合数−1，一来一回差两回合。
-		// 只留一回合余量时，最后一刻的召回已经来不及落地：珊瑚海第 59 回合那 8 架 E13A
-		// 就是"距天黑只剩 7 回合、返航要 7 回合"被召回的，落地前一格被判失联。
-		if need+1 >= remaining-1 {
+		// 除返航距离外保留三回合安全余量：召回次回合才执行、继续外飞会同时增加
+		// 回程并减少余量，抵达后还要单独等待一回合才能着舰。
+		if need+nightRecallSafetyTurns >= remaining {
 			label := map[string]string{"cap": "CAP", "asw": "反潜巡逻", "cover": "空中掩护", "recon": "侦察", "attack": "打击编队", "attack_holding": "打击编队"}[aircraft.Status]
 			if label == "" {
 				label = "飞行任务"
@@ -448,8 +463,8 @@ func recallLoopingAircraftBeforeNight(state *State) []EngineEvent {
 			}
 			continue
 		}
-		// 同样的两回合余量：落地判定的那一回合也算在航程里。
-		if need+1 < remaining-1 {
+		// 陆基循环任务使用相同的提前量，避免新旧平台的召回边界不一致。
+		if need+nightRecallSafetyTurns < remaining {
 			continue
 		}
 		aircraft.Returning = true

@@ -411,7 +411,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 			ID: deployment.ID, DefinitionID: definition.ID, CarrierID: carrier.ID, Faction: carrier.Faction,
 			Name: definition.Name, Model: definition.Model, Kind: definition.Kind, Skill: skill, Picture: definition.Picture, PictureMode: definition.PictureMode, Status: "hangar", Strength: definition.Strength,
 			BaseRange: definition.Range, Loadout: initialLoadout,
-			MaxRange: fuel.Available(), Fuel: fuel, RemainingRange: fuel.Available(), AirCombat: definition.AirCombat, AntiShip: definition.AntiShip, AntiGround: definition.AntiGround, Seaplane: definition.Seaplane, AirfieldOnly: definition.AirfieldOnly, TorpedoCapable: definition.TorpedoCapable, HighAltitudeBomber: definition.HighAltitudeBomber,
+			MaxRange: fuel.Available(), Fuel: fuel, RemainingRange: fuel.Available(), AirCombat: definition.AirCombat, AntiShip: definition.AntiShip, AntiGround: definition.AntiGround, BombCapable: definition.BombCapable, Seaplane: definition.Seaplane, AirfieldOnly: definition.AirfieldOnly, TorpedoCapable: definition.TorpedoCapable, HighAltitudeBomber: definition.HighAltitudeBomber,
 		}
 		carrier.Card.Aircraft++
 	}
@@ -511,7 +511,7 @@ func deployAirfields(state *State, scenario ScenarioDefinition, airDefinitions a
 				Model: aircraftDef.Model, Kind: aircraftDef.Kind, Skill: groundSkill, Picture: aircraftDef.Picture, PictureMode: aircraftDef.PictureMode, Status: "hangar", Strength: aircraftDef.Strength,
 				BaseRange: aircraftDef.Range, Loadout: initialGroundLoadout,
 				MaxRange: fuel.Available(), RemainingRange: fuel.Available(),
-				AirCombat: aircraftDef.AirCombat, AntiShip: aircraftDef.AntiShip, AntiGround: aircraftDef.AntiGround,
+				AirCombat: aircraftDef.AirCombat, AntiShip: aircraftDef.AntiShip, AntiGround: aircraftDef.AntiGround, BombCapable: aircraftDef.BombCapable,
 				AirfieldOnly: aircraftDef.AirfieldOnly, Seaplane: aircraftDef.Seaplane, TorpedoCapable: aircraftDef.TorpedoCapable, HighAltitudeBomber: aircraftDef.HighAltitudeBomber,
 				// 侦察半径按"不含备用油"的航程折半：备用油只够回家，不能用来搜索（规则书 69 行）。
 				ReconRadiusLimit: max(1, fuel.Available()/2),
@@ -811,7 +811,7 @@ func boxCoords(gameMap MapDefinition, box DeployBox, carrier bool, airfieldCoord
 
 // groundAirView 把舰载侦察算子投影成机场算子形态，用于复用机场发现逻辑。
 func groundAirView(aircraft *AirUnit) *AirfieldAirUnit {
-	return &AirfieldAirUnit{ID: aircraft.ID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind, Heading: aircraft.Heading, SectorWidth: aircraft.SectorWidth, OriginCoord: aircraft.OriginCoord, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber}
+	return &AirfieldAirUnit{ID: aircraft.ID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind, Heading: aircraft.Heading, SectorWidth: aircraft.SectorWidth, OriginCoord: aircraft.OriginCoord, BombCapable: aircraft.BombCapable, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber}
 }
 
 func ValidateOrder(state State, faction string, order Order) error {
@@ -1444,7 +1444,7 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 	// 否则这一回合刚起飞的飞机已经上天，来不及回家。
 	events = append(events, recallLoopingAircraftBeforeNight(state)...)
 	// 天色收尾：快照里的 night 对应下一回合（服务端紧接着会 turn+1），
-	// 入夜那一刻还在天上的算子在回收截止时判坠海。
+	// 入夜后仍在天上的算子继续返航，实际着舰时才判夜间事故。
 	events = append(events, settleDayNightAtTurnEnd(state)...)
 	// 胜利条件（DESIGN.md 49 行）：每回合结算后统一判定一次。
 	// 回合结束对账：花名册里有、现在不在编的算子记为损失（击落/油箱耗尽/随舰沉没/机库被炸）。
@@ -1634,14 +1634,39 @@ func VisibleUnits(state State, faction string) []Unit {
 		}
 		if visible {
 			copyUnit := cloneUnit(*unit)
-			// 目视范围内的敌方舰队，情报就是满的：两格内连舰名和编成都看得见。
-			// 以前这里原样抄了真实算子的 contact_level=0，于是接口一边说"没有情报"、
-			// 一边把完整舰种/强度/卡面全发出来，观战页和外部脚本都被这对矛盾绕过。
+			fleetID := FleetKey(unit)
 			if visual {
-				copyUnit.ContactLevel = 4
+				contact := state.Contacts[faction][fleetID]
+				if contact == nil || contact.Level < intelMaxLevel {
+					// 目视提供真实坐标，但信息量和升级节奏仍由情报记录决定。
+					// 低等级必须走脱敏投影，不能因为舰船就在视野里就下发完整卡面。
+					if visibleFleets[fleetID] {
+						continue
+					}
+					visualContact := FleetContact{FleetID: fleetID, Faction: unit.Faction, Level: 1}
+					if contact != nil {
+						visualContact = *contact
+					}
+					visualContact.Coord = unit.Coord
+					visualContact.DisplayCoord = unit.Coord
+					visualContact.Heading = unit.Heading
+					visualContact.StaleTurns = 0
+					if visualContact.Level <= 0 {
+						visualContact.Level = 1
+					}
+					if visualContact.Count <= 0 || len(visualContact.Members) == 0 {
+						members := fleetMembers(&state, fleetID)
+						visualContact.Count = len(members)
+						visualContact.Members = members
+					}
+					units = append(units, projectedContactUnits(visualContact)...)
+					visibleFleets[fleetID] = true
+					continue
+				}
+				copyUnit.ContactLevel = intelMaxLevel
 				copyUnit.ContactStaleTurns = 0
 			}
-			copyUnit.FleetID = FleetKey(unit)
+			copyUnit.FleetID = fleetID
 			visibleFleets[copyUnit.FleetID] = true
 			if copyUnit.Heading == "" {
 				copyUnit.Heading = "NE"

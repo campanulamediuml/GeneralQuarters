@@ -66,10 +66,7 @@ func TestNightDoesNotForceLoiteringAircraftHome(t *testing.T) {
 	}
 }
 
-// 目视范围内（2 hex）的敌方舰队，下发的 contact_level 必须是满级：
-// 以前这里抄的是真实算子的 0——接口一边说"没有情报"，一边把完整舰种、强度、卡面全发出去，
-// 观战页和外部脚本都只能按"有舰名就当满级"去猜。
-func TestVisualRangeFleetsReportFullContactLevel(t *testing.T) {
+func TestVisualRangeFleetsReportRecordedContactLevel(t *testing.T) {
 	state := coralCombatState(t)
 	enemy := firstFactionUnit(&state, "B", func(unit *Unit) bool { return unit.Type == "CV" })
 	friendly := firstFactionUnit(&state, "A", func(unit *Unit) bool { return unit.Type == "CV" })
@@ -77,14 +74,18 @@ func TestVisualRangeFleetsReportFullContactLevel(t *testing.T) {
 		t.Fatal("剧本里应当有双方航母")
 	}
 	enemy.Coord = friendly.Coord
-	// 只留目视这一条路径：情报表清空，投影不许借侦察接触的等级。
 	state.Contacts = map[string]map[string]*FleetContact{}
+	advanceTurnStart(&state)
+	detectVisualContacts(&state)
 	for _, fleet := range VisibleFleets(state, "A") {
 		if fleet.Faction != "B" {
 			continue
 		}
-		if fleet.ContactLevel != 4 {
-			t.Fatalf("目视到的敌方舰队情报等级应为 4，实际 %d", fleet.ContactLevel)
+		if fleet.ContactLevel != 1 {
+			t.Fatalf("首次目视接触应下发记录中的 1 级情报，实际 %d", fleet.ContactLevel)
+		}
+		if len(fleet.Members) != 1 || fleet.Members[0].Type != "" || fleet.Members[0].Strength != 0 {
+			t.Fatalf("1 级目视情报不应泄露完整舰船卡：%+v", fleet.Members)
 		}
 		return
 	}

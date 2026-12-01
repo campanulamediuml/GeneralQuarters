@@ -9484,7 +9484,8 @@
    "range": 17,
    "air_combat": 5,
    "anti_ship": 0,
-   "anti_ground": 2
+   "anti_ground": 0,
+   "bomb_capable": true
   },
   {
    "id": "sb2c",
@@ -9498,7 +9499,8 @@
    "range": 14,
    "air_combat": 2,
    "anti_ship": 3,
-   "anti_ground": 1
+   "anti_ground": 1,
+   "bomb_capable": true
   },
   {
    "id": "tbf",
@@ -9513,6 +9515,7 @@
    "air_combat": 1,
    "anti_ship": 2,
    "anti_ground": 2,
+   "bomb_capable": true,
    "torpedo_capable": true
   },
   {
@@ -9557,7 +9560,8 @@
    "range": 21,
    "air_combat": 3,
    "anti_ship": 0,
-   "anti_ground": 1
+   "anti_ground": 0,
+   "bomb_capable": true
   },
   {
    "id": "d4y",
@@ -9571,7 +9575,8 @@
    "range": 23,
    "air_combat": 2,
    "anti_ship": 2,
-   "anti_ground": 1
+   "anti_ground": 1,
+   "bomb_capable": true
   },
   {
    "id": "b6n",
@@ -9586,6 +9591,7 @@
    "air_combat": 1,
    "anti_ship": 2,
    "anti_ground": 1,
+   "bomb_capable": true,
    "torpedo_capable": true
   },
   {
@@ -9601,6 +9607,7 @@
    "air_combat": 0,
    "anti_ship": 3,
    "anti_ground": 3,
+   "bomb_capable": true,
    "airfield_only": true,
    "torpedo_capable": true
   },
@@ -9617,6 +9624,7 @@
    "air_combat": 0,
    "anti_ship": 2,
    "anti_ground": 3,
+   "bomb_capable": true,
    "airfield_only": true
   },
   {
@@ -9662,7 +9670,8 @@
    "range": 16,
    "air_combat": 2,
    "anti_ship": 0,
-   "anti_ground": 1
+   "anti_ground": 0,
+   "bomb_capable": true
   },
   {
    "id": "os2u",
@@ -9691,7 +9700,8 @@
    "range": 20,
    "air_combat": 3,
    "anti_ship": 0,
-   "anti_ground": 1
+   "anti_ground": 0,
+   "bomb_capable": true
   },
   {
    "id": "d3a1",
@@ -9705,7 +9715,8 @@
    "range": 16,
    "air_combat": 1,
    "anti_ship": 2,
-   "anti_ground": 2
+   "anti_ground": 2,
+   "bomb_capable": true
   },
   {
    "id": "b5n2",
@@ -9720,6 +9731,7 @@
    "air_combat": 1,
    "anti_ship": 2,
    "anti_ground": 1,
+   "bomb_capable": true,
    "torpedo_capable": true
   },
   {

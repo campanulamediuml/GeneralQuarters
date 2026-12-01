@@ -348,7 +348,9 @@ type AircraftDefinition struct {
 	AirCombat   int    `json:"air_combat"`
 	AntiShip    int    `json:"anti_ship"`
 	AntiGround  int    `json:"anti_ground"`
-	Seaplane    bool   `json:"seaplane"`
+	// BombCapable 是剧本配置的炸弹挂架能力，与基础攻击值和补给点弹药限制相互独立。
+	BombCapable bool `json:"bomb_capable"`
+	Seaplane    bool `json:"seaplane"`
 	// 空军型：只能从机场起降，不能部署到航母上
 	AirfieldOnly bool `json:"airfield_only"`
 	// TorpedoCapable：该机型有鱼雷挂架（B-26 这类中型轰炸机也能挂鱼雷）。
@@ -428,6 +430,12 @@ type AirfieldDefinition struct {
 	Supply Supply `json:"supply"`
 }
 
+// RunwayOperation 是一条可用跑道在本回合的作业方向与剩余额度。
+type RunwayOperation struct {
+	Direction string `json:"direction"`
+	Remaining int    `json:"remaining"`
+}
+
 // Airfield 是运行时的机场状态。生命值 = 初始跑道数 × 5，可用跑道由生命值推导。
 type Airfield struct {
 	ID      string       `json:"id"`
@@ -446,9 +454,10 @@ type Airfield struct {
 	HeavyAA        float64 `json:"heavy_aa"`
 	LightAA        float64 `json:"light_aa"`
 	Coastal        int     `json:"coastal"`
-	// 本回合剩余的起降通行次数：每条可用跑道每回合最多 12 次（规则书 250 行）。
-	// 机场受袭会把正在起降的算子挤回机库，并占用通行次数（规则书 218 行）。
+	// 本回合剩余的总起降次数由 RunwayOperations 汇总；保留该字段兼容旧存档与快照。
 	OpsRemaining int `json:"ops_remaining"`
+	// 每条可用跑道独立选择 launch 或 recovery，每回合最多 12 个算子。
+	RunwayOperations []RunwayOperation `json:"runway_operations,omitempty"`
 	// Supply 是这个机场的弹药供给（剧本可配"不提供某种挂载"）。
 	Supply Supply `json:"supply"`
 }
@@ -480,6 +489,7 @@ type AirfieldAirUnit struct {
 	AirCombat      int  `json:"air_combat"`
 	AntiShip       int  `json:"anti_ship"`
 	AntiGround     int  `json:"anti_ground"`
+	BombCapable    bool `json:"bomb_capable"`
 	// AirfieldOnly：陆基机型，只能在机场起降（陆攻等）。
 	AirfieldOnly bool `json:"airfield_only"`
 	// TorpedoCapable：该机型有鱼雷挂架，挂鱼雷出击时按鱼雷机结算。
@@ -621,6 +631,8 @@ type FlightDeck struct {
 	Elevators []*AircraftElevator `json:"elevators"`
 	// BaseLength 是不含风向修正的基础甲板长度；Length 是加上风向修正后的本回合容量（规则书 815–825 行）
 	BaseLength int `json:"base_length"`
+	// LoweringCompleted 只在本回合结算内使用：下降完成后，下一批飞机从下一回合开始着舰。
+	LoweringCompleted bool `json:"-"`
 }
 
 type ShipDamage struct {
@@ -773,6 +785,7 @@ type AirUnit struct {
 	AirCombat      int  `json:"air_combat"`
 	AntiShip       int  `json:"anti_ship"`
 	AntiGround     int  `json:"anti_ground"`
+	BombCapable    bool `json:"bomb_capable"`
 	Seaplane       bool `json:"seaplane"`
 	// AirfieldOnly：陆基机型（陆攻、P-40、B-25 这类），只能在机场起降，
 	// 前端据此不再显示"舰载机"的蓝色航程框。
@@ -786,15 +799,21 @@ type AirUnit struct {
 	// LoadoutLabel 是当前挂载的中文名：同样由服务端给，前端不再维护 id→名字的映射表。
 	LoadoutLabel string `json:"loadout_label,omitempty"`
 	Launched     bool   `json:"launched"`
-	ElevatorID   string `json:"elevator_id"`
-	Priority     int    `json:"priority"`
-	TaskID       string `json:"task_id"`
-	TaskKind     string `json:"task_kind"`
+	// DeckArrived 表示算子刚完成提升或甲板整备；本次结算只待命，下一回合才能放飞。
+	DeckArrived bool `json:"deck_arrived"`
+	// LandingWait 表示算子刚抵达舰队上空；下一次返航推进才分配母舰、判着舰风险并实际降落。
+	LandingWait bool   `json:"landing_wait"`
+	ElevatorID  string `json:"elevator_id"`
+	Priority    int    `json:"priority"`
+	TaskID      string `json:"task_id"`
+	TaskKind    string `json:"task_kind"`
 	// TaskLane 是编队在航空面板里占的栏位（1 起；0 = 老存档没记过）。
 	// 栏位只表示"正在组队的位置"：编队全部升空之后栏位就空出来，
 	// 下一支新编队重新拿到 I，编号不会随着列表里挂着的已出发编队往后漂。
 	TaskLane    int    `json:"task_lane"`
 	OriginCoord string `json:"origin_coord"`
+	// OriginCarrierID 记录本次出击的母舰；备降改绑 CarrierID 后仍能识别异舰着舰。
+	OriginCarrierID string `json:"origin_carrier_id,omitempty"`
 	// OriginFleetID 在母舰沉没后保留原舰队身份，备降时优先选择该舰队的其他航母。
 	OriginFleetID string `json:"origin_fleet_id,omitempty"`
 	Coord         string `json:"coord"`
@@ -1088,7 +1107,7 @@ type AirCombatReport struct {
 	// 对舰：命中次数；参与投弹的算子和投弹尝试次数，0 命中也说明"确实投了弹"
 	Bombers      []AirHitDetail `json:"bombers"`
 	BombAttempts int            `json:"bomb_attempts"`
-	// 对地：不挂弹的护航战斗机按固定 1 点强度扫射跑道，命中只掉地面飞机。
+	// 对地：不挂弹的护航战斗机按固定 1 点强度扫射，命中后按地面飞机强度判损伤或摧毁。
 	StrafeAttempts int `json:"strafe_attempts"`
 	StrafeHits     int `json:"strafe_hits"`
 	// 对舰：被攻击舰队的船只清单，以及每个算子的目标分配和命中次数
@@ -1100,6 +1119,7 @@ type AirCombatReport struct {
 	AirfieldRunwayHits int `json:"airfield_runway_hits"`
 	AirfieldCoastal    int `json:"airfield_coastal"`
 	GroundLoss         int `json:"ground_losses"`
+	GroundDamaged      int `json:"ground_damaged"`
 	// Detected 表示本次空袭已被目标方雷达提前发现（被截获时空袭命中的 DCT +1，规则书 408 行）
 	Detected              bool           `json:"detected"`
 	Airfield              *AirShipCard   `json:"airfield"`

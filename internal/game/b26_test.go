@@ -23,10 +23,10 @@ func TestB26DefinitionAndLoadout(t *testing.T) {
 		!b26.AirfieldOnly || !b26.TorpedoCapable || !b26.HighAltitudeBomber {
 		t.Fatalf("B-26 数据不对：%+v", b26)
 	}
-	if !containsLoadout(LoadoutOptionsFor("medium_bomber", false, 2, 2, true), LoadoutTorpedoTank) {
+	if !containsLoadout(LoadoutOptionsFor("medium_bomber", false, 2, 2, true, true), LoadoutTorpedoTank) {
 		t.Fatal("B-26 应该有鱼雷挂载选项")
 	}
-	if err := ValidateLoadoutFor("medium_bomber", false, 2, 2, LoadoutTorpedoTank, true); err != nil {
+	if err := ValidateLoadoutFor("medium_bomber", false, 2, 2, LoadoutTorpedoTank, true, true); err != nil {
 		t.Fatalf("B-26 应能挂鱼雷：%v", err)
 	}
 	if got := DefaultLoadoutFor("medium_bomber", false, 2, 2, "attack", StrikeTargetShip, true); got != LoadoutBombTank {
@@ -42,10 +42,10 @@ func TestB26DefinitionAndLoadout(t *testing.T) {
 	if b17 == nil || b17.TorpedoCapable {
 		t.Fatalf("B-17 不应有鱼雷挂架：%+v", b17)
 	}
-	if containsLoadout(LoadoutOptionsFor("strategic_bomber", false, 2, 2, true), LoadoutTorpedoTank) {
+	if containsLoadout(LoadoutOptionsFor("strategic_bomber", false, 2, 2, true, true), LoadoutTorpedoTank) {
 		t.Fatal("战略轰炸机不应因为能力标记而获得鱼雷选项")
 	}
-	if err := ValidateLoadoutFor("strategic_bomber", false, 2, 2, LoadoutTorpedoTank, false); err == nil {
+	if err := ValidateLoadoutFor("strategic_bomber", false, 2, 2, LoadoutTorpedoTank, true, false); err == nil {
 		t.Fatal("B-17 不该能挂鱼雷")
 	}
 }

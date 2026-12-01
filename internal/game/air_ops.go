@@ -139,8 +139,8 @@ func advanceTransfer(state *State, aircraft *AirUnit) []EngineEvent {
 	aircraft.CannotLand = false
 	aircraft.CarrierID = host.ID
 	aircraft.Returning = true
-	LandAircraft(state, aircraft, host)
-	return []EngineEvent{{Type: "transfer_landed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s转场降落在%s", aircraft.Model, host.Name)}}
+	enterFleetLandingQueue(aircraft, host)
+	return []EngineEvent{{Type: "air_recovery_queued", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抵达%s上空，进入等待降落队列", aircraft.Model, host.Name)}}
 }
 
 // friendlyCarrierAt 判断指定 hex 上有没有己方航母（不看机库还有没有空位）。
