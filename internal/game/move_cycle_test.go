@@ -26,14 +26,13 @@ func TestMoveCycleKnots(t *testing.T) {
 }
 
 // moveGaps 在假想的连续回合里走一遍，返回相邻两次移动之间隔了几个回合。
-// 顺序和引擎一致：规划移动的那一回合结算不递减（engine.DeferCooldown），
-// 之后每回合结算递减 1，减到 0 才能再动。
+// 顺序和引擎一致：每回合结算开始先递减冷却，减到 0 的当回合即可移动。
 func moveGaps(state *State, unit *Unit, turns int) []int {
 	gaps := []int{}
 	last := -1
 	for turn := 0; turn < turns; turn++ {
+		AdvanceMovementCooldown(state)
 		if unit.MoveCooldown > 0 {
-			AdvanceMovementCooldown(state)
 			continue
 		}
 		if last >= 0 {

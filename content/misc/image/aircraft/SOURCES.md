@@ -17,7 +17,9 @@ B5N/TBD/G3M/H6K 是侧视图、D3A/SBD/G4M/B25 是斜视（3/4 视角），只�
 | 文件 | 素材文件（素材/飞机算子/俯视） | 对应机型 |
 |---|---|---|
 | f4f.png | F4FTop@2x.png（旋转 180°） | F4F 野猫（美军战斗机卡） |
+| f2a.png | F2ATop@2x.png（旋转 180°） | F2A 水牛（中途岛陆基战斗机） |
 | sbd.png | SBDTop@2x.png（旋转 180°） | SBD 无畏（美军俯冲轰炸机卡） |
+| sb2u.png | SB2UTop@2x.png（旋转 180°） | SB2U 辩护者（中途岛陆基俯冲轰炸机） |
 | tbd.png | TBDTop@2x.png（旋转 180°） | TBD 蹂躏者（美军鱼雷机卡） |
 | soc.png | SOCTop@2x.png（旋转 180°） | SOC 海鸥（美军水上侦察机卡） |
 | p40.png | P40Top@2x.png（旋转 180°） | P-40 战鹰（陆基战斗机） |

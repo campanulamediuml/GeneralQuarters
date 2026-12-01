@@ -39,6 +39,7 @@ type Server struct {
 	actors        sync.Map
 	secure        bool
 	logDir        string
+	bots          *botManager
 	resolveOrders func(*game.State, []game.Order) []game.EngineEvent
 	// 观战页已经是前端 SPA 路由（/watch/{token}），服务端只负责把 token 解析成 room_id。
 }
@@ -400,7 +401,8 @@ type createRoomRequest struct {
 	ScenarioID string `json:"scenario_id"`
 	// Solo 是单人房：只允许一个玩家席位，一名玩家 ready 就结算。
 	// 双人对局必须两个人都在、都 ready，否则房间会"自己跟自己跑"。
-	Solo bool `json:"solo,omitempty"`
+	Solo        bool `json:"solo,omitempty"`
+	BotOpponent bool `json:"bot_opponent,omitempty"`
 }
 
 type joinRoomRequest struct {
@@ -465,7 +467,7 @@ func New(store *store.Store, contentDir string, secureCookie bool, logDir string
 	if displayErr != nil {
 		log.Printf("读取展示文案失败：%v", displayErr)
 	}
-	s := &Server{store: store, contentDir: contentDir, secure: secureCookie, logDir: logDir, display: display, resolveOrders: game.ResolveOrders}
+	s := &Server{store: store, contentDir: contentDir, secure: secureCookie, logDir: logDir, display: display, resolveOrders: game.ResolveOrders, bots: newBotManager(store, logDir)}
 	s.hub = newHub()
 	// 进程刚起来，谁都不在线：库里留着的 connected=1 全是上一次的残留，先清零。
 	// 不清的话，"没人在线"这个条件永远不成立，闲置房间一个也回收不掉。
@@ -512,6 +514,16 @@ func (s *Server) createRoom(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "剧本校验失败："+err.Error())
 		return
 	}
+	if request.Solo && request.BotOpponent {
+		writeError(w, http.StatusBadRequest, "solo与bot_opponent不能同时启用")
+		return
+	}
+	if request.BotOpponent {
+		if _, _, err := botExecutables(); err != nil {
+			writeError(w, http.StatusServiceUnavailable, err.Error())
+			return
+		}
+	}
 	roomID, _ := randomHex(8)
 	joinToken, _ := randomToken(12)
 	// 创建只初始化空房间；A/B 都通过同一个加入接口取得对称的玩家会话。
@@ -519,6 +531,12 @@ func (s *Server) createRoom(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.CreateRoom(r.Context(), room); err != nil {
 		writeError(w, http.StatusInternalServerError, "创建房间失败")
 		return
+	}
+	if request.BotOpponent {
+		if err := s.bots.request(roomID, joinToken, request.ScenarioID); err != nil {
+			writeError(w, http.StatusServiceUnavailable, err.Error())
+			return
+		}
 	}
 	writeJSON(w, http.StatusCreated, roomResponse{RoomID: roomID, JoinToken: formatToken(joinToken)})
 }
@@ -553,6 +571,7 @@ func (s *Server) joinRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setSessionCookie(w, session)
+	s.bots.humanJoined(roomID, faction)
 	writeRoomReply(w, reply)
 }
 
@@ -646,6 +665,7 @@ func (s *Server) doCommand(msg roomMsg) roomReply {
 	// 以前这里会自动把 ready 撤回再接受命令，等于"准备"完全没有约束力：
 	// 玩家点了准备还能继续改，对手以为局面定了，结算出来的却是改过的版本。
 	deployPhase := game.InDeployPhase(room.State)
+	entryPhase := game.InEntryDeployment(room.State, player.Faction)
 	// 点过"部署完毕"就是部署结束，和回合内的"就绪"一样锁死操作。
 	// 以前部署阶段特意允许再拖一次并顺手撤回 ready，结果玩家点了部署完毕、
 	// 手滑挪了一下舰队，准备状态就被无声撤掉了。
@@ -695,8 +715,12 @@ func (s *Server) doCommand(msg roomMsg) roomReply {
 			events = game.ApplySubDeploy(&room.State, order)
 		case "SPLIT_FLEET":
 			events = game.ApplySplitFleet(&room.State, order)
+		case "BEGIN_ENTRY":
+			events = game.BeginEntryDeployment(&room.State, player.Faction)
+		case "CONFIRM_ENTRY":
+			events = game.ConfirmEntryDeployment(&room.State, player.Faction)
 		case "SET_MOVE":
-			if deployPhase {
+			if deployPhase || entryPhase {
 				// 部署阶段是自由摆放：整支舰队立刻挪过去，不排进本回合计划。
 				events = game.ApplyDeployMove(&room.State, order)
 				break
@@ -967,6 +991,9 @@ func (s *Server) doReady(msg roomMsg) roomReply {
 	if room.State.Outcome != nil {
 		return roomError(http.StatusBadRequest, "对局已经结束："+room.State.Outcome.Reason)
 	}
+	if request.Ready && game.InEntryDeployment(room.State, player.Faction) {
+		return roomError(http.StatusBadRequest, "进场舰队尚未确认：请先调整位置并点击「确认进场」")
+	}
 	// 双人对局不能一个人自己跟自己跑：对手没进房就直接拒绝 ready，
 	// 而不是"单人 ready 就结算"把十几个回合跑掉（那样回合、油量、侦察全白给）。
 	if !room.Solo {
@@ -1127,9 +1154,10 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 		// weather_cells：行优先、每格一个字符 '0'..'3'（晴/多云/降雨/风暴）。
 		// 内部记的是层数，4 层以上一律按风暴显示，所以这里要过一遍 CloudCells。
 		"weather_cells": game.CloudCells(room.State.Map),
-		// phase = "deploy" 时双方还在部署区摆船；deploy_zone 是己方的部署区（锚点/半径/格位串）。
+		// deploy_zone 在开局部署或己方单方进场时下发；entry 只包含己方的待命/进场编成。
 		"phase":       room.State.Phase,
 		"deploy_zone": game.DeployZoneView(room.State, player.Faction),
+		"entry":       game.EntryDeploymentView(room.State, player.Faction),
 		// submarines：部署阶段是本方还没摆完的可部署潜艇；开战后只剩被本方发现的敌方潜艇。
 		"submarines":  game.VisibleSubmarines(room.State, player.Faction),
 		"sub_battles": game.VisibleSubBattles(room.State),

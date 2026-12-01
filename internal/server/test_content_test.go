@@ -40,6 +40,20 @@ func testContentRoot(t *testing.T) string {
 	if err := os.Symlink(realMaps, filepath.Join(root, "maps", "_coral_real")); err != nil {
 		t.Fatal(err)
 	}
+	midwayScenario, err := filepath.Abs(filepath.Join("..", "..", "content", "scenarios", "_midway"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(midwayScenario, filepath.Join(root, "scenarios", "_midway")); err != nil {
+		t.Fatal(err)
+	}
+	midwayMap, err := filepath.Abs(filepath.Join("..", "..", "content", "maps", "_midway"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(midwayMap, filepath.Join(root, "maps", "_midway")); err != nil {
+		t.Fatal(err)
+	}
 	return root
 }
 

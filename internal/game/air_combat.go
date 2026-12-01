@@ -160,10 +160,12 @@ func applyAircraftHit(state *State, aircraft *AirUnit) (string, []EngineEvent) {
 	case roll < float64(retreatChance[strength]):
 		outcome = "撤退"
 		aircraft.Returning = true
+		aircraft.OpportunityAttack = false
 		aircraft.Maintenance = 1
 	case roll < float64(retreatChance[strength]+damageChance[strength]):
 		outcome = "损伤"
 		aircraft.Returning = true
+		aircraft.OpportunityAttack = false
 		aircraft.Damaged = true
 	case roll < float64(retreatChance[strength]+damageChance[strength]+destroyChance[strength]):
 		outcome = "摧毁"
@@ -244,6 +246,7 @@ func resolveAmmunition(state *State, attackers, defenders []*AirUnit, report *Ai
 				continue
 			}
 			aircraft.Returning = true
+			aircraft.OpportunityAttack = false
 			// 弹药耗尽返航不是战损：单独计数、按机去重，不进 Losses。
 			recordAircraftLoss(report, aircraft, "弹药耗尽", group.ownSide)
 			events = append(events, EngineEvent{Type: "air_ammunition_empty", Audience: aircraft.Faction, Text: aircraft.Model + "弹药耗尽，退出空战返航"})
@@ -711,14 +714,16 @@ func strikeHitChance(state State, attacker *AirUnit, target *Unit, mixed, capRem
 	if attacker.Confusion {
 		chance -= 5
 	}
-	// 水平轰炸对舰惩罚：炸弹从高空砸机动目标，命中率按机种打折。
-	// 普通中型轰炸机（B-25）×0.75；高空机（战略轰炸机、B-26 挂炸弹）÷2 且至少 5%。
+	// 水平轰炸对舰惩罚：普通中型轰炸机（B-25）×0.75，鱼雷机挂炸弹 ×0.8；
+	// 高空机（战略轰炸机、B-26 挂炸弹）÷2 且至少 5%。
 	switch {
 	case isHighAltitudeBomber(attacker):
 		chance /= 2
 		if chance < 5 {
 			chance = 5
 		}
+	case torpedoBomberBombAttack(attacker):
+		chance *= torpedoBomberBombShipPenalty
 	case isLevelBomber(attacker) && !isTorpedoAttack(attacker):
 		chance *= levelBomberShipPenalty
 	}
@@ -735,6 +740,9 @@ func strikeHitChance(state State, attacker *AirUnit, target *Unit, mixed, capRem
 // 规则书只给了战略轰炸机"除以 2"，中型机没有数值；这里取 0.75。
 // 带 high_altitude_bomber 标记的 B-26 挂炸弹时不走这个系数，而是按高空机减半。
 const levelBomberShipPenalty = 0.75
+
+// torpedoBomberBombShipPenalty 是鱼雷机挂炸弹进行低空水平反舰投弹的命中率系数。
+const torpedoBomberBombShipPenalty = 0.8
 
 // isStrategicBomber 识别战略轰炸机：按机种常量判断，没有常量时退回机型/型号关键字。
 // 注意这里不再按 "G4M" 命中：一式陆攻是鱼雷机，把它算成战略轰炸机会让它
@@ -786,9 +794,8 @@ func isTorpedoAttack(aircraft *AirUnit) bool {
 // isHighAltitudeBomber 识别"对舰命中率吃战略轰炸机减半惩罚"的高空机：
 // 战略轰炸机始终算；B-26 这类带 high_altitude_bomber 标记的机型只在挂炸弹时算。
 // 轻防空免疫是另一条判定（更宽，含中型/水平轰炸机），见 ignoresLightAA。
-// bombAttackDisadvantage 判断这次对舰投弹是不是"鱼雷机挂炸弹"。
-// 鱼雷机没有俯冲轰炸能力，挂炸弹只能低空水平投弹，在七档表上降 1 档。
-func bombAttackDisadvantage(aircraft *AirUnit) bool {
+// torpedoBomberBombAttack 判断这次对舰投弹是不是"鱼雷机挂炸弹"。
+func torpedoBomberBombAttack(aircraft *AirUnit) bool {
 	if aircraft == nil || aircraft.Kind != "torpedo_bomber" {
 		return false
 	}
@@ -797,11 +804,8 @@ func bombAttackDisadvantage(aircraft *AirUnit) bool {
 
 func strikeBaseDiceTier(state State, attacker *AirUnit) DiceTier {
 	tier := DiceTierNormal
-	if bombAttackDisadvantage(attacker) {
-		tier = tier.Shift(-1)
-	}
 	if state.Night {
-		tier = tier.Shift(-2)
+		tier = tier.Shift(-1)
 	}
 	return tier
 }
@@ -1228,6 +1232,7 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 	for _, aircraft := range attackers {
 		if state.Aircraft[aircraft.ID] != nil {
 			aircraft.Returning = true
+			aircraft.OpportunityAttack = false
 		}
 	}
 	events = append(events, EngineEvent{Type: "air_strike_resolved", Audience: "all", Text: fmt.Sprintf("%s空袭结算完成：防空命中%d，投弹命中%d，幸存攻击机开始返航", coord, report.AAHits, report.StrikeHits)})
@@ -1325,7 +1330,14 @@ func nightGroundLandingCrash(state *State, aircraft *AirfieldAirUnit) (bool, []E
 	return true, []EngineEvent{{Type: "night_landing_crash", Audience: aircraft.Faction, Text: model + "夜间降落失败，冲出跑道"}}
 }
 
-func advanceAircraftReturn(state *State, aircraft *AirUnit) []EngineEvent {
+func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEvent) {
+	pending := []EngineEvent{}
+	defer func() { result = append(pending, result...) }()
+	if events, attacked := resolveReturnOpportunity(state, aircraft); attacked {
+		return events
+	} else {
+		pending = append(pending, events...)
+	}
 	// 母舰彻底没了（沉没/甲板报废）之后选定的备降机场：自己飞过去，到了才降落。
 	if aircraft.DivertAirfield != "" {
 		return advanceAirfieldDivert(state, aircraft)
@@ -1353,15 +1365,17 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) []EngineEvent {
 		if aircraft.DivertAirfield != "" {
 			return advanceAirfieldDivert(state, aircraft)
 		}
+		aircraft.Status = "recovery"
+		aircraft.Returning = true
+		aircraft.TrackingFleetID = ""
 		if aircraft.Range() > 0 {
-			aircraft.Status = "recovery"
-			aircraft.Returning = true
-			aircraft.TrackingFleetID = ""
 			aircraft.Spend(1)
+		}
+		if aircraft.Range() > 0 {
 			return []EngineEvent{{Type: "air_loiter", Audience: aircraft.Faction, Text: fmt.Sprintf("%s失去母舰且无可用甲板，在空中盘旋（剩余航程%d）", aircraft.Model, aircraft.Range())}}
 		}
 		delete(state.Aircraft, aircraft.ID)
-		return []EngineEvent{{Type: "air_destroyed", Audience: aircraft.Faction, Text: aircraft.Model + "失去母舰且无可用甲板或机场，航空算子被移除"}}
+		return []EngineEvent{{Type: "air_destroyed", Audience: aircraft.Faction, Text: aircraft.Model + "失去母舰且无可用甲板或机场，燃油耗尽，航空算子被摧毁"}}
 	}
 	for steps := 0; steps < 2 && aircraft.Coord != carrier.Coord; steps++ {
 		next := nextFlightCoord(*state, aircraft, carrier.Coord)
@@ -1370,6 +1384,11 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) []EngineEvent {
 		}
 		aircraft.Coord = next
 		aircraft.Spend(1)
+		if events, attacked := resolveReturnOpportunity(state, aircraft); attacked {
+			return events
+		} else {
+			pending = append(pending, events...)
+		}
 	}
 	if aircraft.Coord != carrier.Coord {
 		return nil

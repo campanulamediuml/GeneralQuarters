@@ -86,7 +86,7 @@ func TestStrikeRollLogRecordsTriggeredPilotTier(t *testing.T) {
 		t.Fatal("没有生成逐骰日志")
 	}
 	if !rollLog.PilotTriggered || rollLog.DiceTier != int(DiceTier3Advantage) || rollLog.Dice != 3 || !rollLog.Advantage {
-		t.Fatalf("王牌触发后应记录3骰优势：%+v", rollLog)
+		t.Fatalf("精锐触发后应记录3骰优势：%+v", rollLog)
 	}
 	if rollLog.AttackValue != 3 || len(rollLog.Attempts) != 3 || report.BombAttempts != 3 {
 		t.Fatalf("熟练度不应增加投弹次数：attack=%d attempts=%d report=%d", rollLog.AttackValue, len(rollLog.Attempts), report.BombAttempts)

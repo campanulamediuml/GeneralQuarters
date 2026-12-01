@@ -132,6 +132,8 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		// 舰队规模上限跟剧本走：马里亚纳的航母特混大队开局就 29 艘，按默认 20 艘根本编不回去。
 		FleetMaxShips:      scenario.FleetMaxShips,
 		UnloadInterval:     scenario.UnloadInterval,
+		EntryNotice:        scenario.EntryNotice,
+		EntryContactLevel:  scenario.EntryContactLevel,
 		WithdrawDirections: scenario.WithdrawDirections,
 		// 天气刷新间隔以前漏拷进状态，导致生产环境天气系统从来没跑起来（只有测试里
 		// 手动设过 WeatherTurns）。这里补上，新房间开局就能铺云。
@@ -190,6 +192,11 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 	// 玩家还没开始就得先拆开。拖动阶段当然允许叠（那是玩家自己的选择）。
 	spawnUsed := map[string]bool{}
 	for _, deployment := range scenario.Deployments {
+		if deployment.Fixed && deployment.Coord != "" {
+			spawnUsed[deployment.Coord] = true
+		}
+	}
+	for _, deployment := range scenario.Deployments {
 		if deployment.Faction != "A" && deployment.Faction != "B" {
 			return state, fmt.Errorf("部署%s阵营无效", deployment.ID)
 		}
@@ -227,7 +234,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		carrierFleet := fleetCarrier[fleetID]
 		zoneCandidates := []string{}
 		zoneCandidateSeen := map[string]bool{}
-		zones := deployZonesFor(scenario.DeployZones, deployment.Faction)
+		zones := deployZonesForGroup(scenario.DeployZones, deployment.Faction, deployment.ZoneGroup)
 		for _, zone := range zones {
 			for _, candidate := range zoneCoords(gameMap, zone, carrierFleet, airfieldCoords) {
 				if !zoneCandidateSeen[candidate] {
@@ -240,7 +247,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 			return state, fmt.Errorf("部署%s的通用部署区内没有可用海格", deployment.ID)
 		}
 		coord := deployment.Coord
-		if len(zoneCandidates) > 0 {
+		if len(zoneCandidates) > 0 && !deployment.Fixed {
 			coord = ""
 		}
 		if coord == "" {
@@ -367,7 +374,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		}
 		state.Units[deployment.ID] = &Unit{
 			ID: deployment.ID, DefinitionID: definition.ID, FleetID: fleetID, FleetName: fleetName, Name: deployment.Name, Type: definition.Type, Faction: deployment.Faction,
-			Coord: coord, Heading: "NE", Strength: strength, MaxStrength: strength, Card: card,
+			Coord: coord, Heading: "NE", Strength: strength, MaxStrength: strength, Card: card, DeployFixed: deployment.Fixed, DeployZoneGroup: deployment.ZoneGroup,
 		}
 		if state.InitialShipCounts == nil {
 			state.InitialShipCounts = map[string]int{}
@@ -408,6 +415,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		}
 		carrier.Card.Aircraft++
 	}
+	separateReserveDeployments(&state, scenario)
 	if err := deployAirfields(&state, scenario, airDefinitions, gameMap); err != nil {
 		return state, err
 	}
@@ -664,8 +672,8 @@ func LegalMoves(state State, unit *Unit) []string {
 	if unit == nil {
 		return nil
 	}
-	// 部署阶段：整片部署区都是可落点，不要求相邻、也不看冷却。
-	if InDeployPhase(state) {
+	// 开局或单方进场部署：整片部署区都是可落点，不要求相邻、也不看冷却。
+	if unitDeploying(state, unit) {
 		return DeployMoves(state, unit)
 	}
 	if MovementBlocked(state, unit) {
@@ -807,9 +815,21 @@ func groundAirView(aircraft *AirUnit) *AirfieldAirUnit {
 }
 
 func ValidateOrder(state State, faction string, order Order) error {
+	if order.Type == "BEGIN_ENTRY" {
+		return validateBeginEntry(state, faction)
+	}
+	if order.Type == "CONFIRM_ENTRY" {
+		return validateConfirmEntry(state, faction)
+	}
 	// 部署阶段只摆船：开火、侦察、起降、设航向这些都要等开战。
 	if InDeployPhase(state) && !deployOrderAllowed(order.Type) {
 		return fmt.Errorf("部署阶段只能移动舰队、整编、拆分和摆潜艇")
+	}
+	if InEntryDeployment(state, faction) && !entryOrderAllowed(order.Type) {
+		return fmt.Errorf("进场部署期间只能调整进场舰队")
+	}
+	if EntryTurnLocked(state, faction) {
+		return fmt.Errorf("进场当回合只能部署；确认后请结束回合，下一回合恢复作业")
 	}
 	// 潜艇不属于 state.Units，必须在舰船分支之前单独校验。
 	if order.Type == "DEPLOY_SUB" {
@@ -875,11 +895,14 @@ func ValidateOrder(state State, faction string, order Order) error {
 	if !ok || unit.Faction != faction {
 		return fmt.Errorf("单位不存在或不属于当前玩家")
 	}
+	if InEntryDeployment(state, faction) && !IsEnteringUnit(state, unit.ID) {
+		return fmt.Errorf("进场部署期间只能调整本次进场的舰队")
+	}
 	switch order.Type {
 	case "CLEAR_MOVE":
 		return nil
 	case "SET_MOVE":
-		if InDeployPhase(state) {
+		if unitDeploying(state, unit) {
 			// 部署阶段允许跨格拖到区内任意位置，只要地形能进。
 			for _, coord := range DeployMoves(state, unit) {
 				if coord == order.Coord {
@@ -910,6 +933,9 @@ func ValidateOrder(state State, faction string, order Order) error {
 		}
 		if FleetKey(unit) == FleetKey(target) {
 			return fmt.Errorf("这两个单位已经属于同一舰队")
+		}
+		if InEntryDeployment(state, faction) && !IsEnteringUnit(state, target.ID) {
+			return fmt.Errorf("只能与本次进场的舰队整编")
 		}
 		if FleetConfusion(state, FleetKey(unit)) > 0 || FleetConfusion(state, FleetKey(target)) > 0 {
 			return fmt.Errorf("交战后混乱的舰队无法整编")
@@ -953,6 +979,9 @@ func validateReorganization(state State, faction string, order Order) error {
 	expected := map[string]bool{}
 	for _, unit := range state.Units {
 		if unit.Faction == faction && unit.Coord == order.Coord {
+			if InEntryDeployment(state, faction) && !IsEnteringUnit(state, unit.ID) {
+				continue
+			}
 			if unit.Confusion > 0 {
 				return fmt.Errorf("交战后混乱的舰队无法整编")
 			}
@@ -1153,7 +1182,7 @@ func applyReorganization(state *State, order Order) (string, bool) {
 		unit.FleetID = fleetID
 		unit.FleetName = name
 		// 部署阶段整编不该锁 3 回合：开局还没打，锁上了第一回合就动不了。
-		if !InDeployPhase(*state) {
+		if !InDeployPhase(*state) && !InEntryDeployment(*state, faction) {
 			LockFleetMovement(state, fleetID, 3)
 		}
 	}
@@ -1211,7 +1240,7 @@ func ApplyImmediateOrganization(state *State, order Order) []EngineEvent {
 			}
 		}
 		mergeFleetReconTasks(state, []string{sourceFleetID, fleetID}, fleetID)
-		if !InDeployPhase(*state) {
+		if !InDeployPhase(*state) && !InEntryDeployment(*state, source.Faction) {
 			LockFleetMovement(state, fleetID, 3)
 		}
 		return []EngineEvent{{Type: "fleet_merged", Audience: source.Faction, Text: fmt.Sprintf("%s与%s在%s完成整编，3回合内无法移动", source.Name, target.Name, source.Coord)}}
@@ -1238,7 +1267,7 @@ func needsAirValidation(orderType string) bool {
 // 注意：RETARGET_AIR 不在这里——改目标同样是无线电通信，必须按编队消耗机会，因此走回合结算。
 func IsImmediateOrder(orderType string) bool {
 	switch orderType {
-	case "SET_MOVE", "SET_AUTO_NAV", "SET_ENGAGEMENT", "DEPLOY_SUB", "SPLIT_FLEET":
+	case "SET_MOVE", "SET_AUTO_NAV", "SET_ENGAGEMENT", "DEPLOY_SUB", "SPLIT_FLEET", "BEGIN_ENTRY", "CONFIRM_ENTRY":
 		return true
 	}
 	return false
@@ -1585,6 +1614,9 @@ func VisibleUnits(state State, faction string) []Unit {
 	units := []Unit{}
 	visibleFleets := map[string]bool{}
 	for _, unit := range state.Units {
+		if unit.Faction != faction && IsEnteringUnit(state, unit.ID) {
+			continue
+		}
 		// 0 生命值的舰船按沉没算：视图层不能再把它投影出来（会显示 0/1 结构值还占着编队人数），
 		// 真正的清理在 sweepSunkUnits，这里只是兜底。
 		if unit.Strength <= 0 && unit.MaxStrength > 0 {

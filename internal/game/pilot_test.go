@@ -42,6 +42,26 @@ func TestPilotDiceAdvantageTiers(t *testing.T) {
 	}
 }
 
+func TestPilotSkillLabels(t *testing.T) {
+	labels := map[string]string{
+		PilotRookie:  "新手",
+		PilotRegular: "普通",
+		PilotVeteran: "老兵",
+		PilotAce:     "精锐",
+	}
+	for skill, want := range labels {
+		if got := PilotSkillLabel(skill); got != want {
+			t.Errorf("%s 应显示为%s，实际%s", skill, want, got)
+		}
+	}
+	if got := NormalizePilotSkill("精锐"); got != PilotAce {
+		t.Errorf("新称谓应解析为ace，实际%s", got)
+	}
+	if got := NormalizePilotSkill("王牌"); got != PilotAce {
+		t.Errorf("旧称谓仍应兼容解析为ace，实际%s", got)
+	}
+}
+
 // 部署时把熟练度落到算子上：同一机型的不同熟练度卡面数值一样，
 // 但 Skill 字段必须能投影出去，前端角标和临场判定都要认它。
 func TestDeploymentAppliesPilotSkill(t *testing.T) {

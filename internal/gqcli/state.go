@@ -24,7 +24,7 @@ var allowedSections = map[string]bool{
 	"shore_supplies": true, "enemy_shore_supplies": true,
 	"radio_used": true, "radio_tasks": true, "weather_cells": true,
 	"wind": true, "night": true, "clock": true, "losses": true,
-	"scores": true, "score_breakdown": true, "display": true, "deploy_zone": true,
+	"scores": true, "score_breakdown": true, "display": true, "deploy_zone": true, "entry": true,
 }
 
 func (c *Client) replaceSnapshot(data json.RawMessage, resync bool) error {
@@ -235,15 +235,6 @@ func (c *Client) state(ctx context.Context, params stateParams) (any, error) {
 	}
 	if params.Section == "" || params.Section == "summary" {
 		return c.summaryLocked()
-	}
-	if params.Section == "full" {
-		state := map[string]json.RawMessage{}
-		for key, value := range c.snapshot {
-			if allowedSections[key] {
-				state[key] = value
-			}
-		}
-		return map[string]any{"revision": c.revision, "synced": c.synced, "state": state}, nil
 	}
 	section := params.Section
 	switch section {

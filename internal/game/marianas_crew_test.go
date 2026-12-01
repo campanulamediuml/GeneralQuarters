@@ -3,7 +3,7 @@ package game
 import "testing"
 
 // TestMarianasCarrierCrewTiers 校验马里亚纳日军的机组分层：
-// 复活的中途岛四艘老航母（赤城/加贺/苍龙/飞龙）只能开老飞机，但机组全是王牌；
+// 复活的中途岛四艘老航母（赤城/加贺/苍龙/飞龙）只能开老飞机，但机组全是精锐；
 // 翔鹤/瑞鹤/隼鹰/飞鹰 是普通机组；其余舰载机（大凤、云龙级、信浓、轻航母）全新手。
 func TestMarianasCarrierCrewTiers(t *testing.T) {
 	scenario, gameMap, catalog, err := LoadScenario("../../content", "_marianas")
@@ -39,7 +39,7 @@ func TestMarianasCarrierCrewTiers(t *testing.T) {
 		switch {
 		case aced[name]:
 			if aircraft.Skill != PilotAce {
-				t.Fatalf("%s 的机组应该是王牌，实际 %s", name, aircraft.Skill)
+				t.Fatalf("%s 的机组应该是精锐，实际 %s", name, aircraft.Skill)
 			}
 			if !oldAircraft[aircraft.DefinitionID] {
 				t.Fatalf("%s 是复活的老航母，只能开老飞机，实际机型 %s", name, aircraft.DefinitionID)
@@ -55,7 +55,7 @@ func TestMarianasCarrierCrewTiers(t *testing.T) {
 		}
 	}
 	if counts[PilotAce] != 66 {
-		t.Fatalf("王王牌算子 %d 个，期望 66（赤城 18 + 加贺 18 + 苍龙 15 + 飞龙 15）", counts[PilotAce])
+		t.Fatalf("精锐算子 %d 个，期望 66（赤城 18 + 加贺 18 + 苍龙 15 + 飞龙 15）", counts[PilotAce])
 	}
 	if counts[PilotRegular] != 60 {
 		t.Fatalf("普通算子 %d 个，期望 60（翔鹤 18 + 瑞鹤 18 + 隼鹰 12 + 飞鹰 12）", counts[PilotRegular])

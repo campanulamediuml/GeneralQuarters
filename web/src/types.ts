@@ -306,7 +306,7 @@ export interface Player {
 }
 
 export interface Order {
-  type: 'SET_MOVE' | 'CLEAR_MOVE' | 'MERGE_FLEET' | 'REORGANIZE_HEX' | 'SPLIT_FLEET' | 'SET_HEADING' | 'SET_LOADOUT' | 'DEPLOY_SUB' | 'LAUNCH_ASW' | 'LAUNCH_CAP' | 'LAUNCH_RECON' | 'LAUNCH_STRIKE' | 'LAUNCH_COVER' | 'LAUNCH_TRANSFER' | 'PREPARE_AIR' | 'LIFT_TO_DECK' | 'RETURN_TO_HANGAR' | 'RECOVER_AIR' | 'PRIORITIZE_AIR_TASK' | 'SET_STRIKE_TARGET' | 'SET_STRIKE_DISPERSION' | 'SET_AUTO_NAV' | 'SET_ENGAGEMENT' | 'SET_AIR_CYCLE' | 'RECALL_AIR' | 'RETASK_AIR' | 'RETARGET_AIR'
+  type: 'SET_MOVE' | 'CLEAR_MOVE' | 'MERGE_FLEET' | 'REORGANIZE_HEX' | 'SPLIT_FLEET' | 'SET_HEADING' | 'SET_LOADOUT' | 'DEPLOY_SUB' | 'BEGIN_ENTRY' | 'CONFIRM_ENTRY' | 'LAUNCH_ASW' | 'LAUNCH_CAP' | 'LAUNCH_RECON' | 'LAUNCH_STRIKE' | 'LAUNCH_COVER' | 'LAUNCH_TRANSFER' | 'PREPARE_AIR' | 'LIFT_TO_DECK' | 'RETURN_TO_HANGAR' | 'RECOVER_AIR' | 'PRIORITIZE_AIR_TASK' | 'SET_STRIKE_TARGET' | 'SET_STRIKE_DISPERSION' | 'SET_AUTO_NAV' | 'SET_ENGAGEMENT' | 'SET_AIR_CYCLE' | 'RECALL_AIR' | 'RETASK_AIR' | 'RETARGET_AIR'
   unit_id?: string
   target_unit_id?: string
   aircraft_id?: string
@@ -517,6 +517,13 @@ export interface DeployZone {
   cells: string
 }
 
+export interface EntryDeployment {
+  available: boolean
+  deploying: boolean
+  locked: boolean
+  fleets: { fleet_id: string; name: string; ships: number }[]
+}
+
 /**
  * 潜艇（【猎杀潜航】模块）。
  * 部署阶段服务端只下发本方的可部署潜艇；开战后这个列表只包含被本方发现并正在追踪的敌方潜艇。
@@ -606,6 +613,8 @@ export interface GameView {
   // phase = 'deploy' 时双方还在部署区摆船；deploy_zone 是己方部署区（锚点/半径/格位串）。
   phase?: string
   deploy_zone?: DeployZone
+  /** 仅己方可见的待命舰队与单方进场部署状态。 */
+  entry?: EntryDeployment
   /** 玩家视图按部署/发现规则过滤；观战视图包含双方全部潜艇。 */
   submarines?: Submarine[]
   /** 潜艇战战报（双方可见） */

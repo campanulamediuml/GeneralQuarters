@@ -104,3 +104,41 @@ func TestSunkCarrierAircraftFlyToAirfieldBeforeLanding(t *testing.T) {
 		t.Fatalf("飞抵机场后应进入对应机场：%+v", landed)
 	}
 }
+
+func TestCarrierlessAircraftWithExhaustedLegacyFuelIsLost(t *testing.T) {
+	state := sandboxState(t)
+	for id, unit := range state.Units {
+		if unit.Faction == "B" && IsCarrier(unit) {
+			delete(state.Units, id)
+		}
+	}
+	for id, airfield := range state.Airfields {
+		if airfield.Faction == "B" {
+			delete(state.Airfields, id)
+		}
+	}
+	plane := &AirUnit{
+		ID: "legacy-orphan", CarrierID: "sunk-carrier", Faction: "B", Kind: "fighter", Model: "A6M2",
+		Status: "recovery", Returning: true, Strength: 1, Coord: "0101", RemainingRange: 1,
+	}
+	state.Aircraft = map[string]*AirUnit{plane.ID: plane}
+	snapshotAircraftRoster(&state)
+
+	events := AdvanceAviation(&state)
+	if state.Aircraft[plane.ID] != nil {
+		t.Fatalf("无甲板、无机场且燃油已耗尽的算子不应继续盘旋：%+v", plane)
+	}
+	destroyed := false
+	for _, event := range events {
+		if event.Type == "air_destroyed" {
+			destroyed = true
+		}
+	}
+	if !destroyed {
+		t.Fatalf("缺少飞机燃油耗尽事件：%+v", events)
+	}
+	settleAircraftLosses(&state)
+	if got := ledgerFor(&state, "B").AircraftTotal; got != 1 {
+		t.Fatalf("消失的无母舰飞机应计为1个损失算子，实际%d", got)
+	}
+}

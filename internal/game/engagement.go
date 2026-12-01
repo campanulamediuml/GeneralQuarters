@@ -150,9 +150,15 @@ func tryEngage(state *State, aircraft *AirUnit, coord string) []EngineEvent {
 	roll := probabilityRoll(&state.RNGState)
 	if fleetID == "" {
 		// 目标情报已经失效、附近也没有敌舰：这种“0%”不是运气差，而是根本没人可打。
+		for _, attacker := range attacks {
+			attacker.OpportunityAttack = !attacker.Returning && !attacker.Bombed
+		}
 		return []EngineEvent{{Type: "attack_searching", Audience: aircraft.Faction, Text: fmt.Sprintf("%s在%s未发现敌军（最后已知位置已无目标），继续搜索", aircraft.Model, coord)}}
 	}
 	if roll > chance {
+		for _, attacker := range attacks {
+			attacker.OpportunityAttack = !attacker.Returning && !attacker.Bombed
+		}
 		// 不写真实距离：那是情报之外的信息，玩家不该从战报里推出敌舰确切位置。
 		return []EngineEvent{{Type: "attack_searching", Audience: aircraft.Faction, Text: fmt.Sprintf("%s在%s搜索接敌失败（成功率%.0f%%），继续搜索", aircraft.Model, coord, chance)}}
 	}
@@ -162,6 +168,7 @@ func tryEngage(state *State, aircraft *AirUnit, coord string) []EngineEvent {
 	raiseContactToMax(state, aircraft.Faction, fleetID, members)
 	for _, attacker := range attacks {
 		attacker.Engaged = true
+		attacker.OpportunityAttack = false
 		attacker.TargetFleetID = fleetID
 		attacker.TargetCoord = fleetCoord
 	}

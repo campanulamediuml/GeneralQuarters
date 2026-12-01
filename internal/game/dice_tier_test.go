@@ -39,13 +39,13 @@ func TestStrikeModifiersShareDiceTierTable(t *testing.T) {
 		loadout Loadout
 		expect  DiceTier
 	}{
-		{"新手鱼雷机挂炸弹", PilotRookie, false, LoadoutBomb, DiceTier3Disadvantage},
-		{"普通鱼雷机挂炸弹", PilotRegular, false, LoadoutBomb, DiceTier2Disadvantage},
-		{"老手鱼雷机挂炸弹", PilotVeteran, false, LoadoutBomb, DiceTierNormal},
-		{"精英鱼雷机挂炸弹", PilotAce, false, LoadoutBomb, DiceTier2Advantage},
-		{"精英鱼雷机挂炸弹夜间", PilotAce, true, LoadoutBomb, DiceTier2Disadvantage},
-		{"新手鱼雷机挂炸弹夜间封底", PilotRookie, true, LoadoutBomb, DiceTier4Disadvantage},
-		{"精英挂鱼雷夜间相互抵消", PilotAce, true, LoadoutTorpedo, DiceTierNormal},
+		{"新手鱼雷机挂炸弹", PilotRookie, false, LoadoutBomb, DiceTier2Disadvantage},
+		{"普通鱼雷机挂炸弹", PilotRegular, false, LoadoutBomb, DiceTierNormal},
+		{"老兵鱼雷机挂炸弹", PilotVeteran, false, LoadoutBomb, DiceTier2Advantage},
+		{"精锐鱼雷机挂炸弹", PilotAce, false, LoadoutBomb, DiceTier3Advantage},
+		{"精锐鱼雷机挂炸弹夜间", PilotAce, true, LoadoutBomb, DiceTier2Advantage},
+		{"新手鱼雷机挂炸弹夜间", PilotRookie, true, LoadoutBomb, DiceTier3Disadvantage},
+		{"精锐挂鱼雷夜间升档", PilotAce, true, LoadoutTorpedo, DiceTier2Advantage},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {

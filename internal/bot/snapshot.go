@@ -1,0 +1,166 @@
+package bot
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"generalquarters/internal/game"
+	"generalquarters/internal/gqcli"
+)
+
+type Scenario struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type Summary struct {
+	RoomID     string            `json:"room_id"`
+	Status     string            `json:"status"`
+	Turn       int               `json:"turn"`
+	Phase      string            `json:"phase"`
+	Scenario   Scenario          `json:"scenario"`
+	You        gqcli.Player      `json:"you"`
+	Players    []gqcli.Player    `json:"players"`
+	Objectives []game.Objective  `json:"objectives"`
+	Outcome    *game.GameOutcome `json:"outcome"`
+}
+
+type Clock struct {
+	Day          int    `json:"day"`
+	Time         string `json:"time"`
+	Night        bool   `json:"night"`
+	ServiceOpen  bool   `json:"service_open"`
+	LaunchOpen   bool   `json:"launch_open"`
+	NightInTurns int    `json:"night_in_turns"`
+}
+
+type DeployZone struct {
+	Anchor string `json:"anchor"`
+	Radius int    `json:"radius"`
+	Cells  string `json:"cells"`
+}
+
+type Entry struct {
+	Available bool `json:"available"`
+	Deploying bool `json:"deploying"`
+	Locked    bool `json:"locked"`
+}
+
+type Snapshot struct {
+	Summary
+	Map            game.MapDefinition
+	Fleets         []game.FleetGroup
+	Aviation       game.AviationView
+	Airfields      []game.Airfield
+	GroundAircraft []game.AirUnit
+	GroundAir      []game.AirfieldAirStatus
+	GroundTasks    []game.AirTask
+	Submarines     []game.Submarine
+	Clock          *Clock
+	DeployZone     DeployZone
+	Entry          Entry
+	EnemyAir       json.RawMessage
+}
+
+type sectionResult struct {
+	Items json.RawMessage `json:"items"`
+	Value json.RawMessage `json:"value"`
+}
+
+func loadSnapshot(ctx context.Context, client *cliClient) (*Snapshot, error) {
+	var snapshot Snapshot
+	if err := client.call(ctx, "gq_state", map[string]any{"refresh": true}, &snapshot.Summary); err != nil {
+		return nil, err
+	}
+	sections := []struct {
+		name   string
+		target any
+	}{
+		{"map", &snapshot.Map},
+		{"fleets", &snapshot.Fleets},
+		{"aviation", &snapshot.Aviation},
+		{"airfields", &snapshot.Airfields},
+		{"ground_aircraft", &snapshot.GroundAircraft},
+		{"ground_air", &snapshot.GroundAir},
+		{"ground_tasks", &snapshot.GroundTasks},
+		{"submarines", &snapshot.Submarines},
+		{"clock", &snapshot.Clock},
+		{"deploy_zone", &snapshot.DeployZone},
+		{"entry", &snapshot.Entry},
+		{"enemy_air", &snapshot.EnemyAir},
+	}
+	for _, section := range sections {
+		if err := loadSection(ctx, client, section.name, section.target); err != nil {
+			return nil, fmt.Errorf("读取%s：%w", section.name, err)
+		}
+	}
+	return &snapshot, nil
+}
+
+func loadSection(ctx context.Context, client *cliClient, name string, target any) error {
+	var result sectionResult
+	if err := client.call(ctx, "gq_state", map[string]any{"section": name}, &result); err != nil {
+		return err
+	}
+	raw := result.Items
+	if len(raw) == 0 {
+		raw = result.Value
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	return json.Unmarshal(raw, target)
+}
+
+func (s *Snapshot) Faction() string { return s.You.Faction }
+
+func (s *Snapshot) OwnFleets() []game.FleetGroup {
+	result := make([]game.FleetGroup, 0)
+	for _, fleet := range s.Fleets {
+		if fleet.Faction == s.Faction() {
+			result = append(result, fleet)
+		}
+	}
+	return result
+}
+
+func (s *Snapshot) Contacts() []game.FleetGroup {
+	result := make([]game.FleetGroup, 0)
+	for _, fleet := range s.Fleets {
+		if fleet.Faction != s.Faction() {
+			result = append(result, fleet)
+		}
+	}
+	return result
+}
+
+func groundAircraftCoord(snapshot *Snapshot, aircraft game.AirUnit) string {
+	if aircraft.Coord != "" {
+		return aircraft.Coord
+	}
+	for _, airfield := range snapshot.Airfields {
+		if airfield.ID == aircraft.CarrierID {
+			return airfield.Coord
+		}
+	}
+	return ""
+}
+
+func carrierAvailable(carrier game.CarrierAirStatus) bool {
+	return carrier.BlockedReason == ""
+}
+
+func groundAirfieldAvailable(snapshot *Snapshot, id string) bool {
+	for _, airfield := range snapshot.GroundAir {
+		if airfield.UnitID == id {
+			return airfield.Runways > 0
+		}
+	}
+	for _, airfield := range snapshot.Airfields {
+		if airfield.ID == id {
+			return airfield.Runways > 0
+		}
+	}
+	return false
+}

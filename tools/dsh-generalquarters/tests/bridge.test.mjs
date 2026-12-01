@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { GQCLIBridge, GQCLIError } from '../lib/bridge.mjs'
@@ -41,6 +42,25 @@ function execution(workspace, session = 'session-a') {
     agent: { id: workspace, session: { id: session } },
     signal: new AbortController().signal,
   }
+}
+
+async function healthServer(t) {
+  const server = http.createServer((request, response) => {
+    if (request.url === '/healthz') {
+      response.writeHead(200, { 'Content-Type': 'application/json' })
+      response.end('{"status":"ok"}')
+      return
+    }
+    response.writeHead(404)
+    response.end()
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(async () => {
+    server.closeAllConnections()
+    await new Promise(resolve => server.close(resolve))
+  })
+  const address = server.address()
+  return `http://127.0.0.1:${address.port}`
 }
 
 test('常驻进程复用且并发响应按 id 匹配', async t => {
@@ -84,11 +104,11 @@ test('进程崩溃后用同一状态目录重启', async t => {
   assert.equal(bridge.stateDir, stateDir)
 })
 
-test('DSH 插件只注册六个受约束的 GQ 工具', async () => {
+test('DSH 插件只注册七个受约束的 GQ 工具', async () => {
   const { ctx, tools, dispose } = pluginContext()
   apply(ctx, { cliPath: process.execPath, cliArgs: [fakeCLI] })
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    'gq_command', 'gq_create', 'gq_join', 'gq_ready', 'gq_state', 'gq_wait',
+    'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_ready', 'gq_state', 'gq_wait',
   ])
   for (const tool of tools) {
     assert.equal(tool.parameters.additionalProperties, false)
@@ -99,6 +119,9 @@ test('DSH 插件只注册六个受约束的 GQ 工具', async () => {
   assert.equal(join.parameters.properties.new_game.type, 'boolean')
   const create = tools.find(tool => tool.name === 'gq_create')
   assert.match(create.parameters.properties.scenario_id.description, /_symmetric/)
+  assert.ok(tools.filter(tool => tool.name !== 'gq_connect').every(tool => tool.parameters.properties.connection_id))
+  assert.doesNotMatch(tools.find(tool => tool.name === 'gq_state').parameters.properties.section.description, /full/)
+  assert.match(tools.find(tool => tool.name === 'gq_connect').parameters.properties.server.description, /nat100\.top/)
   await dispose()
 })
 
@@ -113,6 +136,8 @@ test('插件包含 DSH 可读取的中文简介和详情文档', async () => {
   assert.match(detail, /new_game/)
   assert.match(detail, /参与实时对局的模型不得访问回放或观战接口/)
   assert.match(detail, /`_symmetric`/)
+  assert.match(detail, /gq_connect/)
+  assert.match(detail, /同一工作区可以同时创建多条连接/)
   assert.ok(manifest.files.includes('README.md'))
   assert.ok(manifest.files.includes('locale'))
 })
@@ -186,4 +211,48 @@ test('new_game 归档旧对局，加入失败恢复原身份', async t => {
   assert.equal(restored.session.room_id, 'room-two')
   const historyAfterFailure = await readdir(path.join(workspace, '.gq', 'history'))
   assert.ok(historyAfterFailure.some(name => name.endsWith('-failed')))
+})
+
+
+test('gq_connect 在同一工作区保持多服务器多房间并可恢复', async t => {
+  const root = await mkdtemp(path.join(directory, '.connect-test-'))
+  const workspace = path.join(root, 'commander')
+  await mkdir(workspace)
+  const [serverA, serverB] = await Promise.all([healthServer(t), healthServer(t)])
+  const first = pluginContext({ a: workspace })
+  apply(first.ctx, { cliPath: process.execPath, cliArgs: [fakeCLI] })
+  const second = pluginContext({ a: workspace })
+  t.after(async () => {
+    await first.dispose()
+    await second.dispose()
+    await rm(root, { recursive: true, force: true })
+  })
+  const tool = (harness, name) => harness.tools.find(item => item.name === name)
+
+  const local = await tool(first, 'gq_connect').execute({ server: serverA, connection_id: 'local' }, execution('a'))
+  const remote = await tool(first, 'gq_connect').execute({ server: `${serverB}/`, connection_id: 'remote' }, execution('a'))
+  assert.equal(local.server, serverA)
+  assert.equal(remote.server, serverB)
+  const roomA = await tool(first, 'gq_create').execute({ connection_id: 'local' }, execution('a'))
+  const roomB = await tool(first, 'gq_create').execute({ connection_id: 'remote' }, execution('a'))
+  assert.equal(roomA.server, serverA)
+  assert.equal(roomB.server, serverB)
+  await tool(first, 'gq_join').execute({ connection_id: 'local', token: 'one', faction: 'A' }, execution('a'))
+  await tool(first, 'gq_join').execute({ connection_id: 'remote', token: 'two', faction: 'A' }, execution('a'))
+  assert.equal((await tool(first, 'gq_state').execute({ connection_id: 'local' }, execution('a'))).session.room_id, 'room-one')
+  assert.equal((await tool(first, 'gq_state').execute({ connection_id: 'remote' }, execution('a'))).session.room_id, 'room-two')
+  await assert.rejects(
+    tool(first, 'gq_connect').execute({ server: serverB, connection_id: 'local' }, execution('a')),
+    /已绑定/,
+  )
+  await first.dispose()
+
+  apply(second.ctx, { cliPath: process.execPath, cliArgs: [fakeCLI] })
+  assert.equal((await tool(second, 'gq_state').execute({ connection_id: 'local' }, execution('a', 'new-session'))).session.room_id, 'room-one')
+  assert.equal((await tool(second, 'gq_state').execute({ connection_id: 'remote' }, execution('a', 'new-session'))).session.room_id, 'room-two')
+  const another = await tool(second, 'gq_connect').execute({ server: serverB }, execution('a'))
+  assert.notEqual(another.connection_id, remote.connection_id)
+  const currentRoom = await tool(second, 'gq_create').execute({}, execution('a'))
+  assert.equal(currentRoom.server, serverB)
+  assert.equal(currentRoom.connection_id, another.connection_id)
 })

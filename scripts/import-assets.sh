@@ -38,7 +38,9 @@ rsync -a 素材/船只剪影/正常/ content/misc/image/ship/library/
 # 素材文件 → 机型代号：和 content/misc/image/aircraft/SOURCES.md 的表保持一致。
 planes=(
   "f4f:F4FTop@2x.png"
+  "f2a:F2ATop@2x.png"
   "sbd:SBDTop@2x.png"
+  "sb2u:SB2UTop@2x.png"
   "tbd:TBDTop@2x.png"
   "soc:SOCTop@2x.png"
   "p40:P40Top@2x.png"

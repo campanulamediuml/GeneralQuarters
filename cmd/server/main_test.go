@@ -1,6 +1,8 @@
 package main
 
 import (
+	"compress/gzip"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -55,5 +57,75 @@ func TestSPAFallsBackToIndex(t *testing.T) {
 	mux.ServeHTTP(asset, httptest.NewRequest(http.MethodGet, "/assets/app.js", nil))
 	if asset.Code != http.StatusOK || asset.Body.String() != "console.log(1)" {
 		t.Fatalf("静态资源没读到：%d %q", asset.Code, asset.Body.String())
+	}
+}
+
+func TestSPACachePolicy(t *testing.T) {
+	mux := http.NewServeMux()
+	registerSPA(mux, distDir(t))
+
+	asset := httptest.NewRecorder()
+	mux.ServeHTTP(asset, httptest.NewRequest(http.MethodGet, "/assets/app.js", nil))
+	if cacheControl := asset.Header().Get("Cache-Control"); cacheControl != "public, max-age=31536000, immutable" {
+		t.Fatalf("hash资源缓存策略错误：%q", cacheControl)
+	}
+
+	page := httptest.NewRecorder()
+	mux.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/room/abc", nil))
+	if cacheControl := page.Header().Get("Cache-Control"); cacheControl != "no-cache" {
+		t.Fatalf("index缓存策略错误：%q", cacheControl)
+	}
+}
+
+func TestSPATextContentSupportsGzip(t *testing.T) {
+	mux := http.NewServeMux()
+	registerSPA(mux, distDir(t))
+
+	for _, item := range []struct {
+		path string
+		want string
+	}{
+		{path: "/assets/app.js", want: "console.log(1)"},
+		{path: "/room/abc", want: "<!doctype html><title>gq</title>"},
+	} {
+		request := httptest.NewRequest(http.MethodGet, item.path, nil)
+		request.Header.Set("Accept-Encoding", "br, gzip")
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, request)
+		if response.Code != http.StatusOK {
+			t.Fatalf("%s gzip状态码错误：%d", item.path, response.Code)
+		}
+		if encoding := response.Header().Get("Content-Encoding"); encoding != "gzip" {
+			t.Fatalf("%s Content-Encoding错误：%q", item.path, encoding)
+		}
+		if vary := response.Header().Get("Vary"); vary != "Accept-Encoding" {
+			t.Fatalf("%s Vary错误：%q", item.path, vary)
+		}
+		reader, err := gzip.NewReader(response.Body)
+		if err != nil {
+			t.Fatalf("%s gzip响应无法读取：%v", item.path, err)
+		}
+		body, err := io.ReadAll(reader)
+		if err != nil {
+			t.Fatalf("%s gzip响应无法解压：%v", item.path, err)
+		}
+		if string(body) != item.want {
+			t.Fatalf("%s gzip解压内容错误：%q", item.path, body)
+		}
+	}
+}
+
+func TestSPARejectsDisabledGzip(t *testing.T) {
+	mux := http.NewServeMux()
+	registerSPA(mux, distDir(t))
+	request := httptest.NewRequest(http.MethodGet, "/assets/app.js", nil)
+	request.Header.Set("Accept-Encoding", "gzip;q=0")
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+	if encoding := response.Header().Get("Content-Encoding"); encoding != "" {
+		t.Fatalf("客户端禁用gzip后仍压缩：%q", encoding)
+	}
+	if response.Body.String() != "console.log(1)" {
+		t.Fatalf("未压缩响应内容错误：%q", response.Body.String())
 	}
 }

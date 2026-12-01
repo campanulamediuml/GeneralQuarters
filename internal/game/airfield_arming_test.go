@@ -35,6 +35,25 @@ func TestGroundChangedLoadoutRequiresService(t *testing.T) {
 	}
 }
 
+func TestGroundAircraftPrearmsWithoutMission(t *testing.T) {
+	state := sandboxState(t)
+	plane := state.GroundAir["af-b-fighter-1"]
+	order := Order{Type: "SET_LOADOUT", AircraftID: plane.ID, Loadout: string(LoadoutAirTank)}
+	if err := ValidateOrder(state, "B", order); err != nil {
+		t.Fatal(err)
+	}
+	ApplyLoadoutOrder(&state, order)
+	AdvanceAirfields(&state)
+	AdvanceAirfields(&state)
+	if plane.Status != "ready" || plane.TaskID != "" || plane.Loadout != LoadoutAirTank || !plane.LoadoutManual {
+		t.Fatalf("岸基飞机应能无任务提前整备并在跑道待命：%+v", plane)
+	}
+	AdvanceAirfields(&state)
+	if plane.Status != "ready" || plane.TaskID != "" {
+		t.Fatalf("没有任务的提前整备飞机不该自行起飞：%+v", plane)
+	}
+}
+
 // 没有提前挂弹的岸基算子拖进任务栏仍然从机库整备开始（多一回合）。
 func TestGroundUnpreparedAircraftServicesInHangar(t *testing.T) {
 	state := sandboxState(t)

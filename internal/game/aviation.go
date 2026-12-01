@@ -782,6 +782,7 @@ func clearAirTask(aircraft *AirUnit) {
 	// 否则重新出击的编队会带着 Engaged=true 离场，一旦进入 attack 状态就在
 	// 十几格外直接对旧目标结算一次空袭（凭空打击），或者反过来永远不再接敌。
 	aircraft.Engaged = false
+	aircraft.OpportunityAttack = false
 	aircraft.SearchTurns = 0
 	aircraft.SearchHeading = ""
 }
@@ -927,6 +928,7 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 	}
 	if kind == MissionStrike && len(existingTask) > 0 {
 		order.Coord = existingTask[0].TargetCoord
+		order.TargetFleetID = existingTask[0].TargetFleetID
 	}
 
 	mismatch := []string{}
@@ -2464,7 +2466,9 @@ func permanentlyUnlandable(state State, aircraft *AirUnit) bool {
 // advanceAirfieldDivert 让失去甲板的算子自己飞到备降机场，抵达之后才真正着陆。
 // 以前 landIfCapacity 直接把坐标改成机场坐标：30 格外的拉包尔能一回合"接住"飞机，
 // 既不合规则，也让损失台账把这批飞机算成被击毁。
-func advanceAirfieldDivert(state *State, aircraft *AirUnit) []EngineEvent {
+func advanceAirfieldDivert(state *State, aircraft *AirUnit) (result []EngineEvent) {
+	pending := []EngineEvent{}
+	defer func() { result = append(pending, result...) }()
 	airfield := state.Airfields[aircraft.DivertAirfield]
 	if airfield == nil || airfield.Faction != aircraft.Faction {
 		aircraft.DivertAirfield = ""
@@ -2478,6 +2482,11 @@ func advanceAirfieldDivert(state *State, aircraft *AirUnit) []EngineEvent {
 		}
 		aircraft.Coord = next
 		aircraft.Spend(1)
+		if events, attacked := resolveReturnOpportunity(state, aircraft); attacked {
+			return events
+		} else {
+			pending = append(pending, events...)
+		}
 	}
 	if aircraft.Coord != airfield.Coord {
 		return nil

@@ -72,14 +72,16 @@ Content-Type: application/json
 ```json
 {
   "scenario_id": "_coral_real",
-  "solo": false
+  "solo": false,
+  "bot_opponent": false
 }
 ```
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
-| `scenario_id` | 否 | `_coral_real`、`_marianas` 或 `_symmetric`；默认 `_coral_real` |
+| `scenario_id` | 否 | `_coral_real`、`_midway`、`_marianas` 或 `_symmetric`；默认 `_coral_real` |
 | `solo` | 否 | `true` 创建只允许一个玩家席位的单人沙盒；默认双人房 |
+| `bot_opponent` | 否 | `true` 时玩家加入后由服务端启动另一阵营的 Bot；房间仍按双人 ready 规则推进，不能与 `solo` 同时启用 |
 
 成功返回 201，不设置会话 Cookie，也不返回 `player_id`：
 
@@ -190,7 +192,7 @@ Content-Type: application/json
 | 命令 | 提交时 | 回合结算时 |
 |---|---|---|
 | 战斗阶段 `SET_MOVE` | 保存规划，不移动舰队 | 执行位移 |
-| 部署阶段 `SET_MOVE` | 立即调整部署位置 | 不适用 |
+| 部署阶段或单方进场部署中的 `SET_MOVE` | 立即调整部署位置 | 不适用 |
 | `CLEAR_MOVE` | 删除对应规划 | 不再执行被删除的规划 |
 | 整编、拆分、航向、自动航行、交战设置、潜艇部署 | 立即修改状态 | 不重复执行 |
 | 非无线电航空命令 | 立即修改任务或算子状态 | 推进整备、起降、飞行和战斗 |
@@ -210,9 +212,13 @@ Content-Type: application/json
 | `MERGE_FLEET` | `unit_id, target_unit_id` | 将源舰队并入目标舰船所在舰队；两队须同格且分属不同舰队 |
 | `REORGANIZE_HEX` | `coord, assignments` | 重编该 hex 的全部己方舰船；映射不得遗漏或包含其他单位 |
 | `SPLIT_FLEET` | `unit_id, split_ids` | 将指定舰船拆成新舰队；允许混乱舰队拆分，不附加整编移动锁 |
+| `BEGIN_ENTRY` | 无 | 将本方全部待命舰队及所属舰载机转入单方进场部署；可发生在开局部署或战斗回合 |
+| `CONFIRM_ENTRY` | 无 | 确认本次进场位置，退出单方部署并返回当前阶段；战斗中确认后，本回合作业仍锁定，只能 ready 结束回合 |
 | `DEPLOY_SUB` | `unit_id, coord` | 部署阶段摆放潜艇；`unit_id` 取 `submarines[].id` |
 
 `MERGE_FLEET` 与 `REORGANIZE_HEX` 在战斗阶段会使相关编队锁定移动 3 回合；混乱舰队不能合并或整编。部署阶段允许整编、合并和拆分，且不附加该锁。拆分不重置移动冷却或停留计时。
+
+单方进场部署不改变全局 `phase`，也不改变对手的命令或 ready 状态。`entry.deploying == true` 时，本方只能移动、整编、拆分本次进场舰队或提交 `CONFIRM_ENTRY`；未确认前不能 ready。战斗中确认后 `entry.locked == true`，本回合继续禁止所有作业命令，只能 ready 结束回合，下一回合自动解除；开局部署阶段确认不附加这个回合锁。进场开始和确认事件只发给本方，待命与部署中的舰队不会出现在对手视图。确认后返回原回合，舰队按通用侦察和战斗规则参与后续结算。启用 `entry_notice` 的剧本会向对手额外持久化一条 `enemy_entry_reported` 私密事件，只说明进场阵营，不包含坐标、数量或编成；战斗中确认时立即发送，开局部署期间确认时延迟到开战发送。
 
 整编与拆分结果仍须满足剧本的舰队规模和护航要求。`REORGANIZE_HEX` 示例：
 
@@ -281,7 +287,8 @@ CAP 和侦察只能召回，不能在空中改任务或改目标。通信成功�
 - 战斗阶段只接受 `ready:true`；`ready:false` 返回 400。
 - `phase == "deploy"` 时允许用 `ready:false` 撤销部署完成状态。除此之外，部署命令和战斗命令一样，在 ready 后会被锁定，不会自动撤销 ready。
 - 双方完成部署后，`phase` 从 `deploy` 变为 `battle`，回合仍为 1。该次回执包含 `phase:"battle"`。
-- 部署阶段只允许 `SET_MOVE`、`CLEAR_MOVE`、`MERGE_FLEET`、`REORGANIZE_HEX`、`SPLIT_FLEET` 和 `DEPLOY_SUB`。未部署完本方潜艇时不能完成部署。
+- 部署阶段只允许 `SET_MOVE`、`CLEAR_MOVE`、`MERGE_FLEET`、`REORGANIZE_HEX`、`SPLIT_FLEET`、`DEPLOY_SUB`、`BEGIN_ENTRY` 和 `CONFIRM_ENTRY`。未部署完本方潜艇时不能完成部署。
+- 单方进场部署期间必须先 `CONFIRM_ENTRY` 才能 ready；对手已经 ready 不妨碍本方开始和确认进场。战斗中确认后本回合只能 ready，不能继续提交作业命令。
 
 回执示例：
 
@@ -302,6 +309,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `you, players, join_token` | 当前玩家、房间玩家及在线/ready 状态；双方玩家都获得 `join_token`，可用于邀请和观战 |
 | `orders, events` | 仅本玩家本回合的待结算命令；当前阵营可见事件 |
 | `units, fleets` | 当前阵营可见舰船及舰队投影；己方包含完整卡面和 `legal_moves`，敌方按情报等级裁剪 |
+| `entry, deploy_zone` | 仅己方的待命/进场舰队摘要、单方部署状态，以及开局或进场时可用的部署区 |
 | `aviation` | 舰载航空：`carriers` 为母舰设施与算子，`tasks` 为任务编队，`landing_queues` 为按 `fleet_id` 分组的共享等待降落队列 |
 | `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子 |
 | `ground_aircraft, ground_tasks` | 机场算子的通用航空投影、机场任务编队 |

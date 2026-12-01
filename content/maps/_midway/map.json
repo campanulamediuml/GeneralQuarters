@@ -1,0 +1,19 @@
+{
+ "id": "_midway",
+ "version": 1,
+ "name": "中途岛 · 1942年6月（80×40，25海里/hex）",
+ "rows": 40,
+ "cols": 80,
+ "cells": [
+  {
+   "coord": "2458",
+   "terrain": "island",
+   "name": "中途岛东岛"
+  },
+  {
+   "coord": "2459",
+   "terrain": "shoal",
+   "name": "中途岛沙洲"
+  }
+ ]
+}

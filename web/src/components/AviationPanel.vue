@@ -81,7 +81,7 @@ function radioTitle(taskID: string) {
   return `无线电：最近友军 ${status.distance} hex，成功率 ${status.chance}%`
 }
 
-// 航空面板同时服务航母和机场：机场没有升降机和吊车，用跑道数表示起降容量。
+// 航空面板同时服务航母和机场：机场的跑道数决定每回合起降作业预算，不是停机容量。
 // 水机基地也是机场——它只是没有跑道，但仍然有机库、防空和生命值，不能当航母画。
 const AIRFIELD_TYPES = new Set(['small', 'medium', 'large', 'seaplane'])
 function isAirfield(carrier: CarrierAirStatus) {
@@ -677,6 +677,12 @@ function hangarText(carrier: CarrierAirStatus) {
   return `${carrier.hangar_used} / ${carrier.hangar_capacity}`
 }
 
+function deckUsageText(carrier: CarrierAirStatus) {
+  if (isSeaplaneBase(carrier)) return `水上起降位 ${carrier.deck_length} · ${carrier.deck_used} 个算子`
+  if (isAirfield(carrier)) return `${carrier.deck_length} 条跑道 · ${carrier.deck_used} 个算子`
+  return `${carrier.deck_used} / ${carrier.deck_length}`
+}
+
 function operationName(carrier: CarrierAirStatus) {
   if (isAirfield(carrier)) return `跑道待命 · ${carrier.deck_length} 条`
   if (carrier.operation === 'launch') return '甲板：放飞作业'
@@ -791,7 +797,7 @@ function operationName(carrier: CarrierAirStatus) {
       </section>
 
       <section v-if="selectedCarrier" class="air-storage-zone flight-deck-zone mission-deck" :class="{ 'drop-active': dragOver === 'deck' }" data-deck-zone @dragover.prevent="dragOver = 'deck'" @dragleave="dragOver = ''" @drop.prevent="liftToDeck">
-        <header><div><span class="section-kicker">{{ isSeaplaneBase(selectedCarrier) ? 'SEAPLANE BASE' : isAirfield(selectedCarrier) ? 'RUNWAY' : 'FLIGHT DECK' }}</span><h3>{{ isSeaplaneBase(selectedCarrier) ? '水上起降 / 待回收' : isAirfield(selectedCarrier) ? '跑道 / 待回收' : '飞行甲板 / 待回收' }}</h3></div><strong>{{ selectedCarrier.deck_used }} / {{ selectedCarrier.deck_length }}</strong></header>
+        <header><div><span class="section-kicker">{{ isSeaplaneBase(selectedCarrier) ? 'SEAPLANE BASE' : isAirfield(selectedCarrier) ? 'RUNWAY' : 'FLIGHT DECK' }}</span><h3>{{ isSeaplaneBase(selectedCarrier) ? '水上起降 / 待回收' : isAirfield(selectedCarrier) ? '跑道 / 待回收' : '飞行甲板 / 待回收' }}</h3></div><strong>{{ deckUsageText(selectedCarrier) }}</strong></header>
         <div class="air-counter-grid">
           <div v-for="stack in aircraftStacks('deck')" :key="stack.aircraft.id" class="air-counter-item" :data-aircraft-id="stack.aircraft.id" :data-status="stack.aircraft.status" :data-stack-count="stack.ids.length">
             <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: stack.ids.some((id) => selectedIDs.includes(id)), selectable: stack.aircraft.status !== 'recovery' }" :draggable="stack.aircraft.status !== 'recovery'" @click="stack.aircraft.status !== 'recovery' && selectCounter(stack.aircraft, stack.ids)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @dragstart="stack.aircraft.status !== 'recovery' && startDrag(stack.aircraft, $event, stack.ids)" @dragend="endDrag" />

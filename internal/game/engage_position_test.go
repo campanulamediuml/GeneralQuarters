@@ -33,4 +33,7 @@ func TestEngageFailsOnEmptySea(t *testing.T) {
 	if aircraft.Engaged {
 		t.Fatal("空海域不应接敌成功")
 	}
+	if !aircraft.OpportunityAttack {
+		t.Fatal("接敌失败且尚未投弹的编队应保留返航机会攻击能力")
+	}
 }

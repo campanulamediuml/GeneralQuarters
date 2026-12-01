@@ -41,6 +41,62 @@ func TestStrikeTargetValidationAndInheritance(t *testing.T) {
 	}
 }
 
+func TestGroundStrikeJoinInheritsTarget(t *testing.T) {
+	state := coralCombatState(t)
+	state.Turn = 30
+	state.Night = false
+	leader := state.GroundAir["af-b-rabaul-g3m-1"]
+	joiner := state.GroundAir["af-b-rabaul-g3m-2"]
+	leader.Status = "ready"
+	leader.TaskID = "af-strike-target"
+	leader.TaskKind = "attack"
+	leader.TargetCoord = "1611"
+	leader.TargetFleetID = "enemy-fleet"
+	joiner.Status = "ready"
+	joiner.TaskID = ""
+	joiner.TaskKind = ""
+	joiner.TargetCoord = ""
+	joiner.TargetFleetID = ""
+
+	order := Order{Type: "LAUNCH_STRIKE", AircraftID: joiner.ID, TaskID: leader.TaskID}
+	if err := ValidateGroundAirOrder(state, order); err != nil {
+		t.Fatalf("加入已有攻击编队失败：%v", err)
+	}
+	ApplyGroundAirOrder(&state, order)
+	if joiner.TargetCoord != leader.TargetCoord || joiner.TargetFleetID != leader.TargetFleetID {
+		t.Fatalf("机场算子没有继承编队目标：%+v", joiner)
+	}
+	if joiner.Status != "attack_holding" {
+		t.Fatalf("继承目标后应立即起飞，实际状态为 %s", joiner.Status)
+	}
+}
+
+func TestCarrierStrikeJoinInheritsTargetFleet(t *testing.T) {
+	state := sandboxState(t)
+	state.Contacts["B"] = map[string]*FleetContact{}
+	leader := state.Aircraft["b-cv-01-dive_bomber-x1"]
+	joiner := state.Aircraft["b-cv-02-dive_bomber-x1"]
+	leader.Status = "deck"
+	leader.TaskID = "strike-selected-fleet"
+	leader.TaskKind = "attack"
+	leader.TargetCoord = "0202"
+	leader.TargetFleetID = "TG-A"
+	joiner.Status = "deck"
+	joiner.TaskID = ""
+	joiner.TaskKind = ""
+	joiner.TargetCoord = ""
+	joiner.TargetFleetID = ""
+
+	order := Order{Type: "LAUNCH_STRIKE", AircraftID: joiner.ID, TaskID: leader.TaskID}
+	if err := ValidateAirOrder(state, "B", order); err != nil {
+		t.Fatalf("加入已有攻击编队失败：%v", err)
+	}
+	ApplyAirOrder(&state, order)
+	if joiner.TargetCoord != leader.TargetCoord || joiner.TargetFleetID != leader.TargetFleetID {
+		t.Fatalf("舰载机没有完整继承编队目标：%+v", joiner)
+	}
+}
+
 func TestAttackMovesTowardTargetAndConsumesRange(t *testing.T) {
 	state := sandboxState(t)
 	aircraft := &AirUnit{ID: "strike", Faction: "B", Model: "SB2C", Status: "attack", Coord: "0208", OriginCoord: "0208", TargetCoord: "0202", RemainingRange: 12, MaxRange: 12}

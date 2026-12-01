@@ -8,6 +8,7 @@ const loading = ref(true)
 const error = ref('')
 const scenarioNames: Record<string, string> = {
   _coral_real: '珊瑚海 · 1942年5月',
+  _midway: '中途岛 · 1942年6月',
   _marianas: '马里亚纳 · 1944年6月',
   _symmetric: '对称海域 · 1943年',
 }

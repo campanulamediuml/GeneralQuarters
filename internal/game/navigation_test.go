@@ -29,6 +29,29 @@ func TestAutoNavigationMovesTowardDestination(t *testing.T) {
 	}
 }
 
+func TestAutoNavigationWaitsFullMoveCycle(t *testing.T) {
+	state := sandboxState(t)
+	unit := state.Units["a-bb-01"]
+	for _, member := range state.Units {
+		if FleetKey(member) == FleetKey(unit) {
+			member.Card.MoveCycle = []int{3}
+		}
+	}
+	ApplyNavOrder(&state, Order{Type: "SET_AUTO_NAV", UnitID: unit.ID, Coord: "0205"})
+	ResolveOrders(&state, nil)
+	first := unit.Coord
+	for turn := 2; turn <= 3; turn++ {
+		ResolveOrders(&state, nil)
+		if unit.Coord != first {
+			t.Fatalf("3回合/格的舰队不应在第%d回合再次移动：%s → %s", turn, first, unit.Coord)
+		}
+	}
+	ResolveOrders(&state, nil)
+	if unit.Coord == first {
+		t.Fatal("3回合/格的舰队应在第4回合移动第二格")
+	}
+}
+
 // 手动移动与自动移动共用移动机会：本回合手动动过，自动航行就不该再走一格。
 func TestManualMoveConsumesAutoNavigationTurn(t *testing.T) {
 	state := sandboxState(t)

@@ -78,11 +78,19 @@ type DeployZone struct {
 	Faction string `json:"faction"`
 	Anchor  string `json:"anchor"`
 	Radius  int    `json:"radius"`
+	// Group 非空时只供声明同一 zone_group 的舰队使用；留空保持阵营通用区兼容。
+	Group string `json:"group,omitempty"`
 }
 
 type Deployment struct {
 	ID   string `json:"id"`
 	Unit string `json:"unit"`
+	// Reserve 为 true 时，舰船与所属舰载机先作为待命部队保存；所属阵营之后用 BEGIN_ENTRY 主动进场。
+	Reserve bool `json:"reserve,omitempty"`
+	// Fixed 为 true 时保留 coord，且开局部署阶段禁止调整位置；开战后恢复正常移动。
+	Fixed bool `json:"fixed,omitempty"`
+	// ZoneGroup 限定舰队只能使用同 group 的部署区；留空使用本阵营全部区域。
+	ZoneGroup string `json:"zone_group,omitempty"`
 	// Ship 指向 content/units/ships/<ship>.json 的具名舰卡（如 "lexington"）；
 	// 写了 Ship 就用那张卡，Unit 只作为回退的舰级模板。
 	Ship    string `json:"ship"`
@@ -183,6 +191,10 @@ type ScenarioDefinition struct {
 	FleetMaxShips int `json:"fleet_max_ships"`
 	// UnloadInterval 是运输船卸货间隔；0 表示默认 3 回合。
 	UnloadInterval int `json:"unload_interval,omitempty"`
+	// EntryNotice 在待命舰队确认进场后向对手发送战略通报；是否附带概略方位由 EntryContactLevel 决定。
+	EntryNotice bool `json:"entry_notice,omitempty"`
+	// EntryContactLevel 让对手在进场时获得至少该等级的全部进场方舰队情报；0 表示不自动提供情报。
+	EntryContactLevel int `json:"entry_contact_level,omitempty"`
 	// WithdrawDirections 是各阵营的撤离方向（E/W/NE/…）：舰船重创脱离、运输队卸空后，
 	// 都朝这个方向驶向地图边缘。没配的阵营退回"离开地图中心"的通用逻辑。
 	WithdrawDirections map[string]string `json:"withdraw_directions"`
@@ -495,9 +507,11 @@ type AirfieldAirUnit struct {
 	ReconDistance    int    `json:"recon_distance"`
 	ReconRadiusLimit int    `json:"recon_radius_limit"`
 	Returning        bool   `json:"returning"`
-	TrackingFleetID  string `json:"tracking_fleet_id"`
-	Damaged          bool   `json:"damaged"`
-	Maintenance      int    `json:"maintenance"`
+	// OpportunityAttack 表示接敌失败后仍带着未使用挂载返航，可在实际经过的 hex 对遭遇目标发动一次攻击。
+	OpportunityAttack bool   `json:"opportunity_attack"`
+	TrackingFleetID   string `json:"tracking_fleet_id"`
+	Damaged           bool   `json:"damaged"`
+	Maintenance       int    `json:"maintenance"`
 	// —— 任务循环（规则书 188–191 行）——
 	// 机场算子与舰载机共用同一套循环语义：CAP、空中掩护、侦察降落后自动重新整备、
 	// 按原参数再次出动，直到机场失守、跑道被打光、机型不再适合或玩家取消。
@@ -653,9 +667,13 @@ type Unit struct {
 	MoveCooldown int    `json:"move_cooldown"`
 	// CyclePos 是整支舰队在移动节奏里走到第几格：交替周期靠它决定这次挂几回合冷却。
 	// 队内所有船共用同一个值，移动时一起推进。
-	CyclePos     int `json:"cycle_pos"`
-	Confusion    int `json:"confusion"`
-	ContactLevel int `json:"contact_level"`
+	CyclePos int `json:"cycle_pos"`
+	// DeployFixed 固定舰只在开局部署阶段禁止拖动，开战后不影响正常机动。
+	DeployFixed bool `json:"deploy_fixed,omitempty"`
+	// DeployZoneGroup 限定部署阶段可拖动的区域，开战后不影响正常机动。
+	DeployZoneGroup string `json:"deploy_zone_group,omitempty"`
+	Confusion       int    `json:"confusion"`
+	ContactLevel    int    `json:"contact_level"`
 	// ContactStaleTurns 是这条情报已经连续几回合没更新（0 = 本回合刚刷新）。
 	// 事件里一直有"情报已过期N回合"的文字，但机器玩家读不到。
 	ContactStaleTurns int         `json:"contact_stale_turns"`
@@ -800,10 +818,12 @@ type AirUnit struct {
 	ReconDistance    int    `json:"recon_distance"`
 	ReconRadiusLimit int    `json:"recon_radius_limit"`
 	Returning        bool   `json:"returning"`
-	TrackingFleetID  string `json:"tracking_fleet_id"`
-	Confusion        bool   `json:"confusion"`
-	Damaged          bool   `json:"damaged"`
-	Maintenance      int    `json:"maintenance"`
+	// OpportunityAttack 表示接敌失败后仍带着未使用挂载返航，可在实际经过的 hex 对遭遇目标发动一次攻击。
+	OpportunityAttack bool   `json:"opportunity_attack"`
+	TrackingFleetID   string `json:"tracking_fleet_id"`
+	Confusion         bool   `json:"confusion"`
+	Damaged           bool   `json:"damaged"`
+	Maintenance       int    `json:"maintenance"`
 	// ServiceTurns 记录机库加油整备已经消耗的回合数（规则书 240–244 行：整备、提升、起飞各 1 回合）。
 	ServiceTurns int `json:"service_turns"`
 	// Engaged 表示本编队已成功接敌，下一回合可以进入目标上空发起空袭（规则书 609 行）
@@ -1175,8 +1195,20 @@ type State struct {
 	// Phase 是开局阶段标记："deploy" 表示还在部署（双方都在区内摆船，没人打完），
 	// "battle"（或老存档的空值）表示正常对局。部署阶段不结算回合，双方都点部署完毕才进第 1 回合。
 	Phase string `json:"phase"`
-	// DeployZones 是双方的开局部署区（锚点 + 半径），布局验证和地图高亮都靠它。
+	// DeployZones 是双方的开局与进场部署区（锚点 + 半径），布局验证和地图高亮都靠它。
 	DeployZones []DeployZone `json:"deploy_zones"`
+	// ReserveUnits / ReserveAircraft 是尚未进场的待命部队，不参与任何战场结算。
+	ReserveUnits    map[string]*Unit    `json:"reserve_units,omitempty"`
+	ReserveAircraft map[string]*AirUnit `json:"reserve_aircraft,omitempty"`
+	// EntryDeployments 记录各阵营正在部署的进场舰船 ID；全局 Phase 仍保持 battle，对手不受影响。
+	EntryDeployments map[string][]string `json:"entry_deployments,omitempty"`
+	// EntryCompletedTurns 记录战斗中确认进场的回合；该回合剩余时间禁止作业，只能结束回合。
+	EntryCompletedTurns map[string]int `json:"entry_completed_turns,omitempty"`
+	// EntryNotice 开启确认进场后的敌方战略通报；开局部署期间确认的通报暂存到开战时发送。
+	EntryNotice bool `json:"entry_notice,omitempty"`
+	// EntryContactLevel 是进场后提供给对手的最低情报等级，沿用该等级的稳定位置误差。
+	EntryContactLevel   int             `json:"entry_contact_level,omitempty"`
+	PendingEntryNotices map[string]bool `json:"pending_entry_notices,omitempty"`
 	// Outcome 是当前对局结果：为空表示仍在进行。
 	Outcome     *GameOutcome      `json:"outcome"`
 	RNGState    uint64            `json:"rng_state"`

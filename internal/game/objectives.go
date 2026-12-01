@@ -49,6 +49,10 @@ type Objective struct {
 	Faction string `json:"faction"`
 	Value   int    `json:"value"`
 	Points  int    `json:"points"`
+	// ContestedVP 表示投送 VP 初始由对方持有，完成后转给 Faction；此类目标不限制战略胜利等级。
+	ContestedVP bool `json:"contested_vp,omitempty"`
+	// BonusVP 表示只有完成后才给 Faction 加分；没有初始持有方或阻止方得分，也不限制战略胜利等级。
+	BonusVP bool `json:"bonus_vp,omitempty"`
 	// Decisive 只用于没有 score 目标的老剧本："一达成即结束对局"。
 	// 声明 score 的 VP 剧本忽略它，统一到回合上限结算。
 	Decisive bool `json:"decisive"`
@@ -114,6 +118,11 @@ func factionHasUnits(state State, faction string) bool {
 			return true
 		}
 	}
+	for _, unit := range state.ReserveUnits {
+		if unit.Faction == faction {
+			return true
+		}
+	}
 	// 只剩飞机不算"还有战力"：母舰全沉后，机库里的飞机既飞不出去也没有航母可降落，
 	// 实际上已经失去作战能力。之前把这些飞机也算成存活，导致一方舰船被打光后
 	// 对局还要拖到回合上限（自走实测：B 方舰船 T11 就全灭，却一直拖到 T60）。
@@ -134,6 +143,11 @@ func factionShipCount(state State, faction string) int {
 			count++
 		}
 	}
+	for _, unit := range state.ReserveUnits {
+		if unit.Faction == faction {
+			count++
+		}
+	}
 	return count
 }
 
@@ -143,6 +157,13 @@ func supplyObjectiveValue(o Objective) int {
 		return o.Value
 	}
 	return 1
+}
+
+func supplyObjectivePoints(o Objective) int {
+	if o.Points > 0 {
+		return o.Points
+	}
+	return supplyObjectiveValue(o)
 }
 
 // deliveredToObjective 返回某条投送目标已经卸下的货物，最多不超过目标值。
@@ -160,12 +181,11 @@ func deliveredToObjective(state State, o Objective) int {
 	return delivered
 }
 
-// factionCompletedSupplyObjective 判断某阵营是否已经完成它的全部投送目标。
-// 珊瑚海只有一个目标：向莫尔兹比港卸下 20 点货物。
+// factionCompletedSupplyObjective 判断某阵营是否已经完成全部会限制胜利等级的投送目标。
 func factionCompletedSupplyObjective(state State, faction string) bool {
 	required, delivered := 0, 0
 	for _, objective := range state.Objectives {
-		if objective.Kind != ObjectiveSupplies || objective.Faction != faction {
+		if objective.Kind != ObjectiveSupplies || objective.Faction != faction || objective.ContestedVP || objective.BonusVP {
 			continue
 		}
 		required += supplyObjectiveValue(objective)
@@ -176,7 +196,7 @@ func factionCompletedSupplyObjective(state State, faction string) bool {
 
 func factionHasSupplyObjective(state State, faction string) bool {
 	for _, objective := range state.Objectives {
-		if objective.Kind == ObjectiveSupplies && objective.Faction == faction {
+		if objective.Kind == ObjectiveSupplies && objective.Faction == faction && !objective.ContestedVP && !objective.BonusVP {
 			return true
 		}
 	}
@@ -374,8 +394,8 @@ func EvaluateOutcome(state State) *GameOutcome {
 }
 
 // victoryPointOutcome 按 VP 比值给出最终等级。比值小于 1.25 平分秋色，
-// 1.25 到 2 战术胜利，大于 2 战略胜利。日军没有投送满 20 单位时，
-// 即使比值进入战略档，也只算战术胜利。
+// 1.25 到 2 战术胜利，大于 2 战略胜利。普通投送目标未完成会把战略胜利降为战术胜利；
+// ContestedVP 和 BonusVP 目标只影响比分，不限制胜利等级。
 func victoryPointOutcome(state State, scores map[string]float64, reason string, turnCap bool) *GameOutcome {
 	scoreA, scoreB := scores["A"], scores["B"]
 	highFaction, high, low := "A", scoreA, scoreB

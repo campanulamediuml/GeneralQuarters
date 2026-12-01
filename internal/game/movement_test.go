@@ -17,15 +17,15 @@ func TestFleetMovementIntervalsAndCooldown(t *testing.T) {
 	}
 	ApplyImmediateMove(&state, order)
 	for _, unit := range state.Units {
-		if unit.Faction == "A" && FleetKey(unit) == "TG-A" && unit.MoveCooldown != 2 {
-			t.Fatalf("3回合周期移动后应给整队设置2点冷却：%+v", unit)
+		if unit.Faction == "A" && FleetKey(unit) == "TG-A" && unit.MoveCooldown != 3 {
+			t.Fatalf("3回合周期移动后应给整队设置3点冷却：%+v", unit)
 		}
 	}
 	if err := ValidateOrder(state, "A", order); err == nil {
 		t.Fatal("移动后允许无视冷却再次移动")
 	}
-	// 3回合周期：移动后挂2点冷却，接下来两个回合结算各递减1，第二次结算后归零。
-	expectedCooldowns := []int{1, 0}
+	// 3回合周期：第1回合移动后挂3点冷却，第2、3回合等待，第4回合开始归零并可移动。
+	expectedCooldowns := []int{2, 1, 0}
 	for turn, expected := range expectedCooldowns {
 		ResolveOrders(&state, nil)
 		if state.Units[leader.ID].MoveCooldown != expected {
@@ -39,6 +39,30 @@ func TestFleetMovementIntervalsAndCooldown(t *testing.T) {
 	}
 	if err := ValidateOrder(state, "A", Order{Type: "SET_MOVE", UnitID: leader.ID, Coord: "0202"}); err != nil {
 		t.Fatalf("冷却结束后仍禁止移动：%v", err)
+	}
+}
+
+func TestResolvedManualMovementWaitsFullMoveCycle(t *testing.T) {
+	state := sandboxState(t)
+	unit := state.Units["a-bb-01"]
+	for _, member := range state.Units {
+		if FleetKey(member) == FleetKey(unit) {
+			member.Card.MoveCycle = []int{3}
+		}
+	}
+	ResolveOrders(&state, []Order{{Type: "SET_MOVE", UnitID: unit.ID, Coord: "0203"}})
+	if unit.Coord != "0203" {
+		t.Fatalf("第1回合应手动移动到0203，实际%s", unit.Coord)
+	}
+	for turn := 2; turn <= 3; turn++ {
+		ResolveOrders(&state, nil)
+		if unit.Coord != "0203" {
+			t.Fatalf("第%d回合不应提前移动：%s", turn, unit.Coord)
+		}
+	}
+	ResolveOrders(&state, []Order{{Type: "SET_MOVE", UnitID: unit.ID, Coord: "0204"}})
+	if unit.Coord != "0204" {
+		t.Fatalf("第4回合应能移动第二格，实际%s", unit.Coord)
 	}
 }
 

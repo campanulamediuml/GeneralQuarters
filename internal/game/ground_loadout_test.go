@@ -37,4 +37,14 @@ func TestGroundAircraftCanChangeLoadout(t *testing.T) {
 	if ground.Range() <= 0 {
 		t.Fatalf("换挂载后应重算航程：%d", ground.Range())
 	}
+	for _, projected := range GroundAircraftView(state, "B") {
+		if projected.ID != id {
+			continue
+		}
+		if len(projected.LoadoutOptions) == 0 || projected.LoadoutLabel == "" {
+			t.Fatalf("机场航空面板缺少挂载选项或名称：%+v", projected)
+		}
+		return
+	}
+	t.Fatalf("机场通用算子投影缺少%s", id)
 }

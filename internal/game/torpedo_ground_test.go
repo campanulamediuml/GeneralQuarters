@@ -62,12 +62,12 @@ func TestTorpedoLoadoutZeroesAntiGround(t *testing.T) {
 	}
 }
 
-// 熟练度只移动命中档位，挂鱼雷时对地仍然是 0，不会因精英机组而恢复攻击。
+// 熟练度只移动命中档位，挂鱼雷时对地仍然是 0，不会因精锐机组而恢复攻击。
 func TestPilotSkillCannotRestoreTorpedoGroundAttack(t *testing.T) {
 	unit := AirUnit{Model: "九七舰攻", Skill: PilotAce, AirCombat: 6, AntiShip: 5,
 		AntiGround: 4, Loadout: LoadoutTorpedo}
 	if view := withLoadoutAttack(unit); view.AntiGround != 0 {
-		t.Fatalf("王牌挂鱼雷时对地仍应为 0，实际 %d", view.AntiGround)
+		t.Fatalf("精锐挂鱼雷时对地仍应为 0，实际 %d", view.AntiGround)
 	}
 	// 熟练度本身不改对地值：挂炸弹时对地就是卡片原值。
 	unit.Loadout = LoadoutBombTank

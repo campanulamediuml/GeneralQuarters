@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"database/sql"
 	"errors"
@@ -8,11 +10,13 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	_ "modernc.org/sqlite"
@@ -66,6 +70,8 @@ func main() {
 	runCtx, stopRun := context.WithCancel(context.Background())
 	defer stopRun()
 	app.StartTurnReconciler(runCtx)
+	app.SetBotServerURL(botServerURL(cfg.Listen))
+	app.StartBotManager(runCtx)
 	// 闲置房间超过 12 小时没人来就整间回收：占的是内存和整段战报历史。
 	app.StartRoomJanitor(runCtx)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -231,9 +237,21 @@ func registerSPA(mux *http.ServeMux, webDir string) {
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		path := strings.TrimPrefix(r.URL.Path, "/")
 		if path != "" {
-			if _, err := fs.Stat(source, path); err == nil {
+			if info, err := fs.Stat(source, path); err == nil {
+				if strings.HasPrefix(path, "assets/") {
+					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				}
 				if strings.HasSuffix(path, ".webmanifest") {
 					w.Header().Set("Content-Type", "application/manifest+json")
+				}
+				if compressibleFrontendFile(path) {
+					body, err := fs.ReadFile(source, path)
+					if err != nil {
+						http.Error(w, "读取静态资源失败", http.StatusInternalServerError)
+						return
+					}
+					serveFrontendContent(w, r, path, body, info.ModTime())
+					return
 				}
 				files.ServeHTTP(w, r)
 				return
@@ -244,11 +262,73 @@ func registerSPA(mux *http.ServeMux, webDir string) {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		info, err := fs.Stat(source, "index.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
 		// index.html 引用的都是带哈希的资源，本身不能缓存，否则改完前端要清浏览器缓存。
 		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = w.Write(index)
+		serveFrontendContent(w, r, "index.html", index, info.ModTime())
 	})
+}
+
+func compressibleFrontendFile(path string) bool {
+	switch filepath.Ext(path) {
+	case ".html", ".js", ".css", ".json", ".svg", ".webmanifest", ".xml", ".txt", ".map":
+		return true
+	default:
+		return false
+	}
+}
+
+func serveFrontendContent(w http.ResponseWriter, r *http.Request, path string, body []byte, modTime time.Time) {
+	w.Header().Add("Vary", "Accept-Encoding")
+	if !acceptsGzip(r.Header.Get("Accept-Encoding")) {
+		http.ServeContent(w, r, path, modTime, bytes.NewReader(body))
+		return
+	}
+	var compressed bytes.Buffer
+	writer := gzip.NewWriter(&compressed)
+	_, _ = writer.Write(body)
+	_ = writer.Close()
+	w.Header().Set("Content-Encoding", "gzip")
+	http.ServeContent(w, r, path, modTime, bytes.NewReader(compressed.Bytes()))
+}
+
+func acceptsGzip(header string) bool {
+	for _, value := range strings.Split(header, ",") {
+		parts := strings.Split(value, ";")
+		if strings.TrimSpace(parts[0]) != "gzip" {
+			continue
+		}
+		quality := 1.0
+		for _, parameter := range parts[1:] {
+			parameter = strings.TrimSpace(parameter)
+			if !strings.HasPrefix(parameter, "q=") {
+				continue
+			}
+			parsed, err := strconv.ParseFloat(strings.TrimPrefix(parameter, "q="), 64)
+			if err != nil {
+				quality = 0
+			} else {
+				quality = parsed
+			}
+		}
+		return quality > 0
+	}
+	return false
+}
+
+func botServerURL(listen string) string {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return "http://127.0.0.1:8100"
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port)
 }
 
 func securityHeaders(next http.Handler) http.Handler {

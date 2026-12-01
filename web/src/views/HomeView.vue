@@ -13,6 +13,11 @@ const scenarios = [
     factions: { A: '美军第17特混舰队', B: '日军 MO 机动部队' },
   },
   {
+    id: '_midway',
+    name: '中途岛 · 1942年6月（80×40）',
+    factions: { A: '美军 TF16／TF17 与中途岛守军', B: '日军南云机动部队' },
+  },
+  {
     id: '_marianas',
     name: '马里亚纳 · 1944年6月（架空，89×60）',
     factions: { A: '美军第58特混舰队', B: '日军第一机动舰队（小泽·栗田）' },
@@ -27,9 +32,8 @@ const scenarios = [
 const factions = computed(() => (scenarios.find((item) => item.id === scenarioID.value) ?? scenarios[0]).factions)
 // 创建和加入都使用这个阵营；创建房间本身不再自动占据席位。
 const faction = ref<'A' | 'B'>('A')
-// 单人房：一名玩家 ready 就结算，只用于自己摆摊测试。
-// 双人对局必须两名玩家都在，否则一个人点一下就自己跟自己跑掉好几个回合。
-const solo = ref(false)
+// 单人对战由服务端启动另一阵营的 Bot，仍按双人规则等待双方 ready。
+const botOpponent = ref(false)
 const token = ref('')
 const busy = ref(false)
 const error = ref('')
@@ -39,7 +43,7 @@ async function createGame() {
   error.value = ''
   try {
     localStorage.setItem('gq_name', name.value.trim())
-    const room = await api.createRoom(scenarioID.value, solo.value)
+    const room = await api.createRoom(scenarioID.value, botOpponent.value)
     token.value = room.join_token || ''
     await api.joinRoom(room.join_token || '', name.value.trim(), faction.value)
     await router.push(`/game/${room.room_id}`)
@@ -117,10 +121,10 @@ async function joinGame() {
         <label class="field-label" for="commander">指挥官称呼</label>
         <input id="commander" v-model="name" class="text-input" maxlength="32" placeholder="玩家" @keyup.enter="createGame" />
         <button class="primary-button" :disabled="busy" @click="createGame">
-          <span>{{ busy ? '正在建立战局…' : '创建游戏' }}</span><b>→</b>
+          <span>{{ busy ? '正在建立战局…' : botOpponent ? '开始单人对战' : '创建游戏' }}</span><b>→</b>
         </button>
-        <label class="solo-toggle"><input v-model="solo" type="checkbox" /> 单人房（自己 ready 就结算，仅用于自测）</label>
-        <div class="create-note"><span class="live-dot"></span> 双人对局需要两名玩家都 ready 才会推进回合</div>
+        <label class="solo-toggle"><input v-model="botOpponent" type="checkbox" /> 单人对战（由敌对 Bot 接管另一阵营）</label>
+        <div class="create-note"><span class="live-dot"></span>{{ botOpponent ? '敌对 Bot 与你遵守相同规则，退出时暂停，回到房间后继续' : '双人对局需要两名玩家都 ready 才会推进回合' }}</div>
         <div class="divider"><span>或凭邀请加入</span></div>
         <label class="field-label" for="room-token">房间 TOKEN</label>
         <div class="join-row">

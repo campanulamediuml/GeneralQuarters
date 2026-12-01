@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: General Quarters HTTP API
-  version: 0.4.1
+  version: 0.4.2
   description: |-
     大厅、健康检查、观战 token 解析和历史回放接口。
     创建房间只生成空房间；A/B 玩家都凭 token 和指定阵营加入，分别取得独立会话。
@@ -213,8 +213,9 @@ components:
       type: object
       additionalProperties: false
       properties:
-        scenario_id: {type: string, enum: [_coral_real, _marianas, _symmetric], default: _coral_real}
+        scenario_id: {type: string, enum: [_coral_real, _midway, _marianas, _symmetric], default: _coral_real}
         solo: {type: boolean, default: false, description: true 创建只允许一个玩家席位的单人沙盒，false 创建双人房}
+        bot_opponent: {type: boolean, default: false, description: true 在玩家加入后启动另一阵营的Bot，不能与solo同时启用}
     JoinRoomRequest:
       type: object
       additionalProperties: false

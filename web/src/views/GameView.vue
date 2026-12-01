@@ -51,6 +51,7 @@ const actionBusy = ref(false)
 const error = ref('')
 // 挂载错配提示：不拦命令，只在拖进任务栏/改目标后浮一条，玩家不理它也会自己消失。
 const loadoutHint = ref('')
+const dismissedEntryNoticeID = ref(0)
 function showLoadoutHint(text: string) {
   loadoutHint.value = text
 }
@@ -64,6 +65,7 @@ let reconnectDelay = 1000
 //   - 只放内存里：WebSocket 重连（loadState）时还在，但整页刷新就丢了，会重播；
 //   - 放 sessionStorage：刷新也不重播，关掉标签页自然清掉，不影响旁观别人的对局。
 const combatSeenKey = 'gq:combat-seen:' + (typeof window === 'undefined' ? '' : window.location.pathname)
+const entryNoticeSeenKey = 'gq:entry-notice-dismissed:' + (typeof window === 'undefined' ? '' : window.location.pathname)
 function readSeenCombat(): string {
   try { return sessionStorage.getItem(combatSeenKey) || '' } catch { return '' }
 }
@@ -154,6 +156,7 @@ const aviationFleetId = computed(() => (selectedAirfield.value ? selectedAirfiel
 const aviationCarriers = computed(() => (selectedAirfield.value ? groundCarrierView() : state.value?.aviation))
 const groundTasks = computed(() => state.value?.ground_tasks || [])
 const groundAircraft = computed(() => state.value?.ground_aircraft || [])
+const groundAircraftByID = computed(() => new Map(groundAircraft.value.map((aircraft) => [aircraft.id, aircraft])))
 // 把机场整备状态投影成航空面板认识的 CarrierAirStatus，二者共用同一套界面
 function groundCarrierView() {
   const carriers = myAirfields.value.map((airfield) => ({
@@ -168,7 +171,7 @@ function groundCarrierView() {
     launch_used: 0,
     operation: '' as const,
     elevators: [],
-    aircraft: airfield.aircraft.map((item) => Object.assign({}, item, { carrier_id: airfield.unit_id, name: item.model, seaplane: false, launched: false, returning: Boolean(item.returning) }) as unknown as import('../types').AirUnit),
+    aircraft: airfield.aircraft.map((item) => Object.assign({}, item, groundAircraftByID.value.get(item.id), { carrier_id: airfield.unit_id, name: item.model, launched: false, returning: Boolean(item.returning) }) as unknown as import('../types').AirUnit),
   }))
   // 任务携带所属机场（fleet_id），航空面板据此按机场过滤
   return { carriers, tasks: (groundTasks.value || []).map((task) => ({ ...task, fleet_id: task.carrier_id || task.carrier_ids?.[0] || '' })) }
@@ -299,6 +302,21 @@ watch(() => state.value?.events?.at(-1), (event) => {
   lastLoadoutHintID.value = event.id
   showLoadoutHint(event.text)
 })
+const latestEntryNotice = computed(() => [...(state.value?.events || [])].reverse().find((event) => event.type === 'enemy_entry_reported'))
+const entryNotice = computed(() => {
+  const event = latestEntryNotice.value
+  if (!event || event.id === dismissedEntryNoticeID.value) return ''
+  try {
+    if (sessionStorage.getItem(entryNoticeSeenKey) === String(event.id)) return ''
+  } catch { /* 隐私模式下仅按当前页面的关闭状态去重 */ }
+  return event.text
+})
+function dismissEntryNotice() {
+  const event = latestEntryNotice.value
+  if (!event) return
+  dismissedEntryNoticeID.value = event.id
+  try { sessionStorage.setItem(entryNoticeSeenKey, String(event.id)) } catch { /* 隐私模式 */ }
+}
 const readyCount = computed(() => state.value?.players.filter((player) => player.ready).length || 0)
 
 // 双人对局里对手还没进房时，ready 按钮应该直接禁用并说清楚原因，
@@ -308,16 +326,20 @@ const waitingForOpponent = computed(() => {
   return Boolean(view) && !view!.solo && (view!.players?.length || 0) < 2
 })
 
-// 部署阶段：双方在部署区内摆船，都点【部署完毕】才进第 1 回合。
-// 这一阶段没有回合结算，ready 也可以撤回，所以它和"就绪即冻结"是两套语义。
-const deploying = computed(() => state.value?.phase === 'deploy')
+// 开局部署是双方共同阶段；进场部署只改变当前玩家的操作界面，全局仍在 battle。
+const initialDeploying = computed(() => state.value?.phase === 'deploy')
+const entryDeploying = computed(() => Boolean(state.value?.entry?.deploying))
+const entryTurnLocked = computed(() => Boolean(state.value?.entry?.locked))
+const deploying = computed(() => initialDeploying.value || entryDeploying.value)
+const entryFleetLabel = computed(() => (state.value?.entry?.fleets || []).map((fleet) => fleet.name).join(' / '))
 
 // 就绪即冻结：点"完成部署"那一刻，本回合的操作就锁死了（服务端同样拒绝任何命令），
 // 界面只保留"看"：能选舰队、开角色卡、开日志，但拖不动、放不了飞机、改不了目标。
 // 以前这里还能继续改（服务端会顺手把 ready 撤回），等于"准备"根本不算数。
 // 部署阶段例外：拖动会自动把"部署完毕"撤回，所以不锁操作。
 // 点过「部署完毕」和回合内「就绪」一样锁死操作：部署阶段没有可撤销的中间态。
-const locked = computed(() => Boolean(state.value?.you.ready))
+// 战斗中确认进场也锁定本回合剩余作业，但仍可 ready 结束回合。
+const locked = computed(() => Boolean(state.value?.you.ready || entryTurnLocked.value))
 
 // 地图交互提示不再弹横幅（玩家嫌吵）：冷却回合数在舰队面板里已经写明，
 // 拖动失败时最多在控制台留一条，不影响界面。
@@ -673,7 +695,7 @@ async function setStrikeTarget(coord: string, targetFleetID = '') {
 
 function selectHex(coord: string) {
   // 正在给潜艇选位置：这一下点击就是摆位，不弹"这一格有什么"的清单。
-  if (subPlacementID.value && deploying.value) {
+  if (subPlacementID.value && initialDeploying.value) {
     void placeSubmarine(coord)
     return
   }
@@ -855,7 +877,7 @@ async function applySplit() {
 watch(() => selectedFleet.value?.fleet_id, () => closeSplit())
 
 function selectSubmarine(id: string) {
-  if (!deploying.value || locked.value || actionBusy.value) return
+  if (!initialDeploying.value || locked.value || actionBusy.value) return
   const sub = deployableSubmarines.value.find((item) => item.id === id)
   if (!sub) return
   subPlacementID.value = subPlacementID.value === id ? '' : id
@@ -866,7 +888,7 @@ function selectSubmarine(id: string) {
 
 // 把选中的潜艇摆到某个海格。地形校验在服务端：点礁石/陆地会直接回一条错误。
 async function placeSubmarine(coord: string) {
-  if (!state.value || !deploying.value || !subPlacementID.value || actionBusy.value || locked.value) return
+  if (!state.value || !initialDeploying.value || !subPlacementID.value || actionBusy.value || locked.value) return
   actionBusy.value = true
   try {
     await sendCommand({ type: 'DEPLOY_SUB', unit_id: subPlacementID.value, coord })
@@ -1087,10 +1109,43 @@ async function airCommand(type: 'LAUNCH_CAP' | 'LAUNCH_ASW' | 'LAUNCH_RECON' | '
   }
 }
 
+async function beginEntry() {
+  if (!state.value?.entry?.available || actionBusy.value || locked.value) return
+  actionBusy.value = true
+  try {
+    await sendCommand({ type: 'BEGIN_ENTRY' })
+    activePanel.value = 'map'
+    selectedID.value = ''
+    error.value = ''
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '进场失败'
+  } finally {
+    actionBusy.value = false
+  }
+}
+
+async function confirmEntry() {
+  if (!state.value?.entry?.deploying || actionBusy.value) return
+  actionBusy.value = true
+  try {
+    await sendCommand({ type: 'CONFIRM_ENTRY' })
+    selectedID.value = ''
+    menuCoord.value = ''
+    error.value = ''
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '确认进场失败'
+  } finally {
+    actionBusy.value = false
+  }
+}
+
 // 就绪是单向的：点了就锁定，不再提供"取消就绪"。
-// 手滑点错也能救——再发一条命令，服务端会自动把 ready 撤回（那条路径保留）。
 async function toggleReady() {
   if (!state.value || actionBusy.value) return
+  if (entryDeploying.value) {
+    await confirmEntry()
+    return
+  }
   // 部署完毕和回合就绪都是单向的：按钮在 ready 之后直接禁用，不再提供撤回。
   if (state.value.you.ready) return
   const ready = true
@@ -1149,11 +1204,12 @@ onUnmounted(() => {
         <button :class="{ active: activePanel === 'rules' }" @click="activePanel = 'rules'"><span class="rail-icon">▤</span><b>规则书</b></button>
         <button :class="{ active: activePanel === 'map' }" @click="activePanel = 'map'"><span class="rail-icon">⬡</span><b>地图</b></button>
         <button :class="{ active: activePanel === 'settings' }" @click="activePanel = 'settings'"><span class="rail-icon">⌘</span><b>设置</b></button>
-        <button :class="{ active: activePanel === 'aviation' }" :disabled="!canOpenAviation" :title="canOpenAviation ? '进入当前舰队航空界面' : '先在地图选择具备航空能力的舰队'" @click="openAviation()"><span class="rail-icon">△</span><b>航空界面</b></button>
+        <button :class="{ active: activePanel === 'aviation' }" :disabled="!canOpenAviation || deploying" :title="deploying ? '部署期间先摆船，确认后再安排航空作业' : canOpenAviation ? '进入当前舰队航空界面' : '先在地图选择具备航空能力的舰队'" @click="openAviation()"><span class="rail-icon">△</span><b>航空界面</b></button>
         <button :class="{ active: activePanel === 'log' }" @click="activePanel = 'log'"><span class="rail-icon">≡</span><b>日志信息</b></button>
         <button :class="{ active: activePanel === 'results' }" @click="activePanel = 'results'"><span class="rail-icon">☩</span><b>战果</b></button>
-        <button :class="{ active: activePanel === 'submarines' }" :disabled="!deploying || !deployableSubmarines.length" :title="!deploying ? '潜艇只能在部署阶段操作' : deployableSubmarines.length ? '部署本方潜艇' : '当前剧本没有可部署潜艇'" @click="activePanel = 'submarines'"><span class="rail-icon">≋</span><b>潜艇</b></button>
+        <button :class="{ active: activePanel === 'submarines' }" :disabled="!initialDeploying || !deployableSubmarines.length" :title="!initialDeploying ? '潜艇只能在开局部署阶段操作' : deployableSubmarines.length ? '部署本方潜艇' : '当前剧本没有可部署潜艇'" @click="activePanel = 'submarines'"><span class="rail-icon">≋</span><b>潜艇</b></button>
       </nav>
+      <button v-if="state?.entry?.available" class="rail-entry" :disabled="actionBusy || state.you.ready" @click="beginEntry"><span>进场</span><small>{{ entryFleetLabel }}</small></button>
       <div class="rail-spacer"></div>
       <div v-if="state?.clock" class="rail-clock" :class="{ night: state.clock.night }">
         <span>DAY {{ state.clock.day }} · {{ state.clock.night ? '夜' : '昼' }}</span>
@@ -1165,7 +1221,7 @@ onUnmounted(() => {
         <button class="rail-vp-detail" title="看看这些分是怎么来的" @click="scoreDetailOpen = true">得分明细</button>
       </div>
       <div v-else class="rail-vp"><span>当前 VP</span><strong>0 : 0</strong><small>本剧本不计分</small></div>
-      <button class="rail-next" :class="{ locked: state?.you.ready || waitingForOpponent }" :disabled="!state || actionBusy || waitingForOpponent || state.you.ready" @click="toggleReady"><span>{{ waitingForOpponent ? '等待对手' : deploying ? (state?.you.ready ? '已部署完毕' : '部署完毕') : state?.you.ready ? '等待结算' : '下一回合' }}</span><b>▶</b></button>
+      <button class="rail-next" :class="{ locked: state?.you.ready || (waitingForOpponent && !entryDeploying) }" :disabled="!state || actionBusy || (waitingForOpponent && !entryDeploying) || state.you.ready" @click="toggleReady"><span>{{ entryDeploying ? '确认进场' : entryTurnLocked ? '结束回合' : waitingForOpponent ? '等待对手' : initialDeploying ? (state?.you.ready ? '已部署完毕' : '部署完毕') : state?.you.ready ? '等待结算' : '下一回合' }}</span><b>▶</b></button>
     </aside>
 
     <div class="command-main">
@@ -1178,18 +1234,27 @@ onUnmounted(() => {
       <div v-if="loading" class="loading-screen"><span class="loader"></span>正在载入海图与战局…</div>
       <template v-else-if="state">
         <div class="turn-strip">
-          <div><span class="turn-label">{{ deploying ? 'DEPLOY' : 'TURN' }}</span><strong>{{ deploying ? '部署' : String(state.turn).padStart(2, '0') }}</strong><span class="turn-sub">{{ deploying ? '双方在部署区摆船' : waitingForOpponent ? '等待对手进房' : '等待双方命令' }}</span></div>
+          <div><span class="turn-label">{{ deploying ? 'DEPLOY' : 'TURN' }}</span><strong>{{ entryDeploying ? '进场' : initialDeploying ? '部署' : String(state.turn).padStart(2, '0') }}</strong><span class="turn-sub">{{ entryDeploying ? '只能部署 · 禁止作业' : entryTurnLocked ? '进场完成 · 本回合禁止作业' : initialDeploying ? '双方在部署区摆船' : waitingForOpponent ? '等待对手进房' : '等待双方命令' }}</span></div>
           <div v-if="state.clock" class="turn-clock" :class="{ night: state.clock.night }" :data-clock="state.clock.time">
             <span class="clock-day">DAY {{ state.clock.day }}</span>
             <strong>{{ state.clock.time }}</strong>
             <span class="clock-window">{{ clockWindowLabel }}</span>
           </div>
-          <div class="turn-actions"><span class="ready-count">{{ readyCount }} / {{ state.players.length }} 已就绪</span><button class="ready-button" :class="{ locked: state.you.ready }" :disabled="actionBusy || waitingForOpponent || state.you.ready" :title="deploying ? (state.you.ready ? '已经点过部署完毕：操作已锁定，等对手也点完就开战' : '双方都把舰队摆好后各点一次：进第 1 回合，部署不算回合') : waitingForOpponent ? '对手还没进房：把房间 token 发给他，两名玩家都到齐后回合才会推进' : state.you.ready ? '已就绪，等对方完成部署后本回合结算' : ''" @click="toggleReady">{{ waitingForOpponent ? '等待对手进房' : deploying ? (state.you.ready ? '已部署完毕 · 等待对手' : '部署完毕') : state.you.ready ? '已就绪 · 等待对方' : '完成部署，结束回合' }}</button></div>
+          <div class="turn-actions"><span class="ready-count">{{ readyCount }} / {{ state.players.length }} 已就绪</span><button class="ready-button" :class="{ locked: state.you.ready }" :disabled="actionBusy || (waitingForOpponent && !entryDeploying) || state.you.ready" :title="entryDeploying ? (initialDeploying ? '确认后继续正常的开局部署流程' : '确认后锁定进场位置，本回合仍不能作业；对手不会收到部署提示') : entryTurnLocked ? '本回合作业已锁定，点击结束回合；下一回合恢复' : initialDeploying ? (state.you.ready ? '已经点过部署完毕：操作已锁定，等对手也点完就开战' : '双方都把舰队摆好后各点一次：进第 1 回合，部署不算回合') : waitingForOpponent ? '对手还没进房：把房间 token 发给他，两名玩家都到齐后回合才会推进' : state.you.ready ? '已就绪，等对方完成部署后本回合结算' : ''" @click="toggleReady">{{ entryDeploying ? '确认进场' : entryTurnLocked ? '结束回合' : waitingForOpponent ? '等待对手进房' : initialDeploying ? (state.you.ready ? '已部署完毕 · 等待对手' : '部署完毕') : state.you.ready ? '已就绪 · 等待对方' : '完成部署，结束回合' }}</button></div>
         </div>
-        <!-- 部署阶段横幅：说明可拖的范围和"部署不算回合"，避免玩家到处找回合按钮。 -->
-        <div v-if="deploying" class="deploy-strip">
-          <span>部署阶段：把舰队拖到高亮区内（锚点 {{ state.deploy_zone?.anchor }} · 半径 {{ state.deploy_zone?.radius }} 格），可以整编、拆分、合并；潜艇在左侧「潜艇」标签中部署（开战后双方都看不见）；点过「部署完毕」后操作锁定。</span>
-          <b>{{ readyCount }} / {{ state.players.length }} 已部署完毕 · 双方都点完才进第 1 回合</b>
+        <div v-if="deploying || entryTurnLocked" class="deploy-strip">
+          <template v-if="entryTurnLocked">
+            <span>进场部署完成。本回合不能进行舰队机动、航空或其他作业，只能结束当前回合。</span>
+            <b>点击「结束回合」；下一回合恢复正常操作</b>
+          </template>
+          <template v-else-if="entryDeploying">
+            <span>进场部署：把 {{ entryFleetLabel }} 拖到高亮区内，可以整编、拆分、合并。{{ initialDeploying ? '确认后继续正常的开局部署流程。' : '本回合只能部署，不能进行其他作业；对手仍保持战斗视图。' }}</span>
+            <b>{{ initialDeploying ? '开局进场不附加回合作业锁' : '确认进场后锁定位置，本回合仍只能结束回合，下一回合恢复作业' }}</b>
+          </template>
+          <template v-else>
+            <span>部署阶段：把舰队拖到高亮区内（锚点 {{ state.deploy_zone?.anchor }} · 半径 {{ state.deploy_zone?.radius }} 格），可以整编、拆分、合并；潜艇在左侧「潜艇」标签中部署（开战后双方都看不见）；点过「部署完毕」后操作锁定。</span>
+            <b>{{ readyCount }} / {{ state.players.length }} 已部署完毕 · 双方都点完才进第 1 回合</b>
+          </template>
         </div>
         <!-- 玩家在等对手时，邀请 token 必须摆在明面上：它原本藏在"战局 / 房间"折叠面板里，
              进房看不到、也不知道该把什么发给对方。 -->
@@ -1206,7 +1271,7 @@ onUnmounted(() => {
              以前它在链中间，玩家随手点一下地图，组件被卸载、定时器清空，动画就停在半路。 -->
         <AirCombatPanel v-if="activeAirCombat" :report="activeAirCombat" :has-next="combatQueue.length > 0" @close="closeAirCombat" />
         <div v-else-if="activePanel === 'map' || activePanel === 'submarines'" class="game-layout map-command-layout" :class="{ 'submarine-mode': activePanel === 'submarines' }">
-          <section v-if="activePanel === 'submarines' && deploying && deployableSubmarines.length" class="side-card submarine-card">
+          <section v-if="activePanel === 'submarines' && initialDeploying && deployableSubmarines.length" class="side-card submarine-card">
             <div class="side-card-head"><span class="section-kicker">SUBMARINES</span><span>{{ deployableSubmarines.length - undeployedSubmarineCount }} / {{ deployableSubmarines.length }} 已部署</span></div>
             <p class="submarine-hint">先点潜艇，再点右侧海图上的海面格。开战后潜艇对双方都不可见，每 6 回合在初始部署点周围 2 格内随机巡逻 1 格；与敌方舰队同格会爆发潜艇战。</p>
             <div class="submarine-list">
@@ -1365,7 +1430,7 @@ onUnmounted(() => {
               </div>
             </div>
           </article>
-          <div class="document-grid"><article><h2>当前通信沙盒</h2><p>选择己方舰队，再把舰队拖到相邻绿色hex下达移动命令，点击目标hex不会移动。到达可移动时机后由服务器立即生效，普通/快速舰队移动后等待3回合，纯高速驱逐舰2回合，慢速6回合，极慢9回合；底条黄色表示可移动，蓝色表示已移动或冷却中，右上角箭头表示舰队朝向。</p><p>同一hex存在多个舰队时，点击hex弹出舰队列表。选择舰队可查看成员，选择整编可将任意两个同阵营舰队合并，整编同样由服务器立即生效。</p></article><article><h2>坐标与地形</h2><p>hex使用ABCD坐标，AB为行、CD为列。当前只能拖动至相邻且可通行的hex。暗礁一律不可进入；机场格与浅滩只有含 CV/CVL/CVE 的舰队不能进入，纯水面舰队可以靠岸靠滩并实施岸轰。蓝灰色虚线仅用于距离参考，不代表可移动。</p><p>完整规则见项目《规则书.md》；两个剧本的简报、编成与结算见《剧本/README.md》。</p></article></div></section>
+          <div class="document-grid"><article><h2>完整规则</h2><RouterLink class="secondary-link" to="/rules">查看判定、数值与结算顺序 →</RouterLink></article><article><h2>界面操作</h2><RouterLink class="secondary-link" to="/guide">查看操作指引 →</RouterLink></article></div></section>
         <section v-else-if="activePanel === 'settings'" class="workspace-page"><span class="section-kicker">SETTINGS</span><h1>作战室设置</h1><div class="settings-grid"><div class="side-card"><h2>当前会话</h2><p>指挥官：{{ state.you.name }}</p><p>阵营：{{ state.you.faction }} · 内部房间 ID：<code>{{ state.room_id }}</code></p><p v-if="state.join_token">房间 token：<code>{{ state.join_token }}</code></p><p>连接方式：{{ socketStatus === 'online' ? 'WebSocket实时同步' : 'WebSocket重连中' }}</p></div><div class="side-card"><h2>地图与资源</h2><p>坐标格式：ABCD（行 + 列）</p><p>地图与剧本从服务器持久化内容目录载入。</p><RouterLink class="secondary-link" to="/api-docs" target="_blank">查看API与AI扩展文档 ↗</RouterLink></div></div></section>
         <AviationPanel v-else-if="activePanel === 'aviation'" :key="selectedAirfield ? 'airfield-' + selectedAirfield.unit_id : 'fleet'" :aviation="aviationCarriers ?? state.aviation" :units="ownUnits" :fleet-id="aviationFleetId" :targets="strikeTargets" :player-faction="state.you.faction" :focus-unit-id="aviationFocusID" :selected-aircraft-id="selectedAirTaskID" :busy="actionBusy || locked" :locked="locked" :airfield="selectedAirfield" :radio-tasks="state.radio_tasks" :clock="state.clock" @command="airCommand" @select-aircraft="selectAircraft" @select-target="chooseStrikeTarget" @night-eta="openStrikeEta" />
         <ResultsPanel v-else-if="activePanel === 'results'" :state="state" />
@@ -1426,6 +1491,13 @@ onUnmounted(() => {
         <header><div><span class="section-kicker">LOADOUT NOTICE</span><h2>挂载提示</h2></div><button aria-label="关闭" @click="loadoutHint = ''">×</button></header>
         <p class="error-modal-text">{{ loadoutHint }}</p>
         <footer class="error-modal-actions"><button class="apply-button" @click="loadoutHint = ''">知道了</button></footer>
+      </section>
+    </div>
+    <div v-if="entryNotice" class="fleet-dialog" @click.self="dismissEntryNotice">
+      <section class="fleet-modal" role="alertdialog" aria-modal="true" aria-label="情报通报">
+        <header><div><span class="section-kicker">INTELLIGENCE REPORT</span><h2>情报通报</h2></div><button aria-label="关闭" @click="dismissEntryNotice">×</button></header>
+        <p class="error-modal-text">{{ entryNotice }}</p>
+        <footer class="error-modal-actions"><button class="apply-button" @click="dismissEntryNotice">知道了</button></footer>
       </section>
     </div>
     <div v-if="error" class="fleet-dialog error-dialog" @click.self="dismissError">

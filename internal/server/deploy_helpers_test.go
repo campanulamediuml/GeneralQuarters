@@ -75,7 +75,20 @@ func placeSubmarines(t *testing.T, client *testClient, roomID string) {
 		}
 	}
 	if len(coords) == 0 {
-		t.Fatal("部署阶段找不到潜艇落点：己方单位没有 legal_moves")
+		zone, _ := view["deploy_zone"].(map[string]any)
+		cells, _ := zone["cells"].(string)
+		gameMap, _ := view["map"].(map[string]any)
+		rows, _ := gameMap["rows"].(float64)
+		cols, _ := gameMap["cols"].(float64)
+		for index, cell := range []byte(cells) {
+			if cell != '1' || index >= int(rows*cols) {
+				continue
+			}
+			coords = append(coords, fmt.Sprintf("%02d%02d", index/int(cols)+1, index%int(cols)+1))
+		}
+	}
+	if len(coords) == 0 {
+		t.Fatal("部署阶段找不到潜艇落点：己方单位和部署区都没有合法格")
 	}
 	index := 0
 	for _, raw := range submarines {

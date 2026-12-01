@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"sort"
 )
 
 // —— 开局部署阶段（deploy）——
@@ -18,6 +19,276 @@ const (
 // InDeployPhase 判断当前是否还在开局部署阶段。老存档没有 phase 字段，按正常对局处理。
 func InDeployPhase(state State) bool { return state.Phase == PhaseDeploy }
 
+// InEntryDeployment 是战斗中的单方部署：只有该阵营的操作切到摆船，回合计时和对手视图不变。
+func InEntryDeployment(state State, faction string) bool {
+	return len(state.EntryDeployments[faction]) > 0
+}
+
+func EntryTurnLocked(state State, faction string) bool {
+	return state.Phase != PhaseDeploy && state.Turn > 0 && state.EntryCompletedTurns[faction] == state.Turn
+}
+
+func IsEnteringUnit(state State, unitID string) bool {
+	for _, faction := range []string{"A", "B"} {
+		for _, id := range state.EntryDeployments[faction] {
+			if id == unitID {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func unitDeploying(state State, unit *Unit) bool {
+	return unit != nil && (InDeployPhase(state) || IsEnteringUnit(state, unit.ID))
+}
+
+// separateReserveDeployments 复用开局单位实例化与校验，再把待命部队移出正式战场。
+func separateReserveDeployments(state *State, scenario ScenarioDefinition) {
+	reserveIDs := map[string]bool{}
+	for _, deployment := range scenario.Deployments {
+		if deployment.Reserve {
+			reserveIDs[deployment.ID] = true
+		}
+	}
+	if len(reserveIDs) == 0 {
+		return
+	}
+	state.ReserveUnits = map[string]*Unit{}
+	state.ReserveAircraft = map[string]*AirUnit{}
+	for id := range reserveIDs {
+		if unit := state.Units[id]; unit != nil {
+			state.ReserveUnits[id] = unit
+			delete(state.Units, id)
+		}
+	}
+	for id, aircraft := range state.Aircraft {
+		if reserveIDs[aircraft.CarrierID] {
+			state.ReserveAircraft[id] = aircraft
+			delete(state.Aircraft, id)
+		}
+	}
+}
+
+func BeginEntryDeployment(state *State, faction string) []EngineEvent {
+	ids := []string{}
+	for id, unit := range state.ReserveUnits {
+		if unit.Faction == faction {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	if len(ids) == 0 || InEntryDeployment(*state, faction) {
+		return nil
+	}
+	if state.Units == nil {
+		state.Units = map[string]*Unit{}
+	}
+	if state.Aircraft == nil {
+		state.Aircraft = map[string]*AirUnit{}
+	}
+	if state.EntryDeployments == nil {
+		state.EntryDeployments = map[string][]string{}
+	}
+	state.EntryDeployments[faction] = ids
+	for _, id := range ids {
+		unit := state.ReserveUnits[id]
+		unit.Moved = false
+		unit.MoveCooldown = 0
+		unit.CyclePos = 0
+		state.Units[id] = unit
+		delete(state.ReserveUnits, id)
+	}
+	for id, aircraft := range state.ReserveAircraft {
+		if aircraft.Faction == faction {
+			if carrier := state.Units[aircraft.CarrierID]; carrier != nil && IsEnteringUnit(*state, carrier.ID) {
+				state.Aircraft[id] = aircraft
+				delete(state.ReserveAircraft, id)
+			}
+		}
+	}
+	EnsureAviation(state)
+	RefreshDeckLengths(state)
+	return []EngineEvent{{Type: "entry_deployment_started", Audience: faction, Text: fmt.Sprintf("%s进入部署区，调整位置后请确认进场", entryFleetNames(*state, faction, ids))}}
+}
+
+func ConfirmEntryDeployment(state *State, faction string) []EngineEvent {
+	ids := state.EntryDeployments[faction]
+	if len(ids) == 0 {
+		return nil
+	}
+	names := entryFleetNames(*state, faction, ids)
+	delete(state.EntryDeployments, faction)
+	if !InDeployPhase(*state) {
+		if state.EntryCompletedTurns == nil {
+			state.EntryCompletedTurns = map[string]int{}
+		}
+		state.EntryCompletedTurns[faction] = state.Turn
+	}
+	RefreshDeckLengths(state)
+	events := []EngineEvent{{Type: "entry_deployment_confirmed", Audience: faction, Text: names + "完成进场部署"}}
+	if InDeployPhase(*state) {
+		if state.EntryNotice || state.EntryContactLevel > 0 {
+			if state.PendingEntryNotices == nil {
+				state.PendingEntryNotices = map[string]bool{}
+			}
+			state.PendingEntryNotices[faction] = true
+		}
+		return events
+	}
+	if state.EntryContactLevel > 0 {
+		events = append(events, revealEntryContacts(state, faction, state.EntryContactLevel)...)
+	}
+	if state.EntryNotice {
+		events = append(events, entryNoticeEvent(*state, faction))
+	}
+	return events
+}
+
+func revealEntryContacts(state *State, enteringFaction string, level int) []EngineEvent {
+	if level <= 0 {
+		return nil
+	}
+	observer := opposingFaction(enteringFaction)
+	groups := map[string][]Unit{}
+	for _, unit := range state.Units {
+		if unit != nil && unit.Faction == enteringFaction {
+			groups[FleetKey(unit)] = append(groups[FleetKey(unit)], *unit)
+		}
+	}
+	for _, fleetID := range sortedFleetIDs(groups) {
+		members := groups[fleetID]
+		sort.Slice(members, func(i, j int) bool { return members[i].ID < members[j].ID })
+		contact := upsertContact(state, observer, fleetID, members)
+		if contact.Level < level {
+			contact.Level = level
+		}
+		state.IntelRaised[observer+"|"+fleetID] = true
+		contact.DisplayCoord = projectedIntelCoord(*contact)
+	}
+	if len(groups) == 0 {
+		return nil
+	}
+	return []EngineEvent{{Type: "entry_contacts_reported", Audience: observer,
+		Text: fmt.Sprintf("情报通报：获得%d支%s舰队的%d级情报，位置存在误差，编成不明", len(groups), factionLabel(*state, enteringFaction), level)}}
+}
+
+func entryNoticeEvent(state State, enteringFaction string) EngineEvent {
+	detail := "具体位置与编成不明，请组织侦察"
+	if state.EntryContactLevel > 0 {
+		detail = "概略方位已标入敌情图，具体编成不明，请组织侦察确认"
+	}
+	return EngineEvent{
+		Type:     "enemy_entry_reported",
+		Audience: opposingFaction(enteringFaction),
+		Text:     fmt.Sprintf("情报通报：%s舰队已进入作战海域，%s", factionLabel(state, enteringFaction), detail),
+	}
+}
+
+func entryFleetNames(state State, faction string, ids []string) string {
+	idSet := map[string]bool{}
+	for _, id := range ids {
+		idSet[id] = true
+	}
+	fleetSet := map[string]string{}
+	for id := range idSet {
+		unit := state.Units[id]
+		if unit == nil || unit.Faction != faction {
+			continue
+		}
+		name := unit.FleetName
+		if name == "" {
+			name = FleetKey(unit)
+		}
+		fleetSet[FleetKey(unit)] = name
+	}
+	names := []string{}
+	for _, name := range fleetSet {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	result := ""
+	for index, name := range names {
+		if index > 0 {
+			result += "、"
+		}
+		result += name
+	}
+	return result
+}
+
+// EntryDeploymentView 只投影己方待命或正在进场的舰队；对手拿不到任何待命编成。
+func EntryDeploymentView(state State, faction string) map[string]any {
+	deploying := InEntryDeployment(state, faction)
+	entering := map[string]bool{}
+	for _, id := range state.EntryDeployments[faction] {
+		entering[id] = true
+	}
+	fleets := map[string]map[string]any{}
+	available := false
+	collect := func(unit *Unit) {
+		if unit == nil || unit.Faction != faction {
+			return
+		}
+		fleetID := FleetKey(unit)
+		name := unit.FleetName
+		if name == "" {
+			name = fleetID
+		}
+		fleet := fleets[fleetID]
+		if fleet == nil {
+			fleet = map[string]any{"fleet_id": fleetID, "name": name, "ships": 0}
+			fleets[fleetID] = fleet
+		}
+		fleet["ships"] = fleet["ships"].(int) + 1
+	}
+	if deploying {
+		for id := range entering {
+			collect(state.Units[id])
+		}
+	} else {
+		for _, unit := range state.ReserveUnits {
+			if unit.Faction == faction {
+				available = true
+				collect(unit)
+			}
+		}
+	}
+	fleetList := []map[string]any{}
+	for _, fleet := range fleets {
+		fleetList = append(fleetList, fleet)
+	}
+	sort.Slice(fleetList, func(i, j int) bool { return fleetList[i]["fleet_id"].(string) < fleetList[j]["fleet_id"].(string) })
+	return map[string]any{"available": available, "deploying": deploying, "locked": EntryTurnLocked(state, faction), "fleets": fleetList}
+}
+
+func validateBeginEntry(state State, faction string) error {
+	if InEntryDeployment(state, faction) {
+		return fmt.Errorf("进场舰队正在部署，请先确认进场")
+	}
+	for _, unit := range state.ReserveUnits {
+		if unit.Faction == faction {
+			return nil
+		}
+	}
+	return fmt.Errorf("当前没有等待进场的舰队")
+}
+
+func validateConfirmEntry(state State, faction string) error {
+	if !InEntryDeployment(state, faction) {
+		return fmt.Errorf("当前没有正在部署的进场舰队")
+	}
+	return nil
+}
+
+func entryOrderAllowed(orderType string) bool {
+	switch orderType {
+	case "SET_MOVE", "CLEAR_MOVE", "MERGE_FLEET", "REORGANIZE_HEX", "SPLIT_FLEET", "CONFIRM_ENTRY":
+		return true
+	}
+	return false
+}
+
 // deployZoneOf 取某个阵营的部署区。
 func deployZoneOf(zones []DeployZone, faction string) *DeployZone {
 	for index := range zones {
@@ -33,6 +304,16 @@ func deployZonesFor(zones []DeployZone, faction string) []DeployZone {
 	result := make([]DeployZone, 0, len(zones))
 	for _, zone := range zones {
 		if zone.Faction == faction {
+			result = append(result, zone)
+		}
+	}
+	return result
+}
+
+func deployZonesForGroup(zones []DeployZone, faction, group string) []DeployZone {
+	result := make([]DeployZone, 0, len(zones))
+	for _, zone := range zones {
+		if zone.Faction == faction && (group == "" || zone.Group == group) {
 			result = append(result, zone)
 		}
 	}
@@ -85,7 +366,13 @@ func DeployMoves(state State, unit *Unit) []string {
 	if unit == nil {
 		return nil
 	}
-	zones := deployZonesFor(state.DeployZones, unit.Faction)
+	fleetID := FleetKey(unit)
+	for _, member := range state.Units {
+		if FleetKey(member) == fleetID && member.DeployFixed {
+			return nil
+		}
+	}
+	zones := deployZonesForGroup(state.DeployZones, unit.Faction, unit.DeployZoneGroup)
 	if len(zones) == 0 {
 		return nil
 	}
@@ -165,14 +452,26 @@ func StartBattle(state *State) []EngineEvent {
 	RefreshDeckLengths(state)
 	// 潜艇从部署状态转入隐蔽巡逻：谁没摆好就随机补位，再各自掷 1d6 决定第一次巡逻的回合。
 	events := StartSubmarines(state)
-	return append(events, EngineEvent{Type: "battle_start", Audience: "all", Text: "双方部署完毕，第 1 回合开始"})
+	events = append(events, EngineEvent{Type: "battle_start", Audience: "all", Text: "双方部署完毕，第 1 回合开始"})
+	for _, faction := range []string{"A", "B"} {
+		if state.PendingEntryNotices[faction] {
+			if state.EntryContactLevel > 0 {
+				events = append(events, revealEntryContacts(state, faction, state.EntryContactLevel)...)
+			}
+			if state.EntryNotice {
+				events = append(events, entryNoticeEvent(*state, faction))
+			}
+		}
+	}
+	state.PendingEntryNotices = nil
+	return events
 }
 
 // DeployZoneView 把部署区投影给前端：锚点、半径，以及行优先的格位串（'1' = 区内可下水的格）。
 // 部署阶段之外返回空视图，但字段形状保持一致——补丁按字段 diff，字段忽有忽无会让客户端难合并。
 func DeployZoneView(state State, faction string) map[string]any {
 	view := map[string]any{"anchor": "", "radius": 0, "cells": ""}
-	if !InDeployPhase(state) {
+	if !InDeployPhase(state) && !InEntryDeployment(state, faction) {
 		return view
 	}
 	zones := deployZonesFor(state.DeployZones, faction)
@@ -205,7 +504,7 @@ func DeployZoneView(state State, faction string) map[string]any {
 // deployOrderAllowed 是部署阶段允许的命令：只调整部署，不能开火、侦察、起降。
 func deployOrderAllowed(orderType string) bool {
 	switch orderType {
-	case "SET_MOVE", "CLEAR_MOVE", "MERGE_FLEET", "REORGANIZE_HEX", "SPLIT_FLEET", "DEPLOY_SUB":
+	case "SET_MOVE", "CLEAR_MOVE", "MERGE_FLEET", "REORGANIZE_HEX", "SPLIT_FLEET", "DEPLOY_SUB", "BEGIN_ENTRY", "CONFIRM_ENTRY":
 		return true
 	}
 	return false

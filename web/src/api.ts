@@ -114,8 +114,8 @@ export const api = {
   replayTurn(roomID: string, turn: number) {
     return request<SpectatorView>(`/api/v1/replays/${encodeURIComponent(roomID)}/turns/${turn}`)
   },
-  createRoom(scenarioID = '_coral_real', solo = false) {
-    return request<RoomResponse>('/api/v1/rooms', { method: 'POST', body: JSON.stringify({ scenario_id: scenarioID, solo }) })
+  createRoom(scenarioID = '_coral_real', botOpponent = false) {
+    return request<RoomResponse>('/api/v1/rooms', { method: 'POST', body: JSON.stringify({ scenario_id: scenarioID, bot_opponent: botOpponent }) })
   },
   joinRoom(token: string, name: string, faction: 'A' | 'B') {
     return request<RoomResponse>('/api/v1/rooms/join', { method: 'POST', body: JSON.stringify({ token, name, faction }) })

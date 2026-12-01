@@ -61,7 +61,7 @@ func TestElitePilotReconBonus(t *testing.T) {
 	}
 }
 
-// 1943 年以后精锐机组失效；熟练度升档最多停在王牌。
+// 1943 年以后精锐机组失效；熟练度升档最多停在精锐。
 func TestElitePilotSkillExpiresAfter1942(t *testing.T) {
 	japan1944 := State{Year: 1944, Doctrines: map[string]string{"B": "japan"}}
 	if got := elitePilotSkill(japan1944, "B", PilotRegular); got != PilotRegular {

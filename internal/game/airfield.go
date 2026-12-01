@@ -852,6 +852,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	for _, aircraft := range attackers {
 		if state.Aircraft[aircraft.ID] != nil {
 			aircraft.Returning = true
+			aircraft.OpportunityAttack = false
 		}
 	}
 	return events
@@ -1407,8 +1408,9 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 			// 同一批飞机第二次出击会和上一次的牌子撞号。
 			taskID = newFlightTag(state)
 		}
-		if existing := groundTaskAircraft(*state, taskID); len(existing) > 0 {
-			priority = existing[0].Priority
+		existingTask := groundTaskAircraft(*state, taskID)
+		if len(existingTask) > 0 {
+			priority = existingTask[0].Priority
 		} else {
 			priority = 1
 			for _, aircraft := range state.GroundAir {
@@ -1418,7 +1420,11 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 			}
 		}
 		// 栏位跟着编队走：新编队拿当前空着的最小栏位，加入已有编队沿用它的栏位。
-		assignGroundTaskLane(state, list, groundTaskAircraft(*state, taskID), airfield.ID, string(kind), order.Lane)
+		assignGroundTaskLane(state, list, existingTask, airfield.ID, string(kind), order.Lane)
+		if kind == MissionStrike && len(existingTask) > 0 {
+			order.Coord = existingTask[0].TargetCoord
+			order.TargetFleetID = existingTask[0].TargetFleetID
+		}
 		events := []EngineEvent{}
 		mismatch := []string{}
 		seenMismatch := map[string]bool{}
@@ -1940,6 +1946,9 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 	// 目标格上已经没有敌舰：不能原地干等（既不搜索也不返航），
 	// 按舰载编队的规则继续外扩搜索，燃油不够就掉头。
 	if aircraft.Coord == aircraft.TargetCoord && !groundStrikeTargetPresent(*state, aircraft.Faction, aircraft.TargetCoord) {
+		for _, member := range members {
+			member.OpportunityAttack = !member.Returning && !member.Bombed
+		}
 		budget := groundAirSpeed(*state, aircraft) - groundStepsFlown
 		if budget < 0 {
 			budget = 0
@@ -2065,10 +2074,14 @@ func projectGroundTaskIntoAircraft(state *State, taskID string) func() {
 			}
 			original.Damaged = original.Damaged || unit.Damaged
 			original.Returning = unit.Returning
+			original.OpportunityAttack = unit.OpportunityAttack
 			original.Strength = unit.Strength
 			// 空战打出"撤退"会进入检修，这条也要带回机场算子，否则落地就能再战。
 			original.Maintenance = unit.Maintenance
-			original.SetRange(unit.Range())
+			original.Bombed = unit.Bombed
+			original.TankDropped = unit.TankDropped
+			original.Fuel = unit.Fuel
+			original.RemainingRange = unit.Range()
 			delete(state.Aircraft, unit.ID)
 		}
 		for id, snap := range snapshot {
@@ -2086,11 +2099,18 @@ func nextGroundFlightCoord(state State, aircraft *AirfieldAirUnit, from, target 
 }
 
 // advanceGroundAirReturn 朝机场返航；抵达且跑道可用时降落。
-func advanceGroundAirReturn(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
+func advanceGroundAirReturn(state *State, aircraft *AirfieldAirUnit) (result []EngineEvent) {
+	pending := []EngineEvent{}
+	defer func() { result = append(pending, result...) }()
 	airfield := airfieldFor(state, aircraft.AirfieldID)
 	if airfield == nil {
 		delete(state.GroundAir, aircraft.ID)
 		return nil
+	}
+	if events, attacked := resolveGroundReturnOpportunity(state, aircraft); attacked {
+		return events
+	} else {
+		pending = append(pending, events...)
 	}
 	for steps := 0; steps < 2 && aircraft.Coord != airfield.Coord; steps++ {
 		next := nextGroundFlightCoord(*state, aircraft, aircraft.Coord, airfield.Coord)
@@ -2099,6 +2119,11 @@ func advanceGroundAirReturn(state *State, aircraft *AirfieldAirUnit) []EngineEve
 		}
 		aircraft.Coord = next
 		aircraft.Spend(1)
+		if events, attacked := resolveGroundReturnOpportunity(state, aircraft); attacked {
+			return events
+		} else {
+			pending = append(pending, events...)
+		}
 	}
 	if aircraft.Coord != airfield.Coord {
 		return nil
@@ -2124,6 +2149,7 @@ func landGroundAircraft(state *State, aircraft *AirfieldAirUnit, airfield *Airfi
 	aircraft.TaskLane = 0
 	aircraft.TargetCoord = ""
 	aircraft.TargetFleetID = ""
+	aircraft.OpportunityAttack = false
 	// 无跑道着陆：60% 概率迫降失败进入损伤状态
 	if RunwaysAvailable(airfield.Strength, airfield.Runways) == 0 {
 		if probabilityRoll(&state.RNGState) < 60 {
@@ -2750,10 +2776,14 @@ func projectGroundReconSector(state State, aircraft *AirfieldAirUnit) ReconSecto
 
 // groundAirUnit 把机场算子投影成前端通用的 AirUnit，地图与任务栏因此可以复用同一套渲染。
 func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
+	fuel := aircraft.Fuel
+	if fuel == (Fuel{}) && aircraft.Range() != 0 {
+		fuel = Fuel{Internal: aircraft.Range()}
+	}
 	return AirUnit{
 		ID: aircraft.ID, DefinitionID: aircraft.DefinitionID, CarrierID: aircraft.AirfieldID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind,
 		Skill: aircraft.Skill, Picture: aircraft.Picture, PictureMode: aircraft.PictureMode,
-		Status: aircraft.Status, Strength: aircraft.Strength, MaxRange: aircraft.MaxRange, RemainingRange: aircraft.Range(),
+		Status: aircraft.Status, Strength: aircraft.Strength, MaxRange: aircraft.MaxRange, RemainingRange: aircraft.Range(), Fuel: fuel,
 		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround,
 		// 陆基机型标记必须带出去：前端靠它区分"航母舰载机"和"机场起降的陆基机"，
 		// 漏掉这面旗子，陆攻的航程块会被画成舰载机的蓝底样式，看着像从航母上起飞的。
@@ -2763,7 +2793,7 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 		TaskID:   aircraft.TaskID, TaskKind: aircraft.TaskKind, Priority: aircraft.Priority,
 		Coord: aircraft.Coord, OriginCoord: aircraft.OriginCoord, TargetCoord: aircraft.TargetCoord, TargetFleetID: aircraft.TargetFleetID, Heading: aircraft.Heading,
 		SectorWidth: aircraft.SectorWidth, ReconRadius: aircraft.ReconRadius, ReconDistance: aircraft.ReconDistance,
-		ReconRadiusLimit: aircraft.ReconRadiusLimit, Returning: aircraft.Returning, TrackingFleetID: aircraft.TrackingFleetID,
+		ReconRadiusLimit: aircraft.ReconRadiusLimit, Returning: aircraft.Returning, OpportunityAttack: aircraft.OpportunityAttack, TrackingFleetID: aircraft.TrackingFleetID,
 		Confusion: aircraft.Damaged, Damaged: aircraft.Damaged, Maintenance: aircraft.Maintenance,
 		// 挂载与航程账面也要投影：机库里的陆基机同样能换挂载，
 		// 少了这几个字段前端只能显示一个空的下拉框和"未配置"。
@@ -2780,7 +2810,8 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 func GroundAircraftView(state State, faction string) []AirUnit {
 	result := []AirUnit{}
 	for _, id := range sortedGroundAirIDsByFaction(state, faction) {
-		result = append(result, withLoadoutAttack(groundAirUnit(state, state.GroundAir[id])))
+		aircraft := state.GroundAir[id]
+		result = append(result, withLoadoutAttack(withLoadoutView(groundAirUnit(state, aircraft), SupplyOfAirfield(state, aircraft.AirfieldID))))
 	}
 	return result
 }

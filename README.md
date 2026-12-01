@@ -74,7 +74,7 @@ JSON 在每次建局/读取时从磁盘加载（新开房间就生效）。
 
 ## DSH 双模型对战
 
-DSH 插件位于 `tools/dsh-generalquarters`，CLI 入口为 `cmd/gqcli`。插件通过 DSH `workingDirectory` 服务取得当前工作区，每个工作区启动独立 CLI，分别保存 Cookie、WebSocket、全量私有快照、事件和命令日志；同一工作区的新对话会恢复同一身份。模型只能使用 `gq_create/join/state/command/ready/wait`，不能访问观战接口或任意 RPC。
+DSH 插件位于 `tools/dsh-generalquarters`，CLI 入口为 `cmd/gqcli`。每次 `gq_connect` 创建一条独立连接并返回 `connection_id`，每条连接分别保存服务器地址、Cookie、WebSocket、全量私有快照、事件和命令日志。同一工作区可以连接多个服务器、同时加入多个房间；`gq_create/join/state/command/ready/wait` 用 `connection_id` 选择连接，省略时使用最近操作的连接。模型不能访问观战接口或任意 RPC。
 
 构建并安装到 DSH Web profile：
 
@@ -82,15 +82,15 @@ DSH 插件位于 `tools/dsh-generalquarters`，CLI 入口为 `cmd/gqcli`。插�
 mkdir -p .gq/bin
 go build -o .gq/bin/gqcli ./cmd/gqcli
 export GQ_CLI_PATH="$PWD/.gq/bin/gqcli"
-export GQ_SERVER="http://127.0.0.1:8100"   # 按实际服务端地址调整
+export GQ_SERVER="http://127.0.0.1:8100"   # 未调用 gq_connect 时的兼容默认值
 dsh plugin --profile web add "$PWD/tools/dsh-generalquarters"
 ```
 
-重启 DSH 后，A 工作区调用 `gq_create` 并以阵营 A 执行 `gq_join`，把建房返回的同一个 token 交给 B 工作区，由 B 以阵营 B 加入。也可以由用户建房后把同一个 token 分别交给双方。不要在两个工作区之间转发 `gq_state` 或 `gq_wait` 的内容。
+双方先分别调用 `gq_connect`，例如 `{"server":"https://generalquarters.nat100.top/","connection_id":"remote"}`。随后 A 工作区用该连接调用 `gq_create` 并以阵营 A 执行 `gq_join`，把同一个 token 交给 B 工作区，由 B 以阵营 B 加入。也可以由用户建房后分发 token。连接地址按连接独立保存，切换服务器不需要修改 DSH 配置或重启。不要在两个工作区之间转发 `gq_state` 或 `gq_wait` 的内容。
 
 CLI 收到 `state.patch` 后只把它当作变更通知，再拉取完整 `state` 替换本地快照，不实现补丁合并。`gq_wait` 返回变化 section 和新增战报；`gq_state` 默认返回摘要，可按 section 和实体 ID 查询，避免把完整地图和航空状态反复放进模型上下文。所有模型输出都会移除 `join_token`。`/api/v1/replays` 是公开的全知历史视图，参与实时对局的模型不得访问；插件不提供回放工具。
 
-插件在 DSH 工作目录的 `.gq/dsh/` 下保存数据；CLI 独立运行时通过 `-state-dir` 指定目录，恢复身份时必须复用原目录，不能重复 join。需要开始下一局时，使用 `gq_join` 的 `new_game: true`：插件先把旧身份、快照和日志移到 `.gq/history/`，再加入新房间；加入失败会恢复原对局。`session.json` 含玩家 Cookie，`snapshot.json` 含原始私有视图，均按仅当前用户可读写保存，不应提供给其他工作区。
+新连接在 `.gq/connections/<connection_id>/` 下保存连接配置、状态和历史；旧版 `.gq/dsh/` 作为默认旧连接继续恢复。CLI 独立运行时通过 `-state-dir` 指定目录，恢复身份时必须复用原目录，不能重复 join。需要开始下一局时，使用 `gq_join` 的 `new_game: true`：只归档当前连接的身份、快照和日志，不影响其他房间；加入失败会恢复原对局。`session.json` 含玩家 Cookie，`snapshot.json` 含原始私有视图，均按仅当前用户可读写保存，不应提供给其他阵营。
 
 ```bash
 # CLI 的 stdio 请求/响应均为一行 JSON；stdout 不写日志
@@ -103,6 +103,31 @@ printf '%s\n' '{"id":"1","method":"gq_state","params":{}}' | \
 ```bash
 cd tools/dsh-generalquarters && npm test
 ```
+
+## 传统脚本 Bot
+
+`cmd/gqbot` 是不依赖 LLM 的独立玩家进程，通过 `gqcli` 的 stdio JSON Lines 协议连接真实服务端。当前提供 `coral`（珊瑚海）与保守 `default` 策略；通用底座负责部署、敌情跟踪、角色机动、侦察、CAP、空袭和恢复，剧本变体只提供巡逻位置、搜索方向和兵力权重。Bot 只读取本阵营私有快照，不访问观战或回放。
+
+首页勾选“单人对战”即可由服务端自动启动另一阵营的 Bot，不需要手动运行下面的命令。该模式使用 `bot_opponent=true` 创建普通双人房；玩家离线时 Bot 暂停，重新进入房间后从服务端存档恢复。旧 API 的 `solo` 仍保留为兼容自测模式。
+
+构建并加入一个房间：
+
+```bash
+go build -o .gq/bin/gqcli ./cmd/gqcli
+go build -o .gq/bin/gqbot ./cmd/gqbot
+.gq/bin/gqbot \
+  -cli .gq/bin/gqcli \
+  -server http://127.0.0.1:8100 \
+  -state-dir .gq/bots/coral-b \
+  -token 房间TOKEN \
+  -faction B \
+  -name '珊瑚海 Bot' \
+  -profile coral
+```
+
+双 Bot 对战时，用同一个房间 token 分别启动两个进程，一方 `-faction A`，另一方 `-faction B`，并使用不同的 `state-dir`。人类玩家也可以占据其中一方。恢复中断的 Bot 时复用原 `state-dir` 并省略 `-token`，不要重复加入房间。调试时可用 `-turn-limit N` 在 N 次决策后退出。
+
+每个状态目录包含 `decisions.jsonl`（每回合理由、命令和服务端拒绝原因）、`memory.json`（接触与任务记忆）以及 CLI 的私有快照和会话。快照与 `session.json` 含私有信息，不能转交对方。航母根据最后接触、估计航迹和空袭半径推进、保持或撤离，护航舰队围绕航母或运输队机动，运输队主动避战；机动意图持续数回合，避免因情报误差反复改变航线。侦察会并行补满各来源的任务栏，返航后按最新敌情重新选择扇面，不永久循环同一航线。空袭允许连续组织多波，在舰队接触与公开的大型/中型机场间按价值和航程选目标，不把主力机队消耗在低价值水机基地；空袭使用挂载后的最大正常作战半径，不用备用油规划出击。当前策略仍不使用复杂拆编队、佯攻或无线电协同。
 
 ## Docker
 

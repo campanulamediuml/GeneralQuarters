@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, rename } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { GQCLIBridge } from './bridge.mjs'
 
@@ -13,53 +13,116 @@ const strings = description => ({ type: 'array', items: { type: 'string', descri
 
 export function apply(ctx, config = {}) {
   const bridges = new Map()
+  const connections = new Map()
+  const current = new Map()
   const transitions = new Map()
-  const stateDirFor = workspace => path.join(workspace, '.gq', 'dsh')
-  const createBridge = workspace => new GQCLIBridge({
-    ...config,
-    cwd: workspace,
-    stateDir: stateDirFor(workspace),
-  })
-  const getBridge = workspace => {
-    if (!bridges.has(workspace)) bridges.set(workspace, createBridge(workspace))
-    return bridges.get(workspace)
-  }
   const workspaceFor = async exec => {
     if (!exec.agent) throw new Error('General Quarters 工具需要 agent 工作区上下文')
     return path.resolve(await ctx.workingDirectory.ensure(exec.agent, exec.signal))
   }
-  const serialize = (workspace, operation) => {
-    const previous = transitions.get(workspace) || Promise.resolve()
-    const current = previous.catch(() => {}).then(operation)
-    transitions.set(workspace, current)
-    return current.finally(() => {
-      if (transitions.get(workspace) === current) transitions.delete(workspace)
+  const serialize = (key, operation) => {
+    const previous = transitions.get(key) || Promise.resolve()
+    const next = previous.catch(() => {}).then(operation)
+    transitions.set(key, next)
+    return next.finally(() => {
+      if (transitions.get(key) === next) transitions.delete(key)
     })
   }
-  const join = (workspace, args, signal) => serialize(workspace, async () => {
-    const { new_game: newGame, ...params } = args
-    if (!newGame) return getBridge(workspace).request('gq_join', params, { signal })
-
-    const previous = bridges.get(workspace)
-    if (previous) {
-      await previous.close()
-      bridges.delete(workspace)
+  const legacyConnection = async workspace => {
+    const key = `${workspace}\0legacy`
+    if (connections.has(key)) return connections.get(key)
+    const stateDir = path.join(workspace, '.gq', 'dsh')
+    const session = await readJSON(path.join(stateDir, 'session.json'))
+    const server = normalizeServer(session?.server_url || config.server || process.env.GQ_SERVER || 'http://127.0.0.1:8080')
+    const connection = {
+      key, id: 'legacy', workspace, server, stateDir,
+      historyDir: path.join(workspace, '.gq', 'history'),
     }
-    const stateDir = stateDirFor(workspace)
-    const archiveBase = path.join(workspace, '.gq', 'history', `${archiveTimestamp()}-${randomUUID()}`)
-    const archived = await moveState(stateDir, archiveBase)
-    const bridge = getBridge(workspace)
+    connections.set(key, connection)
+    return connection
+  }
+  const loadConnection = async (workspace, id) => {
+    validateConnectionID(id)
+    if (id === 'legacy') throw new Error('connection_id legacy 为内部保留标识')
+    const key = `${workspace}\0${id}`
+    if (connections.has(key)) return connections.get(key)
+    const baseDir = path.join(workspace, '.gq', 'connections', id)
+    const metadata = await readJSON(path.join(baseDir, 'connection.json'))
+    if (!metadata?.server) throw new Error(`连接 ${id} 不存在，请先调用 gq_connect`)
+    const connection = {
+      key, id, workspace, server: normalizeServer(metadata.server),
+      stateDir: path.join(baseDir, 'state'), historyDir: path.join(baseDir, 'history'),
+    }
+    connections.set(key, connection)
+    return connection
+  }
+  const connectionFor = async (workspace, id) => {
+    if (id) return loadConnection(workspace, id)
+    if (current.has(workspace)) return current.get(workspace)
+    return legacyConnection(workspace)
+  }
+  const getBridge = async connection => {
+    if (!bridges.has(connection.key)) {
+      bridges.set(connection.key, new GQCLIBridge({
+        ...config,
+        server: connection.server,
+        cwd: connection.workspace,
+        stateDir: connection.stateDir,
+      }))
+    }
+    return bridges.get(connection.key)
+  }
+  const closeBridge = async connection => {
+    const bridge = bridges.get(connection.key)
+    if (bridge) {
+      await bridge.close()
+      bridges.delete(connection.key)
+    }
+  }
+  const connect = (workspace, args, signal) => serialize(workspace, async () => {
+    const server = normalizeServer(args.server)
+    const id = args.connection_id || randomUUID()
+    validateConnectionID(id)
+    if (id === 'legacy') throw new Error('connection_id legacy 为内部保留标识')
+    await checkServer(server, signal)
+    const baseDir = path.join(workspace, '.gq', 'connections', id)
+    const connectionFile = path.join(baseDir, 'connection.json')
+    const existing = await readJSON(connectionFile)
+    if (existing?.server && normalizeServer(existing.server) !== server) {
+      throw new Error(`连接 ${id} 已绑定 ${existing.server}；如需连接其他地址，请省略 connection_id 创建新连接`)
+    }
+    const key = `${workspace}\0${id}`
+    if (connections.has(key) && connections.get(key).server !== server) {
+      throw new Error(`连接 ${id} 已绑定其他服务器；请省略 connection_id 创建新连接`)
+    }
+    await writeJSONAtomic(connectionFile, { server })
+    const connection = {
+      key, id, workspace, server,
+      stateDir: path.join(baseDir, 'state'), historyDir: path.join(baseDir, 'history'),
+    }
+    connections.set(key, connection)
+    current.set(workspace, connection)
+    return { connected: true, connection_id: id, server, resumed: Boolean(existing) }
+  })
+  const join = (connection, args, signal) => serialize(connection.key, async () => {
+    const { new_game: newGame, ...params } = args
+    if (!newGame) return (await getBridge(connection)).request('gq_join', params, { signal })
+
+    await closeBridge(connection)
+    const archiveBase = path.join(connection.historyDir, `${archiveTimestamp()}-${randomUUID()}`)
+    const archived = await moveState(connection.stateDir, archiveBase)
+    const bridge = await getBridge(connection)
     try {
       const result = await bridge.request('gq_join', params, { signal })
-      return { ...result, previous_game_archived: archived }
+      return { ...result, connection_id: connection.id, previous_game_archived: archived }
     } catch (error) {
-      bridges.delete(workspace)
+      bridges.delete(connection.key)
       try {
         await bridge.close()
-        await moveState(stateDir, `${archiveBase}-failed`)
-        if (archived) await moveState(archiveBase, stateDir)
+        await moveState(connection.stateDir, `${archiveBase}-failed`)
+        if (archived) await moveState(archiveBase, connection.stateDir)
       } catch (recoveryError) {
-        throw new AggregateError([error, recoveryError], '新对局加入失败，且原对局状态恢复失败；请检查 .gq/history')
+        throw new AggregateError([error, recoveryError], '新对局加入失败，且原对局状态恢复失败；请检查该连接的 history 目录')
       }
       throw error
     }
@@ -69,6 +132,9 @@ export function apply(ctx, config = {}) {
   })
 
   const register = (toolName, description, properties = {}, required = []) => {
+    if (toolName !== 'gq_connect') {
+      properties.connection_id = string('目标连接 ID。省略时使用最近操作的连接；同一工作区同时打多个房间时建议显式填写')
+    }
     ctx.tools.register({
       name: toolName,
       description,
@@ -79,31 +145,41 @@ export function apply(ctx, config = {}) {
       },
       execute: async (args, exec) => {
         const workspace = await workspaceFor(exec)
-        if (toolName === 'gq_join') return join(workspace, args, exec.signal)
-        return getBridge(workspace).request(toolName, args, { signal: exec.signal })
+        if (toolName === 'gq_connect') return connect(workspace, args, exec.signal)
+        const { connection_id: id, ...params } = args
+        const connection = await connectionFor(workspace, id)
+        current.set(workspace, connection)
+        if (toolName === 'gq_join') return join(connection, params, exec.signal)
+        const result = await (await getBridge(connection)).request(toolName, params, { signal: exec.signal })
+        if (result && typeof result === 'object' && !Array.isArray(result)) return { connection_id: connection.id, ...result }
+        return result
       },
     })
   }
 
-  register('gq_create', '创建一个 General Quarters 房间。只返回建房信息；创建后仍需由 A、B 两个独立工作区分别 join。', {
+  register('gq_connect', '建立一条到指定 General Quarters 服务器的独立连接并检查 healthz，返回 connection_id。每次省略 connection_id 都创建新连接，因此同一工作区可同时连接多个服务器和多个房间。传入已有 connection_id 可恢复该连接，但不能借此改变它的服务器。只建立连接，不加入房间。', {
+    server: string('服务器根地址，支持 http/https、IP、端口或域名，例如 https://generalquarters.nat100.top/；不支持子路径'),
+    connection_id: string('可选：恢复已有连接 ID，或使用自定义新 ID（字母数字、短横线、下划线，最长 64 位）。省略时创建全新连接'),
+  }, ['server'])
+  register('gq_create', '在指定连接的服务器创建房间。只返回建房信息；创建后仍需由 A、B 两个独立工作区分别 join。', {
     scenario_id: string('剧本 ID：_coral_real、_marianas 或 _symmetric；省略时使用服务端默认值'),
     solo: boolean('是否单人沙盒；双模型对战必须为 false 或省略'),
   })
-  register('gq_join', '使用建房 token 加入指定阵营，并在当前工作区保存私有 Cookie 会话。换对话或重启后自动恢复，不要重复 join。明确开始下一局时设置 new_game=true，旧对局会归档到当前工作区的 .gq/history。', {
+  register('gq_join', '使用建房 token 加入指定阵营，并在当前连接保存私有 Cookie 会话。换对话或重启后使用 connection_id 恢复，不要重复 join。明确开始下一局时设置 new_game=true，旧对局会归档到该连接的 history。', {
     token: string('创建房间返回的 join_token'),
     faction: { ...string('加入阵营'), enum: ['A', 'B'] },
     name: string('可选玩家名称'),
-    new_game: boolean('明确开始新对局：归档当前工作区已有身份、快照和日志，再加入新房间。普通断线恢复或重复 join 不得使用'),
+    new_game: boolean('明确开始新对局：归档当前连接已有身份、快照和日志，再加入新房间。普通断线恢复或重复 join 不得使用'),
   }, ['token', 'faction'])
-  register('gq_state', '读取当前工作区所属阵营的私有视图。默认返回紧凑摘要；按 section/id 查询详情。所有输出均已移除 join_token，不包含其他阵营的隐藏状态。航空任务的 retired=true 表示侦察模板已撤销，本次飞行仍继续，不要再把它当作可加入飞机的活跃模板。', {
-    section: string('summary（默认）、full、fleets、units、aviation、airfields、contacts、orders、events、map、clock、wind、scores 等；也支持 fleet/unit/air_task/airfield 单实体查询'),
+  register('gq_state', '读取指定连接所属阵营的私有视图。默认返回紧凑摘要；按 section/id 查询详情。所有输出均已移除 join_token，不包含其他阵营的隐藏状态。航空任务的 retired=true 表示侦察模板已撤销，本次飞行仍继续，不要再把它当作可加入飞机的活跃模板。', {
+    section: string('summary（默认）、fleets、units、aviation、airfields、contacts、orders、events、map、clock、wind、scores 等；也支持 fleet/unit/air_task/airfield 单实体查询'),
     id: string('单实体 ID：fleet_id、unit_id、task_id 或 airfield ID'),
     scope: { ...string('fleets/units 的阵营过滤'), enum: ['own', 'enemy', 'all'] },
     offset: number('数组分页偏移，默认 0'),
     limit: number('数组分页大小，默认 100，最大 500'),
     refresh: boolean('读取前是否先向服务端强制拉取最新全量私有状态'),
   })
-  register('gq_command', '提交一条游戏命令。CLI 自动填 base_turn、生成并持久化 command_id。accepted=true 只表示服务端接受，不代表规划已执行或通信/战斗判定成功。', {
+  register('gq_command', '向指定连接提交一条游戏命令。CLI 自动填 base_turn、生成并持久化 command_id。accepted=true 只表示服务端接受，不代表规划已执行或通信/战斗判定成功。', {
     type: string('命令类型，如 SET_MOVE、SET_LOADOUT、LAUNCH_RECON、LAUNCH_STRIKE、RECALL_AIR'),
     unit_id: string('舰船 ID，不是 fleet_id'),
     target_unit_id: string('目标舰队中的舰船 ID'),
@@ -123,12 +199,66 @@ export function apply(ctx, config = {}) {
     disperse: boolean('true 分散攻击，false 集中攻击'),
     cycle: boolean('设置自动任务循环开关'),
   }, ['type'])
-  register('gq_ready', '完成部署或结束本回合操作。战斗阶段不能撤销 ready；双方 ready 后由服务端统一结算。', {
+  register('gq_ready', '在指定连接完成部署或结束本回合操作。战斗阶段不能撤销 ready；双方 ready 后由服务端统一结算。', {
     ready: boolean('默认 true；false 仅部署阶段可用于撤销部署完成'),
   })
-  register('gq_wait', '等待当前工作区的私有快照变化。补丁仅触发全量刷新；本工具只返回变化摘要和新增战报，之后按需调用 gq_state。通常在本方 ready 后等待对手。', {
-    timeout_ms: number('等待超时，默认 30000，最大 300000'),
+  register('gq_wait', '等待指定连接的私有快照变化。补丁仅触发全量刷新；本工具只返回变化摘要和新增战报，之后按需调用 gq_state。通常在本方 ready 后等待对手。', {
+    timeout_ms: number('等待超时，默认 30000，最大 300000；超时返回 timed_out=true'),
   })
+}
+
+function normalizeServer(value) {
+  let parsed
+  try {
+    parsed = new URL(String(value || '').trim())
+  } catch {
+    throw new Error('服务器地址无效，请输入完整的 http:// 或 https:// 地址')
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('服务器地址只支持 http 或 https')
+  if (!parsed.hostname || parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash) {
+    throw new Error('服务器地址只能包含协议、主机和可选端口，不支持账号、子路径、查询参数或锚点')
+  }
+  return parsed.origin
+}
+
+function validateConnectionID(value) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(value)) {
+    throw new Error('connection_id 只能包含字母、数字、短横线和下划线，最长 64 位')
+  }
+}
+
+async function checkServer(server, signal) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(new Error('服务器健康检查超时')), 8000)
+  const abort = () => controller.abort(signal?.reason)
+  signal?.addEventListener('abort', abort, { once: true })
+  try {
+    const response = await fetch(`${server}/healthz`, { signal: controller.signal, redirect: 'error' })
+    if (!response.ok) throw new Error(`服务器健康检查返回 HTTP ${response.status}`)
+    const body = await response.json()
+    if (body.status !== 'ok') throw new Error('目标地址的 healthz 未返回 General Quarters 健康状态')
+  } catch (error) {
+    throw new Error(`无法连接 General Quarters 服务器 ${server}：${error.message}`, { cause: error })
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
+  }
+}
+
+async function readJSON(file) {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'))
+  } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
+  }
+}
+
+async function writeJSONAtomic(file, value) {
+  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
+  const temporary = `${file}.${randomUUID()}.tmp`
+  await writeFile(temporary, `${JSON.stringify(value)}\n`, { mode: 0o600 })
+  await rename(temporary, file)
 }
 
 async function moveState(source, destination) {

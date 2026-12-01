@@ -134,7 +134,11 @@ func (a *AirUnit) Spend(hexes int) int {
 		a.Fuel = Fuel{Internal: a.RemainingRange}
 	}
 	a.Fuel.Consume(hexes)
-	a.RemainingRange = a.Range()
+	if a.Fuel == (Fuel{}) {
+		a.RemainingRange = 0
+	} else {
+		a.RemainingRange = a.Range()
+	}
 	return hexes
 }
 
@@ -186,7 +190,11 @@ func (a *AirfieldAirUnit) Spend(hexes int) int {
 		a.Fuel = Fuel{Internal: a.RemainingRange}
 	}
 	a.Fuel.Consume(hexes)
-	a.RemainingRange = a.Range()
+	if a.Fuel == (Fuel{}) {
+		a.RemainingRange = 0
+	} else {
+		a.RemainingRange = a.Range()
+	}
 	return hexes
 }
 

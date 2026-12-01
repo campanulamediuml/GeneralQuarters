@@ -44,7 +44,7 @@ const cycleLabel = computed(() => (cycleOn.value ? '自动循环已开启，点�
 const skillKey = computed(() => props.aircraft.skill || 'regular')
 const skillBadge = computed(() => label('skill_badge', skillKey.value))
 const skillLabel = computed(() => label('skill_label', skillKey.value))
-// 档位名和规则书同一套：50% 触发后在新手 -1 / 普通 0 / 老兵 +1 / 王牌 +2 档。
+// 档位名和规则书同一套：50% 触发后在新手 -1 / 普通 0 / 老兵 +1 / 精锐 +2 档。
 const skillTier = computed(() => label('skill_tier', skillKey.value))
 const modelTitle = computed(() => skillBadge.value ? `${props.aircraft.model} · 飞行员：${skillLabel.value}（${skillTier.value}）` : props.aircraft.model)
 </script>

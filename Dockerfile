@@ -13,11 +13,16 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=web-build /app/web/dist ./web/dist
-RUN CGO_ENABLED=0 go test ./... && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/general-quarters ./cmd/server
+RUN CGO_ENABLED=0 go test ./... && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/general-quarters ./cmd/server && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gqbot ./cmd/gqbot && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gqcli ./cmd/gqcli
 
 FROM docker.m.daocloud.io/library/alpine:3.22
 WORKDIR /app
 COPY --from=go-build /out/general-quarters /usr/local/bin/general-quarters
+COPY --from=go-build /out/gqbot /usr/local/bin/gqbot
+COPY --from=go-build /out/gqcli /usr/local/bin/gqcli
 # content 和前端产物都不再编进二进制，随镜像放在 /app 下：
 # 前端由 web_dir（默认 web/dist）读盘，content 由入口脚本在空卷上铺一份到数据目录。
 COPY content /app/content

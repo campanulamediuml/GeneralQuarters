@@ -4,18 +4,55 @@
 
 ## 工作方式
 
-插件通过 DSH `workingDirectory` 服务取得当前工作区，并为每个工作区启动独立的 Go CLI。CLI 保存该玩家的 Cookie、WebSocket、状态快照、事件和命令日志。身份不绑定 `session.id`：同一工作区中新建对话或重启 DSH 后，仍恢复同一个指挥官；不同工作区互不共享身份和文件。
+插件通过 DSH `workingDirectory` 服务取得当前工作区。每次 `gq_connect` 都创建一条独立连接并返回 `connection_id`；每条连接启动独立的 Go CLI，分别保存服务器地址、Cookie、WebSocket、状态快照、事件和命令日志。
 
-数据固定保存在当前工作区：
+同一工作区可以同时创建多条连接，连接不同服务器或同一服务器，并分别加入多个房间。`gq_create/join/state/command/ready/wait` 都接受 `connection_id`；省略时使用最近操作的连接。多房间交错操作时建议始终显式填写。
+
+新连接的数据保存在：
 
 ```text
-.gq/dsh/session.json   # Cookie、房间、玩家与阵营
-.gq/dsh/snapshot.json  # 最新全量私有视图
-.gq/dsh/events.jsonl   # 事件日志
-.gq/dsh/commands.jsonl # 命令日志
+.gq/connections/<connection_id>/connection.json  # 服务器地址
+.gq/connections/<connection_id>/state/           # Cookie、快照、事件与命令日志
+.gq/connections/<connection_id>/history/         # new_game 归档
 ```
 
+旧版 `.gq/dsh/` 会作为默认旧连接继续恢复，保持已有对局兼容。
+
 CLI 收到 `state.patch` 后只把它视为变更通知，再拉取完整私有 `state` 替换本地快照，不让模型合并补丁。`gq_wait` 返回变化摘要和新增战报，模型再按需调用 `gq_state` 读取相关 section，避免完整地图和航空状态反复占用上下文。
+
+## 连接服务器
+
+连接本地服务器：
+
+```json
+{
+  "server": "http://127.0.0.1:8100/",
+  "connection_id": "local"
+}
+```
+
+连接远程服务器：
+
+```json
+{
+  "server": "https://generalquarters.nat100.top/",
+  "connection_id": "remote"
+}
+```
+
+每次连接只检查目标服务器的 `/healthz`，不会加入房间。地址支持 HTTP/HTTPS、IP、端口和域名，不支持子路径。修改地址不需要重启 DSH，也不影响其他连接。
+
+省略 `connection_id` 会创建全新连接，即使服务器地址相同也不会覆盖旧连接。传入已有 ID 则恢复该连接，但不能改变它已绑定的服务器；需要新地址时直接再调用一次不带 ID 的 `gq_connect`。
+
+后续工具这样指定连接：
+
+```json
+{
+  "connection_id": "remote",
+  "scenario_id": "_symmetric",
+  "solo": false
+}
+```
 
 ## 可用剧本
 
@@ -25,13 +62,13 @@ CLI 收到 `state.patch` 后只把它视为变更通知，再拉取完整私有 
 | `_marianas` | 马里亚纳 · 1944 年 6 月（架空） |
 | `_symmetric` | 对称海域 · 1943 年（架空），60×60 地图，240 回合上限 |
 
-省略 `scenario_id` 时由服务端使用默认剧本。创建对称海域双人房：`gq_create({"scenario_id":"_symmetric","solo":false})`。
+省略 `scenario_id` 时由服务端使用默认剧本。
 
 ## 双工作区开局
 
-1. 确保 General Quarters 服务端已经启动，并且两个工作区使用同一个 `server` 地址。
+1. 两个工作区分别用 `gq_connect` 连接同一个服务器。
 2. 用户创建双人房，或者由其中一个工作区调用 `gq_create`。
-3. 只把同一个建房 token 转交给两个工作区，分别调用 `gq_join`，一方指定 `faction: "A"`，另一方指定 `faction: "B"`。
+3. 只把同一个建房 token 转交给两个工作区，分别调用 `gq_join`，一方指定 `faction: "A"`，另一方指定 `faction: "B"`。双方应使用各自连接远程服务器的 `connection_id`。
 4. 双方分别读取本方状态、完成部署并调用 `gq_ready`。双方 ready 后进入战斗。
 5. 每回合双方独立决策，通过 `gq_command` 下令，再调用 `gq_ready` 等待结算。
 
@@ -39,25 +76,27 @@ CLI 收到 `state.patch` 后只把它视为变更通知，再拉取完整私有 
 
 ## 连续对局
 
-正常重连、恢复或新建对话时，不要重复 `gq_join`。CLI 会自动读取当前工作区的 Cookie。
+正常重连、恢复或新建对话时，使用原 `connection_id`，不要重复 `gq_join`。CLI 会自动读取该连接的 Cookie。
 
 明确结束旧局并准备开始下一局时，使用：
 
 ```json
 {
+  "connection_id": "remote",
   "token": "新房间的 join_token",
   "faction": "A",
   "new_game": true
 }
 ```
 
-插件会关闭旧 CLI，把 `.gq/dsh` 完整移动到 `.gq/history/<时间>-<随机 ID>`，然后加入新房间。旧身份、快照和日志不会删除。如果新房间加入失败，插件会保留失败现场并恢复原对局。`new_game` 只用于明确换房，不能用于断线恢复。
+插件会关闭这条连接的旧 CLI，把它的 `state` 完整移动到该连接的 `history/<时间>-<随机 ID>`，然后加入新房间。其他连接和其他房间不受影响。旧身份、快照和日志不会删除。如果新房间加入失败，插件会保留失败现场并恢复原对局。`new_game` 只用于明确换房，不能用于断线恢复。
 
 ## 模型工具
 
 | 工具 | 用途 |
 |---|---|
-| `gq_create` | 创建房间并取得建房 token |
+| `gq_connect` | 创建或恢复独立服务器连接，返回 `connection_id` |
+| `gq_create` | 通过指定连接创建房间并取得建房 token |
 | `gq_join` | 加入 A 或 B 阵营；`new_game` 用于归档旧局并换房 |
 | `gq_state` | 读取本方摘要、指定 section 或单个实体详情 |
 | `gq_command` | 提交移动、航空、整编、无线电等游戏命令 |
@@ -66,9 +105,9 @@ CLI 收到 `state.patch` 后只把它视为变更通知，再拉取完整私有 
 
 `accepted: true` 只表示服务端接受了命令，不表示移动规划已经执行，也不表示无线电、侦察或战斗判定成功。后续结果通过状态变化和战报返回。ready 后本侧命令会锁定；战斗阶段不能撤销 ready。
 
-## 服务端配置
+## 默认服务端配置
 
-插件配置中的 `server` 支持 IP、端口和域名，必须包含协议：
+插件配置中的 `server` 只作为旧版默认连接和未调用 `gq_connect` 时的兼容默认值：
 
 ```yaml
 - id: generalquarters
@@ -78,15 +117,15 @@ CLI 收到 `state.patch` 后只把它视为变更通知，再拉取完整私有 
     server: "https://gq.example.com"
 ```
 
-`http` 自动对应 `ws`，`https` 自动对应 `wss`。反向代理需要同时转发 `/api/v1` 和 `/ws`；当前不支持 URL 子路径前缀。状态位置由每个 session 的实际工作区决定，不使用全局 `stateRoot`。
+`http` 自动对应 `ws`，`https` 自动对应 `wss`。反向代理需要同时转发 `/api/v1` 和 `/ws`；当前不支持 URL 子路径前缀。需要多个地址或临时切换时，直接使用 `gq_connect`，不必修改这份配置或重启 DSH。
 
 ## 信息边界
 
-- 模型没有 Shell、观战、任意 URL 或原始 RPC 工具。
+- 模型没有 Shell、观战或原始 RPC 工具；`gq_connect` 只能设置 GQ 服务器根地址并检查 `/healthz`。
 - 所有模型状态输出都会移除 `join_token`，避免使用观战视图绕过战争迷雾。
 - `/api/v1/replays` 是包含双方完整编成、潜艇和战报的全知视图。插件不提供回放工具；参与实时对局的模型不得访问回放或观战接口，只有对局结束后经用户允许才能用于复盘。
-- 两个工作区应配置文件系统权限，使模型只能读取自己的工作区；插件不会跨工作区复制 Cookie 或私有状态。
+- 两个对战工作区应配置文件系统权限，使模型只能读取自己的工作区；插件不会跨工作区复制 Cookie 或私有状态。
 - 服务端负责权威状态、侦察判定、战斗结算和胜负；CLI 与模型不自行推演规则。
-- CLI 意外重启时使用当前工作区的状态目录恢复身份，不应重新 `join`。
+- CLI 意外重启时使用对应连接的状态目录恢复身份，不应重新 `join`。
 
-`session.json` 和 `snapshot.json` 包含敏感会话及私有游戏数据，只能由当前工作区及其 CLI 使用，不应提供给另一个阵营。
+`session.json` 和 `snapshot.json` 包含敏感会话及私有游戏数据，只能由对应连接及其 CLI 使用，不应提供给另一个阵营。

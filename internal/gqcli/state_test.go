@@ -28,7 +28,7 @@ func newStateTestClient(t *testing.T) *Client {
 	return client
 }
 
-func TestFullStateIsSanitizedAndWaitReturnsOnlyChanges(t *testing.T) {
+func TestSummaryRejectsFullStateAndWaitReturnsOnlyChanges(t *testing.T) {
 	client := newStateTestClient(t)
 	initial := json.RawMessage(`{
 		"room_id":"room-a","status":"running","turn":1,"phase":"battle","join_token":"SECRET",
@@ -45,21 +45,16 @@ func TestFullStateIsSanitizedAndWaitReturnsOnlyChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.markDelivered()
-	full, err := client.state(context.Background(), stateParams{Section: "full"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	encoded, _ := json.Marshal(full)
-	if string(encoded) == "" || containsString(string(encoded), "SECRET") || containsString(string(encoded), "join_token") {
-		t.Fatalf("完整输出泄露了凭证：%s", encoded)
+	if _, err := client.state(context.Background(), stateParams{Section: "full"}); err == nil {
+		t.Fatal("full 状态接口应该已被移除")
 	}
 	summary, err := client.state(context.Background(), stateParams{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, _ = json.Marshal(summary)
-	if containsString(string(encoded), "gunnery") {
-		t.Fatalf("摘要不应携带完整舰船卡：%s", encoded)
+	encoded, _ := json.Marshal(summary)
+	if containsString(string(encoded), "gunnery") || containsString(string(encoded), "SECRET") || containsString(string(encoded), "join_token") {
+		t.Fatalf("摘要携带了完整卡面或凭证：%s", encoded)
 	}
 	tasks := summary.(map[string]any)["air_tasks"].([]map[string]any)
 	if len(tasks) != 1 || tasks[0]["id"] != "recon-old" || tasks[0]["retired"] != true {

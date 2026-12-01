@@ -228,18 +228,15 @@ func FleetCycleKnots(state State, unit *Unit) int {
 }
 
 // ApplyMoveCooldown 在舰队走完一格之后调一次：按节奏取这一格要等几回合，并把周期指针推进。
-// 冷却在回合结算开始时递减，所以 N 回合走一格要挂 N-1。全队共用同一个指针，
-// 所以按领队调一次就够，队内所有船一起写。
+// 冷却在后续每次回合结算开始时递减，减到 0 的那个回合可以再次移动，所以 N 回合走一格要挂 N。
+// 全队共用同一个指针，所以按领队调一次就够，队内所有船一起写。
 func ApplyMoveCooldown(state *State, leader *Unit) int {
 	cycle := FleetMoveCycle(*state, leader)
 	pos := leader.CyclePos
 	if pos < 0 || pos >= len(cycle) {
 		pos = 0
 	}
-	cooldown := cycle[pos] - 1
-	if cooldown < 0 {
-		cooldown = 0
-	}
+	cooldown := cycle[pos]
 	next := (pos + 1) % len(cycle)
 	fleetID := FleetKey(leader)
 	for _, unit := range state.Units {

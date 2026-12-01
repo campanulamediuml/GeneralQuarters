@@ -1,0 +1,2162 @@
+{
+ "id": "_midway",
+ "version": 1,
+ "name": "中途岛 · 1942年6月（80×40，25海里/hex）",
+ "map": "_midway",
+ "units": "midway",
+ "year": 1942,
+ "night": false,
+ "day_hours": 4.0,
+ "turns_per_day": 72,
+ "weather_turns": 6,
+ "max_turns": 216,
+ "fleet_max_ships": 23,
+ "entry_notice": true,
+ "entry_contact_level": 1,
+ "wind": "E",
+ "doctrines": {
+  "A": "us",
+  "B": "japan"
+ },
+ "withdraw_directions": {
+  "A": "E",
+  "B": "W"
+ },
+ "timeline": {
+  "turn_minutes": 20,
+  "service_start": "04:00",
+  "launch_start": "04:30",
+  "recover_by": "19:40"
+ },
+ "description": "1942年6月4日，南云忠一率领第一航空舰队从西北接近中途岛；美军第16、第17特混舰队在东北待机，中途岛岸基与水上航空队提供搜索和打击。\n\n2458为中途岛东岛陆地与三跑道机场，2459为沙洲和PBY水上飞机基地。南云机动部队19艘在北方1323与南方3523两个部署区随机出生，半径均为5hex；近藤攻略部队20艘在1812与3213两个部署区随机出生，半径均为6hex；田中赖三登陆舰队23艘固定2440出生，开局部署阶段不可调整。\n\n美军TF16、TF17为待命舰队，可在开局部署阶段或战斗回合通过【进场】进入中途岛2458周围16hex的己方部署区。确认进场后，日军获得全部实际进场美军舰队（含拆分编队）的1级情报，显示位置按1级情报规则存在误差；开局进场的情报与通报在开战时发放。详细编成、目标和规则见《剧本/中途岛.md》。",
+ "objectives": [
+  {
+   "id": "midway-supply",
+   "text": "中途岛投送目标为20点物资和10点额外VP；日军完成投送后获得10 VP，未完成时双方均不获得这笔VP",
+   "kind": "supplies",
+   "coord": "2458",
+   "faction": "B",
+   "value": 20,
+   "points": 10,
+   "bonus_vp": true
+  },
+  {
+   "id": "victory-points",
+   "text": "尽可能摧毁敌方航母、舰队与航空力量；第216回合按双方总VP比值结算，投送目标不限制战略胜利等级",
+   "kind": "score"
+  }
+ ],
+ "deploy_zones": [
+  {
+   "faction": "A",
+   "anchor": "2458",
+   "radius": 16
+  },
+  {
+   "faction": "B",
+   "anchor": "1323",
+   "radius": 5,
+   "group": "nagumo"
+  },
+  {
+   "faction": "B",
+   "anchor": "3523",
+   "radius": 5,
+   "group": "nagumo"
+  },
+  {
+   "faction": "B",
+   "anchor": "1812",
+   "radius": 6,
+   "group": "kondo"
+  },
+  {
+   "faction": "B",
+   "anchor": "3213",
+   "radius": 6,
+   "group": "kondo"
+  }
+ ],
+ "deployments": [
+  {
+   "id": "a-cv-enterprise",
+   "faction": "A",
+   "name": "企业",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "enterprise",
+   "overrides": {
+    "strength": 3,
+    "damage_control": 4,
+    "heavy_aa": 5.0,
+    "light_aa": 16.0
+   },
+   "hangar_capacity": 20
+  },
+  {
+   "id": "a-cv-hornet",
+   "faction": "A",
+   "name": "大黄蜂",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "hornet",
+   "overrides": {
+    "strength": 3,
+    "damage_control": 4,
+    "heavy_aa": 5.0,
+    "light_aa": 16.0
+   },
+   "hangar_capacity": 20
+  },
+  {
+   "id": "a-ca-northampton",
+   "faction": "A",
+   "name": "北安普敦",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "northampton",
+   "hangar_capacity": 1,
+   "overrides": {
+    "strength": 3,
+    "damage_control": 3,
+    "heavy_aa": 3.0,
+    "light_aa": 16.0,
+    "gunnery": 8
+   }
+  },
+  {
+   "id": "a-ca-pensacola",
+   "faction": "A",
+   "name": "彭萨科拉",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "pensacola",
+   "hangar_capacity": 1,
+   "overrides": {
+    "strength": 3,
+    "damage_control": 3,
+    "heavy_aa": 3.0,
+    "light_aa": 16.0,
+    "gunnery": 8
+   }
+  },
+  {
+   "id": "a-ca-new-orleans",
+   "faction": "A",
+   "name": "新奥尔良",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "ship": "new_orleans",
+   "hangar_capacity": 1,
+   "overrides": {
+    "strength": 3,
+    "damage_control": 3,
+    "heavy_aa": 3.0,
+    "light_aa": 16.0,
+    "gunnery": 8
+   }
+  },
+  {
+   "id": "a-ca-minneapolis",
+   "faction": "A",
+   "name": "明尼阿波利斯",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "ship": "minneapolis",
+   "hangar_capacity": 1,
+   "overrides": {
+    "strength": 3,
+    "damage_control": 3,
+    "heavy_aa": 3.0,
+    "light_aa": 16.0,
+    "gunnery": 8
+   }
+  },
+  {
+   "id": "a-ca-vincennes",
+   "faction": "A",
+   "name": "文森",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "vincennes",
+   "hangar_capacity": 1,
+   "overrides": {
+    "strength": 3,
+    "damage_control": 3,
+    "heavy_aa": 3.0,
+    "light_aa": 16.0,
+    "gunnery": 8
+   }
+  },
+  {
+   "id": "a-cl-atlanta",
+   "faction": "A",
+   "name": "亚特兰大",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "atlanta",
+   "overrides": {
+    "strength": 2,
+    "damage_control": 2,
+    "heavy_aa": 8.0,
+    "light_aa": 4.0,
+    "gunnery": 6
+   }
+  },
+  {
+   "id": "a-dd-phelps",
+   "faction": "A",
+   "name": "菲尔普斯",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "porter",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-dd-worden",
+   "faction": "A",
+   "name": "沃登",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "farragut_class",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-dd-monaghan",
+   "faction": "A",
+   "name": "莫纳汉",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "farragut_class",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-dd-aylwin",
+   "faction": "A",
+   "name": "艾尔文",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "farragut_class",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-dd-balch",
+   "faction": "A",
+   "name": "巴区",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "porter",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-dd-conyngham",
+   "faction": "A",
+   "name": "康宁汉",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "mahan",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-dd-benham",
+   "faction": "A",
+   "name": "宾汉",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "benham",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-dd-ellet",
+   "faction": "A",
+   "name": "艾利特",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "benham",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-dd-maury",
+   "faction": "A",
+   "name": "莫雷",
+   "fleet_id": "TF16",
+   "fleet_name": "第16特混舰队",
+   "reserve": true,
+   "unit": "gridley",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-cv-yorktown",
+   "faction": "A",
+   "name": "约克城",
+   "fleet_id": "TF17",
+   "fleet_name": "第17特混舰队",
+   "reserve": true,
+   "ship": "yorktown",
+   "overrides": {
+    "strength": 3,
+    "damage_control": 4,
+    "heavy_aa": 5.0,
+    "light_aa": 16.0
+   },
+   "hangar_capacity": 19
+  },
+  {
+   "id": "a-ca-astoria",
+   "faction": "A",
+   "name": "阿斯托里亚",
+   "fleet_id": "TF17",
+   "fleet_name": "第17特混舰队",
+   "reserve": true,
+   "ship": "astoria",
+   "hangar_capacity": 1,
+   "overrides": {
+    "strength": 3,
+    "damage_control": 3,
+    "heavy_aa": 3.0,
+    "light_aa": 16.0,
+    "gunnery": 8
+   }
+  },
+  {
+   "id": "a-ca-portland",
+   "faction": "A",
+   "name": "波特兰",
+   "fleet_id": "TF17",
+   "fleet_name": "第17特混舰队",
+   "reserve": true,
+   "ship": "portland",
+   "hangar_capacity": 1,
+   "overrides": {
+    "strength": 3,
+    "damage_control": 3,
+    "heavy_aa": 3.0,
+    "light_aa": 16.0,
+    "gunnery": 8
+   }
+  },
+  {
+   "id": "a-dd-morris",
+   "faction": "A",
+   "name": "莫里斯",
+   "fleet_id": "TF17",
+   "fleet_name": "第17特混舰队",
+   "reserve": true,
+   "unit": "sims",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-dd-hughes",
+   "faction": "A",
+   "name": "休斯",
+   "fleet_id": "TF17",
+   "fleet_name": "第17特混舰队",
+   "reserve": true,
+   "unit": "sims",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-dd-anderson",
+   "faction": "A",
+   "name": "安德森",
+   "fleet_id": "TF17",
+   "fleet_name": "第17特混舰队",
+   "reserve": true,
+   "unit": "sims",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-dd-hammann",
+   "faction": "A",
+   "name": "哈曼",
+   "fleet_id": "TF17",
+   "fleet_name": "第17特混舰队",
+   "reserve": true,
+   "unit": "sims",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "a-dd-russell",
+   "faction": "A",
+   "name": "罗素",
+   "fleet_id": "TF17",
+   "fleet_name": "第17特混舰队",
+   "reserve": true,
+   "unit": "sims",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   }
+  },
+  {
+   "id": "b-cv-akagi",
+   "faction": "B",
+   "name": "赤城",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "akagi",
+   "overrides": {
+    "strength": 4,
+    "damage_control": 2,
+    "heavy_aa": 3.0,
+    "light_aa": 7.0
+   },
+   "hangar_capacity": 15,
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-cv-kaga",
+   "faction": "B",
+   "name": "加贺",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "kaga",
+   "overrides": {
+    "strength": 4,
+    "damage_control": 2,
+    "heavy_aa": 8.0,
+    "light_aa": 7.0
+   },
+   "hangar_capacity": 19,
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-cv-hiryu",
+   "faction": "B",
+   "name": "飞龙",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "hiryu",
+   "overrides": {
+    "strength": 2,
+    "damage_control": 2,
+    "heavy_aa": 6.0,
+    "light_aa": 7.0
+   },
+   "hangar_capacity": 14,
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-cv-soryu",
+   "faction": "B",
+   "name": "苍龙",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "soryu",
+   "overrides": {
+    "strength": 2,
+    "damage_control": 2,
+    "heavy_aa": 6.0,
+    "light_aa": 7.0
+   },
+   "hangar_capacity": 14,
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-bb-haruna",
+   "faction": "B",
+   "name": "榛名",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "kongo",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-bb-kirishima",
+   "faction": "B",
+   "name": "雾岛",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "kongo",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-ca-tone",
+   "faction": "B",
+   "name": "利根",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "tone",
+   "overrides": {
+    "strength": 3,
+    "damage_control": 3,
+    "heavy_aa": 4.0,
+    "light_aa": 3.0,
+    "gunnery": 8
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-ca-chikuma",
+   "faction": "B",
+   "name": "筑摩",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "tone",
+   "overrides": {
+    "strength": 3,
+    "damage_control": 3,
+    "heavy_aa": 4.0,
+    "light_aa": 3.0,
+    "gunnery": 8
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-arashi",
+   "faction": "B",
+   "name": "岚",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "kagero",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-nowaki",
+   "faction": "B",
+   "name": "野分",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "kagero",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-hagikaze",
+   "faction": "B",
+   "name": "萩风",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "kagero",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-maikaze",
+   "faction": "B",
+   "name": "舞风",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "kagero",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-kazakumo",
+   "faction": "B",
+   "name": "风云",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "yugumo",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-yugumo",
+   "faction": "B",
+   "name": "夕云",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "yugumo",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-makikumo",
+   "faction": "B",
+   "name": "卷云",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "yugumo",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-urakaze",
+   "faction": "B",
+   "name": "浦风",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "kagero",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-isokaze",
+   "faction": "B",
+   "name": "矶风",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "kagero",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-hamakaze",
+   "faction": "B",
+   "name": "滨风",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "kagero",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-tanikaze",
+   "faction": "B",
+   "name": "谷风",
+   "fleet_id": "KIDO_BUTAI",
+   "fleet_name": "南云机动部队",
+   "unit": "kagero",
+   "overrides": {
+    "strength": 1,
+    "damage_control": 1,
+    "heavy_aa": 2.0,
+    "light_aa": 4.0,
+    "gunnery": 5
+   },
+   "zone_group": "nagumo"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-cl-jintsu",
+   "name": "神通",
+   "unit": "jintsu"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-dd-kuroshio",
+   "name": "黑潮",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-dd-oyashio",
+   "name": "亲潮",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-dd-hatsukaze",
+   "name": "初风",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-dd-yukikaze",
+   "name": "雪风",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-dd-amatsukaze",
+   "name": "天津风",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-dd-tokitsukaze",
+   "name": "时津风",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-dd-kagero",
+   "name": "阳炎",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-dd-shiranui",
+   "name": "不知火",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-dd-arare",
+   "name": "霰",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-dd-kasumi",
+   "name": "霞",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-ap-01",
+   "name": "阿根廷丸",
+   "unit": "midway_transport"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-ap-02",
+   "name": "巴西丸",
+   "unit": "midway_transport"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-ap-03",
+   "name": "清澄丸",
+   "unit": "midway_transport"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-ap-04",
+   "name": "豪州丸",
+   "unit": "midway_transport"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-ap-05",
+   "name": "加纳丸",
+   "unit": "midway_transport"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-ap-06",
+   "name": "南海丸",
+   "unit": "midway_transport"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-ap-07",
+   "name": "北陆丸",
+   "unit": "midway_transport"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-ap-08",
+   "name": "雾岛丸",
+   "unit": "midway_transport"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-ap-09",
+   "name": "第二东亚丸",
+   "unit": "midway_transport"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-ap-10",
+   "name": "吾妻丸",
+   "unit": "midway_transport"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-ap-11",
+   "name": "京叶丸",
+   "unit": "midway_transport"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "TANAKA",
+   "fleet_name": "田中登陆舰队",
+   "coord": "2440",
+   "fixed": true,
+   "id": "b-ap-12",
+   "name": "善洋丸",
+   "unit": "midway_transport"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-kongo",
+   "name": "金刚",
+   "unit": "kongo"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-hiei",
+   "name": "比叡",
+   "unit": "kongo"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-atago",
+   "name": "爱宕",
+   "unit": "takao"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-chokai",
+   "name": "鸟海",
+   "unit": "takao"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-myoko",
+   "name": "妙高",
+   "unit": "kondo_myoko"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-haguro",
+   "name": "羽黑",
+   "unit": "kondo_myoko"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-ca-kumano",
+   "name": "熊野",
+   "unit": "mogami"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-ca-suzuya",
+   "name": "铃谷",
+   "unit": "mogami"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-ca-mikuma",
+   "name": "三隈",
+   "unit": "mogami"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-ca-mogami",
+   "name": "最上",
+   "unit": "mogami"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-yura",
+   "name": "由良",
+   "unit": "yura"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-zuiho",
+   "name": "瑞凤",
+   "unit": "zuiho",
+   "hangar_capacity": 6
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-dd-yudachi",
+   "name": "夕立",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-dd-murasame",
+   "name": "村雨",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-dd-samidare",
+   "name": "五月雨",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-dd-harusame",
+   "name": "春雨",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-dd-natsugumo",
+   "name": "夏云",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-dd-minegumo",
+   "name": "峰云",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-dd-asagumo",
+   "name": "朝云",
+   "unit": "kagero"
+  },
+  {
+   "faction": "B",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤攻略部队",
+   "zone_group": "kondo",
+   "id": "b-dd-mikazuki",
+   "name": "三日月",
+   "unit": "kagero"
+  }
+ ],
+ "air_deployments": [
+  {
+   "id": "a-cv-enterprise-fighter-x1",
+   "unit": "fighter",
+   "carrier": "a-cv-enterprise",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-x2",
+   "unit": "fighter",
+   "carrier": "a-cv-enterprise",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-x3",
+   "unit": "fighter",
+   "carrier": "a-cv-enterprise",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-x4",
+   "unit": "fighter",
+   "carrier": "a-cv-enterprise",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-x5",
+   "unit": "fighter",
+   "carrier": "a-cv-enterprise",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-x6",
+   "unit": "fighter",
+   "carrier": "a-cv-enterprise",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-x7",
+   "unit": "fighter",
+   "carrier": "a-cv-enterprise",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-x6",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-x7",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-x8",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-x9",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-x10",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-torpedo_bomber-x1",
+   "unit": "torpedo_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-enterprise-torpedo_bomber-x2",
+   "unit": "torpedo_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-enterprise-torpedo_bomber-x3",
+   "unit": "torpedo_bomber",
+   "carrier": "a-cv-enterprise",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-x1",
+   "unit": "fighter",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-x2",
+   "unit": "fighter",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-x3",
+   "unit": "fighter",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-x4",
+   "unit": "fighter",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-x5",
+   "unit": "fighter",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-x6",
+   "unit": "fighter",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-x7",
+   "unit": "fighter",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-x6",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-x7",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-x8",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-x9",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-torpedo_bomber-x1",
+   "unit": "torpedo_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-torpedo_bomber-x2",
+   "unit": "torpedo_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-torpedo_bomber-x3",
+   "unit": "torpedo_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-torpedo_bomber-x4",
+   "unit": "torpedo_bomber",
+   "carrier": "a-cv-hornet",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-yorktown-fighter-x1",
+   "unit": "fighter",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-fighter-x2",
+   "unit": "fighter",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-fighter-x3",
+   "unit": "fighter",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-fighter-x4",
+   "unit": "fighter",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-fighter-x5",
+   "unit": "fighter",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-fighter-x6",
+   "unit": "fighter",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-dive_bomber-x6",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-dive_bomber-x7",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-dive_bomber-x8",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-dive_bomber-x9",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-dive_bomber-x10",
+   "unit": "dive_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-torpedo_bomber-x1",
+   "unit": "torpedo_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-torpedo_bomber-x2",
+   "unit": "torpedo_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-yorktown-torpedo_bomber-x3",
+   "unit": "torpedo_bomber",
+   "carrier": "a-cv-yorktown",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-cv-akagi-fighter-x1",
+   "unit": "fighter",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-fighter-x2",
+   "unit": "fighter",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-fighter-x3",
+   "unit": "fighter",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-fighter-x4",
+   "unit": "fighter",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-fighter-x5",
+   "unit": "fighter",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-fighter-x6",
+   "unit": "fighter",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-torpedo_bomber-x1",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-torpedo_bomber-x2",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-torpedo_bomber-x3",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-torpedo_bomber-x4",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-akagi-torpedo_bomber-x5",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-akagi",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-fighter-x1",
+   "unit": "fighter",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-fighter-x2",
+   "unit": "fighter",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-fighter-x3",
+   "unit": "fighter",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-fighter-x4",
+   "unit": "fighter",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-fighter-x5",
+   "unit": "fighter",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-fighter-x6",
+   "unit": "fighter",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-fighter-x7",
+   "unit": "fighter",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-torpedo_bomber-x1",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-torpedo_bomber-x2",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-torpedo_bomber-x3",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-torpedo_bomber-x4",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-torpedo_bomber-x5",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-torpedo_bomber-x6",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-kaga-torpedo_bomber-x7",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-kaga",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-fighter-x1",
+   "unit": "fighter",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-fighter-x2",
+   "unit": "fighter",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-fighter-x3",
+   "unit": "fighter",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-fighter-x4",
+   "unit": "fighter",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-fighter-x5",
+   "unit": "fighter",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-dive_bomber-x5",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-torpedo_bomber-x1",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-torpedo_bomber-x2",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-torpedo_bomber-x3",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-hiryu-torpedo_bomber-x4",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-hiryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-fighter-x1",
+   "unit": "fighter",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-fighter-x2",
+   "unit": "fighter",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-fighter-x3",
+   "unit": "fighter",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-fighter-x4",
+   "unit": "fighter",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-fighter-x5",
+   "unit": "fighter",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-dive_bomber-x1",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-dive_bomber-x2",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-dive_bomber-x3",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-dive_bomber-x4",
+   "unit": "dive_bomber",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-torpedo_bomber-x1",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-torpedo_bomber-x2",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-torpedo_bomber-x3",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-torpedo_bomber-x4",
+   "unit": "torpedo_bomber",
+   "carrier": "b-cv-soryu",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-soryu-recon-x1",
+   "unit": "d4y",
+   "carrier": "b-cv-soryu",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-bb-haruna-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "b-bb-haruna",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-bb-kirishima-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "b-bb-kirishima",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-ca-tone-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "b-ca-tone",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-ca-tone-seaplane-x2",
+   "unit": "seaplane",
+   "carrier": "b-ca-tone",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-ca-chikuma-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "b-ca-chikuma",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-ca-chikuma-seaplane-x2",
+   "unit": "seaplane",
+   "carrier": "b-ca-chikuma",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-atago-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "b-atago",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-chokai-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "b-chokai",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-myoko-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "b-myoko",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-haguro-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "b-haguro",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-ca-kumano-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "b-ca-kumano",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-ca-suzuya-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "b-ca-suzuya",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-ca-mikuma-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "b-ca-mikuma",
+   "skill": "veteran"
+  },
+  {
+   "id": "b-ca-mogami-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "b-ca-mogami",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-ca-northampton-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "a-ca-northampton",
+   "skill": "regular"
+  },
+  {
+   "id": "a-ca-pensacola-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "a-ca-pensacola",
+   "skill": "regular"
+  },
+  {
+   "id": "a-ca-new-orleans-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "a-ca-new-orleans",
+   "skill": "regular"
+  },
+  {
+   "id": "a-ca-minneapolis-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "a-ca-minneapolis",
+   "skill": "regular"
+  },
+  {
+   "id": "a-ca-vincennes-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "a-ca-vincennes",
+   "skill": "regular"
+  },
+  {
+   "id": "a-ca-astoria-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "a-ca-astoria",
+   "skill": "regular"
+  },
+  {
+   "id": "a-ca-portland-seaplane-x1",
+   "unit": "seaplane",
+   "carrier": "a-ca-portland",
+   "skill": "regular"
+  },
+  {
+   "id": "b-zuiho-fighter-x1",
+   "unit": "fighter",
+   "carrier": "b-zuiho",
+   "skill": "regular"
+  },
+  {
+   "id": "b-zuiho-fighter-x2",
+   "unit": "fighter",
+   "carrier": "b-zuiho",
+   "skill": "regular"
+  },
+  {
+   "id": "b-zuiho-a5m-x1",
+   "unit": "a5m",
+   "carrier": "b-zuiho",
+   "skill": "regular"
+  },
+  {
+   "id": "b-zuiho-torpedo_bomber-x1",
+   "unit": "torpedo_bomber",
+   "carrier": "b-zuiho",
+   "skill": "regular"
+  },
+  {
+   "id": "b-zuiho-torpedo_bomber-x2",
+   "unit": "torpedo_bomber",
+   "carrier": "b-zuiho",
+   "skill": "regular"
+  },
+  {
+   "id": "b-zuiho-torpedo_bomber-x3",
+   "unit": "torpedo_bomber",
+   "carrier": "b-zuiho",
+   "skill": "regular"
+  }
+ ],
+ "airfields": [
+  {
+   "id": "af-midway-eastern",
+   "faction": "A",
+   "name": "中途岛东岛机场",
+   "coord": "2458",
+   "type": "large",
+   "runways": 3,
+   "radar": true,
+   "heavy_aa": 6,
+   "light_aa": 20,
+   "coastal": 6,
+   "hangar_capacity": 40,
+   "aircraft": [
+    "midway-f2a-regular-1",
+    "midway-f2a-regular-2",
+    "midway-f2a-regular-3",
+    "midway-f2a-regular-4",
+    "midway-f2a-regular-5",
+    "midway-f4f3-regular-1",
+    "midway-f4f3-regular-2",
+    "midway-sbd2-rookie-1",
+    "midway-sbd2-rookie-2",
+    "midway-sbd2-rookie-3",
+    "midway-sbd2-rookie-4",
+    "midway-sbd2-rookie-5",
+    "midway-sb2u-regular-1",
+    "midway-sb2u-regular-2",
+    "midway-sb2u-regular-3",
+    "midway-sb2u-regular-4",
+    "midway-sb2u-regular-5",
+    "midway-b17-regular-1",
+    "midway-b17-regular-2",
+    "midway-b17-regular-3",
+    "midway-b17-regular-4",
+    "midway-b17-regular-5",
+    "midway-b26-regular-1",
+    "midway-tbf-regular-1",
+    "midway-tbf-regular-2"
+   ]
+  },
+  {
+   "id": "af-midway-lagoon",
+   "faction": "A",
+   "name": "中途岛沙洲水上飞机基地",
+   "coord": "2459",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 2,
+   "light_aa": 8,
+   "coastal": 4,
+   "hangar_capacity": 12,
+   "aircraft": [
+    "midway-pby-regular-1",
+    "midway-pby-regular-2",
+    "midway-pby-regular-3",
+    "midway-pby-regular-4",
+    "midway-pby-regular-5",
+    "midway-pby-regular-6",
+    "midway-pby-regular-7",
+    "midway-pby-regular-8"
+   ]
+  }
+ ],
+ "submarines": [
+  {
+   "faction": "A",
+   "count": 12,
+   "name": "S级潜艇",
+   "picture": "misc/image/ship/library/USA_SS2_ship.png",
+   "move_interval": 6
+  },
+  {
+   "faction": "B",
+   "count": 1,
+   "name": "伊号潜艇",
+   "picture": "misc/image/ship/library/JAP_SS1b_ship.png",
+   "move_interval": 6
+  }
+ ],
+ "unload_interval": 6
+}
