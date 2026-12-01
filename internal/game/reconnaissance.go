@@ -334,8 +334,7 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 	scannedRings := map[int]bool{}
 	for steps > 0 {
 		if aircraft.Returning && aircraft.Coord == carrier.Coord {
-			enterFleetLandingQueue(aircraft, carrier)
-			events = append(events, EngineEvent{Type: "air_recovery_queued", Audience: aircraft.Faction, Text: aircraft.Model + "完成侦察返航，进入等待降落队列"})
+			events = append(events, completeFleetArrival(state, aircraft, carrier)...)
 			return events
 		}
 		if !aircraft.Returning && (aircraft.ReconDistance >= aircraft.ReconRadius || aircraft.Range() <= Distance(aircraft.Coord, carrier.Coord)) {
@@ -366,8 +365,7 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 		steps--
 	}
 	if aircraft.Returning && aircraft.Coord == carrier.Coord {
-		enterFleetLandingQueue(aircraft, carrier)
-		events = append(events, EngineEvent{Type: "air_recovery_queued", Audience: aircraft.Faction, Text: aircraft.Model + "完成侦察返航，进入等待降落队列"})
+		events = append(events, completeFleetArrival(state, aircraft, carrier)...)
 	}
 	return events
 }

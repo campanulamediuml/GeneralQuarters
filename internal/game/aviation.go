@@ -1822,6 +1822,9 @@ func scheduleElevators(state *State) []EngineEvent {
 				if count > budget {
 					count = budget
 				}
+				if count > elevator.Capacity {
+					count = elevator.Capacity
+				}
 				selected := recovery[:count]
 				budget -= len(selected)
 				elevator.Status = "lowering"
@@ -1867,6 +1870,9 @@ func scheduleElevators(state *State) []EngineEvent {
 			count := len(selectedTask)
 			if count > budget {
 				count = budget
+			}
+			if count > elevator.Capacity {
+				count = elevator.Capacity
 			}
 			if count > available {
 				count = available
@@ -2288,6 +2294,19 @@ func landingBlockReason(state State, carrier *Unit) string {
 	return ""
 }
 
+func completeFleetArrival(state *State, aircraft *AirUnit, carrier *Unit) []EngineEvent {
+	if aircraft.Seaplane {
+		aircraft.Status = "recovery"
+		aircraft.Returning = true
+		aircraft.LandingWait = false
+		aircraft.OriginFleetID = FleetKey(carrier)
+		aircraft.Coord = carrier.Coord
+		return advanceAircraftReturn(state, aircraft)
+	}
+	enterFleetLandingQueue(aircraft, carrier)
+	return []EngineEvent{{Type: "air_recovery_queued", Audience: aircraft.Faction, Text: aircraft.Model + "抵达" + carrier.Name + "上空，进入等待降落队列"}}
+}
+
 func enterFleetLandingQueue(aircraft *AirUnit, carrier *Unit) {
 	if aircraft == nil {
 		return
@@ -2462,8 +2481,46 @@ func americanFleetLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit)
 	return best
 }
 
+func seaplaneLandingBlockReason(state State, carrier *Unit) string {
+	if carrier == nil || carrier.Deck == nil || IsCarrier(carrier) {
+		return "母舰没有可用水上飞机吊车"
+	}
+	damage := EnsureDamage(carrier)
+	switch {
+	case damage.Disabled:
+		return "失去动力，无法进行吊车回收"
+	case damage.Tilt:
+		return "舰体倾斜，暂停吊车回收"
+	case damage.Fire != "":
+		return "舰上起火，暂停吊车回收"
+	}
+	craneAvailable := false
+	for _, elevator := range carrier.Deck.Elevators {
+		if elevator != nil && elevator.Status != "damaged" && elevator.Capacity > 0 {
+			craneAvailable = true
+			break
+		}
+	}
+	if !craneAvailable {
+		return "母舰没有可用水上飞机吊车"
+	}
+	if deckUsed(state, carrier.ID) >= carrier.Deck.Length {
+		return "本舰水上飞机回收位已满"
+	}
+	if carrier.Card.HangarCapacity > 0 && aboardAircraft(state, carrier.ID) >= carrier.Card.HangarCapacity {
+		return "本舰水上飞机机位已满"
+	}
+	return ""
+}
+
 // landingCarrier 选定本次实际接收飞机的平台；只有选定后才应该判夜间或备用油事故。
 func landingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
+	if aircraft.Seaplane {
+		if carrier != nil && seaplaneLandingBlockReason(*state, carrier) == "" {
+			return carrier
+		}
+		return nil
+	}
 	if host := americanFleetLandingCarrier(state, aircraft, carrier); host != nil {
 		return host
 	}

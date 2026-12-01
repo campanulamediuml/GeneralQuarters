@@ -1426,9 +1426,8 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 		return nil
 	}
 	if aircraft.Status != "recovery" {
-		// 抵达母舰上空只进入共享队列；实际分配接收舰和事故判定留到下一回合。
-		enterFleetLandingQueue(aircraft, carrier)
-		return []EngineEvent{{Type: "air_recovery_queued", Audience: aircraft.Faction, Text: aircraft.Model + "抵达" + carrier.Name + "上空，进入等待降落队列"}}
+		// 航母飞机抵达后等待一回合；水上飞机直接由本舰吊车回收。
+		return completeFleetArrival(state, aircraft, carrier)
 	}
 	aircraft.LandingWait = false
 	host := landingCarrier(state, aircraft, carrier)
@@ -1436,6 +1435,9 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 		// 没有实际接收舰时不判事故。只在永久失去甲板时启动备降，其余情况继续盘旋耗油。
 		landIfCapacity(state, aircraft, carrier)
 		reason := landingBlockReason(*state, carrier)
+		if aircraft.Seaplane {
+			reason = seaplaneLandingBlockReason(*state, carrier)
+		}
 		if reason == "" {
 			reason = "舰队暂无可用甲板或机库空位"
 		}

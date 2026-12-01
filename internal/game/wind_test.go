@@ -1,5 +1,6 @@
 package game
 
+import "fmt"
 import "testing"
 
 // 规则书 817–822 行：顶风 +1、侧逆风 0、侧顺风 -1、顺风 -2。
@@ -81,6 +82,59 @@ func TestWindAffectsLaunchCapacity(t *testing.T) {
 	base := withWind("NE", "NE")
 	if base <= withWind("NE", "SW") {
 		t.Fatal("逆风时的甲板容量应当大于顺风")
+	}
+}
+
+func TestHeadwindLaunchCapacityAcrossThreeCarriers(t *testing.T) {
+	state := sandboxState(t)
+	state.WindField = nil
+	state.Wind = "NE"
+	state.Timeline = nil
+	state.TurnsPerDay = 0
+	state.Aircraft = map[string]*AirUnit{}
+	carrierIDs := []string{"a2-cv-01", "a2-cv-02", "a2-cv-03"}
+	for _, carrierID := range carrierIDs {
+		carrier := state.Units[carrierID]
+		carrier.Heading = "NE"
+		carrier.Deck.BaseLength = 8
+		carrier.Card.DeckCapacity = 8
+		carrier.Deck.Operation = ""
+		for index := 0; index < 9; index++ {
+			id := fmt.Sprintf("%s-strike-%d", carrierID, index+1)
+			state.Aircraft[id] = &AirUnit{ID: id, CarrierID: carrierID, Faction: "A", Model: "SBD", Kind: "dive_bomber", Status: "service", ServiceTurns: 1, TaskID: "strike-27", TaskKind: "attack", TargetCoord: "0202"}
+		}
+	}
+	RefreshDeckLengths(&state)
+	for _, carrierID := range carrierIDs {
+		if got := state.Units[carrierID].Deck.Length; got != 9 {
+			t.Fatalf("%s逆风甲板应为 9，实际 %d", carrierID, got)
+		}
+	}
+
+	AdvanceAviation(&state)
+	for _, carrierID := range carrierIDs {
+		carrier := state.Units[carrierID]
+		if len(carrier.Deck.Elevators) != 3 {
+			t.Fatalf("%s测试前提应为三部升降机，实际 %d", carrierID, len(carrier.Deck.Elevators))
+		}
+		for index, want := range []int{4, 4, 1} {
+			if got := len(carrier.Deck.Elevators[index].AircraftIDs); got != want {
+				t.Fatalf("%s升降机%d提升数量应为%d，实际%d", carrierID, index+1, want, got)
+			}
+		}
+	}
+	AdvanceAviation(&state)
+	AdvanceAviation(&state)
+	for _, carrierID := range carrierIDs {
+		launched := 0
+		for _, aircraft := range state.Aircraft {
+			if aircraft.CarrierID == carrierID && aircraft.Launched {
+				launched++
+			}
+		}
+		if launched != 9 {
+			t.Fatalf("%s逆风甲板应按 4/4/1 提升 9 个算子并在下一阶段全部放飞，实际 %d", carrierID, launched)
+		}
 	}
 }
 

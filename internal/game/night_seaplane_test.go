@@ -178,11 +178,11 @@ func TestShipFloatplaneNightRecoveryStillHard(t *testing.T) {
 		craft.Returning = true
 		craft.LandingWait = false
 		state.Aircraft[craft.ID] = &craft
-		advanceAircraftReturn(&state, state.Aircraft[craft.ID])
-		if craft.Status != "recovery" || !craft.LandingWait {
-			t.Fatal("舰载水侦抵达后应先进入等待降落队列")
+		events := advanceAircraftReturn(&state, state.Aircraft[craft.ID])
+		if craft.LandingWait {
+			t.Fatal("舰载水侦抵达后应立即由本舰吊车回收")
 		}
-		for _, event := range advanceAircraftReturn(&state, state.Aircraft[craft.ID]) {
+		for _, event := range events {
 			if event.Type == "night_landing_crash" {
 				crashes++
 			}

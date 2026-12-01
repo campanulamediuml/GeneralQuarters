@@ -110,7 +110,6 @@ const carriers = computed(() => {
   return props.aviation.carriers.filter((carrier) => fleetCarrierIDs.value.has(carrier.unit_id))
 })
 const tasks = computed(() => (props.fleetId ? props.aviation.tasks.filter((task) => task.fleet_id === props.fleetId || (!task.fleet_id && fleetCarrierIDs.value.has(task.carrier_id))) : props.aviation.tasks).filter((task) => !task.retired))
-const landingAircraft = computed(() => props.aviation.landing_queues?.find((queue) => queue.fleet_id === props.fleetId)?.aircraft || [])
 const selectedCarrierID = ref('')
 const selectionMode = ref<'single' | 'type'>('single')
 const expandStacks = ref(false)
@@ -151,6 +150,7 @@ const selectedCarrier = computed(() => carriers.value.find((carrier) => carrier.
 // 否则岸基飞机在跑道上待命，提示却写着"甲板待飞 · 可拖回排队下降"。
 const airfieldMode = computed(() => Boolean(selectedCarrier.value && isAirfield(selectedCarrier.value)))
 const selectedUnit = computed(() => props.units.find((unit) => unit.id === selectedCarrierID.value))
+const landingAircraft = computed(() => props.aviation.landing_queues?.find((queue) => queue.fleet_id === props.fleetId)?.aircraft || [])
 const reconTask = computed(() => tasks.value.find((task) => task.id === reconTaskID.value && task.kind === 'recon'))
 const reconAircraft = computed(() => {
   for (const carrier of carriers.value) {
@@ -797,8 +797,8 @@ function operationName(carrier: CarrierAirStatus) {
         <p>自动分配给当回合可降落且有空位的航母；实际着舰后改绑接收舰</p>
       </section>
 
-      <section v-if="selectedCarrier" class="air-storage-zone flight-deck-zone mission-deck" :class="{ 'drop-active': dragOver === 'deck' }" data-deck-zone @dragover.prevent="dragOver = 'deck'" @dragleave="dragOver = ''" @drop.prevent="liftToDeck">
-        <header><div><span class="section-kicker">{{ isSeaplaneBase(selectedCarrier) ? 'SEAPLANE BASE' : isAirfield(selectedCarrier) ? 'RUNWAY' : 'FLIGHT DECK' }}</span><h3>{{ isSeaplaneBase(selectedCarrier) ? '水上起降 / 待回收' : isAirfield(selectedCarrier) ? '跑道 / 待回收' : '飞行甲板 / 待回收' }}</h3></div><strong>{{ deckUsageText(selectedCarrier) }}</strong></header>
+      <section v-if="selectedCarrier" class="air-storage-zone flight-deck-zone mission-deck" :class="{ 'drop-active': dragOver === 'deck' }" data-deck-zone :data-carrier-id="selectedCarrier.unit_id" @dragover.prevent="dragOver = 'deck'" @dragleave="dragOver = ''" @drop.prevent="liftToDeck">
+        <header><div><span class="section-kicker">{{ isSeaplaneBase(selectedCarrier) ? 'SEAPLANE BASE' : isAirfield(selectedCarrier) ? 'RUNWAY' : 'FLIGHT DECK' }}</span><h3>{{ isSeaplaneBase(selectedCarrier) ? '水上起降 / 待回收' : isAirfield(selectedCarrier) ? '跑道 / 待回收' : '飞行甲板 / 待回收' }} · {{ selectedCarrier.name }}</h3></div><strong>{{ deckUsageText(selectedCarrier) }}</strong></header>
         <div class="air-counter-grid">
           <div v-for="stack in aircraftStacks('deck')" :key="stack.aircraft.id" class="air-counter-item" :data-aircraft-id="stack.aircraft.id" :data-status="stack.aircraft.status" :data-stack-count="stack.ids.length">
             <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: stack.ids.some((id) => selectedIDs.includes(id)), selectable: stack.aircraft.status !== 'recovery' }" :draggable="stack.aircraft.status !== 'recovery'" @click="stack.aircraft.status !== 'recovery' && selectCounter(stack.aircraft, stack.ids)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @dragstart="stack.aircraft.status !== 'recovery' && startDrag(stack.aircraft, $event, stack.ids)" @dragend="endDrag" />
@@ -824,8 +824,8 @@ function operationName(carrier: CarrierAirStatus) {
 
       <!-- 升降机单独一栏：飞机在提升/下降时既不挂在甲板上也不在机库里，
            玩家要能一眼看出"这部升降机在往上还是往下、上面是谁"。 -->
-      <section v-if="selectedCarrier && elevatorRowVisible" class="air-storage-zone elevator-zone mission-elevator">
-        <header><div><span class="section-kicker">ELEVATOR</span><h3>升降机</h3></div><strong>{{ aircraftAt('elevator').length }}</strong></header>
+      <section v-if="selectedCarrier && elevatorRowVisible" class="air-storage-zone elevator-zone mission-elevator" :data-carrier-id="selectedCarrier.unit_id">
+        <header><div><span class="section-kicker">ELEVATOR</span><h3>升降机 · {{ selectedCarrier.name }}</h3></div><strong>{{ aircraftAt('elevator').length }}</strong></header>
         <div class="elevator-grid">
           <article v-for="(elevator, index) in selectedCarrier.elevators || []" :key="elevator.id" class="elevator-card" :class="'elevator-' + elevator.status" :data-elevator-id="elevator.id" :data-status="elevator.status">
             <header><strong>{{ elevatorLabel(elevator.id, index) }}</strong><span :class="'elevator-status-' + elevator.status">{{ elevatorStatusLabel(elevator.status) }}</span></header>
@@ -865,9 +865,9 @@ function operationName(carrier: CarrierAirStatus) {
         </div>
       </section>
 
-      <section v-if="selectedCarrier" class="air-storage-zone hangar-zone mission-hangar" :class="{ 'drop-active': dragOver === 'hangar' }" data-drop-target="hangar" @click="assignTarget('hangar')" @dragover.prevent="dragOver = 'hangar'" @dragleave="dragOver = ''" @drop.prevent="assignTarget('hangar')">
+      <section v-if="selectedCarrier" class="air-storage-zone hangar-zone mission-hangar" :class="{ 'drop-active': dragOver === 'hangar' }" data-drop-target="hangar" :data-carrier-id="selectedCarrier.unit_id" @click="assignTarget('hangar')" @dragover.prevent="dragOver = 'hangar'" @dragleave="dragOver = ''" @drop.prevent="assignTarget('hangar')">
         <header class="hangar-header">
-          <div class="hangar-heading"><span class="section-kicker">HANGAR</span><h3>机库 / 任务整备</h3></div>
+          <div class="hangar-heading"><span class="section-kicker">HANGAR</span><h3>机库 / 任务整备 · {{ selectedCarrier.name }}</h3></div>
           <div class="hangar-selection-tools" @click.stop>
             <span class="hangar-selection-count">已选 <b>{{ selectedIDs.length }}</b></span>
             <div class="hangar-selection-mode" role="group" aria-label="航空单位选择模式">
