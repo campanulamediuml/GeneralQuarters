@@ -1,6 +1,9 @@
 package game
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // 每部可用升降机 4 算子，损坏的整部不计入：这就是"坏一部 -4"的实现口径。
 func TestElevatorBudgetDropsFourPerDamagedElevator(t *testing.T) {
@@ -26,5 +29,46 @@ func TestElevatorBudgetDropsFourPerDamagedElevator(t *testing.T) {
 	}
 	if AviationAvailable(carrier) {
 		t.Fatal("升降机全坏时不应还能做航空作业")
+	}
+}
+
+func TestElevatorDamageIsLocalizedToStruckCarrier(t *testing.T) {
+	state := sandboxState(t)
+	state.Aircraft = map[string]*AirUnit{}
+	carrierIDs := []string{"a2-cv-01", "a2-cv-02", "a2-cv-03"}
+	for _, carrierID := range carrierIDs {
+		carrier := state.Units[carrierID]
+		carrier.Deck.Length = 9
+		carrier.Deck.BaseLength = 9
+		carrier.Deck.Operation = ""
+		for index := 0; index < 9; index++ {
+			id := fmt.Sprintf("%s-strike-%d", carrierID, index+1)
+			state.Aircraft[id] = &AirUnit{ID: id, CarrierID: carrierID, Faction: "A", Model: "SBD", Kind: "dive_bomber", Status: "service", ServiceTurns: 1, TaskID: "strike", TaskKind: "attack", TargetCoord: "0202"}
+		}
+	}
+
+	applySevereDamageResult(&state, state.Units[carrierIDs[0]], "elevator_damage")
+	EnsureAviation(&state)
+	AdvanceAviation(&state)
+
+	struck := state.Units[carrierIDs[0]]
+	if struck.Deck.Elevators[0].Status != "damaged" || len(struck.Deck.Elevators[0].AircraftIDs) != 0 {
+		t.Fatalf("受袭舰第一台升降机应损坏且不能调度：%+v", struck.Deck.Elevators[0])
+	}
+	for index := 1; index < 3; index++ {
+		if got := len(struck.Deck.Elevators[index].AircraftIDs); got != 4 {
+			t.Fatalf("受袭舰剩余升降机%d应提升4个，实际%d", index+1, got)
+		}
+	}
+	for _, carrierID := range carrierIDs[1:] {
+		carrier := state.Units[carrierID]
+		if EnsureDamage(carrier).ElevatorDamage != 0 {
+			t.Fatalf("%s不应继承受袭舰损伤", carrierID)
+		}
+		for index, want := range []int{4, 4, 1} {
+			if got := len(carrier.Deck.Elevators[index].AircraftIDs); got != want {
+				t.Fatalf("%s升降机%d应提升%d个，实际%d", carrierID, index+1, want, got)
+			}
+		}
 	}
 }
