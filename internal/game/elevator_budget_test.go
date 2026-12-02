@@ -32,6 +32,50 @@ func TestElevatorBudgetDropsFourPerDamagedElevator(t *testing.T) {
 	}
 }
 
+func TestScenarioCarrierElevatorCounts(t *testing.T) {
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_marianas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]*Unit{}
+	for _, unit := range state.Units {
+		byName[unit.Name] = unit
+		if unit.Type == "CVE" || unit.Card.Class == "独立级" {
+			if unit.Card.ElevatorCount != 2 || len(unit.Deck.Elevators) != 2 {
+				t.Errorf("%s应为两部升降机，实际配置%d、运行%d", unit.Name, unit.Card.ElevatorCount, len(unit.Deck.Elevators))
+			}
+		}
+	}
+	for name, want := range map[string]int{"大凤": 2, "信浓": 2, "云龙": 2, "天城": 2, "葛城": 2, "千岁": 2, "千代田": 2, "龙凤": 2, "瑞凤": 2, "赤城": 3, "加贺": 3, "翔鹤": 3, "瑞鹤": 3} {
+		unit := byName[name]
+		if unit == nil || unit.Card.ElevatorCount != want || len(unit.Deck.Elevators) != want {
+			t.Errorf("%s升降机应为%d，实际%+v", name, want, unit)
+		}
+	}
+
+	states := []State{sandboxState(t)}
+	scenario, gameMap, catalog, err = LoadScenario("../../content", "_symmetric")
+	if err != nil {
+		t.Fatal(err)
+	}
+	symmetric, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	states = append(states, symmetric)
+	for _, current := range states {
+		for _, unit := range current.Units {
+			if unit.Type == "CVE" && (unit.Card.ElevatorCount != 2 || len(unit.Deck.Elevators) != 2) {
+				t.Errorf("%s的通用护航航母%s应有两部升降机", current.ScenarioID, unit.Name)
+			}
+		}
+	}
+}
+
 func TestElevatorDamageIsLocalizedToStruckCarrier(t *testing.T) {
 	state := sandboxState(t)
 	state.Aircraft = map[string]*AirUnit{}
