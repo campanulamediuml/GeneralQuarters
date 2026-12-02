@@ -187,9 +187,18 @@ func ScoreBreakdown(state State) map[string][]ScoreLine {
 		if objective.Kind != ObjectiveSupplies || objective.Faction == "" {
 			continue
 		}
+		completed := objectiveCompleted(state, objective.Faction, objective)
+		if objective.PenaltyVP > 0 && !completed {
+			holder := OppositeFaction(objective.Faction)
+			lines[holder] = append(lines[holder], ScoreLine{
+				Kind: "supply", Faction: holder,
+				Text:   "持有投送目标：" + objectiveLabel(objective),
+				Points: float64(objective.PenaltyVP),
+			})
+		}
 		holder := objective.Faction
 		text := "完成投送目标：" + objectiveLabel(objective)
-		if !objectiveCompleted(state, objective.Faction, objective) {
+		if !completed {
 			if !objective.ContestedVP {
 				continue
 			}
@@ -207,7 +216,7 @@ func ScoreBreakdown(state State) map[string][]ScoreLine {
 
 // VictoryPoints 返回双方已经拿到的战果分：击沉/击落对方舰船与航空算子的分数之和，
 // 加上投送目标 VP。普通目标只在完成后计分；ContestedVP 目标初始由对方持有，完成后易主；
-// BonusVP 目标只有完成后才加分，未完成时双方都没有这笔分。
+// BonusVP 目标只有完成后才加分，未完成时双方都没有这笔分；PenaltyVP 由对方初始持有，完成后扣除。
 func VictoryPoints(state State) map[string]float64 {
 	scores := map[string]float64{"A": 0, "B": 0}
 	for faction, breakdown := range ScoreBreakdown(state) {

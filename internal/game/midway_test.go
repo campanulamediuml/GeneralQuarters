@@ -169,27 +169,33 @@ func TestMidwayScenarioLayout(t *testing.T) {
 	}
 	supplyFound := false
 	for _, objective := range state.Objectives {
-		if objective.Kind == ObjectiveSupplies && objective.Faction == "B" && objective.Coord == "2458" && objective.Value == 20 && objective.Points == 40 && objective.BonusVP && !objective.ContestedVP {
+		if objective.Kind == ObjectiveSupplies && objective.Faction == "B" && objective.Coord == "2458" && objective.Value == 20 && objective.Points == 40 && objective.BonusVP && objective.PenaltyVP == 1 && !objective.ContestedVP {
 			supplyFound = true
 		}
 	}
 	if !supplyFound {
-		t.Error("缺少中途岛20点物资、40点额外VP的投送目标")
+		t.Error("缺少中途岛20点物资、美军初始1 VP与日军40点额外VP的投送目标")
 	}
-	if scores := VictoryPoints(state); scores["A"] != 0 || scores["B"] != 0 {
-		t.Errorf("中途岛初始双方均不应持有投送VP，实际%v", scores)
+	if scores := VictoryPoints(state); scores["A"] != 1 || scores["B"] != 0 {
+		t.Errorf("中途岛初始应为美军1 VP、日军0 VP，实际%v", scores)
 	}
-	if scores := FinalVictoryPoints(state); scores["A"] != 0 || scores["B"] != 0 {
-		t.Errorf("未完成额外VP投送时双方均不应得分，实际%v", scores)
+	if outcome := victoryPointOutcome(state, VictoryPoints(state), "测试", true); outcome.Winner != "A" || outcome.Level != VictoryLevelStrategic {
+		t.Errorf("双方没有战果时美军应以1:0战略胜利：%+v", outcome)
+	}
+	if scores := FinalVictoryPoints(state); scores["A"] != 1 || scores["B"] != 0 {
+		t.Errorf("未完成投送时美军应保留初始1 VP，实际%v", scores)
 	}
 	state.ShoreSupplies = map[string]int{"B|2458": 20}
 	if scores := VictoryPoints(state); scores["A"] != 0 || scores["B"] != 40 {
-		t.Errorf("投送完成后日军应额外获得40 VP，实际%v", scores)
+		t.Errorf("投送完成后应扣除美军1 VP并给日军40 VP，实际%v", scores)
 	}
 	if scores := FinalVictoryPoints(state); scores["A"] != 0 || scores["B"] != 40 {
 		t.Errorf("终局不应重复计算投送VP，实际%v", scores)
 	}
 	delete(state.ShoreSupplies, "B|2458")
+	if scores := VictoryPoints(state); scores["A"] != 1 || scores["B"] != 0 {
+		t.Errorf("滩头物资被清除后美军应恢复初始1 VP，实际%v", scores)
+	}
 	if outcome := victoryPointOutcome(state, map[string]float64{"A": 10, "B": 30}, "测试", true); outcome.Winner != "B" || outcome.Level != VictoryLevelStrategic {
 		t.Errorf("中途岛未完成投送也应只按VP判定战略胜利：%+v", outcome)
 	}

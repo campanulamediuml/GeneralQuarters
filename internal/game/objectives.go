@@ -53,6 +53,8 @@ type Objective struct {
 	ContestedVP bool `json:"contested_vp,omitempty"`
 	// BonusVP 表示只有完成后才给 Faction 加分；没有初始持有方或阻止方得分，也不限制战略胜利等级。
 	BonusVP bool `json:"bonus_vp,omitempty"`
+	// PenaltyVP 是对方初始持有的 VP；完成投送后对方失去这笔 VP，可与 BonusVP 的投送奖励同时生效。
+	PenaltyVP int `json:"penalty_vp,omitempty"`
 	// Decisive 只用于没有 score 目标的老剧本："一达成即结束对局"。
 	// 声明 score 的 VP 剧本忽略它，统一到回合上限结算。
 	Decisive bool `json:"decisive"`

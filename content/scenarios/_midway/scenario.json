@@ -32,13 +32,14 @@
  "objectives": [
   {
    "id": "midway-supply",
-   "text": "中途岛投送目标为20点物资和40点额外VP；日军完成投送后获得40 VP，未完成时双方均不获得这笔VP",
+   "text": "美军初始持有1 VP；日军完成20点物资投送后，美军扣除1 VP，日军额外获得40 VP",
    "kind": "supplies",
    "coord": "2458",
    "faction": "B",
    "value": 20,
    "points": 40,
-   "bonus_vp": true
+   "bonus_vp": true,
+   "penalty_vp": 1
   },
   {
    "id": "victory-points",

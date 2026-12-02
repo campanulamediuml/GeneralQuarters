@@ -654,7 +654,7 @@ export interface GameView {
   score_breakdown?: Record<string, ScoreLine[]>
   /** 对局结果：存在即表示已经结束。level 是 VP 比值给出的等级。 */
   outcome?: { winner?: string; level?: 'draw' | 'tactical' | 'strategic'; reason: string; scores: Record<string, number>; turn: number; turn_cap?: boolean }
-  objectives?: { id: string; text?: string; kind: string; coord?: string; faction?: string; value?: number; points?: number; decisive?: boolean }[]
+  objectives?: { id: string; text?: string; kind: string; coord?: string; faction?: string; value?: number; points?: number; contested_vp?: boolean; bonus_vp?: boolean; penalty_vp?: number; decisive?: boolean }[]
   join_token?: string
 }
 
