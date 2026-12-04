@@ -30,6 +30,8 @@ type testView struct {
 	You        store.Player             `json:"you"`
 	Players    []store.Player           `json:"players"`
 	Orders     []game.Order             `json:"orders"`
+	Outcome    *game.GameOutcome        `json:"outcome"`
+	Scores     map[string]float64       `json:"scores"`
 	JoinToken  string                   `json:"join_token"`
 	Solo       bool                     `json:"solo"`
 }

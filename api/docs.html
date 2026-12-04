@@ -17,7 +17,7 @@
 <tr><th>方法</th><th>路径</th><th>用途</th></tr>
 <tr><td>GET</td><td>/healthz</td><td>健康检查</td></tr>
 <tr><td>POST</td><td>/api/v1/rooms</td><td>创建空房间；body 可含 <code>scenario_id</code>、<code>solo</code>、<code>bot_opponent</code>，不设置 Cookie</td></tr>
-<tr><td>POST</td><td>/api/v1/rooms/join</td><td>凭 <code>token</code>＋<code>faction</code>（A/B）加入；body 另可含 <code>name</code>。重复占阵营返回 409</td></tr>
+<tr><td>POST</td><td>/api/v1/rooms/join</td><td>凭 <code>token</code>＋<code>faction</code>（A/B）加入；body 另可含 <code>name</code>。原会话重复加入恢复席位；其他会话占阵营返回 409</td></tr>
 <tr><td>GET</td><td>/api/v1/watch/{token}</td><td>解析观战 token，返回 <code>room_id</code></td></tr>
 <tr><td>GET</td><td>/api/v1/replays?limit=20</td><td>列出最近有玩家加入的对局；<code>limit</code> 为 1–50</td></tr>
 <tr><td>GET</td><td>/api/v1/replays/{roomID}/turns/{turn}</td><td>读取指定回合的公开全知观战快照，不修改实时房间</td></tr>
@@ -28,7 +28,8 @@
 <pre>命令  {"command_id":"唯一ID","base_turn":3,"type":"SET_MOVE","unit_id":"a-flag","coord":"0203"}
 就绪  {"base_turn":3,"ready":true}</pre>
 <p>战斗阶段的 <code>SET_MOVE</code> 只登记规划，回合结算才移动；整编、拆分和非无线电航空命令立即修改状态。无线电 <code>RECALL_AIR</code>、<code>RETASK_AIR</code>、<code>RETARGET_AIR</code> 在结算时判定。<code>CLEAR_MOVE</code> 用 <code>unit_id</code> 撤销移动规划，或用 <code>task_id</code> 撤销无线电规划。</p>
-<p>玩家 ready 后所有命令都会锁定。战斗阶段不允许 <code>ready:false</code>；部署阶段可用它撤销部署完成，但部署命令不会自动取消 ready。双方都完成部署后进入 <code>battle</code>，回合仍为 1。双人房必须两名玩家都到齐并 ready，单人沙盒由唯一玩家推进。</p>
+<p>玩家 ready 后除 <code>SURRENDER</code> 外的命令都会锁定。战斗和部署阶段都不允许 <code>ready:false</code>。双方都完成部署后进入 <code>battle</code>，回合仍为 1。双人房必须两名玩家都到齐并 ready，单人沙盒由唯一玩家推进。</p>
+<p><code>{"command_id":"唯一ID","base_turn":3,"type":"SURRENDER"}</code> 会立即结束对局，对方战略胜利；终局 <code>outcome.scores</code> 保留投降瞬间的当前 VP。即使已经 ready 也可以投降。</p>
 <p><code>PREPARE_AIR</code> 已废弃并返回 400；手动上甲板使用 <code>LIFT_TO_DECK</code>。</p>
 
 <h2>WebSocket RPC</h2>

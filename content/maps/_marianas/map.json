@@ -1,6 +1,6 @@
 {
  "id": "_marianas",
- "version": 4,
+ "version": 6,
  "name": "马里亚纳 · 1944（89×60）",
  "rows": 60,
  "cols": 89,
@@ -307,8 +307,8 @@
   },
   {
    "coord": "2863",
-   "terrain": "shoal",
-   "name": ""
+   "terrain": "island",
+   "name": "天宁岛"
   },
   {
    "coord": "2864",
@@ -341,13 +341,18 @@
    "name": ""
   },
   {
-   "coord": "2962",
+   "coord": "2961",
    "terrain": "island",
-   "name": "天宁岛"
+   "name": "罗塔岛"
+  },
+  {
+   "coord": "2962",
+   "terrain": "water",
+   "name": ""
   },
   {
    "coord": "2964",
-   "terrain": "shoal",
+   "terrain": "water",
    "name": ""
   },
   {
@@ -367,8 +372,13 @@
   },
   {
    "coord": "3160",
+   "terrain": "water",
+   "name": ""
+  },
+  {
+   "coord": "3162",
    "terrain": "island",
-   "name": "罗塔岛"
+   "name": "关岛"
   },
   {
    "coord": "3062",
@@ -377,12 +387,12 @@
   },
   {
    "coord": "3063",
-   "terrain": "shoal",
+   "terrain": "water",
    "name": ""
   },
   {
    "coord": "3064",
-   "terrain": "shoal",
+   "terrain": "water",
    "name": ""
   },
   {
@@ -442,7 +452,7 @@
   },
   {
    "coord": "3261",
-   "terrain": "shoal",
+   "terrain": "water",
    "name": ""
   },
   {
@@ -482,12 +492,12 @@
   },
   {
    "coord": "3361",
-   "terrain": "island",
-   "name": "关岛"
+   "terrain": "water",
+   "name": ""
   },
   {
    "coord": "3362",
-   "terrain": "shoal",
+   "terrain": "water",
    "name": ""
   },
   {
@@ -522,12 +532,12 @@
   },
   {
    "coord": "3461",
-   "terrain": "shoal",
+   "terrain": "water",
    "name": ""
   },
   {
    "coord": "3462",
-   "terrain": "shoal",
+   "terrain": "water",
    "name": ""
   },
   {

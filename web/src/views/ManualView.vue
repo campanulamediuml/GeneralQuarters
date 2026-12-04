@@ -3,13 +3,27 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import rulesMarkdown from '../../../规则书.md?raw'
 import guideMarkdown from '../../../操作指引.md?raw'
 import apiMarkdown from '../../../API.md?raw'
+import coralMarkdown from '../../../剧本/珊瑚海.md?raw'
+import midwayMarkdown from '../../../剧本/中途岛.md?raw'
+import marianasMarkdown from '../../../剧本/马里亚纳.md?raw'
+import symmetricMarkdown from '../../../剧本/对称海域.md?raw'
 import MarkdownText from '../components/MarkdownText'
 import { blockSearchText, parseMarkdown, type MarkdownBlock } from '../markdown'
 
-const props = defineProps<{ document: 'rules' | 'guide' | 'api' }>()
+type ManualDocument = {
+  title: string
+  kicker: string
+  description: string
+  source: string
+  reference: string
+  otherPath: string
+  otherLabel: string
+}
+
+const props = defineProps<{ document: 'rules' | 'guide' | 'api' | 'scenario'; scenarioID?: string }>()
 const query = ref('')
 
-const documents = {
+const documents: Record<'rules' | 'guide' | 'api', ManualDocument> = {
   rules: {
     title: '规则书',
     kicker: 'RULES OF ENGAGEMENT',
@@ -39,7 +53,59 @@ const documents = {
   },
 }
 
-const current = computed(() => documents[props.document])
+function scenarioSource(source: string) {
+  return source.replace(/^# [^\n]+\n+/, '').replace(/^\[返回剧本附录\][^\n]+\n+/, '').replace(/^##/gm, '#')
+}
+
+const scenarioDocuments: Record<string, ManualDocument> = {
+  _coral_real: {
+    title: '珊瑚海 · 1942年5月',
+    kicker: 'OPERATION BRIEF · CORAL SEA',
+    description: '战役背景、胜负条件、部署、舰队与航空编成。',
+    source: scenarioSource(coralMarkdown),
+    reference: 'CORAL SEA SCENARIO',
+    otherPath: '/rules',
+    otherLabel: '查阅完整规则书',
+  },
+  _midway: {
+    title: '中途岛 · 1942年6月',
+    kicker: 'OPERATION BRIEF · MIDWAY',
+    description: '战役背景、进场机制、部署、舰队与航空编成。',
+    source: scenarioSource(midwayMarkdown),
+    reference: 'MIDWAY SCENARIO',
+    otherPath: '/rules',
+    otherLabel: '查阅完整规则书',
+  },
+  _marianas: {
+    title: '马里亚纳 · 1944年6月',
+    kicker: 'OPERATION BRIEF · MARIANAS',
+    description: '架空战役背景、登陆目标、部署、舰队与航空编成。',
+    source: scenarioSource(marianasMarkdown),
+    reference: 'MARIANAS SCENARIO',
+    otherPath: '/rules',
+    otherLabel: '查阅完整规则书',
+  },
+  _symmetric: {
+    title: '对称海域 · 1943年',
+    kicker: 'OPERATION BRIEF · SYMMETRIC SEA',
+    description: '架空对抗背景、对称部署、舰队与航空编成。',
+    source: scenarioSource(symmetricMarkdown),
+    reference: 'SYMMETRIC SEA SCENARIO',
+    otherPath: '/rules',
+    otherLabel: '查阅完整规则书',
+  },
+}
+
+const missingScenario: ManualDocument = {
+  title: '未找到剧本',
+  kicker: 'OPERATION BRIEF',
+  description: '这个剧本标识没有对应的详情文档。',
+  source: '# 未找到剧本\n\n请返回当前对局，从战役简报重新打开剧本详情。',
+  reference: 'SCENARIO NOT FOUND',
+  otherPath: '/',
+  otherLabel: '返回首页',
+}
+const current = computed(() => props.document === 'scenario' ? (scenarioDocuments[props.scenarioID || ''] ?? missingScenario) : documents[props.document])
 const blocks = computed(() => parseMarkdown(current.value.source))
 const chapters = computed(() => blocks.value.filter((block): block is Extract<MarkdownBlock, { type: 'heading' }> => block.type === 'heading' && block.level === 1))
 const normalizedQuery = computed(() => query.value.trim().toLocaleLowerCase())
@@ -54,7 +120,7 @@ async function jumpTo(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-watch(() => props.document, () => {
+watch(() => current.value.source, () => {
   query.value = ''
   window.scrollTo({ top: 0 })
 }, { immediate: true })
@@ -79,6 +145,7 @@ onUnmounted(() => {
         <RouterLink :class="{ active: document === 'rules' }" to="/rules">规则书</RouterLink>
         <RouterLink :class="{ active: document === 'guide' }" to="/guide">操作指引</RouterLink>
         <RouterLink :class="{ active: document === 'api' }" to="/api-docs">API 文档</RouterLink>
+        <RouterLink v-if="document === 'scenario'" class="active" :to="`/scenarios/${scenarioID}`">剧本详情</RouterLink>
         <a v-if="document === 'api'" class="manual-api-quick" href="/api/docs" target="_blank" rel="noopener">API 速查 ↗</a>
         <RouterLink class="manual-home-link" to="/">返回首页 <span>→</span></RouterLink>
       </div>
@@ -178,7 +245,7 @@ onUnmounted(() => {
 .manual-search-summary strong{color:var(--gold);font:600 28px 'Rajdhani',sans-serif}
 .manual-search-summary button{flex-basis:100%;margin-top:8px;padding:7px;border:1px solid #405d65;background:#142b32;color:#bacbc7;font-size:10px}
 .manual-document{min-width:0;border:1px solid #314a52;background:#0e1e24;box-shadow:0 24px 70px #0003}
-.manual-document-head{display:flex;justify-content:space-between;gap:12px;padding:13px 34px;border-bottom:1px solid #2b434b;background:#10242a;color:#607f85;font:9px 'Rajdhani','Noto Sans SC',sans-serif;letter-spacing:1.3px}
+.manual-document-head{display:flex;justify-content:space-between;gap:12px;padding:13px 34px;border-bottom:1px solid #2b434b;background:#10242a;color:#607f85;font:9px 'Rajdhani',var(--font-sans),sans-serif;letter-spacing:1.3px}
 .manual-content{padding:20px 46px 44px}
 .manual-content :is(h2,h3,h4,h5){scroll-margin-top:24px;color:#e0e8e4;font-weight:600}
 .manual-content .manual-h1{margin:46px 0 20px;padding-bottom:12px;border-bottom:1px solid #38515a;color:#e7d6a7;font-size:25px;line-height:1.45;letter-spacing:.5px}

@@ -15,7 +15,7 @@ import (
 func TestPatchOnlyTriggersFullSnapshotRefresh(t *testing.T) {
 	sendPatch := make(chan struct{})
 	finished := make(chan struct{})
-	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
+	upgrader := websocket.Upgrader{EnableCompression: true, CheckOrigin: func(*http.Request) bool { return true }}
 	host := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/api/v1/rooms/join":
@@ -23,6 +23,9 @@ func TestPatchOnlyTriggersFullSnapshotRefresh(t *testing.T) {
 			writer.Header().Set("Content-Type", "application/json")
 			_, _ = writer.Write([]byte(`{"room_id":"room-a","player_id":"player-a","faction":"A"}`))
 		case "/ws":
+			if !strings.Contains(request.Header.Get("Sec-WebSocket-Extensions"), "permessage-deflate") {
+				t.Errorf("CLI 没有请求 WebSocket 压缩：%q", request.Header.Get("Sec-WebSocket-Extensions"))
+			}
 			conn, err := upgrader.Upgrade(writer, request, nil)
 			if err != nil {
 				return

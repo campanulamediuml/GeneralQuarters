@@ -29,6 +29,9 @@ func TestMarianasEscortCarrierAirGroups(t *testing.T) {
 			continue
 		}
 		carriers++
+		if carrier.Strength != 2 || carrier.MaxStrength != 2 || carrier.Card.DamageControl != 1 || carrier.Card.HeavyAA != 3 || carrier.Card.LightAA != 12 {
+			t.Errorf("%s 生命/损管/防空为 %d/%d/%.0f/%.0f，期望 2/1/3/12", carrier.Name, carrier.Strength, carrier.Card.DamageControl, carrier.Card.HeavyAA, carrier.Card.LightAA)
+		}
 		if carrier.Card.HangarCapacity != 7 || carrier.Card.Aircraft != 7 {
 			t.Errorf("%s 机库/驻机为 %d/%d，期望 7/7", carrier.Name, carrier.Card.HangarCapacity, carrier.Card.Aircraft)
 		}

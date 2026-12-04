@@ -18,6 +18,26 @@ func TestAmericanRecoveryUsesAnyAvailableCarrierInFleet(t *testing.T) {
 	}
 }
 
+func TestAmericanRecoveryNeverUsesSeaplaneCruiser(t *testing.T) {
+	state, original, alternate := carrierLandingDoctrineState("A")
+	cruiser := &Unit{ID: "ca-1", FleetID: "fleet", Faction: "A", Type: "CA", Name: "重巡", Coord: original.Coord, Card: ShipCard{HangarCapacity: 100}, Deck: &FlightDeck{Length: 100}}
+	state.Units[cruiser.ID] = cruiser
+	original.Deck.Operation = "launch"
+	plane := &AirUnit{ID: "us-sbd", CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID, Faction: "A", Model: "SBD", Kind: "dive_bomber", Status: "recovery", Coord: original.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}
+	state.Aircraft[plane.ID] = plane
+
+	if CanLandAircraft(state, cruiser) {
+		t.Fatal("带水上飞机设施的重巡不能接收舰载机")
+	}
+	advanceAircraftReturn(&state, plane)
+	if state.Aircraft[plane.ID] == nil || plane.CarrierID != alternate.ID {
+		t.Fatalf("SBD 应备降同舰队航母，实际接收舰为 %s", plane.CarrierID)
+	}
+	if cruiser.Card.Aircraft != 0 {
+		t.Fatalf("SBD 不应计入重巡在舰机数：%d", cruiser.Card.Aircraft)
+	}
+}
+
 func TestJapaneseRecoveryStillPrefersOriginalCarrier(t *testing.T) {
 	state, original, alternate := carrierLandingDoctrineState("B")
 	plane := &AirUnit{ID: "jp-cap", CarrierID: original.ID, OriginCarrierID: original.ID, Faction: "B", Model: "A6M2", Status: "recovery", Coord: original.Coord, Returning: true}

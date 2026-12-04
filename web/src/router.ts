@@ -12,6 +12,7 @@ export const router = createRouter({
     { path: '/rules', component: ManualView, props: { document: 'rules' } },
     { path: '/guide', component: ManualView, props: { document: 'guide' } },
     { path: '/api-docs', component: ManualView, props: { document: 'api' } },
+    { path: '/scenarios/:scenarioID', component: ManualView, props: (route) => ({ document: 'scenario', scenarioID: String(route.params.scenarioID) }) },
     { path: '/replays', component: ReplayListView },
     { path: '/replay/:roomID', component: WatchView, props: (route) => ({ roomID: String(route.params.roomID), replay: true }) },
     { path: '/game/:roomID', component: GameView, props: true },

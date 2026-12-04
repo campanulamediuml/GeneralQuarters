@@ -96,6 +96,34 @@ func TestWebSocketRPCUsesRoomAPIAndEnforcesRoomScope(t *testing.T) {
 	}
 }
 
+func TestWebSocketNegotiatesCompression(t *testing.T) {
+	host, _, _, cleanup := setupTestServer(t)
+	defer cleanup()
+	created := createTestPlayerRoom(t, host, "_fixture", "A", true)
+	u := mustURL(t, host.base+"/ws?room_id="+created.RoomID)
+	u.Scheme = "ws"
+	headers := http.Header{}
+	for _, cookie := range host.client.Jar.Cookies(mustURL(t, host.base)) {
+		headers.Add("Cookie", cookie.Name+"="+cookie.Value)
+	}
+	dialer := websocket.Dialer{EnableCompression: true}
+	conn, response, err := dialer.Dial(u.String(), headers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if extensions := response.Header.Get("Sec-WebSocket-Extensions"); !strings.Contains(extensions, "permessage-deflate") {
+		t.Fatalf("WebSocket 没有协商压缩：%q", extensions)
+	}
+	if err := conn.WriteJSON(wsRequest{Type: "rpc_request", ID: "compressed-state", Method: http.MethodGet, Path: "/api/v1/rooms/" + created.RoomID + "/state"}); err != nil {
+		t.Fatal(err)
+	}
+	state := readWSResponse(t, conn, "compressed-state")
+	if state.Status != http.StatusOK {
+		t.Fatalf("压缩连接上的 state 请求失败：%d %s", state.Status, state.Body)
+	}
+}
+
 func TestWebSocketSpectatorSubscribesByRoomAndToken(t *testing.T) {
 	host, _, _, cleanup := setupTestServer(t)
 	defer cleanup()

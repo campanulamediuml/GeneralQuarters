@@ -815,6 +815,15 @@ func groundAirView(aircraft *AirUnit) *AirfieldAirUnit {
 }
 
 func ValidateOrder(state State, faction string, order Order) error {
+	if order.Type == "SURRENDER" {
+		if faction != "A" && faction != "B" {
+			return fmt.Errorf("玩家阵营无效")
+		}
+		if state.Outcome != nil {
+			return fmt.Errorf("对局已经结束")
+		}
+		return nil
+	}
 	if order.Type == "BEGIN_ENTRY" {
 		return validateBeginEntry(state, faction)
 	}
@@ -1267,7 +1276,7 @@ func needsAirValidation(orderType string) bool {
 // 注意：RETARGET_AIR 不在这里——改目标同样是无线电通信，必须按编队消耗机会，因此走回合结算。
 func IsImmediateOrder(orderType string) bool {
 	switch orderType {
-	case "SET_MOVE", "SET_AUTO_NAV", "SET_ENGAGEMENT", "DEPLOY_SUB", "SPLIT_FLEET", "BEGIN_ENTRY", "CONFIRM_ENTRY":
+	case "SET_MOVE", "SET_AUTO_NAV", "SET_ENGAGEMENT", "DEPLOY_SUB", "SPLIT_FLEET", "BEGIN_ENTRY", "CONFIRM_ENTRY", "SURRENDER":
 		return true
 	}
 	return false

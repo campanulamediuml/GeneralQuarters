@@ -115,7 +115,7 @@ function taskFaction(task: AirTask) {
 .hex-panel h2 { margin: 1px 0 0; font: 600 15px 'Rajdhani', sans-serif; color: #e6dcc2; }
 .hex-panel>header button { width: 22px; height: 22px; padding: 0; border: 1px solid #47626a; border-radius: 5px; background: transparent; color: #a9c0be; font-size: 15px; line-height: 1; cursor: pointer; }
 .hex-panel>header button:hover { border-color: var(--gold); color: var(--gold); }
-.hex-panel h3 { margin: 9px 0 4px; font: 600 10px 'Noto Sans SC', sans-serif; letter-spacing: .5px; color: #8fb0aa; }
+.hex-panel h3 { margin: 9px 0 4px; font: 600 10px var(--font-sans), sans-serif; letter-spacing: .5px; color: #8fb0aa; }
 .hex-panel-row { display: grid; grid-template-columns: 9px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 6px; width: 100%; padding: 5px 6px; border: 1px solid transparent; border-radius: 6px; background: rgba(255,255,255,.03); color: inherit; text-align: left; cursor: pointer; }
 .hex-panel-row + .hex-panel-row { margin-top: 3px; }
 .hex-panel-row:hover { border-color: var(--gold); background: rgba(215,187,123,.09); }

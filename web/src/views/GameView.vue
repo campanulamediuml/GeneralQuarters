@@ -243,13 +243,12 @@ const mapAirTaskRadioTitle = computed(() => {
 const mapAirTaskTitle = computed(() => mapAirTask.value ? airFormationTitle(mapAirTask.value) : '')
 const mapAirModelRows = computed(() => groupAirFormationAircraft(mapAirTask.value))
 // 在空中的算子只写"出击中"不够用：往目标飞和往回飞都是 attack，只有 returning 能回答"在去还是在回"。
-// 舰队防空值 = 本舰队重型防空之和（规则书"重防空 = 同一支舰队所有舰船重防空值之和"）。
-// 空袭结算里重防空是整队掷的，但只结算被攻击的那支舰队，所以面板上就是这个数本身。
+// 有效重防空 = 本舰队重型防空之和 ÷ 2，只结算被攻击的那支舰队。
 const selectedFleetHeavyAA = computed(() => {
   const fleet = selectedFleet.value
   if (!fleet) return 0
   const total = fleet.members.reduce((sum, unit) => sum + (unit.card?.heavy_aa || 0), 0)
-  return Math.round(total * 10) / 10
+  return Math.round(total * 50) / 100
 })
 
 const mapAirTaskPhase = computed(() => {
@@ -359,6 +358,10 @@ function onErrorKeydown(event: KeyboardEvent) {
     dismissError()
     return
   }
+  if (surrenderConfirmOpen.value) {
+    surrenderConfirmOpen.value = false
+    return
+  }
   // 得分明细也是弹窗，Esc 一样能关，和报错弹窗保持同一套手感。
   if (scoreDetailOpen.value) scoreDetailOpen.value = false
 }
@@ -382,6 +385,12 @@ function formatVP(value: number): string {
 // 只能靠猜。明细弹窗把同一笔账摊开——击沉哪一艘、瘫了哪一艘、掉了多少架、投送有没有完成。
 // 注意方向：己方的损失记在对方账上，所以两栏都写着"这笔是谁亏的"。
 const scoreDetailOpen = ref(false)
+const surrenderConfirmOpen = ref(false)
+watch(() => state.value?.outcome?.reason, (reason) => {
+  if (!reason) return
+  surrenderConfirmOpen.value = false
+  if (!activeAirCombat.value) activePanel.value = 'results'
+})
 const scoreDetail = computed(() => {
   const faction = state.value?.you?.faction || 'A'
   const other = faction === 'A' ? 'B' : 'A'
@@ -440,7 +449,7 @@ function playNextAirCombat() {
   if (!nextReport) {
     // 队列清空后必须把当前报告放掉：否则下一场结算会以为"上一份还在播"而永远排不进队列。
     activeAirCombat.value = null
-    activePanel.value = 'map'
+    activePanel.value = state.value?.outcome ? 'results' : 'map'
     return
   }
   activeAirCombat.value = nextReport
@@ -1039,6 +1048,27 @@ async function setDisperse(disperse: boolean) {
   }
 }
 
+function requestSurrender() {
+  if (!state.value || state.value.outcome || actionBusy.value) return
+  surrenderConfirmOpen.value = true
+}
+
+async function confirmSurrender() {
+  if (!state.value || state.value.outcome || actionBusy.value) return
+  actionBusy.value = true
+  try {
+    await sendCommand({ type: 'SURRENDER' })
+    surrenderConfirmOpen.value = false
+    activePanel.value = 'results'
+    error.value = ''
+  } catch (cause) {
+    surrenderConfirmOpen.value = false
+    error.value = cause instanceof Error ? cause.message : '投降失败'
+  } finally {
+    actionBusy.value = false
+  }
+}
+
 const outcomeText = computed(() => {
   const outcome = state.value?.outcome
   if (!outcome) return ''
@@ -1240,7 +1270,7 @@ onUnmounted(() => {
             <strong>{{ state.clock.time }}</strong>
             <span class="clock-window">{{ clockWindowLabel }}</span>
           </div>
-          <div class="turn-actions"><span class="ready-count">{{ readyCount }} / {{ state.players.length }} 已就绪</span><button class="ready-button" :class="{ locked: state.you.ready }" :disabled="actionBusy || (waitingForOpponent && !entryDeploying) || state.you.ready" :title="entryDeploying ? (initialDeploying ? '确认后继续正常的开局部署流程' : '确认后锁定进场位置，本回合仍不能作业；对手不会收到部署提示') : entryTurnLocked ? '本回合作业已锁定，点击结束回合；下一回合恢复' : initialDeploying ? (state.you.ready ? '已经点过部署完毕：操作已锁定，等对手也点完就开战' : '双方都把舰队摆好后各点一次：进第 1 回合，部署不算回合') : waitingForOpponent ? '对手还没进房：把房间 token 发给他，两名玩家都到齐后回合才会推进' : state.you.ready ? '已就绪，等对方完成部署后本回合结算' : ''" @click="toggleReady">{{ entryDeploying ? '确认进场' : entryTurnLocked ? '结束回合' : waitingForOpponent ? '等待对手进房' : initialDeploying ? (state.you.ready ? '已部署完毕 · 等待对手' : '部署完毕') : state.you.ready ? '已就绪 · 等待对方' : '完成部署，结束回合' }}</button></div>
+          <div class="turn-actions"><span class="ready-count">{{ readyCount }} / {{ state.players.length }} 已就绪</span><button v-if="!state.outcome" class="surrender-button" :disabled="actionBusy" @click="requestSurrender">投降</button><button class="ready-button" :class="{ locked: state.you.ready }" :disabled="actionBusy || (waitingForOpponent && !entryDeploying) || state.you.ready" :title="entryDeploying ? (initialDeploying ? '确认后继续正常的开局部署流程' : '确认后锁定进场位置，本回合仍不能作业；对手不会收到部署提示') : entryTurnLocked ? '本回合作业已锁定，点击结束回合；下一回合恢复' : initialDeploying ? (state.you.ready ? '已经点过部署完毕：操作已锁定，等对手也点完就开战' : '双方都把舰队摆好后各点一次：进第 1 回合，部署不算回合') : waitingForOpponent ? '对手还没进房：把房间 token 发给他，两名玩家都到齐后回合才会推进' : state.you.ready ? '已就绪，等对方完成部署后本回合结算' : ''" @click="toggleReady">{{ entryDeploying ? '确认进场' : entryTurnLocked ? '结束回合' : waitingForOpponent ? '等待对手进房' : initialDeploying ? (state.you.ready ? '已部署完毕 · 等待对手' : '部署完毕') : state.you.ready ? '已就绪 · 等待对方' : '完成部署，结束回合' }}</button></div>
         </div>
         <div v-if="deploying || entryTurnLocked" class="deploy-strip">
           <template v-if="entryTurnLocked">
@@ -1347,7 +1377,7 @@ onUnmounted(() => {
                 </div>
               </section>
               <section v-if="selectedFleet" class="fleet-workbench map-fleet-workbench" :class="{ 'fleet-panel-bottom': fleetPanelBottom, 'cards-collapsed': fleetCardsCollapsed }" :data-fleet-id="selectedFleet.fleet_id">
-                <header><div><span class="section-kicker">TASK FORCE · {{ selectedFleet.coord }}</span><h2>{{ selectedFleet.name }}</h2><small><span v-if="shoreTargetFor(selectedFleet)" class="fleet-shore" title="本回合可与岸炮互射：每点火炮 25%、每点岸炮 30%，命中扣机场生命值与地面飞机">岸轰可用</span>{{ selectedFleet.count }}艘 · <template v-if="selectedFleetTransports.length">货物 {{ selectedFleetCargo }} · </template>航速 约{{ selectedFleet.move_knots }}节 · 每{{ selectedFleet.move_interval }}回合走一格 · <b :class="selectedFleet.move_cooldown ? 'fleet-cooling' : 'fleet-ready'">{{ selectedFleet.move_cooldown ? `还需${selectedFleet.move_cooldown}回合` : '可移动' }}</b> · <span class="fleet-aa-value" title="本舰队重型防空值合计：空袭时按这个值对来袭机队逐点判定，同格的其他舰队不合并">舰队防空值 <b>{{ selectedFleetHeavyAA }}</b></span> · <span class="fleet-confusion" :class="{ hot: (selectedFleet.confusion || 0) > 0 }" title="混乱值：每回合 -1；混乱中不能整编、不能岸轰，炮击与鱼雷命中按自身混乱每点 -5%">混乱 <b>{{ selectedFleet.confusion || 0 }}</b></span> · 点击舰船算子查看角色卡</small>
+                <header><div><span class="section-kicker">TASK FORCE · {{ selectedFleet.coord }}</span><h2>{{ selectedFleet.name }}</h2><small><span v-if="shoreTargetFor(selectedFleet)" class="fleet-shore" title="本回合可与岸炮互射：每点火炮 25%、每点岸炮 30%，命中扣机场生命值与地面飞机">岸轰可用</span>{{ selectedFleet.count }}艘 · <template v-if="selectedFleetTransports.length">货物 {{ selectedFleetCargo }} · </template>航速 约{{ selectedFleet.move_knots }}节 · 每{{ selectedFleet.move_interval }}回合走一格 · <b :class="selectedFleet.move_cooldown ? 'fleet-cooling' : 'fleet-ready'">{{ selectedFleet.move_cooldown ? `还需${selectedFleet.move_cooldown}回合` : '可移动' }}</b> · <span class="fleet-aa-value" title="有效重防空 = 本舰队重型防空值总和 ÷ 2：空袭时按这个值对来袭机队逐点判定，同格的其他舰队不合并">有效重防空 <b>{{ selectedFleetHeavyAA }}</b></span> · <span class="fleet-confusion" :class="{ hot: (selectedFleet.confusion || 0) > 0 }" title="混乱值：每回合 -1；混乱中不能整编、不能岸轰，炮击与鱼雷命中按自身混乱每点 -5%">混乱 <b>{{ selectedFleet.confusion || 0 }}</b></span> · 点击舰船算子查看角色卡</small>
                   <div class="fleet-nav" :data-destination="selectedFleet.destination || ''">
                     <span class="nav-status">{{ selectedFleet.destination ? `自动航行 → ${selectedFleet.destination}` : '未设置自动航行' }}</span>
                     <!-- 同一个按钮来回切：有目的地时它是"取消航行"，没有时它是"设置目的地"。 -->
@@ -1430,7 +1460,7 @@ onUnmounted(() => {
               </div>
             </div>
           </article>
-          <div class="document-grid"><article><h2>完整规则</h2><RouterLink class="secondary-link" to="/rules">查看判定、数值与结算顺序 →</RouterLink></article><article><h2>界面操作</h2><RouterLink class="secondary-link" to="/guide">查看操作指引 →</RouterLink></article></div></section>
+          <div class="document-grid"><article><h2>剧本详情</h2><RouterLink class="secondary-link" :to="`/scenarios/${state.scenario.id}`">查看战役背景、部署、编成与特殊规则 →</RouterLink></article><article><h2>完整规则</h2><RouterLink class="secondary-link" to="/rules">查看判定、数值与结算顺序 →</RouterLink></article><article><h2>界面操作</h2><RouterLink class="secondary-link" to="/guide">查看操作指引 →</RouterLink></article></div></section>
         <section v-else-if="activePanel === 'settings'" class="workspace-page"><span class="section-kicker">SETTINGS</span><h1>作战室设置</h1><div class="settings-grid"><div class="side-card"><h2>当前会话</h2><p>指挥官：{{ state.you.name }}</p><p>阵营：{{ state.you.faction }} · 内部房间 ID：<code>{{ state.room_id }}</code></p><p v-if="state.join_token">房间 token：<code>{{ state.join_token }}</code></p><p>连接方式：{{ socketStatus === 'online' ? 'WebSocket实时同步' : 'WebSocket重连中' }}</p></div><div class="side-card"><h2>地图与资源</h2><p>坐标格式：ABCD（行 + 列）</p><p>地图与剧本从服务器持久化内容目录载入。</p><RouterLink class="secondary-link" to="/api-docs" target="_blank">查看API与AI扩展文档 ↗</RouterLink></div></div></section>
         <AviationPanel v-else-if="activePanel === 'aviation'" :key="selectedAirfield ? 'airfield-' + selectedAirfield.unit_id : 'fleet'" :aviation="aviationCarriers ?? state.aviation" :units="ownUnits" :fleet-id="aviationFleetId" :targets="strikeTargets" :player-faction="state.you.faction" :focus-unit-id="aviationFocusID" :selected-aircraft-id="selectedAirTaskID" :busy="actionBusy || locked" :locked="locked" :airfield="selectedAirfield" :radio-tasks="state.radio_tasks" :clock="state.clock" @command="airCommand" @select-aircraft="selectAircraft" @select-target="chooseStrikeTarget" @night-eta="openStrikeEta" />
         <ResultsPanel v-else-if="activePanel === 'results'" :state="state" />
@@ -1498,6 +1528,14 @@ onUnmounted(() => {
         <header><div><span class="section-kicker">INTELLIGENCE REPORT</span><h2>情报通报</h2></div><button aria-label="关闭" @click="dismissEntryNotice">×</button></header>
         <p class="error-modal-text">{{ entryNotice }}</p>
         <footer class="error-modal-actions"><button class="apply-button" @click="dismissEntryNotice">知道了</button></footer>
+      </section>
+    </div>
+    <div v-if="surrenderConfirmOpen && !state?.outcome" class="fleet-dialog" @click.self="surrenderConfirmOpen = false">
+      <section class="fleet-modal surrender-modal" role="alertdialog" aria-modal="true" aria-label="确认是否投降">
+        <header><div><span class="section-kicker">SURRENDER</span><h2>确认是否投降</h2></div><button aria-label="关闭" :disabled="actionBusy" @click="surrenderConfirmOpen = false">×</button></header>
+        <p class="error-modal-text">投降后将立即结束对局，由对方获得战略胜利，并总结当前积分与双方损失。此操作无法撤销。</p>
+        <p class="surrender-score">当前 VP　我方 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }} 敌方</p>
+        <footer class="error-modal-actions"><button class="reset-button" :disabled="actionBusy" @click="surrenderConfirmOpen = false">取消</button><button class="surrender-confirm-button" :disabled="actionBusy" @click="confirmSurrender">{{ actionBusy ? '正在结算…' : '确认投降' }}</button></footer>
       </section>
     </div>
     <div v-if="error" class="fleet-dialog error-dialog" @click.self="dismissError">

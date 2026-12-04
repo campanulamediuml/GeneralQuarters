@@ -562,6 +562,11 @@ func (s *Server) joinRoom(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "房间token无效")
 		return
 	}
+	if player, ok := s.webSocketPlayer(r); ok && player.RoomID == roomID && player.Faction == faction {
+		s.bots.humanJoined(roomID, faction)
+		writeJSON(w, http.StatusOK, roomResponse{RoomID: player.RoomID, PlayerID: player.ID, Faction: player.Faction})
+		return
+	}
 	playerID, _ := randomHex(12)
 	session, _ := randomHex(32)
 	// 加入也走房间队列：席位判断和落库必须原子，否则两个请求能同时抢一个阵营。
@@ -661,7 +666,11 @@ func (s *Server) doCommand(msg roomMsg) roomReply {
 		return roomError(http.StatusNotFound, "玩家不存在")
 	}
 	player = fresh
+	if room.State.Outcome != nil {
+		return roomError(http.StatusBadRequest, "对局已经结束："+room.State.Outcome.Reason)
+	}
 	// 就绪即冻结：点"完成部署"那一刻本回合的操作就锁死了，之后服务端拒绝任何修改。
+	// 投降是唯一例外：它已经不需要修改本回合命令，且必须能在等待对手时结束对局。
 	// 以前这里会自动把 ready 撤回再接受命令，等于"准备"完全没有约束力：
 	// 玩家点了准备还能继续改，对手以为局面定了，结算出来的却是改过的版本。
 	deployPhase := game.InDeployPhase(room.State)
@@ -669,7 +678,7 @@ func (s *Server) doCommand(msg roomMsg) roomReply {
 	// 点过"部署完毕"就是部署结束，和回合内的"就绪"一样锁死操作。
 	// 以前部署阶段特意允许再拖一次并顺手撤回 ready，结果玩家点了部署完毕、
 	// 手滑挪了一下舰队，准备状态就被无声撤掉了。
-	if player.Ready {
+	if player.Ready && request.Type != "SURRENDER" {
 		if deployPhase {
 			return roomError(http.StatusConflict, "部署已经完成：点过「部署完毕」后操作就锁定了，等对手也点完进入第 1 回合")
 		}
@@ -687,9 +696,6 @@ func (s *Server) doCommand(msg roomMsg) roomReply {
 		return s.codedError(http.StatusBadRequest, err)
 	}
 	// 无线电机会在提交时就要扣：同一回合里重复给同一个编队发命令必须立刻被拒绝，
-	if room.State.Outcome != nil {
-		return roomError(http.StatusBadRequest, "对局已经结束："+room.State.Outcome.Reason)
-	}
 	// 不能等到结算阶段才丢弃（那样玩家会以为第二次也发出去了）。
 	if game.IsRadioOrder(order.Type) {
 		if used := pendingRadioTask(ctx, s.store, roomID, room.Turn, player.ID, order.TaskID); used {
@@ -719,6 +725,8 @@ func (s *Server) doCommand(msg roomMsg) roomReply {
 			events = game.BeginEntryDeployment(&room.State, player.Faction)
 		case "CONFIRM_ENTRY":
 			events = game.ConfirmEntryDeployment(&room.State, player.Faction)
+		case "SURRENDER":
+			events = game.Surrender(&room.State, player.Faction)
 		case "SET_MOVE":
 			if deployPhase || entryPhase {
 				// 部署阶段是自由摆放：整支舰队立刻挪过去，不排进本回合计划。
@@ -1566,7 +1574,7 @@ func (s *Server) webSocket(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "当前会话不属于此房间", http.StatusForbidden)
 		return
 	}
-	upgrader := websocket.Upgrader{CheckOrigin: func(r *http.Request) bool {
+	upgrader := websocket.Upgrader{EnableCompression: true, CheckOrigin: func(r *http.Request) bool {
 		origin := r.Header.Get("Origin")
 		if origin == "" {
 			return true

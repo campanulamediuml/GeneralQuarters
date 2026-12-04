@@ -83,7 +83,7 @@ func TestAirStrikeChanceModifiers(t *testing.T) {
 	}
 }
 
-// 规则书 687–688 行：每点防空 3% 命中；命中后按航空损伤表结算。
+// 舰队重防空求和后减半，每点 3% 命中；命中后按航空损伤表结算。
 func TestAirDefenseHitRate(t *testing.T) {
 	state := buildStrikeState()
 	state.Units["bb"] = &Unit{ID: "bb", Faction: "B", Type: "BB", FleetID: "fleet-b", Coord: "0202",
@@ -103,10 +103,10 @@ func TestAirDefenseHitRate(t *testing.T) {
 			delete(state.Aircraft, "atk-"+string(rune('A'+j)))
 		}
 	}
-	// 100 点 × 3% = 每轮期望 3 次命中（20 架足够吸收，不会因为打光而截断）
+	// 舰队 100 点重防空减半为 50 点，50 × 3% = 每轮期望 1.5 次命中。
 	perRound := float64(hits) / float64(runs)
-	if math.Abs(perRound-3.0) > 0.6 {
-		t.Fatalf("100 点防空每轮命中数应接近 3，实测 %.2f", perRound)
+	if math.Abs(perRound-1.5) > 0.4 {
+		t.Fatalf("100 点舰队重防空每轮命中数应接近 1.5，实测 %.2f", perRound)
 	}
 }
 

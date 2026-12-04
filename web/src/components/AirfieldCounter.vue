@@ -46,7 +46,7 @@ const isSeaplane = computed(() => props.airfield.type === 'seaplane')
 .airfield-counter>header{border-bottom:0;border-radius:3px 3px 0 0}
 .af-top{display:flex;align-items:center;justify-content:space-between;padding:2px 6px;font:700 18px 'Rajdhani',sans-serif}
 .af-top small{font-size:9px;font-weight:500;opacity:.62}
-.af-seaplane{font:700 12px 'Noto Sans SC',sans-serif;letter-spacing:1px}
+.af-seaplane{font:700 12px var(--font-sans),sans-serif;letter-spacing:1px}
 .af-coastal{color:var(--af-muted)}
 .af-radar{width:11px;height:11px;border-radius:50%;background:#6d6a53;opacity:.45}
 .af-radar.on{background:#187cd0;opacity:1}
@@ -54,7 +54,7 @@ const isSeaplane = computed(() => props.airfield.type === 'seaplane')
 .af-image{width:112px;height:32px}
 .af-image-picture{width:34px;height:34px;object-fit:contain}
 .af-runway{fill:var(--af-ink)}.af-stripes{stroke:#fff;stroke-width:1.1;opacity:.5}.af-tower{fill:var(--af-ink)}.af-hangar{fill:var(--af-ink)}
-.af-type{position:absolute;right:5px;top:1px;opacity:.7;font:500 8px 'Noto Sans SC',sans-serif}.af-enemy-supplies{position:absolute;left:4px;top:0;color:#b3121f;font:800 15px 'Rajdhani',sans-serif;text-shadow:0 0 2px #fff;pointer-events:none}
+.af-type{position:absolute;right:5px;top:1px;opacity:.7;font:500 8px var(--font-sans),sans-serif}.af-enemy-supplies{position:absolute;left:4px;top:0;color:#b3121f;font:800 15px 'Rajdhani',sans-serif;text-shadow:0 0 2px #fff;pointer-events:none}
 .af-bottom{display:flex;align-items:center;justify-content:space-between;padding:1px 6px;border-top:0;border-radius:0 0 3px 3px;font:700 15px 'Rajdhani',sans-serif}
 .airfield-counter figcaption{overflow:hidden;padding:3px 2px 0;color:#c3d4d0;font-size:10px;text-align:center;text-overflow:ellipsis;white-space:nowrap}
 </style>

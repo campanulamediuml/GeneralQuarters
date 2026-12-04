@@ -59,6 +59,35 @@ func TestCreateEmptyRoomThenJoinSymmetricFactions(t *testing.T) {
 	}
 }
 
+func TestJoinRoomRestoresOriginalSession(t *testing.T) {
+	client, _, database, cleanup := setupTestServer(t)
+	defer cleanup()
+	created := createTestRoom(t, client, "_fixture", false)
+	first := joinTestRoom(t, client, created, "A")
+	client.resetRPC()
+
+	rejoined := joinTestRoom(t, client, created, "A")
+	if rejoined.PlayerID != first.PlayerID || rejoined.RoomID != first.RoomID || rejoined.Faction != "A" {
+		t.Fatalf("原会话恢复后席位发生变化：首次 %+v，恢复 %+v", first, rejoined)
+	}
+	players, err := database.Players(t.Context(), created.RoomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(players) != 1 {
+		t.Fatalf("原会话恢复不应新增玩家，当前 %d 人", len(players))
+	}
+	var view testView
+	if status := client.call(t, http.MethodGet, "/api/v1/rooms/"+created.RoomID+"/state", nil, &view); status != http.StatusOK || view.You.ID != first.PlayerID {
+		t.Fatalf("恢复后无法读取原席位状态：status=%d player=%s", status, view.You.ID)
+	}
+
+	other := newTestClient(t, client.base)
+	if status := other.call(t, http.MethodPost, "/api/v1/rooms/join", map[string]string{"token": created.JoinToken, "faction": "A"}, nil); status != http.StatusConflict {
+		t.Fatalf("其他会话不能凭房间 token 接管席位，状态码 %d", status)
+	}
+}
+
 func TestJoinRoomRequiresFactionAndRejectsLegacyCreateFields(t *testing.T) {
 	client, _, _, cleanup := setupTestServer(t)
 	defer cleanup()

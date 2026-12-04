@@ -474,20 +474,45 @@ func formatVPRatio(value float64) string {
 	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.2f", value), "0"), ".")
 }
 
+// Surrender 立即结束对局：对方获胜，比分保留投降瞬间已经取得的 VP。
+// 不调用 FinalVictoryPoints，避免把尚未完成的投送目标提前折算成阻止分。
+func Surrender(state *State, faction string) []EngineEvent {
+	if state.Outcome != nil {
+		return nil
+	}
+	winner := OppositeFaction(faction)
+	scores := VictoryPoints(*state)
+	reason := fmt.Sprintf("%s方投降；当前 VP %s:%s，%s方战略胜利", faction, formatVPScore(scores["A"]), formatVPScore(scores["B"]), winner)
+	return recordOutcome(state, &GameOutcome{
+		Winner: winner,
+		Level:  VictoryLevelStrategic,
+		Reason: reason,
+		Scores: scores,
+		Turn:   state.Turn,
+	})
+}
+
 // settleOutcome 在对局未结束时检查并记录结果，只产生一次事件。
 func settleOutcome(state *State) []EngineEvent {
 	if state.Outcome != nil {
 		return nil
 	}
 	if outcome := EvaluateOutcome(*state); outcome != nil {
-		state.Outcome = outcome
-		text := "对局结束：" + outcome.Reason
-		if outcome.Winner != "" {
-			text += "，" + outcome.Winner + "获胜"
-		} else {
-			text += "，平局"
-		}
-		return []EngineEvent{{Type: "game_over", Audience: "all", Text: text}}
+		return recordOutcome(state, outcome)
 	}
 	return nil
+}
+
+func recordOutcome(state *State, outcome *GameOutcome) []EngineEvent {
+	if state.Outcome != nil {
+		return nil
+	}
+	state.Outcome = outcome
+	text := "对局结束：" + outcome.Reason
+	if outcome.Winner != "" {
+		text += "，" + outcome.Winner + "获胜"
+	} else {
+		text += "，平局"
+	}
+	return []EngineEvent{{Type: "game_over", Audience: "all", Text: text}}
 }

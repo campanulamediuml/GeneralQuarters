@@ -19,6 +19,7 @@
 ### 1.2 请求与响应
 
 - 请求和成功响应使用 JSON。请求体及 WebSocket 单帧上限均为 1 MiB。
+- HTTP API 响应在请求头 `Accept-Encoding` 允许时使用 gzip；WebSocket 通过握手协商 `permessage-deflate`，压缩快照、补丁和 RPC 消息。两种压缩均不改变 JSON 结构，不支持压缩的客户端仍按原格式通信。
 - JSON 解码会拒绝未知字段。不要提交 `recon_radius` 等未在命令结构中定义的字段。
 - 错误响应为：
 
@@ -108,7 +109,7 @@ Content-Type: application/json
 {"room_id":"04ca6f34b85a65d2","player_id":"...","faction":"B"}
 ```
 
-加入响应不返回 `join_token`。token 无效、格式错误或阵营无效时返回 400；阵营已被占用或单人房已有唯一玩家时返回 409。已有玩家断线后使用原会话 Cookie 重连，不要通过重复 join 恢复身份。
+加入响应不返回 `join_token`。token 无效、格式错误或阵营无效时返回 400；阵营已被占用或单人房已有唯一玩家时返回 409。已有玩家断线后可直接使用原会话 Cookie 重连；再次调用 join 时，若原 Cookie、房间和阵营一致，则幂等返回原席位，不新增玩家。新浏览器或其他会话不能只凭房间 token 接管已占用阵营。
 
 ### 2.3 历史回放
 
@@ -198,7 +199,7 @@ Content-Type: application/json
 | 非无线电航空命令 | 立即修改任务或算子状态 | 推进整备、起降、飞行和战斗 |
 | 无线电命令 | 保存规划并占用本回合通信机会 | 判定通信并成功时执行 |
 
-玩家 ready 后，本侧所有命令均被拒绝，不能用新命令自动取消 ready。
+玩家 ready 后，除 `SURRENDER` 外的本侧命令均被拒绝，不能用新命令自动取消 ready。
 
 ### 3.3 舰队、部署与潜艇命令
 
@@ -214,6 +215,7 @@ Content-Type: application/json
 | `SPLIT_FLEET` | `unit_id, split_ids` | 将指定舰船拆成新舰队；允许混乱舰队拆分，不附加整编移动锁 |
 | `BEGIN_ENTRY` | 无 | 将本方全部待命舰队及所属舰载机转入单方进场部署；可发生在开局部署或战斗回合 |
 | `CONFIRM_ENTRY` | 无 | 确认本次进场位置，退出单方部署并返回当前阶段；战斗中确认后，本回合作业仍锁定，只能 ready 结束回合 |
+| `SURRENDER` | 无 | 立即结束对局，对方获得战略胜利；`outcome.scores` 保留投降瞬间的当前 VP，不提前发放未完成投送目标的阻止分 |
 | `DEPLOY_SUB` | `unit_id, coord` | 部署阶段摆放潜艇；`unit_id` 取 `submarines[].id` |
 
 `MERGE_FLEET` 与 `REORGANIZE_HEX` 在战斗阶段会使相关编队锁定移动 3 回合；混乱舰队不能合并或整编。部署阶段允许整编、合并和拆分，且不附加该锁。拆分不重置移动冷却或停留计时。
@@ -286,10 +288,9 @@ CAP 和侦察只能召回，不能在空中改任务或改目标。通信成功�
 ```
 
 - 所有当前玩家 ready 后同步结算。结算成功时令回执中的 `turn` 为最新回合，双方 ready 自动清零。
-- 战斗阶段只接受 `ready:true`；`ready:false` 返回 400。
-- `phase == "deploy"` 时允许用 `ready:false` 撤销部署完成状态。除此之外，部署命令和战斗命令一样，在 ready 后会被锁定，不会自动撤销 ready。
+- 战斗和部署阶段都只接受 `ready:true`；`ready:false` 返回 400，就绪后不会自动撤销。
 - 双方完成部署后，`phase` 从 `deploy` 变为 `battle`，回合仍为 1。该次回执包含 `phase:"battle"`。
-- 部署阶段只允许 `SET_MOVE`、`CLEAR_MOVE`、`MERGE_FLEET`、`REORGANIZE_HEX`、`SPLIT_FLEET`、`DEPLOY_SUB`、`BEGIN_ENTRY` 和 `CONFIRM_ENTRY`。未部署完本方潜艇时不能完成部署。
+- 部署阶段只允许 `SET_MOVE`、`CLEAR_MOVE`、`MERGE_FLEET`、`REORGANIZE_HEX`、`SPLIT_FLEET`、`DEPLOY_SUB`、`BEGIN_ENTRY`、`CONFIRM_ENTRY` 和 `SURRENDER`。未部署完本方潜艇时不能完成部署。
 - 单方进场部署期间必须先 `CONFIRM_ENTRY` 才能 ready；对手已经 ready 不妨碍本方开始和确认进场。战斗中确认后本回合只能 ready，不能继续提交作业命令。
 
 回执示例：

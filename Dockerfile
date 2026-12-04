@@ -1,9 +1,10 @@
 FROM docker.m.daocloud.io/library/node:20-alpine AS web-build
 WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
-RUN npm ci
+RUN npm ci --registry=https://registry.npmmirror.com --replace-registry-host=always
 COPY web/ ./
 COPY 规则书.md 操作指引.md API.md /app/
+COPY 剧本 /app/剧本
 RUN npm run build
 
 FROM docker.m.daocloud.io/library/golang:1.25-alpine AS go-build

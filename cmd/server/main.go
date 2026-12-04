@@ -88,7 +88,7 @@ func main() {
 	})
 	registerSPA(mux, webDir)
 
-	httpServer := &http.Server{Addr: cfg.Listen, Handler: securityHeaders(mux), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second}
+	httpServer := &http.Server{Addr: cfg.Listen, Handler: securityHeaders(gzipAPIResponses(mux)), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second}
 	go func() {
 		log.Printf("General Quarters listening on %s", httpServer.Addr)
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -294,6 +294,34 @@ func serveFrontendContent(w http.ResponseWriter, r *http.Request, path string, b
 	_ = writer.Close()
 	w.Header().Set("Content-Encoding", "gzip")
 	http.ServeContent(w, r, path, modTime, bytes.NewReader(compressed.Bytes()))
+}
+
+type gzipAPIResponseWriter struct {
+	http.ResponseWriter
+	compressed *gzip.Writer
+}
+
+func (w *gzipAPIResponseWriter) Write(data []byte) (int, error) {
+	return w.compressed.Write(data)
+}
+
+func gzipAPIResponses(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/api/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Add("Vary", "Accept-Encoding")
+		if !acceptsGzip(r.Header.Get("Accept-Encoding")) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Del("Content-Length")
+		compressed := gzip.NewWriter(w)
+		defer compressed.Close()
+		next.ServeHTTP(&gzipAPIResponseWriter{ResponseWriter: w, compressed: compressed}, r)
+	})
 }
 
 func acceptsGzip(header string) bool {

@@ -231,7 +231,7 @@ func (c *Client) connect(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	dialer := websocket.Dialer{HandshakeTimeout: 10 * time.Second}
+	dialer := websocket.Dialer{HandshakeTimeout: 10 * time.Second, EnableCompression: true}
 	header := http.Header{}
 	header.Set("Cookie", "gq_session="+session.Cookie)
 	raw, response, err := dialer.DialContext(ctx, wsURL, header)

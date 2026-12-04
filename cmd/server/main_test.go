@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -127,5 +128,56 @@ func TestSPARejectsDisabledGzip(t *testing.T) {
 	}
 	if response.Body.String() != "console.log(1)" {
 		t.Fatalf("未压缩响应内容错误：%q", response.Body.String())
+	}
+}
+
+func TestAPIResponsesSupportGzip(t *testing.T) {
+	body := strings.Repeat(`{"room_id":"test-room","players":[]}`, 100)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/test", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	})
+	handler := gzipAPIResponses(mux)
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/test", nil)
+	request.Header.Set("Accept-Encoding", "br, gzip")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if encoding := response.Header().Get("Content-Encoding"); encoding != "gzip" {
+		t.Fatalf("API 没有使用 gzip：%q", encoding)
+	}
+	if vary := response.Header().Get("Vary"); vary != "Accept-Encoding" {
+		t.Fatalf("API Vary 错误：%q", vary)
+	}
+	if response.Body.Len() >= len(body) {
+		t.Fatalf("gzip 没有减小响应：压缩 %d，原始 %d", response.Body.Len(), len(body))
+	}
+	reader, err := gzip.NewReader(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decompressed, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(decompressed) != body {
+		t.Fatal("API gzip 解压后的内容不一致")
+	}
+}
+
+func TestAPIResponsesRemainUncompressedWhenGzipDisabled(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/test", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	})
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/test", nil)
+	request.Header.Set("Accept-Encoding", "gzip;q=0")
+	response := httptest.NewRecorder()
+	gzipAPIResponses(mux).ServeHTTP(response, request)
+	if encoding := response.Header().Get("Content-Encoding"); encoding != "" {
+		t.Fatalf("客户端禁用 gzip 后仍压缩：%q", encoding)
+	}
+	if response.Body.String() != `{"status":"ok"}` {
+		t.Fatalf("未压缩 API 内容错误：%q", response.Body.String())
 	}
 }

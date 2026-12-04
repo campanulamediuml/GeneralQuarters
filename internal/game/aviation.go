@@ -2209,7 +2209,7 @@ func advanceCarrierlessRecon(state *State, aircraft *AirUnit) []EngineEvent {
 }
 
 func CanLandAircraft(state State, carrier *Unit) bool {
-	return landingBlockReason(state, carrier) == ""
+	return IsCarrier(carrier) && landingBlockReason(state, carrier) == ""
 }
 
 // landingBlockReason 返回该航母现在不能接收降落的原因；可以降落时返回空串。
@@ -2468,7 +2468,7 @@ func americanFleetLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit)
 	bestDeck, bestHangar := 0, 0
 	for _, id := range sortedUnitIDs(state.Units) {
 		candidate := state.Units[id]
-		if candidate == nil || candidate.Faction != aircraft.Faction || FleetKey(candidate) != fleetID || !CanLandAircraft(*state, candidate) {
+		if candidate == nil || !IsCarrier(candidate) || candidate.Faction != aircraft.Faction || FleetKey(candidate) != fleetID || !CanLandAircraft(*state, candidate) {
 			continue
 		}
 		deckFree := candidate.Deck.Length - deckUsed(*state, candidate.ID)

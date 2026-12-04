@@ -533,12 +533,19 @@ func confuseRandomAircraft(state *State, candidates []*AirUnit) {
 	}
 }
 
+func effectiveFleetHeavyAA(defenders []Unit) float64 {
+	total := 0.0
+	for _, unit := range defenders {
+		total += unit.Card.HeavyAA
+	}
+	return total / 2
+}
+
 func resolveHeavyAA(state *State, attackers []*AirUnit, defenders []Unit, coord string, report *AirCombatReport) []EngineEvent {
 	events := []EngineEvent{}
-	heavy := 0.0
+	heavy := effectiveFleetHeavyAA(defenders)
 	faction := ""
 	for _, unit := range defenders {
-		heavy += unit.Card.HeavyAA
 		faction = unit.Faction
 	}
 	chance := aaHitChance(*state, coord, true, faction)

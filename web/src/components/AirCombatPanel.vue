@@ -292,7 +292,7 @@ function bomberLane(index: number) {
 .dive-plane{position:absolute;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;margin-left:-34px;transition:transform 1.1s cubic-bezier(.3,.7,.3,1)}
 .dive-plane svg{width:58px;height:42px;fill:#9ed6e8;filter:drop-shadow(0 0 10px #65bad066);transform:rotate(180deg)}
 .dive-plane img{width:58px;height:42px;object-fit:contain;filter:drop-shadow(0 0 10px #65bad066);transform:rotate(180deg)}
-.dive-plane .dive-target{color:#8fb7c4;font:9px 'Noto Sans SC',sans-serif;white-space:nowrap}
+.dive-plane .dive-target{color:#8fb7c4;font:9px var(--font-sans),sans-serif;white-space:nowrap}
 .closing .dive-plane{transform:translateY(0)}
 .clash .dive-plane{animation:dive-bomb 1.3s ease-in forwards;animation-delay:var(--delay)}
 .losses .dive-plane,.resolved .dive-plane{transform:translateY(20px);opacity:.85}
@@ -303,7 +303,7 @@ function bomberLane(index: number) {
 .fleet-ship{position:relative;display:flex;flex:1 1 0;min-width:0;flex-direction:column;align-items:center;gap:1px;opacity:.82;transition:transform .4s,opacity .4s}
 .fleet-ship-art{display:block;width:100%;max-width:92px;height:26px;color:#6f8c95}
 .fleet-ship-art svg{width:100%;height:100%}
-.fleet-ship b{overflow:hidden;max-width:100%;color:#a9c1c5;font:10px 'Noto Sans SC',sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.fleet-ship b{overflow:hidden;max-width:100%;color:#a9c1c5;font:10px var(--font-sans),sans-serif;text-overflow:ellipsis;white-space:nowrap}
 .fleet-ship small{color:#62787c;font-size:8px}
 .fleet-ship.attacked{opacity:1}
 .fleet-ship.attacked .fleet-ship-art{color:#c98f6a}
@@ -316,7 +316,7 @@ function bomberLane(index: number) {
 .ground-target{position:absolute;left:20%;right:20%;bottom:48px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:4px}
 .ground-target svg{width:100%;max-width:320px;height:auto;filter:drop-shadow(0 0 10px #d7bb7b33)}
 .g-runway{fill:#b9aa7f}.g-stripes{stroke:#d7bb7b;stroke-width:1.2;opacity:.5}.g-tower{fill:#c9b98a}.g-hangar{fill:#8f8560}
-.ground-target b{color:#c9b98a;font:10px 'Noto Sans SC',sans-serif}
+.ground-target b{color:#c9b98a;font:10px var(--font-sans),sans-serif}
 .clash .ground-target{animation:hit-burst .7s ease-out}
 
 .combat-contact{position:absolute;left:50%;top:44%;z-index:3;width:90px;height:90px;transform:translate(-50%,-50%);opacity:0;transition:opacity .3s}
@@ -331,7 +331,7 @@ function bomberLane(index: number) {
 
 .combat-loss-pops{position:absolute;left:0;right:0;top:96px;z-index:4;display:flex;justify-content:center;gap:14px;pointer-events:none}
 .strike .combat-loss-pops{top:auto;bottom:8px}
-.combat-loss-pops .loss{padding:6px 12px;border:1px solid #a8615a;background:#2c1a1acc;color:#f2b0a2;font:600 13px 'Rajdhani','Noto Sans SC',sans-serif;letter-spacing:1px;animation:loss-pop .5s cubic-bezier(.2,1.4,.4,1) both}
+.combat-loss-pops .loss{padding:6px 12px;border:1px solid #a8615a;background:#2c1a1acc;color:#f2b0a2;font:600 13px 'Rajdhani',var(--font-sans),sans-serif;letter-spacing:1px;animation:loss-pop .5s cubic-bezier(.2,1.4,.4,1) both}
 .combat-loss-pops .aa-loss{border-color:#9a8a4f;background:#2c2818cc;color:#e6d394}
 .combat-loss-pops .strike-loss{border-color:#8a5a4a;background:#2c1d18cc;color:#f0bfa0}
 .combat-loss-pops .defender-loss{border-color:#5a7fa1;background:#18222ccc;color:#a8c8e6;animation-delay:.12s}

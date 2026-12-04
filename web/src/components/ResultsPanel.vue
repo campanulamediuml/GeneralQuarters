@@ -28,6 +28,10 @@ const sides = computed(() => {
 })
 
 const verdict = computed(() => props.state.outcome)
+function formatVP(value: number | undefined): string {
+  const score = Number(value ?? 0)
+  return Number.isInteger(score) ? String(score) : score.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
+}
 const verdictTitle = computed(() => {
   const outcome = props.state.outcome
   if (!outcome) return ''
@@ -50,6 +54,7 @@ const verdictTitle = computed(() => {
     <div v-if="verdict" class="results-verdict">
       <strong>对局结束 · {{ verdictTitle }}</strong>
       <span>{{ verdict.reason }}</span>
+      <span class="results-final-score">最终 VP：美军 {{ formatVP(verdict.scores.A) }} · 日军 {{ formatVP(verdict.scores.B) }}</span>
       <span v-if="verdict.winner">胜方：{{ verdict.winner === 'A' ? '美军' : '日军' }}</span>
     </div>
 

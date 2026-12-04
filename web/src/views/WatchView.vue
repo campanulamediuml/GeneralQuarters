@@ -95,6 +95,10 @@ function factionName(faction?: string) {
   return faction === 'B' ? '日军' : '美军'
 }
 
+function commanderName(faction: 'A' | 'B') {
+  return state.value?.players.find((player) => player.faction === faction)?.name || '等待玩家'
+}
+
 function eventFactionName(audience: GameEvent['audience']) {
   return audience === 'A' || audience === 'B' ? factionName(audience) : '双方'
 }
@@ -359,6 +363,10 @@ onUnmounted(() => {
         <span class="kicker">{{ replayMode ? 'REPLAY · 历史快照 · 只读' : 'SPECTATOR · 只读 · 点舰队看编成与距离圈' }}</span>
         <h1>{{ state?.scenario?.name || (replayMode ? '正在读取回放…' : '正在连接…') }}</h1>
       </div>
+      <div class="watch-commanders" aria-label="双方指挥官">
+        <span class="commander-a">美军 · {{ commanderName('A') }}</span>
+        <span class="commander-b">日军 · {{ commanderName('B') }}</span>
+      </div>
       <div class="watch-stats">
         <div><b>{{ state?.turn ?? '—' }}</b><span>回合</span></div>
         <div><b>{{ clockText }}</b><span>剧本时间</span></div>
@@ -615,6 +623,10 @@ onUnmounted(() => {
 .watch-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; padding: 14px 18px; border-bottom: 1px solid rgba(255,255,255,.08); }
 .kicker { font: 600 11px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: .18em; color: #8fb3ad; text-transform: uppercase; }
 .watch-title h1 { margin: 4px 0 0; font-size: 20px; }
+.watch-commanders { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; }
+.watch-commanders span { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.watch-commanders .commander-a { color: #7fb8ff; }
+.watch-commanders .commander-b { color: #ff9186; }
 .replay-back { display: inline-block; margin-bottom: 5px; color: #8fa5a7; font-size: 10px; }
 .replay-back:hover { color: var(--gold); }
 .replay-controls { position: fixed; left: 24px; bottom: 20px; z-index: 30; display: flex; align-items: center; gap: 14px; padding: 9px 10px 9px 13px; border: 1px solid #536d75; background: rgba(12,28,34,.96); box-shadow: 0 8px 24px #0008; }
@@ -722,5 +734,6 @@ onUnmounted(() => {
 .watch-event-faction.event-all { color: #9fc4be; background: rgba(159,196,190,.1); }
 .watch-event-text { flex: 1; min-width: 0; }
 .watch-loading { flex: 1; display: grid; place-items: center; font-size: 14px; opacity: .7; }
+@media (max-width: 760px) { .watch-head { flex-wrap: wrap; align-items: flex-start; } .watch-commanders { order: 3; width: 100%; justify-content: flex-start; } .watch-stats { gap: 10px; } }
 @media (max-width: 1100px) { .watch-body { grid-template-columns: 1fr; } .watch-side { max-height: none; } .watch-detail { width: calc(100% - 24px); max-width: 420px; } }
 </style>

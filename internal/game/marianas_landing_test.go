@@ -159,14 +159,14 @@ func TestMarianasLandingGroups(t *testing.T) {
 			t.Fatalf("%s 水上基地不该有岸炮：%+v", id, airfield)
 		}
 	}
-	// 一座岛一格：机场压在岛上，塞班 2763、天宁 2962、罗塔 3161、关岛 3361。
-	for id, coord := range map[string]string{"af-b-saipan": "2763", "af-b-tinian": "2962", "af-b-rota": "3160", "af-b-guam": "3361"} {
+	// 一座岛一格：机场压在岛上，塞班 2763、天宁 2863、罗塔 2961、关岛 3162。
+	for id, coord := range map[string]string{"af-b-saipan": "2763", "af-b-tinian": "2863", "af-b-rota": "2961", "af-b-guam": "3162"} {
 		if airfield := state.Airfields[id]; airfield == nil || airfield.Coord != coord {
 			t.Fatalf("%s 应该在 %s：%+v", id, coord, airfield)
 		}
 	}
-	// 水上飞机基地停在岛外侧：塞班 2663、阿普拉 3360。
-	for id, coord := range map[string]string{"af-b-saipan-sea": "2663", "af-b-guam-sea": "3360"} {
+	// 水上飞机基地停在岛外侧：塞班 2663、阿普拉 3161。
+	for id, coord := range map[string]string{"af-b-saipan-sea": "2663", "af-b-guam-sea": "3161"} {
 		if airfield := state.Airfields[id]; airfield == nil || airfield.Coord != coord {
 			t.Fatalf("%s 应该在 %s：%+v", id, coord, airfield)
 		}
@@ -181,13 +181,22 @@ func TestMarianasLandingGroups(t *testing.T) {
 			t.Fatalf("%s 的 %s 没有开阔水面通道，舰队进不去，也就没法登陆/岸轰", id, airfield.Coord)
 		}
 	}
-	// 并掉/搬走的岛格（2862 塞班、2963 天宁、3061 罗塔、3260 关岛）现在都是海。
+	terrain := map[string]string{}
 	for _, cell := range state.Map.Cells {
-		switch cell.Coord {
-		case "2862", "2963", "3061", "3260":
-			if cell.Terrain == "island" {
-				t.Fatalf("%s 不应该还是岛", cell.Coord)
-			}
+		terrain[cell.Coord] = cell.Terrain
+	}
+	for coord, expected := range map[string]string{
+		"2863": "island", "2961": "island", "3162": "island",
+		"2962": "water", "2964": "water", "3063": "water", "3064": "water", "3160": "water", "3261": "water", "3361": "water", "3362": "water", "3461": "water", "3462": "water",
+	} {
+		if actual := terrain[coord]; actual != expected {
+			t.Fatalf("%s 地形应为 %s，实际 %s", coord, expected, actual)
+		}
+	}
+	// 更早版本并掉的岛格仍然都是海。
+	for _, coord := range []string{"2862", "2963", "3061", "3260"} {
+		if terrain[coord] == "island" {
+			t.Fatalf("%s 不应该还是岛", coord)
 		}
 	}
 
@@ -252,7 +261,7 @@ func TestMarianasLandingGroups(t *testing.T) {
 			supplyTargets[objective.Coord] = true
 		}
 	}
-	for _, coord := range []string{"2763", "2962", "3361"} {
+	for _, coord := range []string{"2763", "2863", "3162"} {
 		if !supplyTargets[coord] {
 			t.Fatalf("缺少 %s 的 40 点投送目标", coord)
 		}
@@ -262,7 +271,7 @@ func TestMarianasLandingGroups(t *testing.T) {
 	const fleet = "TRN1"
 	for _, unit := range state.Units {
 		if unit.FleetID == fleet {
-			unit.Coord = "3361"
+			unit.Coord = "3162"
 		}
 	}
 	if state.FleetSessions == nil {
@@ -272,13 +281,13 @@ func TestMarianasLandingGroups(t *testing.T) {
 		state.FleetSessions[fleet] = sessions
 		resolveUnloading(&state)
 	}
-	if got := state.ShoreSupplies["A|3361"]; got < 40 {
+	if got := state.ShoreSupplies["A|3162"]; got < 40 {
 		t.Fatalf("关岛累计只卸下 %d 点，没到 40", got)
 	}
 	for _, objective := range state.Objectives {
-		if objective.Kind == ObjectiveSupplies && objective.Coord == "3361" {
+		if objective.Kind == ObjectiveSupplies && objective.Coord == "3162" {
 			if !objectiveCompleted(state, "A", objective) {
-				t.Fatalf("关岛卸到 %d 点了，目标仍未完成", state.ShoreSupplies["A|3361"])
+				t.Fatalf("关岛卸到 %d 点了，目标仍未完成", state.ShoreSupplies["A|3162"])
 			}
 		}
 	}
@@ -341,8 +350,8 @@ func TestMarianasLightCarrierGroup(t *testing.T) {
 		if unit.FleetID != "TF58.3" || unit.Type != "CVL" {
 			continue
 		}
-		if unit.Strength != 2 || unit.Card.DamageControl != 2 {
-			t.Fatalf("%s 生命/损管 %d/%d，期望 2/2", unit.Name, unit.Strength, unit.Card.DamageControl)
+		if unit.Strength != 2 || unit.MaxStrength != 2 || unit.Card.DamageControl != 2 || unit.Card.HeavyAA != 6 || unit.Card.LightAA != 12 {
+			t.Fatalf("%s 生命/损管/防空 %d/%d/%.0f/%.0f，期望 2/2/6/12", unit.Name, unit.Strength, unit.Card.DamageControl, unit.Card.HeavyAA, unit.Card.LightAA)
 		}
 		if unit.Card.HangarCapacity != 9 || unit.Card.Aircraft != 9 {
 			t.Fatalf("%s 机库 %d/%d，期望 9/9", unit.Name, unit.Card.Aircraft, unit.Card.HangarCapacity)

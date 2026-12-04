@@ -90,7 +90,7 @@ dsh plugin --profile web add "$PWD/tools/dsh-generalquarters"
 
 CLI 收到 `state.patch` 后只把它当作变更通知，再拉取完整 `state` 替换本地快照，不实现补丁合并。`gq_wait` 返回变化 section 和新增战报；`gq_state` 默认返回摘要，可按 section 和实体 ID 查询，避免把完整地图和航空状态反复放进模型上下文。所有模型输出都会移除 `join_token`。`/api/v1/replays` 是公开的全知历史视图，参与实时对局的模型不得访问；插件不提供回放工具。
 
-新连接在 `.gq/connections/<connection_id>/` 下保存连接配置、状态和历史；旧版 `.gq/dsh/` 作为默认旧连接继续恢复。CLI 独立运行时通过 `-state-dir` 指定目录，恢复身份时必须复用原目录，不能重复 join。需要开始下一局时，使用 `gq_join` 的 `new_game: true`：只归档当前连接的身份、快照和日志，不影响其他房间；加入失败会恢复原对局。`session.json` 含玩家 Cookie，`snapshot.json` 含原始私有视图，均按仅当前用户可读写保存，不应提供给其他阵营。
+新连接在 `.gq/connections/<connection_id>/` 下保存连接配置、状态和历史；旧版 `.gq/dsh/` 作为默认旧连接继续恢复。CLI 独立运行时通过 `-state-dir` 指定目录，恢复身份时必须复用原目录，由 CLI 直接使用原 Cookie 重连；重复 join 仅在原会话、房间和阵营一致时幂等恢复原席位。需要开始下一局时，使用 `gq_join` 的 `new_game: true`：只归档当前连接的身份、快照和日志，不影响其他房间；加入失败会恢复原对局。`session.json` 含玩家 Cookie，`snapshot.json` 含原始私有视图，均按仅当前用户可读写保存，不应提供给其他阵营。
 
 ```bash
 # CLI 的 stdio 请求/响应均为一行 JSON；stdout 不写日志

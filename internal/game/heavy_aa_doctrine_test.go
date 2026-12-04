@@ -50,7 +50,18 @@ func heavyAAProbe(t *testing.T, setup func(state *State, target, sponsor *Unit))
 	return state.AirCombats[len(state.AirCombats)-1]
 }
 
-// 重防空对双方都是"整队求和"：同一支舰队的所有重防空值加在一起，对整支来袭机队结算一次。
+func TestEffectiveFleetHeavyAAHalvesFleetTotal(t *testing.T) {
+	defenders := []Unit{
+		{Card: ShipCard{HeavyAA: 3}},
+		{Card: ShipCard{HeavyAA: 2.5}},
+		{Card: ShipCard{HeavyAA: 1}},
+	}
+	if got := effectiveFleetHeavyAA(defenders); got != 3.25 {
+		t.Fatalf("舰队重防空应为 (3+2.5+1)/2=3.25，实际 %.2f", got)
+	}
+}
+
+// 重防空对双方都是"整队求和后减半"：有效值对整支来袭机队结算一次。
 // 阵营差别只在命中率——美军后期 +2%（VT 引信与雷达火控），不在"能不能合并"。
 func TestHeavyAAStacksFleetWide(t *testing.T) {
 	combat := heavyAAProbe(t, func(_ *State, target, sponsor *Unit) {
