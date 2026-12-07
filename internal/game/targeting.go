@@ -20,25 +20,14 @@ func ValidateStrikeTarget(state State, faction, coord string) error {
 	if !inBounds(state.Map, coord) {
 		return fmt.Errorf("打击目标不在地图内")
 	}
-	// 机场：地图上始终可见，可以直接打。
-	if enemyAirfieldAt(state, faction, coord) {
+	// 机场：地图上始终可见，可以直接打；己方机场有敌方滩头物资时可清滩。
+	if strikeAirfieldAt(state, faction, coord) != nil {
 		return nil
 	}
 	if !knownStrikeCoord(state, faction, coord) {
-		return fmt.Errorf("该坐标没有情报，攻击编队不能盲打舰队：请先用侦察机搜索出敌方舰队（打机场可以直接选中）")
+		return fmt.Errorf("该坐标没有情报，攻击编队不能盲打舰队：请先用侦察机搜索出敌方舰队（打敌方机场或清除己方机场上的敌方物资可以直接选中）")
 	}
 	return nil
-}
-
-// enemyAirfieldAt 判断 coord 上是否有敌方机场。机场固定不动、位置永远公开，
-// 所以这里不看情报等级——只要求是敌方机场。
-func enemyAirfieldAt(state State, faction, coord string) bool {
-	for _, airfield := range state.Airfields {
-		if airfield.Faction != faction && airfield.Coord == coord {
-			return true
-		}
-	}
-	return false
 }
 
 // knownStrikeCoord 判断 coord 是否落在己方对敌方舰队的「显示位置」情报上。
@@ -341,13 +330,13 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 		// 接敌成功后要"下一回合"才能进入目标上空发起空袭（规则书 609 行）。
 		// 已经抵达目标 hex：本回合不再推进，只做接敌判定。
 		if !aircraft.Engaged {
-			// 目标 hex 上是敌方机场：机场不是水面舰队，engageChance 永远返回 0，
-			// 直接视为接敌成功，下一回合交给 resolveGroundStrike 结算对地攻击。
+			// 目标 hex 上是可攻击机场：机场不是水面舰队，engageChance 永远返回 0，
+			// 直接视为接敌成功，下一回合交给 resolveGroundStrike 结算对地攻击或清滩。
 			if strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil {
 				for _, member := range members {
 					member.Engaged = true
 				}
-				return append(events, EngineEvent{Type: "attack_engaged", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抵达%s敌方机场上空，下回合发起对地攻击", aircraft.Model, aircraft.TargetCoord)})
+				return append(events, EngineEvent{Type: "attack_engaged", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抵达%s目标机场上空，下回合发起对地攻击或清滩", aircraft.Model, aircraft.TargetCoord)})
 			}
 			if !engagedThisTurn(state, aircraft) {
 				events = append(events, tryEngage(state, aircraft, aircraft.Coord)...)
@@ -364,7 +353,7 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 			}
 			return append(events, searchAfterFailedEngage(state, aircraft, budget)...)
 		}
-		// 已接敌：本回合发起空袭（目标 hex 上有敌方机场走对地攻击，否则对舰）
+		// 已接敌：本回合发起空袭（目标 hex 上有可攻击机场走对地攻击，否则对舰）
 		if strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil {
 			return append(events, resolveGroundStrike(state, aircraft.TaskID, aircraft.TargetCoord)...)
 		}

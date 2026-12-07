@@ -1120,6 +1120,11 @@ type AirCombatReport struct {
 	AirfieldCoastal    int `json:"airfield_coastal"`
 	GroundLoss         int `json:"ground_losses"`
 	GroundDamaged      int `json:"ground_damaged"`
+	// 清滩空袭只摧毁敌方卸在己方机场的物资，不结算己方设施与驻机损伤。
+	SupplyStrike bool `json:"supply_strike"`
+	SupplyBefore int  `json:"supply_before"`
+	SupplyAfter  int  `json:"supply_after"`
+	SupplyLosses int  `json:"supply_losses"`
 	// Detected 表示本次空袭已被目标方雷达提前发现（被截获时空袭命中的 DCT +1，规则书 408 行）
 	Detected              bool           `json:"detected"`
 	Airfield              *AirShipCard   `json:"airfield"`

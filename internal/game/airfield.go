@@ -487,11 +487,15 @@ func airfieldFor(state *State, id string) *Airfield {
 	return state.Airfields[id]
 }
 
-// strikeAirfieldAt 返回某 hex 上属于敌方的机场；没有则返回 nil。
+// strikeAirfieldAt 返回某 hex 上可攻击的机场：敌方机场，或有敌方滩头物资的己方机场。
+// faction 为空时只按坐标查找，供已经确认攻击方的结算入口使用。
 func strikeAirfieldAt(state State, faction, coord string) *Airfield {
 	for _, id := range sortedAirfieldIDs(state) {
 		airfield := state.Airfields[id]
-		if airfield.Faction != faction && airfield.Coord == coord {
+		if airfield.Coord != coord {
+			continue
+		}
+		if faction == "" || airfield.Faction != faction || enemySuppliesAt(state, airfield) > 0 {
 			return airfield
 		}
 	}
@@ -667,6 +671,7 @@ func airStrikeTargetRoll(rng *uint64, airfield *Airfield) airStrikeTarget {
 
 // resolveGroundStrike 按规则书顺序结算对机场的空袭：
 // CAP 拦截 → 重型防空 → 机场轻防空对整队掷一副骰子 → 按对地攻击值逐点判定（基础 20%）→ 撤离。
+// 己方机场清滩跳过己方 CAP、防空和扫射，命中只扣敌方滩头物资。
 func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	airfield := strikeAirfieldAt(*state, "", coord)
 	if airfield == nil {
@@ -684,17 +689,33 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		return nil
 	}
 	faction := attackers[0].Faction
+	clearingBeach := airfield.Faction == faction && enemySuppliesAt(*state, airfield) > 0
+	if airfield.Faction == faction && !clearingBeach {
+		return nil
+	}
 	defender := airfield.Faction
-	setAirfieldContact(state, faction, airfield)
-	restoreDefenders := projectDefendingGroundAir(state, defender, coord, 1)
+	if clearingBeach {
+		defender = OppositeFaction(faction)
+	}
+	restoreDefenders := func() {}
+	groups := [][]*AirUnit{}
+	if !clearingBeach {
+		setAirfieldContact(state, faction, airfield)
+		restoreDefenders = projectDefendingGroundAir(state, defender, coord, 1)
+		groups = airfieldCAPGroups(*state, defender, coord)
+	}
 	defer restoreDefenders()
-	groups := airfieldCAPGroups(*state, defender, coord)
 	attackerModels, attackerPictures := aircraftModelCards(attackers)
 	report := AirCombatReport{
 		Coord: coord, Target: string(StrikeTargetAir), TargetName: airfield.Name,
 		AttackerFaction: faction, DefenderFaction: defender,
 		AttackerModels: attackerModels, AttackerPictures: attackerPictures, AttackerCount: len(attackers),
-		Airfield: &AirShipCard{ID: airfield.ID, Name: airfield.Name, Type: string(airfield.Type)},
+		Airfield:     &AirShipCard{ID: airfield.ID, Name: airfield.Name, Type: string(airfield.Type)},
+		SupplyStrike: clearingBeach,
+	}
+	if clearingBeach {
+		report.SupplyBefore = shoreSupplies(*state, defender, coord)
+		report.SupplyAfter = report.SupplyBefore
 	}
 	defenders := []*AirUnit{}
 	for _, group := range groups {
@@ -731,21 +752,27 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 				models = append(models, model)
 			}
 			sort.Strings(models)
-			events = append(events, EngineEvent{Type: "ground_strike_blocked", Audience: "all", Text: fmt.Sprintf("挂鱼雷的%s无法对地攻击（对地值按 0 计），这一趟炸不动%s的跑道", strings.Join(models, "、"), airfield.Name)})
+			target := airfield.Name + "的跑道"
+			if clearingBeach {
+				target = airfield.Name + "的滩头物资"
+			}
+			events = append(events, EngineEvent{Type: "ground_strike_blocked", Audience: "all", Text: fmt.Sprintf("挂鱼雷的%s无法对地攻击（对地值按 0 计），这一趟炸不动%s", strings.Join(models, "、"), target)})
 		}
 	}
-	// 规则书 865 行：重防空的目标池是“当前参与空袭的算子”，护航战斗机也算。
-	events = append(events, airfieldHeavyAA(state, attackers, airfield, &report)...)
 	capRemaining := false
-	for _, group := range groups {
-		if len(activeAircraft(state, group)) > 0 {
-			capRemaining = true
-			break
+	if !clearingBeach {
+		// 规则书 865 行：重防空的目标池是“当前参与空袭的算子”，护航战斗机也算。
+		events = append(events, airfieldHeavyAA(state, attackers, airfield, &report)...)
+		for _, group := range groups {
+			if len(activeAircraft(state, group)) > 0 {
+				capRemaining = true
+				break
+			}
 		}
+		// 规则书 735 行：机场轻防空是一副骰子摊在正在攻击本机场的整队飞机上，
+		// 在重防空之后、投弹之前掷一次。高空投弹的轰炸机只吃重防空。
+		events = append(events, airfieldLightAAPool(state, attackers, airfield, &report)...)
 	}
-	// 规则书 735 行：机场轻防空是一副骰子摊在正在攻击本机场的整队飞机上，
-	// 在重防空之后、投弹之前掷一次。高空投弹的轰炸机只吃重防空。
-	events = append(events, airfieldLightAAPool(state, attackers, airfield, &report)...)
 	if report.TargetAllocations == nil {
 		report.TargetAllocations = []StrikeAllocation{}
 	}
@@ -769,7 +796,14 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		if antiGround > 0 {
 			tier, _ = rollPilotTier(state, aircraft.Skill, tier)
 		}
-		chance := groundHitChance(*state, airfield, groundAircraftView(aircraft), capRemaining)
+		chanceTarget := airfield
+		if clearingBeach {
+			// 己方防空不向清滩编队开火，也不施加对应的命中惩罚。
+			copy := *airfield
+			copy.LightAA = 0
+			chanceTarget = &copy
+		}
+		chance := groundHitChance(*state, chanceTarget, groundAircraftView(aircraft), capRemaining)
 		hits := 0
 		report.BombAttempts += antiGround
 		for ; antiGround > 0; antiGround-- {
@@ -778,6 +812,13 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 			}
 			hits++
 			report.StrikeHits++
+			if clearingBeach {
+				if shoreSupplies(*state, defender, coord) > 0 {
+					removeShoreSupplies(state, defender, coord, 1)
+					report.SupplyLosses++
+				}
+				continue
+			}
 			// 投弹只在跑道与岸炮之间摇号；命中跑道时附带摧毁至多 1 个地面算子。
 			switch airStrikeTargetRoll(&state.RNGState, airfield) {
 			case airStrikeCoastal:
@@ -805,33 +846,35 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	report.AirfieldBefore, report.AirfieldAfter = strengthBefore, airfield.Strength
 	report.AirfieldRunwaysBefore = RunwaysAvailable(strengthBefore, airfield.Runways)
 	report.AirfieldRunwaysAfter = RunwaysAvailable(airfield.Strength, airfield.Runways)
-	// 不挂弹的护航战斗机以隐藏强度 1 扫射；命中只影响地面飞机，不减机场生命和岸防。
+	// 不挂弹的护航战斗机以隐藏强度 1 扫射；清滩不能扫射己方地面飞机。
 	strafeHits := 0
-	for _, aircraft := range attackers {
-		if aircraft.Kind != "fighter" || aircraft.Loadout.Weapon() == WeaponBomb {
-			continue
-		}
-		if !operationalAircraft(state, aircraft) {
-			continue
-		}
-		chance := groundHitChance(*state, airfield, groundAircraftView(aircraft), capRemaining)
-		tier, _ := rollPilotTier(state, aircraft.Skill, DiceTierNormal)
-		report.StrafeAttempts++
-		hits := 0
-		if hit, _ := rollDiceTier(state, chance, tier); hit {
-			hits = 1
-			strafeHits++
-			report.StrafeHits++
-			outcome, hitEvents := applyGroundStrafeHit(state, airfield, aircraft.Model)
-			switch outcome {
-			case "损伤":
-				report.GroundDamaged++
-			case "摧毁":
-				report.GroundLoss++
+	if !clearingBeach {
+		for _, aircraft := range attackers {
+			if aircraft.Kind != "fighter" || aircraft.Loadout.Weapon() == WeaponBomb {
+				continue
 			}
-			events = append(events, hitEvents...)
+			if !operationalAircraft(state, aircraft) {
+				continue
+			}
+			chance := groundHitChance(*state, airfield, groundAircraftView(aircraft), capRemaining)
+			tier, _ := rollPilotTier(state, aircraft.Skill, DiceTierNormal)
+			report.StrafeAttempts++
+			hits := 0
+			if hit, _ := rollDiceTier(state, chance, tier); hit {
+				hits = 1
+				strafeHits++
+				report.StrafeHits++
+				outcome, hitEvents := applyGroundStrafeHit(state, airfield, aircraft.Model)
+				switch outcome {
+				case "损伤":
+					report.GroundDamaged++
+				case "摧毁":
+					report.GroundLoss++
+				}
+				events = append(events, hitEvents...)
+			}
+			events = append(events, EngineEvent{Type: "ground_strafe", Audience: "all", Text: fmt.Sprintf("%s扫射%s：命中率%.1f%%，命中%d次", aircraft.Model, airfield.Name, chance, hits)})
 		}
-		events = append(events, EngineEvent{Type: "ground_strafe", Audience: "all", Text: fmt.Sprintf("%s扫射%s：命中率%.1f%%，命中%d次", aircraft.Model, airfield.Name, chance, hits)})
 	}
 	for _, group := range groups {
 		events = append(events, resolveWithdrawalDogfight(state, attackers, group, &report)...)
@@ -846,10 +889,16 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	default:
 		report.Winner = "draw"
 	}
-	report.Summary = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方损失%d",
-		coord, airfield.Name, report.AAHits, report.BombAttempts, report.StrikeHits, report.AirfieldRunwayHits, report.AirfieldCoastal, groundKills, strafeHits, report.GroundDamaged,
-		formatStrength(report.AirfieldBefore), formatStrength(report.AirfieldAfter),
-		RunwaysAvailable(airfield.Strength, airfield.Runways), report.AttackerLosses)
+	if clearingBeach {
+		report.SupplyAfter = shoreSupplies(*state, defender, coord)
+		report.Summary = fmt.Sprintf("%s清滩空袭%s：投弹%d次命中%d次，摧毁敌方滩头物资%d点（%d→%d）；己方机场设施、驻机与防空未受影响",
+			coord, airfield.Name, report.BombAttempts, report.StrikeHits, report.SupplyLosses, report.SupplyBefore, report.SupplyAfter)
+	} else {
+		report.Summary = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方损失%d",
+			coord, airfield.Name, report.AAHits, report.BombAttempts, report.StrikeHits, report.AirfieldRunwayHits, report.AirfieldCoastal, groundKills, strafeHits, report.GroundDamaged,
+			formatStrength(report.AirfieldBefore), formatStrength(report.AirfieldAfter),
+			RunwaysAvailable(airfield.Strength, airfield.Runways), report.AttackerLosses)
+	}
 	report.Turn = state.Turn
 	state.AirCombats = append(state.AirCombats, report)
 	if len(state.AirCombats) > 20 {
@@ -1860,7 +1909,7 @@ func groundAirSpeed(state State, aircraft *AirfieldAirUnit) int {
 	return 2
 }
 
-// groundStrikeTargetPresent 判断目标 hex 上现在还有没有可打的目标（敌方舰队或机场）。
+// groundStrikeTargetPresent 判断目标 hex 上现在还有没有可打的目标（敌方舰队或机场，含己方机场清滩）。
 func groundStrikeTargetPresent(state State, faction, coord string) bool {
 	if coord == "" {
 		return false
@@ -1870,12 +1919,7 @@ func groundStrikeTargetPresent(state State, faction, coord string) bool {
 			return true
 		}
 	}
-	for _, airfield := range state.Airfields {
-		if airfield != nil && airfield.Faction != faction && airfield.Coord == coord {
-			return true
-		}
-	}
-	return false
+	return strikeAirfieldAt(state, faction, coord) != nil
 }
 
 // groundStrikeSearch 目标 hex 上已经无敌舰时继续搜索：沿当前航向外扩一格，

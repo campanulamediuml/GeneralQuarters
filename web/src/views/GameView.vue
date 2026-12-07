@@ -108,17 +108,21 @@ const strikeTargets = computed<StrikeTarget[]>(() => {
     count: fleet.count,
     contact_level: fleet.contact_level,
   }))
-  // 敌方机场位置永远公开，可以直接拿机场格当打击目标（规则书对地攻击），
-  // 所以它也要出现在目标列表里，否则任务卡上只显示一个干巴巴的 hex。
+  // 敌方机场位置永远公开；己方机场有敌方物资时也可作为清滩目标。
   const airfields_ = airfields.value
-    .filter((airfield) => airfield.faction !== state.value?.you.faction)
-    .map((airfield) => ({
-      coord: airfield.coord,
-      airfield_id: airfield.id,
-      label: `${airfield.contact_level >= 3 ? airfield.name : '敌方机场'} · ${airfield.runways}跑道 · ${airfield.coord}`,
-      count: 0,
-      contact_level: (airfield.contact_level || 1) as 1 | 2 | 3 | 4,
-    }))
+    .filter((airfield) => airfield.faction !== state.value?.you.faction || (airfield.enemy_supplies || 0) > 0)
+    .map((airfield) => {
+      const clearing = airfield.faction === state.value?.you.faction
+      return {
+        coord: airfield.coord,
+        airfield_id: airfield.id,
+        label: clearing
+          ? `${airfield.name} · 清滩物资 ${airfield.enemy_supplies} · ${airfield.coord}`
+          : `${airfield.contact_level >= 3 ? airfield.name : '敌方机场'} · ${airfield.runways}跑道 · ${airfield.coord}`,
+        count: 0,
+        contact_level: (airfield.contact_level || 1) as 1 | 2 | 3 | 4,
+      }
+    })
   return [...fleets_, ...airfields_]
 })
 const selectedUnit = computed(() => (state.value?.units || []).find((unit) => unit.id === selectedID.value))
@@ -648,7 +652,7 @@ const strikeTargetSelection = computed(() => {
     return { kind: 'transfer', verb: '选择转场目的地', hint: limit ? `点击可降落的机场或舰队 · 本队转场航程 ${limit} hex` : '点击可降落的机场或舰队' }
   }
   if (task?.kind === 'cover') return { kind: 'cover', verb: '选择掩护空域', hint: '点击要掩护的 hex' }
-  return { kind: 'attack', verb: '选择打击目标', hint: '点击目标 hex' }
+  return { kind: 'attack', verb: '选择打击目标', hint: '点击敌舰或机场；己方机场有敌方物资时可清滩' }
 })
 
 function cancelStrikeTarget() {
@@ -759,14 +763,15 @@ function hexContent(coord: string) {
 
 const hexCoord = ref('')
 const hexPanelMode = ref<'inspect' | 'target'>('inspect')
-// 选目标时的候选：打击挑敌方舰队/机场，转场挑自家机场/舰队。
+// 选目标时的候选：打击挑敌方舰队/机场及可清滩的己方机场，转场挑自家机场/舰队。
 function strikeCandidatesAt(coord: string) {
   const me = state.value?.you.faction
   const friendly = strikeTargetSelection.value.kind === 'transfer'
-  const match = (faction: string) => (friendly ? faction === me : faction !== me)
+  const matchFleet = (faction: string) => (friendly ? faction === me : faction !== me)
+  const matchAirfield = (faction: string, supplies: number) => (friendly ? faction === me : faction !== me || supplies > 0)
   return {
-    fleets: fleets.value.filter((fleet) => fleet.coord === coord && match(fleet.faction)),
-    airfields: airfields.value.filter((airfield) => airfield.coord === coord && match(airfield.faction)),
+    fleets: fleets.value.filter((fleet) => fleet.coord === coord && matchFleet(fleet.faction)),
+    airfields: airfields.value.filter((airfield) => airfield.coord === coord && matchAirfield(airfield.faction, airfield.enemy_supplies || 0)),
   }
 }
 const hexFleets = computed(() => {
@@ -800,7 +805,7 @@ function selectHexAirfield(airfieldID: string) {
   hexCoord.value = ''
   const airfield = airfields.value.find((item) => item.id === airfieldID)
   if (targeting) {
-    // 打机场只提交坐标：服务端按"目标格有敌方机场"判对地攻击。
+    // 打机场只提交坐标：服务端按目标格与滩头物资判定普通对地攻击或清滩。
     void setStrikeTarget(coord)
     return
   }

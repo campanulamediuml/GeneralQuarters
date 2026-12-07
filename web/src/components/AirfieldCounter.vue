@@ -18,7 +18,7 @@ const isSeaplane = computed(() => props.airfield.type === 'seaplane')
       <b :title="`生命值 ${airfield.strength} / ${airfield.max_strength}`">{{ airfield.strength }}<small>/{{ airfield.max_strength }}</small></b>
     </header>
     <div class="af-middle" :title="airfieldTypeHint(airfield.type)">
-      <b v-if="airfield.enemy_supplies" class="af-enemy-supplies" :title="`敌方已卸下 ${airfield.enemy_supplies} 点滩头物资：维修停摆，炮击清空后才恢复维修`">{{ airfield.enemy_supplies }}</b>
+      <b v-if="airfield.enemy_supplies" class="af-enemy-supplies" :title="`敌方已卸下 ${airfield.enemy_supplies} 点滩头物资：维修停摆，岸轰或清滩空袭清空后才恢复维修`">{{ airfield.enemy_supplies }}</b>
       <img v-if="airfieldPictureURL(airfield.picture)" class="af-image-picture" :src="airfieldPictureURL(airfield.picture)" alt="" :data-airfield-picture="airfield.picture" />
       <svg v-else class="af-image" viewBox="0 0 120 34" aria-hidden="true">
         <path class="af-runway" d="M4 22h112v7H4z" />

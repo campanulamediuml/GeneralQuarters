@@ -565,7 +565,7 @@ func applyLoadout(state State, aircraft *AirUnit) {
 	}
 }
 
-// strikeTargetKind 判断这次攻击是对舰还是对地：目标 hex 上有敌方机场就是对地。
+// strikeTargetKind 判断这次攻击是对舰还是对地：目标 hex 上有可攻击机场就是对地。
 func strikeTargetKind(state State, aircraft *AirUnit) StrikeTarget {
 	if aircraft == nil || aircraft.TargetCoord == "" {
 		return StrikeTargetShip
@@ -573,10 +573,8 @@ func strikeTargetKind(state State, aircraft *AirUnit) StrikeTarget {
 	if aircraft.TargetFleetID != "" {
 		return StrikeTargetShip
 	}
-	for _, airfield := range state.Airfields {
-		if airfield != nil && airfield.Coord == aircraft.TargetCoord && airfield.Faction != aircraft.Faction {
-			return StrikeTargetAir
-		}
+	if strikeAirfieldAt(state, aircraft.Faction, aircraft.TargetCoord) != nil {
+		return StrikeTargetAir
 	}
 	return StrikeTargetShip
 }
@@ -830,13 +828,8 @@ func applyGroundLoadout(state State, aircraft *AirfieldAirUnit) {
 	targetKind := StrikeTargetShip
 	if aircraft.TargetFleetID != "" {
 		targetKind = StrikeTargetShip
-	} else if aircraft.TaskKind == "attack" && aircraft.TargetCoord != "" {
-		for _, airfield := range state.Airfields {
-			if airfield != nil && airfield.Coord == aircraft.TargetCoord && airfield.Faction != aircraft.Faction {
-				targetKind = StrikeTargetAir
-				break
-			}
-		}
+	} else if aircraft.TaskKind == "attack" && strikeAirfieldAt(state, aircraft.Faction, aircraft.TargetCoord) != nil {
+		targetKind = StrikeTargetAir
 	}
 	loadout := DefaultLoadoutWithSupply(aircraft.Kind, false, aircraft.AntiGround, aircraft.AntiShip, aircraft.TaskKind, targetKind, aircraft.BombCapable, aircraft.TorpedoCapable, SupplyOfGroundAircraft(state, aircraft))
 	applyGroundLoadoutChoice(aircraft, loadout)

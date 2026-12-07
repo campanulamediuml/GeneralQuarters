@@ -61,6 +61,7 @@ onUnmounted(() => timers.forEach(clearTimeout))
 
 const targetKind = computed<'ship' | 'group' | 'airfield'>(() => (props.report.target === 'airfield' ? 'airfield' : props.report.target === 'ship' ? 'ship' : 'group'))
 const isGround = computed(() => targetKind.value === 'airfield')
+const isSupplyStrike = computed(() => isGround.value && Boolean(props.report.supply_strike))
 const hasCAP = computed(() => props.report.defender_count > 0)
 // 打击报告（对舰/对地）：有 CAP 拦截时，closing 阶段先演双方对冲，交火阶段必须切回
 // "俯冲 + 目标舰队"，否则一场被 CAP 掩护下的空袭只看得到两排飞机、下面连船都没有，
@@ -70,10 +71,11 @@ const showStrikeScene = computed(() => !isInterceptReport.value && (!hasCAP.valu
 const showCAPScene = computed(() => hasCAP.value && !showStrikeScene.value)
 // 没有 CAP 拦截的纯打击：飞机从上往下俯冲，下方是整支舰队（或机场）
 const isStrike = computed(() => showStrikeScene.value && phase.value !== 'resolved')
-const title = computed(() => (isGround.value ? '对地攻击' : '对舰攻击'))
-const subtitle = computed(() => (isGround.value ? 'AIRFIELD STRIKE' : 'ANTI-SHIP STRIKE'))
+const title = computed(() => (isSupplyStrike.value ? '清滩空袭' : isGround.value ? '对地攻击' : '对舰攻击'))
+const subtitle = computed(() => (isSupplyStrike.value ? 'BEACH SUPPLY STRIKE' : isGround.value ? 'AIRFIELD STRIKE' : 'ANTI-SHIP STRIKE'))
 const targetLabel = computed(() => props.report.target_name || (isGround.value ? '敌方机场' : '敌方舰队'))
 const defenderTitle = computed(() => {
+  if (isSupplyStrike.value) return `敌方滩头物资 · ${props.report.defender_faction}`
   if (hasCAP.value) return `CAP 防御 · ${props.report.defender_faction}`
   return isGround.value ? `机场防空 · ${props.report.defender_faction}` : `舰队防空 · ${props.report.defender_faction}`
 })
@@ -95,6 +97,7 @@ const phaseLabel = computed(() => {
 const winnerText = computed(() => {
   if (props.report.winner === 'draw') return '双方脱离接触'
   if (hasCAP.value) return props.report.winner === props.report.attacker_faction ? '攻击编队突破 CAP 拦截' : 'CAP 成功阻止攻击编队'
+  if (isSupplyStrike.value) return `摧毁敌方滩头物资 ${props.report.supply_losses || 0} 点`
   if (isGround.value) return '机场防御被压制'
   return props.report.winner === props.report.attacker_faction ? `攻击编队突破防空，${attackedShipCount.value} 艘舰受损` : '舰队防空击退了空袭'
 })
@@ -146,8 +149,9 @@ function bomberLane(index: number) {
       </div>
       <div class="combat-side defender">
         <span>{{ defenderTitle }}</span>
-        <strong>{{ hasCAP ? report.defender_models.join(' / ') : (isGround ? '无 CAP，仅机场轻型防空' : report.target_allocations ? `${attackedShipCount} 艘舰被分配攻击` : '无 CAP，仅靠舰队防空') }}</strong>
-        <small>{{ hasCAP ? `${report.defender_count} 个航空算子` : `舰队 ${fleetShips.length} 艘` }}</small>
+        <strong>{{ isSupplyStrike ? '不触发己方 CAP 与防空' : hasCAP ? report.defender_models.join(' / ') : (isGround ? '无 CAP，仅机场轻型防空' : report.target_allocations ? `${attackedShipCount} 艘舰被分配攻击` : '无 CAP，仅靠舰队防空') }}</strong>
+        <small v-if="isSupplyStrike">{{ report.supply_before ?? 0 }} 点物资 · 每次命中 -1</small>
+        <small v-else>{{ hasCAP ? `${report.defender_count} 个航空算子` : `舰队 ${fleetShips.length} 艘` }}</small>
       </div>
 
       <div class="combat-lane" aria-hidden="true"><i v-for="n in 7" :key="n" :style="{ left: (n * 14 - 6) + '%' }"></i></div>
@@ -232,16 +236,18 @@ function bomberLane(index: number) {
         <div><span>防空命中</span><strong>{{ report.aa_hits }}</strong></div>
         <div><span>投弹命中</span><strong>{{ report.strike_hits }}</strong></div>
         <div v-if="!hasCAP && !isGround"><span>受损舰船</span><strong>{{ report.ships_hit ?? 0 }}</strong></div>
-        <div v-if="isGround"><span>落跑道</span><strong>{{ report.airfield_runway_hits || 0 }}</strong></div>
-        <div v-if="isGround && report.airfield_coastal"><span>岸炮压制</span><strong>{{ report.airfield_coastal }}</strong></div>
-        <div v-if="isGround && (report.airfield_runways_before || 0) > 0" class="runway-loss">
+        <div v-if="isSupplyStrike"><span>摧毁物资</span><strong>{{ report.supply_losses || 0 }}</strong></div>
+        <div v-if="isSupplyStrike"><span>剩余物资</span><strong>{{ report.supply_before ?? 0 }} → {{ report.supply_after ?? 0 }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike"><span>落跑道</span><strong>{{ report.airfield_runway_hits || 0 }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && report.airfield_coastal"><span>岸炮压制</span><strong>{{ report.airfield_coastal }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && (report.airfield_runways_before || 0) > 0" class="runway-loss">
           <span>跑道</span>
           <strong>{{ report.airfield_runways_before ?? '—' }} → {{ report.airfield_runways_after ?? '—' }}</strong>
           <div class="runway-stripes">
             <i v-for="n in (report.airfield_runways_before || 0)" :key="n" :class="{ lost: n > (report.airfield_runways_after || 0) }"></i>
           </div>
         </div>
-        <div v-if="isGround && report.ground_losses"><span>地面飞机损失</span><strong>{{ report.ground_losses }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && report.ground_losses"><span>地面飞机损失</span><strong>{{ report.ground_losses }}</strong></div>
       </div>
       <!-- 播完停在结算结果，不自动关：玩家自己决定什么时候回地图。
            后面还排着战报时按钮改成"下一份"，点一下接着播，最后一份才真正回地图。 -->

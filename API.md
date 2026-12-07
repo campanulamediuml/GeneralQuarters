@@ -264,7 +264,7 @@ Content-Type: application/json
 
 通用副油箱的挂载 ID 为 `tank`，CAP、护航、侦察和转场共用，不再分别使用 `air+tank`、`recon+tank`、`transfer+tank`。挂载本身的航程系数为 ×1.3；只有 `transfer` 任务额外给予 ×1.7 转场加成。客户端应渲染服务端下发的 `loadout_options`，不要自行生成旧挂载 ID。机型是否有炸弹挂架由剧本的 `bomb_capable` 配置决定，再与母舰/机场的弹药限制取交集；战斗机只有 `bomb+tank`，没有重型炸弹 `bomb` 选项，直接提交也会被拒绝。
 
-`SET_STRIKE_TARGET` 不会自动更换已有挂载。目标 hex 同时存在机场和舰队时，`target_fleet_id` 用来明确选择舰队；省略时按服务端的目标优先级处理。已经升空的编队改目标应使用 `RETARGET_AIR`，不要用它绕过无线电判定。
+`SET_STRIKE_TARGET` 不会自动更换已有挂载。目标 hex 同时存在机场和舰队时，`target_fleet_id` 用来明确选择舰队；省略时按服务端的目标优先级处理。敌方机场可直接选择；己方机场只有在存在敌方滩头物资时才可作为清滩目标。清滩按对地命中判定，每次命中摧毁 1 点敌方物资，不结算己方 CAP、防空及其命中惩罚、设施、驻机损伤或战斗机扫射。已经升空的编队改目标应使用 `RETARGET_AIR`，不要用它绕过无线电判定。
 
 `PREPARE_AIR` 已废弃，固定返回 400；使用 `LIFT_TO_DECK` 或任务命令。前端不得自行推算整备、升降机、跑道、扇面、发现、命中或夜间着舰结果。
 
@@ -317,7 +317,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子 |
 | `ground_aircraft, ground_tasks` | 机场算子的通用航空投影、机场任务编队 |
 | `enemy_air` | 已发现的敌方空中编队接触，不包含其内部调度数据 |
-| `air_combats, sub_battles` | 当前阵营可见的空战报告、双方可见的潜艇战报 |
+| `air_combats, sub_battles` | 当前阵营可见的空战报告、双方可见的潜艇战报；清滩报告的 `supply_strike=true`，物资变化见 `supply_before/supply_after/supply_losses` |
 | `submarines` | 部署阶段的本方可部署潜艇；开战后仅为本方正在追踪的敌方潜艇 |
 | `fleet_stays, fleet_sessions` | 己方舰队上一回合位置、连续停留计时 |
 | `shore_supplies, enemy_shore_supplies` | 可见滩头物资及机场对应的敌方物资投影 |

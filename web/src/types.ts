@@ -395,6 +395,10 @@ export interface AirCombatReport {
   airfield_runway_hits?: number
   airfield_coastal?: number
   ground_losses?: number
+  supply_strike?: boolean
+  supply_before?: number
+  supply_after?: number
+  supply_losses?: number
   airfield?: AirShipCard
   airfield_before?: number
   airfield_after?: number
@@ -426,7 +430,7 @@ export interface AirfieldContact {
   hangar_used?: number
   /** 停机上限：跑道数×6，剧本可覆盖（转场进入已满机场会被拒绝） */
   hangar_capacity?: number
-  /** 敌方卸在这个机场上的滩头物资；有货时机场瘫痪 */
+  /** 敌方卸在这个机场上的滩头物资；有货时机场停止修复，可岸轰或空袭清滩 */
   enemy_supplies?: number
   contact_level: number
 }

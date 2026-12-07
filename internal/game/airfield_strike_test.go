@@ -72,10 +72,10 @@ func TestEnemyAirfieldIsAlwaysAValidStrikeTarget(t *testing.T) {
 			t.Fatalf("%s 应该可以被打：%v", airfield.Name, err)
 		}
 	}
-	// 自己的机场不能当目标。
+	// 自己的机场没有敌方滩头物资时不能当目标。
 	own := state.Airfields["af-b-rabaul"]
 	if err := ValidateStrikeTarget(state, "B", own.Coord); err == nil {
-		t.Fatal("自己的机场不应该能作为打击目标")
+		t.Fatal("没有敌方滩头物资时，自己的机场不应该能作为打击目标")
 	}
 }
 

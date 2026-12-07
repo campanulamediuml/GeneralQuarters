@@ -1015,7 +1015,7 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 			continue
 		}
 		// 按任务换挂载：转场加航程、鱼雷机挂鱼雷、水平轰炸挂炸弹（规则书 43–63 行）。
-		// 目标 hex 上有敌方机场即视为对地攻击（影响默认挂载选择）。
+		// 目标 hex 上有可攻击机场即视为对地攻击（含己方机场清滩，影响默认挂载选择）。
 		applyLoadout(*state, aircraft)
 		// 挂载没被任务改掉、而且本来就整备完了：沿用它，直接从提升开始。
 		if wasReady && aircraft.Loadout == prevLoadout && !aircraft.Damaged && aircraft.Maintenance == 0 {
