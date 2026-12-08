@@ -5,6 +5,16 @@ const (
 	runwayDirectionRecovery = "recovery"
 )
 
+func airfieldOperatingLanes(airfield *Airfield) int {
+	if airfield == nil {
+		return 0
+	}
+	if NormalizeAirfieldType(airfield.Type) == AirfieldSeaplane {
+		return max(0, airfield.Runways)
+	}
+	return RunwaysAvailable(airfield.Strength, airfield.Runways)
+}
+
 func syncRunwayOpsRemaining(airfield *Airfield) {
 	if airfield == nil {
 		return
@@ -20,7 +30,7 @@ func resetRunwayOperations(airfield *Airfield) {
 	if airfield == nil {
 		return
 	}
-	available := RunwaysAvailable(airfield.Strength, airfield.Runways)
+	available := airfieldOperatingLanes(airfield)
 	blocked := airfield.OpsRemaining < 0
 	airfield.RunwayOperations = make([]RunwayOperation, available)
 	for index := range airfield.RunwayOperations {
@@ -36,7 +46,7 @@ func ensureRunwayOperations(airfield *Airfield) {
 	if airfield == nil {
 		return
 	}
-	available := RunwaysAvailable(airfield.Strength, airfield.Runways)
+	available := airfieldOperatingLanes(airfield)
 	if len(airfield.RunwayOperations) == available {
 		return
 	}
@@ -63,7 +73,7 @@ func ensureRunwayOperations(airfield *Airfield) {
 }
 
 func useRunwayOperation(airfield *Airfield, direction string) bool {
-	if airfield == nil || RunwaysAvailable(airfield.Strength, airfield.Runways) == 0 {
+	if airfieldOperatingLanes(airfield) == 0 {
 		return false
 	}
 	ensureRunwayOperations(airfield)

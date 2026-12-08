@@ -83,3 +83,101 @@ func TestLandingWithoutRunwaysUsesDamageRoll(t *testing.T) {
 		t.Fatal("安全落地应产生 air_landed 战报")
 	}
 }
+
+func TestSeaplaneBaseKeepsOperatingLanesWithoutRunways(t *testing.T) {
+	state := coralCombatState(t)
+	base := state.Airfields["af-a-vila"]
+	base.Strength = 0
+	if got := RunwaysAvailable(base.Strength, base.Runways); got != 0 {
+		t.Fatalf("测试前提应为 0 条可用跑道，实际 %d", got)
+	}
+	if got := airfieldOperatingLanes(base); got != base.Runways {
+		t.Fatalf("水上起降通道不应随设施损伤减少：got %d want %d", got, base.Runways)
+	}
+	resetRunwayOperations(base)
+	if len(base.RunwayOperations) != base.Runways {
+		t.Fatalf("跑道作业应按水上起降通道初始化：%d/%d", len(base.RunwayOperations), base.Runways)
+	}
+	for _, contact := range VisibleAirfields(state, "A") {
+		if contact.ID == base.ID && contact.Runways != base.Runways {
+			t.Fatalf("界面水上起降位显示错误：%d/%d", contact.Runways, base.Runways)
+		}
+	}
+}
+
+func TestSeaplaneBaseWithoutRunwaysCanLaunch(t *testing.T) {
+	state := coralCombatState(t)
+	state.Timeline = nil
+	state.Night = false
+	base := state.Airfields["af-a-vila"]
+	base.Strength = 0
+	base.MaxStrength = 0
+	pby := state.GroundAir["af-a-vila-pby-1"]
+	order := Order{Type: "LAUNCH_RECON", AircraftIDs: []string{pby.ID}, Heading: "E", SectorWidth: 60}
+	if err := ValidateGroundAirOrder(state, order); err != nil {
+		t.Fatalf("跑道归零不应阻止水上飞机分配任务：%v", err)
+	}
+	ApplyGroundAirOrder(&state, order)
+	for range 3 {
+		AdvanceAirfields(&state)
+	}
+	if pby.Status != "recon" {
+		t.Fatalf("水上飞机应完成整备并从海面起飞，实际状态 %s", pby.Status)
+	}
+}
+
+func TestSeaplaneBaseWithoutRunwaysLandsWithoutDamage(t *testing.T) {
+	state := coralCombatState(t)
+	base := state.Airfields["af-a-vila"]
+	base.Strength = 0
+	pby := state.GroundAir["af-a-vila-pby-1"]
+	pby.Status = "recon"
+	pby.TaskID = "recon-test"
+	pby.TaskKind = "recon"
+	pby.Returning = true
+	pby.Coord = base.Coord
+	pby.MaxRange = 40
+	pby.RemainingRange = 20
+	state.RNGState = 1
+	events := landGroundAircraftUsingRunway(&state, pby, base)
+	if pby.Damaged || hasEvent(events, "hard_landing") {
+		t.Fatalf("水面降落不应套用无跑道迫降损伤：%+v", events)
+	}
+	if pby.Status != "recovery" {
+		t.Fatalf("水上飞机应正常进入回收状态，实际 %s", pby.Status)
+	}
+}
+
+func TestSeaplaneBaseWithoutRunwaysAllowsCycleAndTransfer(t *testing.T) {
+	state := coralCombatState(t)
+	base := state.Airfields["af-a-vila"]
+	base.Strength = 0
+	pby := state.GroundAir["af-a-vila-pby-1"]
+	pby.CycleKind = "recon"
+	pby.CycleHeading = "E"
+	if ok, reason := canRestartGroundCycle(state, pby); !ok {
+		t.Fatalf("跑道归零不应中止水上飞机循环：%s", reason)
+	}
+
+	destination := state.Airfields["af-a-bowen"]
+	destination.Coord = Neighbors(base.Coord)[0]
+	destination.Strength = 0
+	order := Order{Type: "LAUNCH_TRANSFER", AircraftIDs: []string{pby.ID}, Coord: destination.Coord}
+	if err := ValidateGroundAirOrder(state, order); err != nil {
+		t.Fatalf("跑道归零不应阻止水上飞机转场：%v", err)
+	}
+}
+
+func TestSeaplaneDivertWithoutRunwaysAvoidsHardLanding(t *testing.T) {
+	state := coralCombatState(t)
+	base := state.Airfields["af-a-vila"]
+	base.Strength = 0
+	state.RNGState = 1
+	aircraft := &AirUnit{ID: "diverted-pby", Faction: "A", Model: "PBY", Kind: "recon", Seaplane: true, MaxRange: 40}
+	if events := landAtAirfield(&state, aircraft, base); len(events) != 0 {
+		t.Fatalf("白天水机备降不应产生事故：%+v", events)
+	}
+	if diverted := state.GroundAir[aircraft.ID]; diverted == nil || diverted.Damaged {
+		t.Fatalf("水面备降不应套用无跑道迫降损伤：%+v", diverted)
+	}
+}

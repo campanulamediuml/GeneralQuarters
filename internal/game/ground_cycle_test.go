@@ -167,21 +167,21 @@ func TestGroundCycleRejectsNonCyclicTask(t *testing.T) {
 	}
 }
 
-// 机场被打掉、跑道打光之后循环必须收手，并留下一条能看懂的说明。
+// 普通机场被打掉、跑道打光之后循环必须收手，并留下一条能看懂的说明。
 func TestGroundCycleEndsWhenAirfieldLost(t *testing.T) {
 	state := coralCombatState(t)
 	state.Timeline = nil
-	pby := state.GroundAir["af-a-vila-pby-1"]
-	pby.Status = "hangar"
-	pby.OnCycle = true
-	pby.CycleKind = "recon"
-	pby.CycleHeading = "W"
-	pby.CycleSector = 60
-	state.Airfields[pby.AirfieldID].Strength = 0
+	aircraft := state.GroundAir["af-a-moresby-b17-1"]
+	aircraft.Status = "hangar"
+	aircraft.OnCycle = true
+	aircraft.CycleKind = "recon"
+	aircraft.CycleHeading = "W"
+	aircraft.CycleSector = 60
+	state.Airfields[aircraft.AirfieldID].Strength = 0
 
 	events := AdvanceGroundAir(&state)
-	if pby.OnCycle {
-		t.Fatal("跑道被打光后循环应当结束")
+	if aircraft.OnCycle {
+		t.Fatal("普通机场跑道被打光后循环应当结束")
 	}
 	if !hasEvent(events, "air_cycle_end") {
 		t.Fatal("循环结束应当留一条战报")

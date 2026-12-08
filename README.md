@@ -129,11 +129,30 @@ go build -o .gq/bin/gqbot ./cmd/gqbot
 
 每个状态目录包含 `decisions.jsonl`（每回合理由、命令和服务端拒绝原因）、`memory.json`（接触与任务记忆）以及 CLI 的私有快照和会话。快照与 `session.json` 含私有信息，不能转交对方。航母根据最后接触、估计航迹和空袭半径推进、保持或撤离，护航舰队围绕航母或运输队机动，运输队主动避战；机动意图持续数回合，避免因情报误差反复改变航线。侦察会并行补满各来源的任务栏，返航后按最新敌情重新选择扇面，不永久循环同一航线。空袭允许连续组织多波，在舰队接触与公开的大型/中型机场间按价值和航程选目标，不把主力机队消耗在低价值水机基地；空袭使用挂载后的最大正常作战半径，不用备用油规划出击。当前策略仍不使用复杂拆编队、佯攻或无线电协同。
 
-## Docker
+## Docker 发布
+
+开发机负责全部编译和自动化测试，生产镜像只打包 release 产物：
 
 ```bash
-docker compose up -d
+scripts/build-release.sh
 ```
+
+该脚本只在开发机运行 `go test ./...`、前端生产构建及 Linux 二进制构建，产物位于 `artifacts/release/`。`Dockerfile` 不包含 Go、Node 或任何测试命令，只复制已经构建的二进制和 `web/dist`。
+
+将 `artifacts/release/`、`content/`、`Dockerfile` 和发布配置同步到发布机后，发布机只需执行镜像打包与容器重建：
+
+```bash
+docker compose build general-quarters
+docker compose up -d general-quarters
+```
+
+这里的镜像打包不编译业务代码，也不运行单元测试。发布后从开发机执行真实业务验收：
+
+```bash
+python3 scripts/release_smoke.py --server https://generalquarters.nat100.top
+```
+
+验收通过实际 HTTP 与 WebSocket 客户端完成健康检查、创建双人房、A/B 加入、观战 token 解析和双方部署快照读取，不调用测试框架。每次验收会创建一个新的验收房间。
 
 `docker-compose.yml` 把宿主机的 `~/GeneralQuarterData` 挂到容器 `/data`，并通过
 `generalquarters.docker.json` 提供配置（`GQ_CONFIG=/etc/gq/config.json`）。要换挂载点，

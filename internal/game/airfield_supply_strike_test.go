@@ -166,3 +166,35 @@ func TestGroundAircraftCanResolveSupplyStrike(t *testing.T) {
 		t.Fatalf("陆基清滩物资回写错误：%d", got)
 	}
 }
+
+func TestSelectedAirfieldDoesNotAutoTargetSameHexFleet(t *testing.T) {
+	for _, airfieldID := range []string{"af-a-lighthouse", "af-b-sentry"} {
+		state := sandboxState(t)
+		airfield := state.Airfields[airfieldID]
+		if airfield.Faction == "A" {
+			state.ShoreSupplies = map[string]int{"B|" + airfield.Coord: 3}
+		}
+		state.Contacts["A"] = map[string]*FleetContact{
+			"same-hex-fleet": {FleetID: "same-hex-fleet", Faction: "B", Level: 4, Coord: airfield.Coord},
+		}
+
+		plane := &AirUnit{ID: "carrier-strike", Faction: "A", TaskID: "carrier-strike", TaskKind: "attack"}
+		setStrikeTarget(&state, plane, "A", airfield.Coord)
+		retargetStrikeToContact(&state, plane, []*AirUnit{plane})
+		if plane.TargetFleetID != "" {
+			t.Fatalf("点选机场%s后不应自动改打同格舰队：%+v", airfield.Name, plane)
+		}
+
+		ground := &AirfieldAirUnit{ID: "ground-strike", Faction: "A", TaskID: "ground-strike", TaskKind: "attack"}
+		setGroundStrikeTarget(&state, ground, "A", airfield.Coord)
+		retargetGroundStrikeToContact(&state, ground, []*AirfieldAirUnit{ground})
+		if ground.TargetFleetID != "" {
+			t.Fatalf("陆基编队点选机场%s后不应自动改打同格舰队：%+v", airfield.Name, ground)
+		}
+
+		applyStrikeFleet(state, plane, "A", "same-hex-fleet")
+		if plane.TargetFleetID != "same-hex-fleet" {
+			t.Fatalf("显式点选舰队仍应攻击舰队：%+v", plane)
+		}
+	}
+}

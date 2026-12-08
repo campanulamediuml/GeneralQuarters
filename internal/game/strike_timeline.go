@@ -122,9 +122,9 @@ func EstimateGroundStrike(state State, members []*AirfieldAirUnit, airfield *Air
 		return 0, 0
 	}
 	homeCoord := airfield.Coord
-	runways := RunwaysAvailable(airfield.Strength, airfield.Runways)
-	if runways < 1 {
-		runways = 1
+	lanes := airfieldOperatingLanes(airfield)
+	if lanes < 1 {
+		lanes = 1
 	}
 	toTarget, toLanded := 0, 0
 	for index, member := range members {
@@ -153,7 +153,7 @@ func EstimateGroundStrike(state State, members []*AirfieldAirUnit, airfield *Air
 		if target != "" && homeCoord != "" {
 			back = (Distance(target, homeCoord) + speed - 1) / speed
 		}
-		queue := index / runways
+		queue := index / lanes
 		landed := strikeTurn + back + 1 + queue
 		if strikeTurn > toTarget {
 			toTarget = strikeTurn

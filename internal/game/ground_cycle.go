@@ -5,7 +5,7 @@ import "fmt"
 // —— 机场算子的任务循环（规则书 188–191 行）——
 //
 // 舰载机的循环按"母舰能不能保障"判断（见 air_cycle.go）；机场算子没有母舰，
-// 能不能再飞一次取决于三件事：机场还在不在我方手里、跑道还剩几条、机型是否仍适合这个任务。
+// 能不能再飞一次取决于三件事：机场还在不在我方手里、起降通道是否可用、机型是否仍适合这个任务。
 // 落地（landGroundAircraft）会清空 TaskID/TaskKind，所以循环参数必须在落地前抄进 Cycle*，
 // 否则"再飞一次"只会飞出一个没有航向、没有扇面、没有掩护点的空任务。
 
@@ -46,8 +46,8 @@ func canRestartGroundCycle(state State, aircraft *AirfieldAirUnit) (bool, string
 	if airfield == nil || airfield.Faction != aircraft.Faction {
 		return false, "机场已失守"
 	}
-	if RunwaysAvailable(airfield.Strength, airfield.Runways) == 0 {
-		return false, "机场没有可用跑道"
+	if airfieldOperatingLanes(airfield) == 0 {
+		return false, "机场没有可用起降通道"
 	}
 	switch MissionKind(aircraft.CycleKind) {
 	case MissionCap, MissionCover:
@@ -119,7 +119,7 @@ func sortedUnitsForCycle(units map[string]*Unit) []*Unit {
 
 // restartCycledGroundTask 让降落回机库的循环算子重新进入整备。
 // 损伤、检修、时间窗未开都只算"等"，不算失败；基地水机的夜间循环不受时间窗限制。
-// 机场失守或跑道打光才结束循环并留一条战报。
+// 机场失守或普通机场跑道打光才结束循环并留一条战报。
 func restartCycledGroundTask(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
 	if aircraft == nil || !aircraft.OnCycle || aircraft.Status != "hangar" {
 		return nil

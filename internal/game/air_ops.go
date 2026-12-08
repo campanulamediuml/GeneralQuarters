@@ -80,8 +80,8 @@ func advanceASW(state *State, aircraft *AirUnit) []EngineEvent {
 	return nil
 }
 
-// advanceTransfer 处理转场：飞到目标舰队，降落在那支舰队里有空位的航母上。
-// 舰队机库放不下时算子挂在天上（CannotLand），由玩家手动改转场目标。
+// advanceTransfer 处理转场：飞到目标机场或舰队，并降落在能接收该机型的目的地。
+// 机场停机位或舰队机库放不下时算子挂在天上（CannotLand），由玩家手动改转场目标。
 func advanceTransfer(state *State, aircraft *AirUnit) []EngineEvent {
 	if aircraft.Returning {
 		// 已经放弃转场、或者被夜里召回：走统一的返航逻辑，别再往目的地飞。
@@ -116,6 +116,28 @@ func advanceTransfer(state *State, aircraft *AirUnit) []EngineEvent {
 		if aircraft.Coord != aircraft.TargetCoord {
 			aircraft.CannotLand = false
 			return nil
+		}
+	}
+	if aircraft.TargetFleetID == "" {
+		if airfield := friendlyAirfieldAtCoord(*state, aircraft.Faction, aircraft.TargetCoord); airfield != nil {
+			if !airfield.HardensFor(aircraft.Kind, aircraft.Seaplane) {
+				aircraft.Returning = true
+				return []EngineEvent{{Type: "transfer_aborted", Audience: aircraft.Faction, Text: fmt.Sprintf("%s无法在%s起降，转场中止返航母舰", aircraft.Model, airfield.Name)}}
+			}
+			if err := airfieldHangarFull(*state, airfield, 1); err != nil {
+				firstTime := !aircraft.CannotLand
+				aircraft.CannotLand = true
+				aircraft.Spend(1)
+				if !firstTime {
+					return nil
+				}
+				return []EngineEvent{{Type: "transfer_cannot_land", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抵达%s，但%s，只能继续在空中等待", aircraft.Model, aircraft.TargetCoord, err.Error())}}
+			}
+			aircraft.CannotLand = false
+			if events := landAtAirfield(state, aircraft, airfield); len(events) > 0 {
+				return events
+			}
+			return []EngineEvent{{Type: "air_landed_airfield", Audience: aircraft.Faction, Text: fmt.Sprintf("%s转场降落在%s", aircraft.Model, airfield.Name)}}
 		}
 	}
 	host := transferHost(*state, aircraft)

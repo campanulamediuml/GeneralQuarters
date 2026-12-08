@@ -110,3 +110,20 @@ func TestMarianasReferenceShipCards(t *testing.T) {
 		}
 	}
 }
+
+func TestMarianasZeroFighterRanges(t *testing.T) {
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_marianas")
+	if err != nil {
+		t.Fatalf("加载剧本失败：%v", err)
+	}
+	state, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatalf("建局失败：%v", err)
+	}
+	for id, want := range map[string]int{"jp-cv-11-a6m2-x1": 26, "jp-cv-01-a6m5-x1": 21} {
+		aircraft := state.Aircraft[id]
+		if aircraft == nil || aircraft.BaseRange != want {
+			t.Fatalf("%s 基础航程应为 %d，实际 %+v", id, want, aircraft)
+		}
+	}
+}

@@ -33,7 +33,8 @@
 - 浏览器：桌面 1920×1080，不测试窄屏。
 - 规则测试：基础规则用例使用 `internal/game/testdata/sandbox` 的测试夹具；正式剧本用例使用 `_coral_real`。单元测试显式设置 `RNGState`、单位位置、CAP、目标和损伤。
 - 浏览器测试：使用独立房间和可重复布置的调试目标，不在正式战局中注入测试状态。
-- 构建验证：`go test ./...`、`npm run build`。
+- 开发构建验证：`go test ./...`、`npm run build`，或在本机运行 `scripts/build-release.sh` 一次完成验证与 release 构建。
+- 生产发布验证：运行 `python3 scripts/release_smoke.py --server <服务地址>`，通过真实 HTTP 和 WebSocket 创建双人房、加入双方并读取部署快照。生产镜像构建和业务容器不运行 `go test` 或其他测试框架。
 
 ## 4. 功能测试矩阵
 

@@ -93,9 +93,10 @@ func applyStrikeFleet(state State, aircraft *AirUnit, faction, fleetID string) {
 	}
 }
 
-// resolveStrikeFleet 找出当前目标 hex 对应的敌方舰队，供"目标丢失后继续追踪"使用。
+// resolveStrikeFleet 为未点选机场的目标查找对应敌方舰队，供丢失目标后继续追踪。
+// 玩家点选机场时始终保留机场目标；同格舰队只有显式 target_fleet_id 才能指定。
 func resolveStrikeFleet(state State, faction, coord string) string {
-	if coord == "" {
+	if coord == "" || strikeAirfieldAt(state, faction, coord) != nil {
 		return ""
 	}
 	for _, contact := range state.Contacts[faction] {

@@ -120,7 +120,7 @@ func airfieldContactView(state State, airfield *Airfield, contact AirfieldContac
 	contact.Type = NormalizeAirfieldType(airfield.Type)
 	contact.Picture = airfield.PictureOrDefault()
 	contact.MaxRunways = airfield.Runways
-	contact.Runways = RunwaysAvailable(airfield.Strength, airfield.Runways)
+	contact.Runways = airfieldOperatingLanes(airfield)
 	contact.Strength = airfield.Strength
 	contact.MaxStrength = airfield.MaxStrength
 	contact.Radar = airfield.Radar
@@ -162,7 +162,7 @@ func VisibleGroundAir(state State, faction string) []AirfieldAirStatus {
 		status := AirfieldAirStatus{
 			UnitID: airfield.ID, Faction: airfield.Faction, Name: airfield.Name, Type: NormalizeAirfieldType(airfield.Type), Picture: airfield.PictureOrDefault(), Coord: airfield.Coord,
 			Strength: airfield.Strength, MaxStrength: airfield.MaxStrength, MaxRunways: airfield.Runways, EnemySupplies: enemySuppliesAt(state, airfield),
-			Runways: RunwaysAvailable(airfield.Strength, airfield.Runways), Radar: airfield.Radar,
+			Runways: airfieldOperatingLanes(airfield), Radar: airfield.Radar,
 			HangarCapacity: airfield.HangarCapacity,
 			HeavyAA:        airfield.HeavyAA, LightAA: airfield.LightAA, Coastal: airfield.Coastal,
 			Aircraft: []AirfieldAirUnit{},
@@ -385,8 +385,8 @@ func AdvanceAirfields(state *State) []EngineEvent {
 			airfield.Strength++
 			events = append(events, EngineEvent{Type: "airfield_repaired", Audience: airfield.Faction, Text: fmt.Sprintf("%s修复1点跑道（%d/%d）", airfield.Name, airfield.Strength, limit)})
 		}
-		runways := RunwaysAvailable(airfield.Strength, airfield.Runways)
-		if runways == 0 {
+		lanes := airfieldOperatingLanes(airfield)
+		if lanes == 0 {
 			continue
 		}
 		// 规则书 252–258 行：机场整备是 机库整备 → 滑行到跑道 → 起飞，前两个阶段没有吞吐限制；
@@ -457,7 +457,7 @@ func launchReadyGroundTasks(state *State) []EngineEvent {
 		sort.Slice(members, func(i, j int) bool { return members[i].ID < members[j].ID })
 		for _, aircraft := range members {
 			airfield := airfieldFor(state, aircraft.AirfieldID)
-			if airfield == nil || RunwaysAvailable(airfield.Strength, airfield.Runways) == 0 {
+			if airfieldOperatingLanes(airfield) == 0 {
 				continue
 			}
 			// 时间线同样管机场：05:20 之前跑道上的算子只能待命（以前这里漏了闸，
@@ -1155,9 +1155,9 @@ func ValidateGroundAirOrder(state State, order Order) error {
 	if airfield == nil {
 		return fmt.Errorf("机场不存在")
 	}
-	// 只有"起飞"类命令才需要跑道：规则书 222 行允许飞机在无跑道机场降落，
-	// 召回、取消任务、改优先级这些不该被炸平的跑道一起锁死。
-	if groundOrderNeedsRunway(order.Type) && RunwaysAvailable(airfield.Strength, airfield.Runways) == 0 {
+	// 只有"起飞"类命令才需要起降通道：普通机场在无跑道时仍允许降落，
+	// 水上基地使用不随设施损伤减少的水上起降通道。
+	if groundOrderNeedsRunway(order.Type) && airfieldOperatingLanes(airfield) == 0 {
 		return fmt.Errorf("%s已经没有可用跑道", airfield.Name)
 	}
 	switch order.Type {
@@ -1276,7 +1276,7 @@ func ValidateGroundAirOrder(state State, order Order) error {
 		if dest != nil && dest.ID == airfield.ID {
 			return fmt.Errorf("不能转场到同一个机场")
 		}
-		if dest != nil && RunwaysAvailable(dest.Strength, dest.Runways) == 0 {
+		if dest != nil && airfieldOperatingLanes(dest) == 0 {
 			return fmt.Errorf("%s已经没有可用跑道，无法接收转场", dest.Name)
 		}
 		if dest != nil && airfield.Type == AirfieldSeaplane && dest.Type != AirfieldSeaplane {
@@ -2217,7 +2217,7 @@ func advanceGroundAirReturn(state *State, aircraft *AirfieldAirUnit) (result []E
 }
 
 func landGroundAircraftUsingRunway(state *State, aircraft *AirfieldAirUnit, airfield *Airfield) []EngineEvent {
-	if RunwaysAvailable(airfield.Strength, airfield.Runways) > 0 && !useRunwayOperation(airfield, runwayDirectionRecovery) {
+	if airfieldOperatingLanes(airfield) > 0 && !useRunwayOperation(airfield, runwayDirectionRecovery) {
 		aircraft.Returning = true
 		aircraft.Spend(1)
 		return []EngineEvent{{Type: "airfield_congested", Audience: aircraft.Faction, Text: fmt.Sprintf("%s降落跑道作业已满，%s继续等待（剩余航程%d）", airfield.Name, aircraft.Model, aircraft.Range())}}
@@ -2244,8 +2244,8 @@ func landGroundAircraft(state *State, aircraft *AirfieldAirUnit, airfield *Airfi
 	aircraft.TargetCoord = ""
 	aircraft.TargetFleetID = ""
 	aircraft.OpportunityAttack = false
-	// 无跑道着陆：60% 概率迫降失败进入损伤状态
-	if RunwaysAvailable(airfield.Strength, airfield.Runways) == 0 {
+	// 普通机场无跑道着陆有 60% 概率迫降失败；水上飞机直接在海面降落。
+	if !fromSeaplaneBase(*state, aircraft) && RunwaysAvailable(airfield.Strength, airfield.Runways) == 0 {
 		if probabilityRoll(&state.RNGState) < 60 {
 			aircraft.Damaged = true
 			return append(events, EngineEvent{Type: "hard_landing", Audience: airfield.Faction, Text: fmt.Sprintf("%s在无跑道的%s迫降失败，机体检修中", aircraft.Model, airfield.Name)})

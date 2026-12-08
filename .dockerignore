@@ -5,7 +5,9 @@ GeneralQuarterData
 node_modules
 web/node_modules
 web/dist
-artifacts
+artifacts/*
+!artifacts/release
+!artifacts/release/**
 test-results
 playwright-report
 *.db

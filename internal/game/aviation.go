@@ -261,6 +261,38 @@ func nightBlockedAirOrder(orderType string) bool {
 	return false
 }
 
+func validateCarrierTransferDestination(state State, aircraftList []*AirUnit, carrier *Unit, coord, targetFleetID string) error {
+	if carrier == nil {
+		return nil
+	}
+	if targetFleetID != "" {
+		for _, aircraft := range aircraftList {
+			if aircraft != nil && aircraft.Seaplane {
+				return fmt.Errorf("水上飞机不能转场到航母，只能选择己方水上飞机基地")
+			}
+		}
+		return nil
+	}
+	if coord == "" {
+		return nil
+	}
+	dest := friendlyAirfieldAtCoord(state, carrier.Faction, coord)
+	if dest == nil {
+		for _, aircraft := range aircraftList {
+			if aircraft != nil && aircraft.Seaplane {
+				return fmt.Errorf("水上飞机只能转场到己方水上飞机基地")
+			}
+		}
+		return nil
+	}
+	for _, aircraft := range aircraftList {
+		if aircraft != nil && !dest.HardensFor(aircraft.Kind, aircraft.Seaplane) {
+			return fmt.Errorf("%s无法起降%s", dest.Name, aircraft.Model)
+		}
+	}
+	return nil
+}
+
 // validateCarrierTransferRange 校验舰载机转场的目的地距离。
 //
 // 规则只要求"起飞那一刻够得着"：这里按当时的母舰位置查一次，
@@ -339,9 +371,6 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 			}
 			if order.Type == "LAUNCH_ASW" && aircraft.Kind == "fighter" {
 				return fmt.Errorf("战斗机不能执行反潜巡逻：需要轰炸机、侦察机这类能挂深水炸弹的机型")
-			}
-			if order.Type == "LAUNCH_TRANSFER" && aircraft.Seaplane {
-				return fmt.Errorf("水上侦察机不能转场到其他航母")
 			}
 			if order.Type == "LAUNCH_RECON" && !canSearch(*aircraft) {
 				return fmt.Errorf("战斗机不能执行扇面搜索，TBF、SB2C和侦察机可以执行搜索")
@@ -457,6 +486,9 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 			}
 		}
 		if order.Type == "LAUNCH_TRANSFER" {
+			if err := validateCarrierTransferDestination(state, aircraftList, carrier, order.Coord, order.TargetFleetID); err != nil {
+				return err
+			}
 			if err := validateCarrierTransferRange(state, aircraftList, carrier, order.Coord); err != nil {
 				return err
 			}
@@ -510,6 +542,9 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 			if aircraftList[0].TaskKind == "transfer" {
 				// 还没起飞时按母舰位置查一次航程；已经在天上的不再复检。
 				task := taskAircraft(state, aircraftList[0].TaskID)
+				if err := validateCarrierTransferDestination(state, task, carrier, order.Coord, order.TargetFleetID); err != nil {
+					return err
+				}
 				return validateCarrierTransferRange(state, task, carrier, order.Coord)
 			}
 			return nil
@@ -978,12 +1013,12 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 			assignTransferMission(aircraft, order.Coord)
 			aircraft.TargetFleetID = ""
 			if order.Coord != "" {
-				// 目标是舰队时记下舰队 ID，飞行途中按舰队当前位置追。
+				// 目标是舰队时记下舰队 ID，飞行途中按舰队当前位置追；机场始终按固定坐标降落。
 				if id := order.TargetFleetID; id != "" {
 					if _, ok := friendlyFleetCoord(*state, aircraft.Faction, id); ok {
 						aircraft.TargetFleetID = id
 					}
-				} else {
+				} else if friendlyAirfieldAtCoord(*state, aircraft.Faction, order.Coord) == nil {
 					aircraft.TargetFleetID = friendlyFleetIDAt(*state, aircraft.Faction, order.Coord)
 				}
 			}
@@ -1394,7 +1429,7 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 					if _, ok := friendlyFleetCoord(*state, carrier.Faction, id); ok {
 						aircraft.TargetFleetID = id
 					}
-				} else {
+				} else if friendlyAirfieldAtCoord(*state, carrier.Faction, order.Coord) == nil {
 					aircraft.TargetFleetID = friendlyFleetIDAt(*state, carrier.Faction, order.Coord)
 				}
 			}
@@ -2653,9 +2688,9 @@ func landAtAirfield(state *State, aircraft *AirUnit, airfield *Airfield) []Engin
 		delete(state.Aircraft, aircraft.ID)
 		return nil
 	}
-	// 无跑道的机场按规则"可以降落但有 60% 迫降失败"，失败进入损伤状态
+	// 普通机场无跑道时按规则判定迫降损伤；水上飞机在海面降落。
 	damaged := false
-	if RunwaysAvailable(airfield.Strength, airfield.Runways) == 0 {
+	if !(aircraft.Seaplane && NormalizeAirfieldType(airfield.Type) == AirfieldSeaplane) && RunwaysAvailable(airfield.Strength, airfield.Runways) == 0 {
 		damaged = probabilityRoll(&state.RNGState) < 60
 	}
 	state.GroundAir[aircraft.ID] = &AirfieldAirUnit{

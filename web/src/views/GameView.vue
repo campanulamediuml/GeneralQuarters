@@ -118,7 +118,7 @@ const strikeTargets = computed<StrikeTarget[]>(() => {
         airfield_id: airfield.id,
         label: clearing
           ? `${airfield.name} · 清滩物资 ${airfield.enemy_supplies} · ${airfield.coord}`
-          : `${airfield.contact_level >= 3 ? airfield.name : '敌方机场'} · ${airfield.runways}跑道 · ${airfield.coord}`,
+          : `${airfield.contact_level >= 3 ? airfield.name : '敌方机场'} · ${airfield.runways}${airfield.type === 'seaplane' ? '水上起降位' : '跑道'} · ${airfield.coord}`,
         count: 0,
         contact_level: (airfield.contact_level || 1) as 1 | 2 | 3 | 4,
       }
@@ -465,6 +465,12 @@ function playNextAirCombat() {
 function closeAirCombat() {
   activeAirCombat.value = null
   playNextAirCombat()
+}
+
+function skipCombatAnimations() {
+  combatQueue.value = []
+  activeAirCombat.value = null
+  activePanel.value = state.value?.outcome ? 'results' : 'map'
 }
 
 function baselineAirCombat(next: GameView) {
@@ -1183,6 +1189,7 @@ async function toggleReady() {
   }
   // 部署完毕和回合就绪都是单向的：按钮在 ready 之后直接禁用，不再提供撤回。
   if (state.value.you.ready) return
+  skipCombatAnimations()
   const ready = true
   actionBusy.value = true
   try {
@@ -1192,9 +1199,8 @@ async function toggleReady() {
     selectedAirTaskID.value = ''
     menuCoord.value = ''
     subPlacementID.value = ''
-    // 战斗动画正在播时不能把面板按回地图：那样组件被卸载，定时器全部清掉，
-    // 动画就停在半路。没有在播的动画时回地图等结算。
-    if (!activeAirCombat.value) activePanel.value = 'map'
+    // 点击下一回合时已经跳过本回合动画；直接回地图等待结算。
+    activePanel.value = 'map'
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '准备状态失败'
   } finally {
@@ -1415,7 +1421,7 @@ onUnmounted(() => {
                   <AirfieldCounter :airfield="airfieldContactStatus(inspectedAirfield)" />
                   <dl class="airfield-intel-stats">
                     <div><dt>生命值</dt><dd>{{ inspectedAirfield.strength ?? 0 }} / {{ inspectedAirfield.max_strength ?? 0 }}</dd></div>
-                    <div><dt>可用跑道</dt><dd>{{ inspectedAirfield.runways }} / {{ inspectedAirfield.max_runways ?? inspectedAirfield.runways }}</dd></div>
+                    <div><dt>{{ inspectedAirfield.type === 'seaplane' ? '水上起降位' : '可用跑道' }}</dt><dd>{{ inspectedAirfield.runways }}<template v-if="inspectedAirfield.type !== 'seaplane'"> / {{ inspectedAirfield.max_runways ?? inspectedAirfield.runways }}</template></dd></div>
                     <div><dt>重型防空</dt><dd>{{ inspectedAirfield.heavy_aa ?? 0 }}</dd></div>
                     <div><dt>轻型防空</dt><dd>{{ inspectedAirfield.light_aa ?? 0 }}</dd></div>
                     <div><dt>岸炮</dt><dd>{{ inspectedAirfield.coastal ?? 0 }}</dd></div>

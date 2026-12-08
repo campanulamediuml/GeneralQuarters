@@ -9697,7 +9697,7 @@
    "picture_mode": "image",
    "kind": "fighter",
    "strength": 2,
-   "range": 20,
+   "range": 26,
    "air_combat": 3,
    "anti_ship": 0,
    "anti_ground": 0,

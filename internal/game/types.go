@@ -436,7 +436,8 @@ type RunwayOperation struct {
 	Remaining int    `json:"remaining"`
 }
 
-// Airfield 是运行时的机场状态。生命值 = 初始跑道数 × 5，可用跑道由生命值推导。
+// Airfield 是运行时的机场状态。生命值 = 初始跑道数 × 5；普通机场的可用跑道由生命值推导，
+// 水上飞机基地的 Runways 表示固定的水上起降通道数，不随生命值下降。
 type Airfield struct {
 	ID      string       `json:"id"`
 	Faction string       `json:"faction"`
@@ -456,7 +457,7 @@ type Airfield struct {
 	Coastal        int     `json:"coastal"`
 	// 本回合剩余的总起降次数由 RunwayOperations 汇总；保留该字段兼容旧存档与快照。
 	OpsRemaining int `json:"ops_remaining"`
-	// 每条可用跑道独立选择 launch 或 recovery，每回合最多 12 个算子。
+	// 每条跑道或水上起降通道独立选择 launch 或 recovery，每回合最多 12 个算子。
 	RunwayOperations []RunwayOperation `json:"runway_operations,omitempty"`
 	// Supply 是这个机场的弹药供给（剧本可配"不提供某种挂载"）。
 	Supply Supply `json:"supply"`

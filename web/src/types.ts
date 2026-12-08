@@ -418,7 +418,7 @@ export interface AirfieldContact {
   type: 'small' | 'medium' | 'large' | 'seaplane'
   /** 机场标识图片（小/中/大三条跑道符号），相对 content/ 的路径 */
   picture?: string
-  /** 当前可用跑道 / 总跑道 */
+  /** 普通机场为当前可用跑道 / 总跑道；水上基地为固定的水上起降通道数 */
   runways: number
   max_runways?: number
   strength?: number
