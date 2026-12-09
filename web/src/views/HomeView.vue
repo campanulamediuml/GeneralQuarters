@@ -90,19 +90,11 @@ async function joinGame() {
 
     <section class="hero-grid">
       <div class="hero-copy">
-        <div class="eyebrow"><span></span> 浏览器多人海军战棋</div>
-        <h1>旗舰战位，<br /><em>等待你的命令。</em></h1>
+        <h1>战斗位置</h1>
         <p class="hero-lead">在同一张海图上部署、侦查与交锋。所有判定由权威服务器完成，你只需专注于下一步决策。</p>
-        <div class="feature-row">
-          <span>权威回合引擎</span><span>双人房间</span><span>持久化战局</span>
-        </div>
-        <div class="signal-card">
-          <div class="signal-head"><span class="live-dot"></span> SANDBOX ONLINE</div>
-          <div class="signal-map" aria-hidden="true">
-            <i v-for="n in 35" :key="n" :class="{ hot: [8, 13, 22, 27].includes(n) }"></i>
-          </div>
-          <div class="signal-meta"><span>灰蓝海图</span><span>9 × 9 HEX</span></div>
-        </div>
+        <figure class="hero-photo">
+          <img src="/images/enterprise-santa-cruz.jpeg" alt="圣克鲁斯群岛海战中，企业号航空母舰穿过密集的防空炮火" />
+        </figure>
       </div>
 
       <div class="access-panel">
@@ -151,6 +143,9 @@ async function joinGame() {
 
 <style scoped>
 .home-nav-actions{display:flex;align-items:center;gap:20px}
+.hero-copy h1{margin-top:0}
+.hero-photo{width:min(100%,540px);margin:32px 0 0;padding:0;overflow:hidden;border:1px solid #2b444a;background:#0e2025;box-shadow:0 15px 50px #0002}
+.hero-photo img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;object-position:50% 70%;filter:contrast(1.04)}
 .replay-entry{padding:7px 11px;border:1px solid #49636b;color:var(--gold)}
 .replay-entry:hover{border-color:var(--gold);background:#d7bb7b0d}
 @media(max-width:760px){.home-nav{height:auto;min-height:98px;padding:20px 0;align-items:flex-start;flex-direction:column;gap:17px}.home-nav-actions{width:100%;justify-content:space-between;gap:10px}.home-nav-actions .nav-doc{font-size:11px}.replay-entry{padding:6px 8px}}
