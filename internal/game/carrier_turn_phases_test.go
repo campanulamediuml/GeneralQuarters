@@ -197,6 +197,46 @@ func TestCarrierLandingAndLoweringTimeline(t *testing.T) {
 	}
 }
 
+func TestCarrierLandingPrioritizesLowestRemainingRange(t *testing.T) {
+	state, carrier, ids := fourteenPlaneCarrierState(t)
+	carrier.Card.Aircraft = 0
+	carrier.Deck.Length = 1
+	carrier.Deck.BaseLength = 1
+	carrier.Card.DeckCapacity = 1
+	for _, id := range ids {
+		plane := state.Aircraft[id]
+		plane.Status = "recovery"
+		plane.Returning = true
+		plane.LandingWait = false
+		plane.OnCycle = false
+		plane.CycleOptOut = true
+		plane.SetRange(30)
+	}
+	state.Aircraft[ids[1]].SetRange(2)
+	state.Aircraft[ids[2]].SetRange(1)
+
+	AdvanceAviation(&state)
+
+	if plane := state.Aircraft[ids[2]]; plane.Status != "elevator" || plane.Returning || plane.Range() != 1 {
+		t.Fatalf("剩余航程最低的算子应优先着舰且不额外耗油：%+v", plane)
+	}
+	if plane := state.Aircraft[ids[1]]; plane.Status != "recovery" || !plane.Returning || plane.Range() != 1 {
+		t.Fatalf("次低油量算子应继续排队并消耗 1 航程：%+v", plane)
+	}
+	for _, id := range ids {
+		if id == ids[1] || id == ids[2] {
+			continue
+		}
+		if plane := state.Aircraft[id]; plane.Status != "recovery" || !plane.Returning || plane.Range() != 29 {
+			t.Fatalf("高油量算子不应占用首个降落位置：%+v", plane)
+		}
+	}
+	view := VisibleAviation(state, "B")
+	if len(view.LandingQueues) != 1 || len(view.LandingQueues[0].Aircraft) != len(ids)-1 || view.LandingQueues[0].Aircraft[0].ID != ids[1] {
+		t.Fatalf("界面降落队列也应按剩余航程升序排列：%+v", view.LandingQueues)
+	}
+}
+
 func TestAutoCycleDoesNotRestartIntoNight(t *testing.T) {
 	state := sandboxState(t)
 	state.Timeline = &Timeline{TurnMinutes: 20, ServiceStart: "04:00", LaunchStart: "05:20", RecoverBy: "19:40"}

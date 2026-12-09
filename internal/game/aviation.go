@@ -2011,6 +2011,21 @@ func closeFinishedTasks(state *State) {
 	}
 }
 
+func fleetLandingPending(state State, aircraft *AirUnit) bool {
+	if aircraft == nil || !aircraft.Returning || !airborne(aircraft) {
+		return false
+	}
+	carrier := state.Units[aircraft.CarrierID]
+	return carrier != nil && aircraft.Coord == carrier.Coord && (aircraft.Status == "recovery" || aircraft.Seaplane)
+}
+
+func landingUrgencyLess(left, right *AirUnit) bool {
+	if left.Range() != right.Range() {
+		return left.Range() < right.Range()
+	}
+	return left.ID < right.ID
+}
+
 func AdvanceAviation(state *State) []EngineEvent {
 	EnsureAviation(state)
 	for _, aircraft := range state.Aircraft {
@@ -2029,11 +2044,19 @@ func AdvanceAviation(state *State) []EngineEvent {
 		aircraft.InterceptedThisTurn = false
 	}
 	events := completeElevatorCycles(state)
-	ids := make([]string, 0, len(state.Aircraft))
-	for id := range state.Aircraft {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
+	ids := sortedAirUnitIDs(*state)
+	sort.Slice(ids, func(i, j int) bool {
+		left, right := state.Aircraft[ids[i]], state.Aircraft[ids[j]]
+		leftPending := fleetLandingPending(*state, left)
+		rightPending := fleetLandingPending(*state, right)
+		if leftPending != rightPending {
+			return leftPending
+		}
+		if leftPending && left.Range() != right.Range() {
+			return left.Range() < right.Range()
+		}
+		return ids[i] < ids[j]
+	})
 	processedAttacks := map[string]bool{}
 	for _, id := range ids {
 		aircraft := state.Aircraft[id]
@@ -2964,6 +2987,13 @@ func VisibleAviation(state State, faction string) AviationView {
 		}
 		projection := withLoadoutView(*aircraft, SupplyOfAircraft(state, aircraft))
 		landingGroups[fleetID] = append(landingGroups[fleetID], withLoadoutAttack(projection))
+	}
+	for fleetID := range landingGroups {
+		aircraft := landingGroups[fleetID]
+		sort.Slice(aircraft, func(i, j int) bool {
+			return landingUrgencyLess(&aircraft[i], &aircraft[j])
+		})
+		landingGroups[fleetID] = aircraft
 	}
 	fleetIDs := make([]string, 0, len(landingGroups))
 	for fleetID := range landingGroups {
