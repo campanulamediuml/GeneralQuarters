@@ -52,7 +52,7 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 	updateObjectiveEstimates(snapshot, memory)
 	memory.MarkTargeted(snapshot.Aviation.Tasks)
 	if snapshot.Phase == game.PhaseDeploy || snapshot.Entry.Deploying {
-		memory.Rationale = "在合法区域部署编队与潜艇"
+		memory.Rationale = "部署编队，并按战役计划布置潜艇巡逻线"
 		orders := s.planDeployment(snapshot)
 		if snapshot.Entry.Deploying {
 			orders = append(orders, game.Order{Type: "CONFIRM_ENTRY"})
@@ -132,7 +132,7 @@ func profileByName(name string) (Profile, error) {
 			NightSafetyMargin: 8,
 			SearchHeadings:    map[string][]string{"A": {"W", "NW", "SW"}},
 			OperatingAreas:    map[string]string{"A": "2555"},
-			PatrolAreas:       map[string][]string{"A": {"2658", "2957", "3258"}},
+			PatrolAreas:       map[string][]string{"A": {"1635", "2250", "3935", "3549"}},
 			TargetValues:      map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
 			FleetAssignments: map[string]FleetAssignment{
 				"TF58.1": {Role: "main", Area: "1455", SearchCenter: "1023"},

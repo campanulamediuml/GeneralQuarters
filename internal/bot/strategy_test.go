@@ -61,6 +61,53 @@ func TestDeploymentPlacesEverySubmarine(t *testing.T) {
 	}
 }
 
+func TestMarianasDeploymentUsesForwardSubmarinePatrols(t *testing.T) {
+	for _, test := range []struct {
+		profile  string
+		faction  string
+		count    int
+		expected []string
+	}{
+		{profile: "marianas_japan", faction: "B", count: 24, expected: []string{"1850", "2052", "3550", "3452"}},
+		{profile: "marianas_us", faction: "A", count: 28, expected: []string{"1635", "2250", "3935", "3549"}},
+	} {
+		t.Run(test.profile, func(t *testing.T) {
+			strategy, err := NewStrategy(test.profile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			snapshot := &Snapshot{
+				Summary: Summary{Phase: game.PhaseDeploy, You: gqcli.Player{Faction: test.faction}},
+				Map:     game.MapDefinition{Rows: 60, Cols: 89},
+			}
+			for index := 0; index < test.count; index++ {
+				snapshot.Submarines = append(snapshot.Submarines, game.Submarine{ID: string(rune('a' + index)), Faction: test.faction})
+			}
+			orders := strategy.planDeployment(snapshot)
+			if len(orders) != test.count {
+				t.Fatalf("潜艇部署命令应为 %d 条，实际 %d", test.count, len(orders))
+			}
+			used := map[string]bool{}
+			for index, order := range orders {
+				if order.Type != "DEPLOY_SUB" || used[order.Coord] {
+					t.Fatalf("潜艇部署命令错误或重复：%+v", order)
+				}
+				used[order.Coord] = true
+				nearest := 1000
+				for _, area := range test.expected {
+					nearest = min(nearest, game.Distance(order.Coord, area))
+				}
+				if nearest > 2 {
+					t.Errorf("%s 不在预定前出巡逻区：%s", order.UnitID, order.Coord)
+				}
+				if index < len(test.expected) && order.Coord != test.expected[index] {
+					t.Errorf("第 %d 艘潜艇应先建立巡逻线 %s，实际 %s", index+1, test.expected[index], order.Coord)
+				}
+			}
+		})
+	}
+}
+
 func TestStrikeUsesMaximumNormalLoadedRange(t *testing.T) {
 	strategy := coralStrategy(t)
 	snapshot := battleSnapshot()
