@@ -3249,7 +3249,7 @@ func resolveCoastalFire(state *State) []EngineEvent {
 					break
 				}
 				hits++
-				events = append(events, applyHits(state, []Hit{{AttackerID: airfield.ID, TargetID: target.ID, Cause: HitShell}})...)
+				events = append(events, applyHits(state, []Hit{{AttackerID: airfield.ID, AttackerType: "CA", TargetID: target.ID, Cause: HitShell}})...)
 			}
 			if hits > 0 {
 				label := names[fleetID]

@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -144,5 +145,32 @@ func TestCoastalTargetSelectionUsesAggregateWeights(t *testing.T) {
 		if target := selectCoastalTarget(state, members); target == nil || target.Type == "TRS" {
 			t.Fatalf("运输船沉没后应立即退出目标池：%+v", target)
 		}
+	}
+}
+
+func TestCoastalFireUsesHeavyCruiserDamageRestrictions(t *testing.T) {
+	hits := 0
+	for seed := uint64(1); seed <= 200; seed++ {
+		state := sandboxState(t)
+		airfield := state.Airfields["af-b-sentry"]
+		airfield.Coastal = 1
+		bb := &Unit{ID: "bb", FleetID: "A", FleetName: "战列舰队", Name: "战列舰", Type: "BB", Faction: "A", Coord: airfield.Coord, Strength: 6, MaxStrength: 6}
+		state.Units = map[string]*Unit{bb.ID: bb}
+		state.RNGState = seed
+		events := resolveCoastalFire(&state)
+		for _, event := range events {
+			if event.Type == "coastal_fire" {
+				hits++
+			}
+			if event.Type == "critical_damage" && (strings.Contains(event.Text, "严重进水") || strings.Contains(event.Text, "弹药爆炸")) {
+				t.Fatalf("重巡档次的岸炮不应对战列舰抽出致命条目：%+v", event)
+			}
+		}
+		if state.Units[bb.ID] == nil {
+			t.Fatalf("岸炮不得绕过舰种限制击沉满血战列舰（种子 %d）", seed)
+		}
+	}
+	if hits == 0 {
+		t.Fatal("测试没有实际抽中岸炮命中，前提不成立")
 	}
 }

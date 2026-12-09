@@ -33,9 +33,10 @@ func (cause HitCause) String() string {
 }
 
 type Hit struct {
-	AttackerID string
-	TargetID   string
-	Cause      HitCause
+	AttackerID   string
+	AttackerType string
+	TargetID     string
+	Cause        HitCause
 	// Warned 表示本次空袭已被目标方提前发现，DCT 临时 +1（规则书 408 行）
 	Warned bool
 }
@@ -602,6 +603,16 @@ func applyTransportCargoLoss(target *Unit) []EngineEvent {
 	return []EngineEvent{{Type: "cargo_loss", Audience: "all", Text: fmt.Sprintf("%s被命中，物资损失%d（%d→%d）", target.Name, before-target.Card.Cargo, before, target.Card.Cargo)}}
 }
 
+func hitAttacker(state *State, hit Hit) *Unit {
+	if attacker := state.Units[hit.AttackerID]; attacker != nil {
+		return attacker
+	}
+	if hit.AttackerType != "" {
+		return &Unit{ID: hit.AttackerID, Type: hit.AttackerType}
+	}
+	return nil
+}
+
 // applyGunOrBombHit 结算炮弹和炸弹命中：两者共用防空、甲板与 DCT 流程，
 // 差别在装甲航母的甲板损坏概率（炸弹 25%，规则书 490 行），
 // 以及"整装待发飞机被摧毁"只有炸弹才会发生（规则书 421–423 行）。
@@ -621,7 +632,7 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 		}
 	}
 	if d10(state) > dctValue(state, target, hit.Warned) {
-		events = append(events, severeDamageFrom(state, target, hit.Cause, state.Units[hit.AttackerID])...)
+		events = append(events, severeDamageFrom(state, target, hit.Cause, hitAttacker(state, hit))...)
 	}
 	// 只有炸弹会打击整装待发的飞机：炮弹打穿机库再点着飞机是另一条规则，这里没有。
 	if hit.Cause == HitBomb && IsCarrier(target) && state.Units[target.ID] != nil {
@@ -637,7 +648,7 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 	// 炮弹直击要害：不管 DCT 过不过，都按双方档次差再判一次直接扣 1 点生命值。
 	// 大口径砸薄壳（BB 打 DD）能一炮带走，小船还击战列舰则只有摇伤害表这条路。
 	if hit.Cause == HitShell {
-		attacker := state.Units[hit.AttackerID]
+		attacker := hitAttacker(state, hit)
 		if chance := shellDamageChance(attacker, target); chance > 0 &&
 			probabilityRoll(&state.RNGState) < chance {
 			events = append(events, damageStrength(state, target, 1)...)
