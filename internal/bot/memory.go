@@ -20,22 +20,71 @@ type ContactMemory struct {
 	Targeted        bool     `json:"targeted"`
 }
 
+type MovementKind string
+
+const (
+	movementApproach         MovementKind = "approach"
+	movementWithdraw         MovementKind = "withdraw"
+	movementManeuver         MovementKind = "maneuver"
+	movementScreen           MovementKind = "screen"
+	movementEscort           MovementKind = "escort"
+	movementSupport          MovementKind = "support"
+	movementPatrol           MovementKind = "patrol"
+	movementFlank            MovementKind = "flank"
+	movementBeachSupport     MovementKind = "beach_support"
+	movementSurfaceIntercept MovementKind = "surface_intercept"
+	movementCarrierPursuit   MovementKind = "carrier_pursuit"
+	movementNightWithdraw    MovementKind = "night_withdraw"
+	movementDayWithdraw      MovementKind = "day_withdraw"
+	movementDayScreen        MovementKind = "day_screen"
+	movementNightIntercept   MovementKind = "night_intercept"
+	movementNightFlank       MovementKind = "night_flank"
+	movementDawnWithdraw     MovementKind = "dawn_withdraw"
+)
+
+func (k MovementKind) needsSurfaceCover() bool {
+	switch k {
+	case movementDayScreen, movementDayWithdraw, movementNightIntercept, movementNightFlank, movementCarrierPursuit:
+		return true
+	}
+	return false
+}
+
 type MovementIntent struct {
-	Kind          string `json:"kind"`
-	Destination   string `json:"destination"`
-	TargetFleetID string `json:"target_fleet_id,omitempty"`
-	ReplanTurn    int    `json:"replan_turn"`
+	Kind          MovementKind `json:"kind"`
+	Destination   string       `json:"destination"`
+	TargetFleetID string       `json:"target_fleet_id,omitempty"`
+	ReplanTurn    int          `json:"replan_turn"`
+	Waypoints     []string     `json:"waypoints,omitempty"`
+	RouteGoal     string       `json:"route_goal,omitempty"`
+	RouteUntil    int          `json:"route_until,omitempty"`
+	Objective     string       `json:"objective,omitempty"`
+}
+
+type CoordinatedStrikePlan struct {
+	TargetFleetID string `json:"target_fleet_id"`
+	TargetCoord   string `json:"target_coord"`
+	ArriveTurn    int    `json:"arrive_turn"`
+}
+
+type ObjectiveMemory struct {
+	EnemySupplies      int `json:"enemy_supplies"`
+	LastUnloadTurn     int `json:"last_unload_turn,omitempty"`
+	FirstTransportTurn int `json:"first_transport_turn,omitempty"`
+	LastTransportTurn  int `json:"last_transport_turn,omitempty"`
 }
 
 type Memory struct {
-	Contacts    map[string]ContactMemory  `json:"contacts"`
-	Movements   map[string]MovementIntent `json:"movements"`
-	ReconOffset int                       `json:"recon_offset"`
-	Rationale   string                    `json:"rationale,omitempty"`
+	Contacts    map[string]ContactMemory   `json:"contacts"`
+	Movements   map[string]MovementIntent  `json:"movements"`
+	Objectives  map[string]ObjectiveMemory `json:"objectives,omitempty"`
+	ReconOffset int                        `json:"recon_offset"`
+	StrikePlan  *CoordinatedStrikePlan     `json:"strike_plan,omitempty"`
+	Rationale   string                     `json:"rationale,omitempty"`
 }
 
 func loadMemory(stateDir string) (*Memory, error) {
-	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}, Objectives: map[string]ObjectiveMemory{}}
 	data, err := os.ReadFile(filepath.Join(stateDir, "memory.json"))
 	if os.IsNotExist(err) {
 		return memory, nil
@@ -51,6 +100,9 @@ func loadMemory(stateDir string) (*Memory, error) {
 	}
 	if memory.Movements == nil {
 		memory.Movements = map[string]MovementIntent{}
+	}
+	if memory.Objectives == nil {
+		memory.Objectives = map[string]ObjectiveMemory{}
 	}
 	return memory, nil
 }
@@ -84,6 +136,37 @@ func (m *Memory) Update(snapshot *Snapshot) {
 		contact.ContactCapitals = fleet.ContactCapitals
 		contact.MoveKnots = fleet.MoveKnots
 		m.Contacts[fleet.FleetID] = contact
+	}
+	if m.Objectives == nil {
+		m.Objectives = map[string]ObjectiveMemory{}
+	}
+	for _, objective := range snapshot.Objectives {
+		if objective.Kind != game.ObjectiveSupplies || objective.Faction == "" || objective.Faction == snapshot.Faction() || objective.Coord == "" {
+			continue
+		}
+		state := m.Objectives[objective.ID]
+		supplies := snapshot.EnemyShoreSupplies[objective.Coord]
+		if supplies > state.EnemySupplies || supplies > 0 && state.LastUnloadTurn == 0 {
+			state.LastUnloadTurn = snapshot.Turn
+		}
+		state.EnemySupplies = supplies
+		transportPresent := false
+		for _, fleet := range snapshot.Contacts() {
+			if fleet.Coord == objective.Coord && fleetHasTransport(fleet) {
+				transportPresent = true
+				break
+			}
+		}
+		if transportPresent {
+			if state.LastTransportTurn == 0 || snapshot.Turn-state.LastTransportTurn > 1 {
+				state.FirstTransportTurn = snapshot.Turn
+			}
+			state.LastTransportTurn = snapshot.Turn
+		} else if state.LastTransportTurn > 0 && snapshot.Turn-state.LastTransportTurn > 1 {
+			state.FirstTransportTurn = 0
+			state.LastTransportTurn = 0
+		}
+		m.Objectives[objective.ID] = state
 	}
 }
 

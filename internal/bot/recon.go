@@ -20,14 +20,40 @@ type reconGroup struct {
 }
 
 func (s *HeuristicStrategy) planRecon(snapshot *Snapshot, memory *Memory, used map[string]bool) []game.Order {
-	if !serviceOpen(snapshot) {
+	if s.marianasCampaign() {
+		return s.planMarianasRecon(snapshot, memory, used)
+	}
+	nightSeaplanes := s.marianasJapan() && s.profile.NightSeaplaneRecon && !serviceOpen(snapshot)
+	if !serviceOpen(snapshot) && !nightSeaplanes {
 		return nil
 	}
 	active := activeReconTasks(snapshot)
+	plannedBombers := 0
+	candidateGroups := func() []reconGroup {
+		groups := reconCandidates(snapshot, used)
+		if nightSeaplanes {
+			groups = filterReconGroups(groups, func(group reconGroup) bool {
+				return group.airfieldID != "" && group.seaplane
+			})
+		}
+		if s.marianasCampaign() {
+			dedicated := filterReconGroups(groups, func(group reconGroup) bool { return group.kind == "recon" })
+			if s.marianasJapan() && s.profile.BomberReconLimit > 0 && activeBomberReconTasks(snapshot)+plannedBombers < s.profile.BomberReconLimit {
+				bombers := filterReconGroups(groups, func(group reconGroup) bool {
+					return group.fleetID != "" && group.kind == "dive_bomber"
+				})
+				if (active >= s.profile.ReconGroups-s.profile.BomberReconLimit || len(dedicated) == 0) && len(bombers) > 0 {
+					return bombers
+				}
+			}
+			groups = dedicated
+		}
+		return groups
+	}
 	sourceCounts := reconSourceCounts(snapshot)
 	orders := []game.Order{}
 	for active < s.profile.ReconGroups {
-		groups := reconCandidates(snapshot, used)
+		groups := candidateGroups()
 		carrierCount, groundCount := reconTaskCounts(snapshot)
 		for _, order := range orders {
 			if order.Type == "LAUNCH_RECON" {
@@ -45,7 +71,7 @@ func (s *HeuristicStrategy) planRecon(snapshot *Snapshot, memory *Memory, used m
 			groups = filterReconSource(groups, false)
 		}
 		if len(groups) == 0 {
-			groups = reconCandidates(snapshot, used)
+			groups = candidateGroups()
 		}
 		sort.SliceStable(groups, func(i, j int) bool {
 			if preferCarrier && groups[i].seaplane != groups[j].seaplane {
@@ -69,6 +95,9 @@ func (s *HeuristicStrategy) planRecon(snapshot *Snapshot, memory *Memory, used m
 				continue
 			}
 			heading := s.reconHeading(snapshot, memory, group.coord)
+			if s.marianasCampaign() {
+				heading = s.marianasReconHeading(snapshot, memory, group)
+			}
 			if heading == "" {
 				continue
 			}
@@ -84,6 +113,10 @@ func (s *HeuristicStrategy) planRecon(snapshot *Snapshot, memory *Memory, used m
 			}
 			used[aircraft.ID] = true
 			orders = append(orders, game.Order{Type: "LAUNCH_RECON", AircraftIDs: []string{aircraft.ID}, Heading: heading, SectorWidth: width})
+			reserveReadyLaunches(snapshot, []string{aircraft.ID})
+			if aircraft.Kind != "recon" {
+				plannedBombers++
+			}
 			sourceCounts[source]++
 			active++
 			memory.ReconOffset++
@@ -95,6 +128,159 @@ func (s *HeuristicStrategy) planRecon(snapshot *Snapshot, memory *Memory, used m
 		}
 	}
 	return orders
+}
+
+type marianasReconSource struct {
+	id       string
+	coord    string
+	ground   bool
+	aircraft []game.AirUnit
+}
+
+func (s *HeuristicStrategy) planMarianasRecon(snapshot *Snapshot, memory *Memory, used map[string]bool) []game.Order {
+	night := !serviceOpen(snapshot)
+	if night && (!s.marianasJapan() || !s.profile.NightSeaplaneRecon) {
+		return nil
+	}
+	sources := marianasReconSources(snapshot, used)
+	active := marianasActiveReconHeadings(snapshot)
+	orders := []game.Order{}
+	for _, source := range sources {
+		if night && !source.ground {
+			continue
+		}
+		existing := active[source.id]
+		for len(existing) < 2 {
+			planes, attack := splitMarianasReconAircraft(source.aircraft, night)
+			seaplaneCount := len(planes) / (2 - len(existing))
+			if len(planes)%(2-len(existing)) != 0 {
+				seaplaneCount++
+			}
+			ids := carrierIDs(planes[:seaplaneCount])
+			if !night {
+				ids = append(ids, carrierIDs(attack[:minInt(2, len(attack))])...)
+			}
+			if len(ids) == 0 || !night && len(planes) == 0 && len(attack) < 2 {
+				break
+			}
+			group := reconGroup{fleetID: source.id, coord: source.coord}
+			if source.ground {
+				group.airfieldID = source.id
+				group.fleetID = ""
+			}
+			heading := ""
+			for attempts := 0; attempts < 3; attempts++ {
+				heading = s.marianasReconHeading(snapshot, memory, group)
+				if !stringInSlice(heading, existing) {
+					break
+				}
+				memory.ReconOffset++
+			}
+			if heading == "" || stringInSlice(heading, existing) {
+				break
+			}
+			orders = append(orders, game.Order{Type: "LAUNCH_RECON", AircraftIDs: ids, Heading: heading, SectorWidth: 120})
+			reserveReadyLaunches(snapshot, ids)
+			for _, id := range ids {
+				used[id] = true
+			}
+			source.aircraft = filterUsedAircraft(source.aircraft, used)
+			existing = append(existing, heading)
+			memory.ReconOffset++
+		}
+	}
+	return orders
+}
+
+func marianasReconSources(snapshot *Snapshot, used map[string]bool) []marianasReconSource {
+	fleetByCarrier := carrierFleets(snapshot)
+	bySource := map[string][]game.AirUnit{}
+	for _, carrier := range snapshot.Aviation.Carriers {
+		if !carrierAvailable(carrier) {
+			continue
+		}
+		fleetID := fleetByCarrier[carrier.UnitID]
+		for _, aircraft := range carrier.Aircraft {
+			if fleetID == "" || used[aircraft.ID] || aircraft.TaskID != "" || aircraft.Damaged || aircraft.Maintenance > 0 || !searchAircraft(aircraft.Kind) || !assignableStatus(aircraft.Status) {
+				continue
+			}
+			bySource[fleetID] = append(bySource[fleetID], aircraft)
+		}
+	}
+	sources := []marianasReconSource{}
+	for _, fleet := range snapshot.OwnFleets() {
+		sources = append(sources, marianasReconSource{id: fleet.FleetID, coord: fleet.Coord, aircraft: bySource[fleet.FleetID]})
+	}
+	ground := map[string][]game.AirUnit{}
+	for _, aircraft := range snapshot.GroundAircraft {
+		if aircraft.Faction != snapshot.Faction() || !groundAirfieldAvailable(snapshot, aircraft.CarrierID) || used[aircraft.ID] || aircraft.TaskID != "" || aircraft.Damaged || aircraft.Maintenance > 0 || !searchAircraft(aircraft.Kind) || !assignableStatus(aircraft.Status) {
+			continue
+		}
+		ground[aircraft.CarrierID] = append(ground[aircraft.CarrierID], aircraft)
+	}
+	ids := make([]string, 0, len(ground))
+	for id := range ground {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		sources = append(sources, marianasReconSource{id: id, coord: groundAircraftCoord(snapshot, ground[id][0]), ground: true, aircraft: ground[id]})
+	}
+	for index := range sources {
+		sort.Slice(sources[index].aircraft, func(i, j int) bool { return sources[index].aircraft[i].ID < sources[index].aircraft[j].ID })
+	}
+	return sources
+}
+
+func marianasActiveReconHeadings(snapshot *Snapshot) map[string][]string {
+	result := map[string][]string{}
+	for _, tasks := range [][]game.AirTask{snapshot.Aviation.Tasks, snapshot.GroundTasks} {
+		for _, task := range tasks {
+			if task.Kind != "recon" || task.Retired || len(task.Aircraft) == 0 {
+				continue
+			}
+			source := task.FleetID
+			if source == "" {
+				source = task.CarrierID
+			}
+			if source == "" {
+				source = task.Aircraft[0].OriginFleetID
+			}
+			result[source] = append(result[source], task.Aircraft[0].Heading)
+		}
+	}
+	return result
+}
+
+func splitMarianasReconAircraft(aircraft []game.AirUnit, night bool) ([]game.AirUnit, []game.AirUnit) {
+	planes, attack := []game.AirUnit{}, []game.AirUnit{}
+	for _, item := range aircraft {
+		if item.Seaplane {
+			planes = append(planes, item)
+		} else if !night && searchAircraft(item.Kind) {
+			attack = append(attack, item)
+		}
+	}
+	return planes, attack
+}
+
+func filterUsedAircraft(aircraft []game.AirUnit, used map[string]bool) []game.AirUnit {
+	result := make([]game.AirUnit, 0, len(aircraft))
+	for _, item := range aircraft {
+		if !used[item.ID] {
+			result = append(result, item)
+		}
+	}
+	return result
+}
+
+func stringInSlice(value string, values []string) bool {
+	for _, candidate := range values {
+		if candidate == value {
+			return true
+		}
+	}
+	return false
 }
 
 func reconSourceCounts(snapshot *Snapshot) map[string]int {
@@ -119,6 +305,19 @@ func reconAircraftIsGround(snapshot *Snapshot, id string) bool {
 		}
 	}
 	return false
+}
+
+func activeBomberReconTasks(snapshot *Snapshot) int {
+	count := 0
+	for _, task := range snapshot.Aviation.Tasks {
+		if task.Kind != "recon" || task.Retired || len(task.Aircraft) == 0 {
+			continue
+		}
+		if task.Aircraft[0].Kind != "recon" {
+			count++
+		}
+	}
+	return count
 }
 
 func activeReconTasks(snapshot *Snapshot) int {
@@ -152,9 +351,15 @@ func reconTaskCounts(snapshot *Snapshot) (int, int) {
 }
 
 func filterReconSource(groups []reconGroup, carrier bool) []reconGroup {
+	return filterReconGroups(groups, func(group reconGroup) bool {
+		return (len(group.carrier) > 0) == carrier
+	})
+}
+
+func filterReconGroups(groups []reconGroup, keep func(reconGroup) bool) []reconGroup {
 	result := make([]reconGroup, 0, len(groups))
 	for _, group := range groups {
-		if (len(group.carrier) > 0) == carrier {
+		if keep(group) {
 			result = append(result, group)
 		}
 	}
@@ -184,7 +389,7 @@ func reconCandidates(snapshot *Snapshot, used map[string]bool) []reconGroup {
 			baseRange = aircraft.MaxRange
 		}
 		coord := groundAircraftCoord(snapshot, aircraft)
-		groups = append(groups, reconGroup{airfieldID: aircraft.CarrierID, definition: aircraft.DefinitionID, kind: aircraft.Kind, status: aircraft.Status, ground: []game.AirUnit{aircraft}, coord: coord, baseRange: baseRange})
+		groups = append(groups, reconGroup{airfieldID: aircraft.CarrierID, definition: aircraft.DefinitionID, kind: aircraft.Kind, status: aircraft.Status, ground: []game.AirUnit{aircraft}, coord: coord, baseRange: baseRange, seaplane: aircraft.Seaplane})
 	}
 	return groups
 }
@@ -231,6 +436,82 @@ func (s *HeuristicStrategy) reconHeading(snapshot *Snapshot, memory *Memory, ori
 		return "E"
 	}
 	return "W"
+}
+
+func (s *HeuristicStrategy) marianasReconHeading(snapshot *Snapshot, memory *Memory, group reconGroup) string {
+	focus := s.assignment(group.fleetID).SearchCenter
+	if focus == "" {
+		if snapshot.Faction() == "A" {
+			focus = "1023"
+		} else {
+			focus = "2384"
+		}
+	}
+	type candidate struct {
+		coord string
+		score int
+	}
+	candidates := []candidate{}
+	for _, contact := range memory.Contacts {
+		if contact.Coord == "" || contact.ContactLevel == 0 {
+			continue
+		}
+		stale := snapshot.Turn - contact.LastSeenTurn
+		if stale < 2 {
+			continue
+		}
+		coord := estimateContactCoord(contact, snapshot.Turn)
+		score := stale*10 + contact.ContactLevel*3 - game.Distance(group.coord, coord) - game.Distance(focus, coord)/2
+		candidates = append(candidates, candidate{coord: coord, score: score})
+	}
+	source := group.fleetID
+	if source == "" {
+		source = group.airfieldID
+	}
+	offset := memory.ReconOffset + stableSourceOffset(source)
+	if len(candidates) > 0 {
+		sort.Slice(candidates, func(i, j int) bool {
+			if candidates[i].score != candidates[j].score {
+				return candidates[i].score > candidates[j].score
+			}
+			return candidates[i].coord < candidates[j].coord
+		})
+		base := headingBetween(group.coord, candidates[offset%len(candidates)].coord)
+		return fanHeading(base, offset)
+	}
+	base := headingBetween(group.coord, focus)
+	if base == "" {
+		headings := s.profile.SearchHeadings[snapshot.Faction()]
+		if len(headings) == 0 {
+			return ""
+		}
+		return headings[offset%len(headings)]
+	}
+	return fanHeading(base, offset)
+}
+
+func stableSourceOffset(id string) int {
+	total := 0
+	for _, char := range id {
+		total += int(char)
+	}
+	return total
+}
+
+func fanHeading(base string, offset int) string {
+	directions := []string{"E", "SE", "SW", "W", "NW", "NE"}
+	index := -1
+	for i, direction := range directions {
+		if direction == base {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		return base
+	}
+	spread := []int{0, -1, 1}[offset%3]
+	return directions[(index+spread+len(directions))%len(directions)]
 }
 
 func hasStaleContact(snapshot *Snapshot, memory *Memory) bool {

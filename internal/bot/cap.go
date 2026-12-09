@@ -57,6 +57,7 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 			game.Order{Type: "LAUNCH_CAP", AircraftIDs: ids},
 			game.Order{Type: "SET_AIR_CYCLE", AircraftIDs: ids, Cycle: true},
 		)
+		reserveReadyLaunches(snapshot, ids)
 		for _, id := range ids {
 			used[id] = true
 		}
@@ -91,6 +92,7 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 			game.Order{Type: "LAUNCH_CAP", AircraftIDs: ids},
 			game.Order{Type: "SET_AIR_CYCLE", AircraftIDs: ids, Cycle: true},
 		)
+		reserveReadyLaunches(snapshot, ids)
 		for _, id := range ids {
 			used[id] = true
 		}

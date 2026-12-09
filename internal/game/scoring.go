@@ -228,12 +228,12 @@ func VictoryPoints(state State) map[string]float64 {
 }
 
 // FinalVictoryPoints 是对局结束时的最终 VP：在 VictoryPoints 的基础上，
-// 把没有完成的普通投送目标按目标分值判给阻止方。ContestedVP 目标已有持有方，
-// BonusVP 目标未完成后无人得分，两者都不另发阻止分。
+// 把没有完成的普通投送目标按目标分值判给阻止方。ContestedVP 和 PenaltyVP 目标已有持有方，
+// BonusVP 目标未完成后无人得分，这些目标都不另发阻止分。
 func FinalVictoryPoints(state State) map[string]float64 {
 	scores := VictoryPoints(state)
 	for _, objective := range state.Objectives {
-		if objective.Kind != ObjectiveSupplies || objective.Faction == "" || objective.ContestedVP || objective.BonusVP {
+		if objective.Kind != ObjectiveSupplies || objective.Faction == "" || objective.ContestedVP || objective.BonusVP || objective.PenaltyVP > 0 {
 			continue
 		}
 		if objectiveCompleted(state, objective.Faction, objective) {

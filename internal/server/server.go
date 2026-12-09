@@ -37,6 +37,7 @@ type Server struct {
 	display       game.Display
 	hub           *hub
 	actors        sync.Map
+	spectators    sync.Map
 	secure        bool
 	logDir        string
 	bots          *botManager
@@ -53,14 +54,14 @@ type Server struct {
 type roomKind int
 
 const (
-	msgState         roomKind = iota // 拉全量：同时记成这名玩家这一侧的底座
-	msgEvents                        // 拉战报
-	msgCommand                       // 提交命令
-	msgReady                         // 完成部署
-	msgJoin                          // 加入房间
-	msgConnect                       // 连接上线 / 离线
-	msgSpectatorJoin                 // 观战连接接入：推首帧全量
-	msgSettle                        // 巡检补结算
+	msgState   roomKind = iota // 拉全量：同时记成这名玩家这一侧的底座
+	msgEvents                  // 拉战报
+	msgCommand                 // 提交命令
+	msgReady                   // 完成部署
+	msgJoin                    // 加入房间
+	msgConnect                 // 连接上线 / 离线
+	msgSettle                  // 巡检补结算
+	msgPublish                 // 合并后的私有视图刷新
 )
 
 func (kind roomKind) String() string {
@@ -77,10 +78,10 @@ func (kind roomKind) String() string {
 		return "join"
 	case msgConnect:
 		return "connect"
-	case msgSpectatorJoin:
-		return "spectator"
 	case msgSettle:
 		return "settle"
+	case msgPublish:
+		return "publish"
 	}
 	return "unknown"
 }
@@ -120,7 +121,7 @@ type roomReply struct {
 }
 
 // wantsReply 说明这条消息要不要给发起方一个答复。
-// 连接上下线、观战首帧、巡检结算都是单向的：它们的结果本身就是推送。
+// 连接上下线、巡检结算都是单向的：它们的结果本身就是推送。
 func (msg roomMsg) wantsReply() bool {
 	return msg.reply != nil || (msg.client != nil && msg.rpcID != "")
 }
@@ -183,7 +184,7 @@ type roomActor struct {
 	// apply 处理一条消息。生产里它就是 Server.applyRoomMsg；
 	// 单元测试会换成自己的实现，用来验证"串行"和"panic 之后还能继续"。
 	apply func(roomMsg) roomReply
-	// views 是这个房间上一次推给每个玩家、以及观战者的视图。
+	// views 是这个房间上一次推给每个玩家的视图。
 	// 只由 worker 自己读写，所以不需要锁：这也是补丁顺序天然正确的原因。
 	views roomViews
 	// room / players 是这个房间在内存里的真值。worker 是唯一的写者，
@@ -193,14 +194,16 @@ type roomActor struct {
 	players []store.Player
 	loaded  bool
 	// meta 是这个房间 diff 用的类型元数据缓存。只有 worker 自己读写，所以不需要锁。
-	meta diffCache
+	meta                  diffCache
+	publishTimer          *time.Timer
+	publishDirty          bool
+	publishSpectatorDirty bool
 }
 
-// roomViews 按玩家 / 观战分别缓存上一份推出去的视图，用来算下一次的补丁。
+// roomViews 按玩家缓存上一份推出去的视图，用来算下一次的补丁。
 // 同一玩家开两个窗口共享一份：补丁相对"他这一侧上次看到的"，而不是相对每条连接。
 type roomViews struct {
-	players  map[string]map[string]any
-	spectate map[string]any
+	players map[string]map[string]any
 }
 
 func newRoomActor(server *Server) *roomActor {
@@ -389,10 +392,10 @@ func (s *Server) applyRoomMsg(msg roomMsg) roomReply {
 		return s.doJoin(msg)
 	case msgConnect:
 		s.doConnect(msg)
-	case msgSpectatorJoin:
-		s.doSpectatorJoin(msg)
 	case msgSettle:
 		s.doSettle(msg)
+	case msgPublish:
+		s.doPublish(msg)
 	}
 	return roomReply{}
 }
@@ -595,7 +598,7 @@ func (s *Server) doJoin(msg roomMsg) roomReply {
 		return roomError(http.StatusBadRequest, err.Error())
 	}
 	actor.players = append(actor.players, player)
-	s.publishRoom(msg.roomID)
+	s.schedulePublish(actor)
 	body, err := json.Marshal(roomResponse{RoomID: player.RoomID, PlayerID: player.ID, Faction: player.Faction})
 	if err != nil {
 		return roomError(http.StatusInternalServerError, "响应编码失败")
@@ -608,9 +611,9 @@ func (s *Server) doConnect(msg roomMsg) {
 	if err := s.store.SetConnected(context.Background(), msg.playerID, msg.connected); err == nil {
 		if actor, err := s.actorRoom(msg.roomID); err == nil {
 			actor.setConnected(msg.playerID, msg.connected)
+			s.schedulePublish(actor)
 		}
 	}
-	s.publishRoom(msg.roomID)
 }
 
 // commandFingerprint 把一条命令的可识别字段拼成指纹：用来区分"同一命令重试"和
@@ -753,14 +756,14 @@ func (s *Server) doCommand(msg roomMsg) roomReply {
 			return roomError(http.StatusConflict, "命令结算失败："+err.Error())
 		}
 		actor.room = room
-		s.publishRoom(roomID)
+		s.schedulePublish(actor)
 		return roomReply{status: http.StatusOK, body: response}
 	}
 	response, _ := json.Marshal(map[string]any{"accepted": true, "command_id": request.CommandID})
 	if err := s.store.SaveOrder(ctx, roomID, room.Turn, player.ID, request.CommandID, order, string(response), fingerprint); err != nil {
 		return roomError(http.StatusInternalServerError, "保存命令失败")
 	}
-	s.publishRoom(roomID)
+	s.schedulePublish(actor)
 	return roomReply{status: http.StatusOK, body: response}
 }
 
@@ -787,7 +790,7 @@ func (s *Server) savePlannedOrder(ctx context.Context, actor *roomActor, msg roo
 		return roomError(http.StatusInternalServerError, "保存命令失败："+err.Error())
 	}
 	actor.room = room
-	s.publishRoom(msg.roomID)
+	s.schedulePublish(actor)
 	return roomReply{status: http.StatusOK, body: response}
 }
 
@@ -941,7 +944,7 @@ func (s *Server) doSettle(msg roomMsg) {
 		actor.room = started
 		actor.clearReady()
 		log.Printf("房间 %s 双方已点部署完毕但没开战，巡检已开始第 1 回合", roomID)
-		s.publishRoom(roomID)
+		s.schedulePublish(actor)
 		return
 	}
 	records, err := s.store.Orders(ctx, roomID, room.Turn, "")
@@ -969,7 +972,7 @@ func (s *Server) doSettle(msg roomMsg) {
 	actor.room = resolved
 	actor.clearReady()
 	log.Printf("房间 %s 双方已 ready 但停在第 %d 回合，巡检已自动结算", roomID, room.Turn)
-	s.publishRoom(roomID)
+	s.schedulePublish(actor)
 }
 
 // doReady 处理"完成部署"。它可能顺手结算整个回合：双方都 ready 时，
@@ -1036,7 +1039,7 @@ func (s *Server) doReady(msg roomMsg) roomReply {
 		}
 		actor.room = started
 		actor.clearReady()
-		s.publishRoom(roomID)
+		s.schedulePublish(actor)
 		return roomJSON(http.StatusOK, map[string]any{"accepted": true, "phase": started.State.Phase, "turn": started.Turn})
 	}
 	if allReady {
@@ -1069,7 +1072,11 @@ func (s *Server) doReady(msg roomMsg) roomReply {
 		// "只有一个人 ready"时会被上一回合的残留骗成双方就绪，多跑一回合。
 		actor.clearReady()
 	}
-	s.publishRoom(roomID)
+	if allReady {
+		s.schedulePublish(actor)
+	} else {
+		s.schedulePlayerPublish(actor)
+	}
 	// ready 的响应只是一条回执：状态由推送下发，不用为改一个标记回 150 KB 全量。
 	return roomJSON(http.StatusOK, map[string]any{"accepted": true, "turn": room.Turn})
 }
@@ -1234,9 +1241,45 @@ func (s *Server) roomActor(roomID string) *roomActor {
 // publishRoom 在房间 worker 里调用：把这次变更投影成每个玩家 / 观战者的可见视图，
 // 和上一次推出去的那份做 diff，只把变了的部分发出去。
 //
-// 必须在 worker 里跑——它读权威状态、写每个玩家/观战者的上一版缓存，和命令处理
-// 在同一个 goroutine 里前后发生，所以"先入队的全量、后入队的补丁"这个顺序天然成立，
-// 不需要版本号、不需要合并窗口、也不需要在推送侧再协调一次时序。
+// 玩家视图必须在房间 worker 里生成并更新底座，保证全量和补丁顺序。
+// 观战只接收非阻塞刷新信号，由独立 worker 读库、投影和广播。
+func (s *Server) schedulePublish(actor *roomActor) {
+	s.schedulePublishFor(actor, true)
+}
+
+func (s *Server) schedulePlayerPublish(actor *roomActor) {
+	s.schedulePublishFor(actor, false)
+}
+
+func (s *Server) schedulePublishFor(actor *roomActor, spectator bool) {
+	actor.publishDirty = true
+	actor.publishSpectatorDirty = actor.publishSpectatorDirty || spectator
+	if actor.publishTimer != nil {
+		return
+	}
+	actor.publishTimer = time.AfterFunc(15*time.Millisecond, func() {
+		actor.send(roomMsg{kind: msgPublish, roomID: actor.room.ID})
+	})
+}
+
+func (s *Server) doPublish(msg roomMsg) {
+	actor, err := s.actorRoom(msg.roomID)
+	if err != nil {
+		return
+	}
+	actor.publishTimer = nil
+	if !actor.publishDirty {
+		return
+	}
+	actor.publishDirty = false
+	spectator := actor.publishSpectatorDirty
+	actor.publishSpectatorDirty = false
+	s.publishRoom(msg.roomID)
+	if spectator {
+		s.publishSpectator(msg.roomID)
+	}
+}
+
 func (s *Server) publishRoom(roomID string) {
 	ctx := context.Background()
 	actor, err := s.actorRoom(roomID)
@@ -1261,18 +1304,6 @@ func (s *Server) publishRoom(roomID string) {
 		}
 		actor.views.players[player.ID] = view
 	}
-	view, err := s.spectateView(ctx, room, players)
-	if err != nil {
-		return
-	}
-	if previous := actor.views.spectate; previous != nil {
-		if patch := diffViewWith(actor.meta, previous, view); patch != any(patchNone) {
-			if frame, err := json.Marshal(map[string]any{"type": "snapshot", "patch": patch}); err == nil {
-				s.hub.deliverSpectators(roomID, frame)
-			}
-		}
-	}
-	actor.views.spectate = view
 }
 
 // askRoom 把一条消息交给房间 worker 并等它的应答。HTTP 入口用它；
@@ -1473,6 +1504,18 @@ func (h *hub) remove(client *wsClient) {
 	}
 }
 
+func (h *hub) spectatorCount(roomID string) int {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	count := 0
+	for client := range h.clients[roomID] {
+		if client.spectator {
+			count++
+		}
+	}
+	return count
+}
+
 // deliver 把一帧丢给房间里符合条件的连接。
 //
 // 塞不进去说明这条连接已经跟不上（对端不读了），直接断开：它重连时会重新拉一份
@@ -1494,8 +1537,7 @@ func (h *hub) deliver(roomID, playerID string, spectator bool, frame []byte) {
 			continue
 		}
 		// 这条连接还没拉过底座：补丁对它没有意义（会在客户端那里找不到合并目标）。
-		// 观战连接首帧由服务端直接推快照，不走这个分支。
-		if !client.spectator && !client.synced.Load() {
+		if !client.synced.Load() {
 			continue
 		}
 		if !client.enqueue(frame) {
@@ -1630,14 +1672,10 @@ func (s *Server) webSocket(w http.ResponseWriter, r *http.Request) {
 	conn.SetPongHandler(func(string) error { return conn.SetReadDeadline(time.Now().Add(90 * time.Second)) })
 	s.hub.add(client)
 	if client.spectator {
-		// 观战不走 RPC 拉取：首帧全量由 worker 直接入到这条连接。
+		// 观战不走 RPC 拉取：首帧全量由独立观战 worker 直接入到这条连接。
 		// 观战者也刷新房间的活动时间，免得有人在看的房间被当成僵尸房回收。
 		_ = s.store.TouchRoom(context.Background(), client.roomID)
-		if !s.roomActor(client.roomID).send(roomMsg{kind: msgSpectatorJoin, roomID: client.roomID, client: client}) {
-			client.fail("房间已释放内存，请刷新重试")
-			_ = conn.Close()
-			return
-		}
+		s.joinSpectator(client)
 	} else {
 		// 玩家：在线状态变了要推给对手；自己的底座等他发 GET state 时再记。
 		s.postRoom(roomMsg{kind: msgConnect, roomID: client.roomID, playerID: client.playerID, connected: true})
@@ -1670,7 +1708,9 @@ func (s *Server) webSocket(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		ticker.Stop()
 		s.hub.remove(client)
-		if !client.spectator {
+		if client.spectator {
+			s.stopSpectatorIfEmpty(client.roomID)
+		} else {
 			s.postRoom(roomMsg{kind: msgConnect, roomID: client.roomID, playerID: client.playerID, connected: false})
 		}
 		_ = conn.Close()
@@ -1693,31 +1733,6 @@ func (s *Server) webSocket(w http.ResponseWriter, r *http.Request) {
 		case <-done:
 			return
 		}
-	}
-}
-
-// doSpectatorJoin 给一个新接入的观战连接推一份完整快照，并把它记成观战的底座。
-// 观战不走 RPC 拉取，所以首帧必须由服务端给。
-func (s *Server) doSpectatorJoin(msg roomMsg) {
-	ctx := context.Background()
-	actor, err := s.actorRoom(msg.roomID)
-	if err != nil {
-		msg.client.fail(err.Error())
-		return
-	}
-	view, err := s.spectateView(ctx, actor.room, actor.players)
-	if err != nil {
-		msg.client.fail("读取观战视图失败")
-		return
-	}
-	frame, err := json.Marshal(map[string]any{"type": "snapshot", "view": view})
-	if err != nil {
-		msg.client.fail("观战视图编码失败")
-		return
-	}
-	s.roomActor(msg.roomID).views.spectate = view
-	if !msg.client.enqueue(frame) {
-		_ = msg.client.conn.Close()
 	}
 }
 

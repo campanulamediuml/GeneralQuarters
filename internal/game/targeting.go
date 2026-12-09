@@ -333,7 +333,7 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 		if !aircraft.Engaged {
 			// 目标 hex 上是可攻击机场：机场不是水面舰队，engageChance 永远返回 0，
 			// 直接视为接敌成功，下一回合交给 resolveGroundStrike 结算对地攻击或清滩。
-			if strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil {
+			if aircraft.TargetFleetID == "" && strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil {
 				for _, member := range members {
 					member.Engaged = true
 				}

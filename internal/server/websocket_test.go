@@ -138,6 +138,13 @@ func TestWebSocketSpectatorSubscribesByRoomAndToken(t *testing.T) {
 	if view["spectator"] != true {
 		t.Fatalf("not a spectator view: %#v", view["spectator"])
 	}
+	second := dialTestWS(t, watcher, "/ws")
+	defer second.Close()
+	_ = second.WriteJSON(map[string]string{"type": "subscribe", "room_id": created.RoomID, "token": created.JoinToken})
+	secondView := readStateView(t, second, 1)
+	if secondView["turn"] != float64(1) || secondView["spectator"] != true {
+		t.Fatalf("第二个观战连接没有获得独立全量底座：%v", secondView["turn"])
+	}
 	var readyView testView
 	if status := host.call(t, http.MethodPost, "/api/v1/rooms/"+created.RoomID+"/ready", map[string]any{"ready": true}, &readyView); status != http.StatusOK {
 		t.Fatalf("ready status %d", status)
@@ -145,6 +152,10 @@ func TestWebSocketSpectatorSubscribesByRoomAndToken(t *testing.T) {
 	nextView := readStateView(t, conn, 2)
 	if nextView["turn"] != float64(2) {
 		t.Fatalf("spectator update turn=%v", nextView["turn"])
+	}
+	nextSecond := readStateView(t, second, 2)
+	if nextSecond["turn"] != float64(2) {
+		t.Fatalf("第二个观战连接没有继续收到补丁：%v", nextSecond["turn"])
 	}
 }
 

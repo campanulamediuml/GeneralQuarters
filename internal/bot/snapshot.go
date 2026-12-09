@@ -32,6 +32,10 @@ type Clock struct {
 	Night        bool   `json:"night"`
 	ServiceOpen  bool   `json:"service_open"`
 	LaunchOpen   bool   `json:"launch_open"`
+	ServiceStart string `json:"service_start"`
+	LaunchStart  string `json:"launch_start"`
+	RecoverBy    string `json:"recover_by"`
+	TurnMinutes  int    `json:"turn_minutes"`
 	NightInTurns int    `json:"night_in_turns"`
 }
 
@@ -49,18 +53,24 @@ type Entry struct {
 
 type Snapshot struct {
 	Summary
-	Map            game.MapDefinition
-	Fleets         []game.FleetGroup
-	Aviation       game.AviationView
-	Airfields      []game.Airfield
-	GroundAircraft []game.AirUnit
-	GroundAir      []game.AirfieldAirStatus
-	GroundTasks    []game.AirTask
-	Submarines     []game.Submarine
-	Clock          *Clock
-	DeployZone     DeployZone
-	Entry          Entry
-	EnemyAir       json.RawMessage
+	Map                game.MapDefinition
+	Fleets             []game.FleetGroup
+	Aviation           game.AviationView
+	Airfields          []game.Airfield
+	GroundAircraft     []game.AirUnit
+	GroundAir          []game.AirfieldAirStatus
+	GroundTasks        []game.AirTask
+	Submarines         []game.Submarine
+	ShoreSupplies      map[string]int
+	EnemyShoreSupplies map[string]int
+	Scores             map[string]float64
+	Clock              *Clock
+	DeployZone         DeployZone
+	Entry              Entry
+	EnemyAir           json.RawMessage
+	RadioUsed          []string
+	pendingLaunch      map[string]int
+	objectiveETAs      map[string]int
 }
 
 type sectionResult struct {
@@ -70,7 +80,7 @@ type sectionResult struct {
 
 func loadSnapshot(ctx context.Context, client *cliClient) (*Snapshot, error) {
 	var snapshot Snapshot
-	if err := client.call(ctx, "gq_state", map[string]any{"refresh": true}, &snapshot.Summary); err != nil {
+	if err := client.call(ctx, "gq_state", map[string]any{}, &snapshot.Summary); err != nil {
 		return nil, err
 	}
 	sections := []struct {
@@ -85,6 +95,9 @@ func loadSnapshot(ctx context.Context, client *cliClient) (*Snapshot, error) {
 		{"ground_air", &snapshot.GroundAir},
 		{"ground_tasks", &snapshot.GroundTasks},
 		{"submarines", &snapshot.Submarines},
+		{"shore_supplies", &snapshot.ShoreSupplies},
+		{"enemy_shore_supplies", &snapshot.EnemyShoreSupplies},
+		{"scores", &snapshot.Scores},
 		{"clock", &snapshot.Clock},
 		{"deploy_zone", &snapshot.DeployZone},
 		{"entry", &snapshot.Entry},
@@ -149,6 +162,23 @@ func groundAircraftCoord(snapshot *Snapshot, aircraft game.AirUnit) string {
 
 func carrierAvailable(carrier game.CarrierAirStatus) bool {
 	return carrier.BlockedReason == ""
+}
+
+func reserveReadyLaunches(snapshot *Snapshot, ids []string) {
+	if snapshot.pendingLaunch == nil {
+		snapshot.pendingLaunch = map[string]int{}
+	}
+	selected := map[string]bool{}
+	for _, id := range ids {
+		selected[id] = true
+	}
+	for _, carrier := range snapshot.Aviation.Carriers {
+		for _, aircraft := range carrier.Aircraft {
+			if selected[aircraft.ID] && (aircraft.Status == "ready" || aircraft.Status == "deck") {
+				snapshot.pendingLaunch[aircraft.CarrierID]++
+			}
+		}
+	}
 }
 
 func groundAirfieldAvailable(snapshot *Snapshot, id string) bool {

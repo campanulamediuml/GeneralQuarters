@@ -12,7 +12,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-func TestPatchOnlyTriggersFullSnapshotRefresh(t *testing.T) {
+func TestPatchAppliesLocallyWithoutSnapshotRefresh(t *testing.T) {
 	sendPatch := make(chan struct{})
 	finished := make(chan struct{})
 	upgrader := websocket.Upgrader{EnableCompression: true, CheckOrigin: func(*http.Request) bool { return true }}
@@ -41,12 +41,6 @@ func TestPatchOnlyTriggersFullSnapshotRefresh(t *testing.T) {
 			if err := conn.WriteJSON(map[string]any{"type": "state", "patch": map[string]any{"turn": 2}}); err != nil {
 				return
 			}
-			var refreshed rpcRequest
-			if err := conn.ReadJSON(&refreshed); err != nil || !strings.HasSuffix(refreshed.Path, "/state") {
-				t.Errorf("补丁后没有重新 GET state：%v, %#v", err, refreshed)
-				return
-			}
-			writeRPC(t, conn, refreshed.ID, `{"turn":2,"phase":"battle","you":{"id":"player-a","faction":"A"},"fleets":[],"events":[{"id":1,"turn":1,"type":"battle_start","text":"开战"},{"id":2,"turn":2,"type":"unit_moved","text":"移动"}]}`)
 			<-finished
 		default:
 			http.NotFound(writer, request)
@@ -79,10 +73,10 @@ func TestPatchOnlyTriggersFullSnapshotRefresh(t *testing.T) {
 		raw, _ := json.Marshal(object["turn"])
 		_ = json.Unmarshal(raw, &turn)
 		if turn != 2 || object["resynced"] != false {
-			t.Fatalf("全量刷新结果不正确：%#v", object)
+			t.Fatalf("补丁合并结果不正确：%#v", object)
 		}
 	case <-time.After(3 * time.Second):
-		t.Fatal("等待全量刷新超时")
+		t.Fatal("等待补丁合并超时")
 	}
 }
 

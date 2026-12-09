@@ -7,9 +7,10 @@ import (
 )
 
 type strikeTarget struct {
-	fleet    game.FleetGroup
-	airfield game.Airfield
-	score    int
+	fleet           game.FleetGroup
+	airfield        game.Airfield
+	score           int
+	supplyClearance bool
 }
 
 func (t strikeTarget) coord() string {
@@ -29,10 +30,15 @@ func (t strikeTarget) kind() game.StrikeTarget {
 }
 
 func (s *HeuristicStrategy) planStrikes(snapshot *Snapshot, used map[string]bool) []game.Order {
+	return s.planStrikesWithMemory(snapshot, used, nil)
+}
+
+func (s *HeuristicStrategy) planStrikesWithMemory(snapshot *Snapshot, used map[string]bool, memory *Memory) []game.Order {
 	if !serviceOpen(snapshot) {
 		return nil
 	}
-	orders := s.planCarrierStrikes(snapshot, used)
+	orders := s.planAirborneRetargets(snapshot)
+	orders = append(orders, s.planCarrierStrikes(snapshot, used, memory)...)
 	orders = append(orders, s.planGroundStrikes(snapshot, used)...)
 	return orders
 }
@@ -42,6 +48,10 @@ func (s *HeuristicStrategy) selectStrikeTarget(snapshot *Snapshot) (strikeTarget
 }
 
 func (s *HeuristicStrategy) selectStrikeTargetFrom(snapshot *Snapshot, origin string, aircraft []game.AirUnit) (strikeTarget, bool) {
+	return s.selectStrikeTargetForRole(snapshot, origin, aircraft, "")
+}
+
+func (s *HeuristicStrategy) selectStrikeTargetForRole(snapshot *Snapshot, origin string, aircraft []game.AirUnit, role string) (strikeTarget, bool) {
 	best := strikeTarget{}
 	consider := func(candidate strikeTarget, coord string) {
 		if coord == "" {
@@ -49,7 +59,7 @@ func (s *HeuristicStrategy) selectStrikeTargetFrom(snapshot *Snapshot, origin st
 		}
 		if origin != "" {
 			distance := game.Distance(origin, coord)
-			if !nightAllows(snapshot, distance) || !anyAircraftInRange(aircraft, distance, candidate.kind()) {
+			if !nightAllows(snapshot, distance) || !s.anyStrikeAircraftInRange(aircraft, distance, candidate.kind()) {
 				return
 			}
 			candidate.score -= distance * 2
@@ -59,26 +69,62 @@ func (s *HeuristicStrategy) selectStrikeTargetFrom(snapshot *Snapshot, origin st
 		}
 	}
 	for _, fleet := range snapshot.Contacts() {
+		if closeSupportRole(role) && game.Distance(origin, fleet.Coord) > 6 {
+			continue
+		}
 		if fleet.Coord == "" || fleet.ContactLevel < 1 || fleet.ContactStaleTurns > 4 || (fleet.ContactLevel == 1 && fleet.ContactStaleTurns > 1) {
+			continue
+		}
+		if s.marianasCampaign() && (fleet.ContactLevel < 3 || fleet.ContactStaleTurns > 1) {
 			continue
 		}
 		score := 20 + fleet.ContactLevel*12 - fleet.ContactStaleTurns*12
 		for _, capital := range fleet.ContactCapitals {
 			score += s.profile.TargetValues[capital]
 		}
-		for _, member := range fleet.Members {
-			if member.Type == "TR" || member.Type == "AP" || member.Type == "AK" {
-				score += 80
-				break
-			}
+		if fleetHasTransport(fleet) {
+			score += 80
+		}
+		if s.marianasCampaign() {
+			score = s.marianasFleetTargetScore(snapshot, role, fleet)
 		}
 		if fleet.ContactSize == "large" {
 			score += 15
 		}
 		consider(strikeTarget{fleet: fleet, score: score}, fleet.Coord)
 	}
+	if s.marianasCampaign() {
+		for _, airfield := range snapshot.Airfields {
+			if airfield.Faction != snapshot.Faction() || snapshot.EnemyShoreSupplies[airfield.Coord] <= 0 {
+				continue
+			}
+			score := 10000 + snapshot.EnemyShoreSupplies[airfield.Coord]*10
+			if s.marianasJapan() {
+				score += 4000000
+			}
+			for _, objective := range snapshot.Objectives {
+				if objective.Coord != airfield.Coord || objective.Kind != game.ObjectiveSupplies {
+					continue
+				}
+				if snapshot.EnemyShoreSupplies[airfield.Coord] >= objective.Value {
+					score += 2000
+				}
+				if eta := snapshot.objectiveETAs[objective.ID]; eta > 0 {
+					score += maxInt(0, 120-(eta-snapshot.Turn)) * 10
+				}
+			}
+			consider(strikeTarget{airfield: airfield, score: score, supplyClearance: true}, airfield.Coord)
+		}
+	}
 	for _, airfield := range snapshot.Airfields {
-		if airfield.Faction == snapshot.Faction() || airfield.Coord == "" || airfield.Runways <= 0 || airfield.Strength < 0 || airfield.Type == game.AirfieldSeaplane {
+		if airfield.Faction == snapshot.Faction() || airfield.Coord == "" || airfield.Type == game.AirfieldSeaplane {
+			continue
+		}
+		if s.marianasCampaign() {
+			if airfield.Strength < -5 {
+				continue
+			}
+		} else if airfield.Runways <= 0 || airfield.Strength < 0 {
 			continue
 		}
 		score := 45 + airfield.Runways*4
@@ -93,9 +139,156 @@ func (s *HeuristicStrategy) selectStrikeTargetFrom(snapshot *Snapshot, origin st
 	return best, best.coord() != ""
 }
 
-func (s *HeuristicStrategy) planCarrierStrikes(snapshot *Snapshot, used map[string]bool) []game.Order {
+func (s *HeuristicStrategy) marianasFleetTargetScore(snapshot *Snapshot, role string, fleet game.FleetGroup) int {
+	score := 20 + fleet.ContactLevel*12 - fleet.ContactStaleTurns*12
+	for _, capital := range fleet.ContactCapitals {
+		score += s.profile.TargetValues[capital]
+	}
+	if fleetHasTransport(fleet) {
+		score += 80
+	}
+	if s.marianasJapan() {
+		priority := 1000000
+		if fleetHasCarrierContact(fleet) {
+			priority = 3000000
+		} else if fleetHasCapitalContact(fleet, "battleship") {
+			priority = 2000000
+		}
+		return priority + score
+	}
+	if s.profile.Campaign == "marianas_us" && role == "main" {
+		priority := 1000000
+		switch {
+		case fleetHasCapitalContact(fleet, "battleship") && battleshipThreatensLanding(snapshot, fleet.Coord):
+			priority = 4000000
+		case fleetHasCarrierContact(fleet):
+			priority = 3000000
+		case fleetHasCapitalContact(fleet, "battleship"):
+			priority = 2000000
+		}
+		return priority + score
+	}
+	return score
+}
+
+func fleetHasCapitalContact(fleet game.FleetGroup, kind string) bool {
+	for _, capital := range fleet.ContactCapitals {
+		if capital == kind {
+			return true
+		}
+	}
+	return false
+}
+
+func battleshipThreatensLanding(snapshot *Snapshot, coord string) bool {
+	for _, objective := range snapshot.Objectives {
+		if objective.Kind == game.ObjectiveSupplies && objective.Faction == snapshot.Faction() && game.Distance(coord, objective.Coord) < 8 {
+			return true
+		}
+	}
+	return false
+}
+
+func closeSupportRole(role string) bool {
+	return role == "landing_support" || role == "beach_support"
+}
+
+type carrierStrikeCandidate struct {
+	fleet       game.FleetGroup
+	aircraft    []game.AirUnit
+	target      strikeTarget
+	coordinated bool
+}
+
+type preparedCarrierStrike struct {
+	candidate carrierStrikeCandidate
+	task      *game.AirTask
+	status    string
+	ids       []string
+	eta       int
+}
+
+func (s *HeuristicStrategy) planAirborneRetargets(snapshot *Snapshot) []game.Order {
+	if s.profile.Campaign != "marianas_us" {
+		return nil
+	}
+	radioUsed := map[string]bool{}
+	for _, taskID := range snapshot.RadioUsed {
+		radioUsed[taskID] = true
+	}
+	fleetCoords := map[string]string{}
+	for _, fleet := range snapshot.OwnFleets() {
+		fleetCoords[fleet.FleetID] = fleet.Coord
+	}
+	orders := []game.Order{}
+	for _, task := range snapshot.Aviation.Tasks {
+		if task.Kind != "attack" || task.Retired || task.AirborneCount == 0 || len(task.Aircraft) == 0 || radioUsed[task.ID] {
+			continue
+		}
+		origin := task.CurrentCoord
+		active := []game.AirUnit{}
+		for _, aircraft := range task.Aircraft {
+			if !aircraft.Returning {
+				active = append(active, aircraft)
+			}
+		}
+		if len(active) == 0 {
+			continue
+		}
+		if origin == "" {
+			origin = active[0].Coord
+		}
+		role := s.assignment(task.FleetID).Role
+		currentID := airTaskTargetFleetID(&task)
+		best := game.FleetGroup{}
+		bestScore := 0
+		for _, contact := range snapshot.Contacts() {
+			if contact.Coord == "" || contact.ContactLevel < 3 || contact.ContactStaleTurns > 1 || contact.FleetID == currentID || closeSupportRole(role) && game.Distance(origin, contact.Coord) > 6 {
+				continue
+			}
+			home := fleetCoords[task.FleetID]
+			if home == "" {
+				home = active[0].OriginCoord
+			}
+			feasible := home != ""
+			for _, aircraft := range active {
+				need := game.Distance(origin, contact.Coord) + game.Distance(contact.Coord, home) + 2
+				if aircraft.Range() < need {
+					feasible = false
+					break
+				}
+			}
+			if !feasible {
+				continue
+			}
+			score := s.marianasFleetTargetScore(snapshot, role, contact) - game.Distance(origin, contact.Coord)*2
+			if best.FleetID == "" || score > bestScore || score == bestScore && contact.FleetID < best.FleetID {
+				best, bestScore = contact, score
+			}
+		}
+		if best.FleetID == "" {
+			continue
+		}
+		if currentID != "" {
+			currentScore := 0
+			for _, current := range snapshot.Contacts() {
+				if current.FleetID == currentID && current.ContactLevel >= 3 && current.ContactStaleTurns <= 1 {
+					currentScore = s.marianasFleetTargetScore(snapshot, role, current) - game.Distance(origin, current.Coord)*2
+				}
+			}
+			if bestScore <= currentScore {
+				continue
+			}
+		}
+		orders = append(orders, game.Order{Type: "RETARGET_AIR", TaskID: task.ID, Coord: best.Coord, TargetFleetID: best.FleetID})
+	}
+	return orders
+}
+
+func (s *HeuristicStrategy) planCarrierStrikes(snapshot *Snapshot, used map[string]bool, memory *Memory) []game.Order {
 	orders := []game.Order{}
 	fleetByCarrier := carrierFleets(snapshot)
+	candidates := []carrierStrikeCandidate{}
 	for _, own := range snapshot.OwnFleets() {
 		available := []game.AirUnit{}
 		for _, carrier := range snapshot.Aviation.Carriers {
@@ -109,39 +302,161 @@ func (s *HeuristicStrategy) planCarrierStrikes(snapshot *Snapshot, used map[stri
 				available = append(available, aircraft)
 			}
 		}
-		target, ok := s.selectStrikeTargetFrom(snapshot, own.Coord, available)
+		role := s.assignment(own.FleetID).Role
+		if len(available) == 0 {
+			orders = append(orders, s.retargetWaitingCarrierStrike(snapshot, own, role)...)
+			continue
+		}
+		target, ok := s.selectStrikeTargetForRole(snapshot, own.Coord, available, role)
+		coordinated := s.marianasJapan() && role == "main"
 		if !ok {
 			continue
 		}
-		byStatus := map[string][]game.AirUnit{}
 		distance := game.Distance(own.Coord, target.coord())
-		for _, aircraft := range available {
-			if rangeAllows(aircraft, distance, target.kind()) {
-				byStatus[aircraft.Status] = append(byStatus[aircraft.Status], aircraft)
-			}
-		}
-		status := largestCarrierStrikeStatus(byStatus, s.profile.MinimumStrike)
-		if status == "" {
+		if !s.anyStrikeAircraftInRange(available, distance, target.kind()) {
 			continue
 		}
-		ids := strikeIDs(byStatus[status], s.profile.MaximumStrike, escortsForStrike(byStatus[status]))
-		if len(ids) == 0 {
+		candidates = append(candidates, carrierStrikeCandidate{fleet: own, aircraft: available, target: target, coordinated: coordinated})
+	}
+	prepared := []preparedCarrierStrike{}
+	for _, candidate := range candidates {
+		if item, ok := s.prepareCarrierStrike(snapshot, candidate); ok {
+			prepared = append(prepared, item)
+		}
+	}
+	plan := s.coordinatedArrivalPlan(memory, prepared)
+	for _, item := range prepared {
+		candidate, target, task := item.candidate, item.candidate.target, item.task
+		if plan != nil && candidate.coordinated && target.fleetID() == plan.TargetFleetID && target.coord() == plan.TargetCoord && item.eta < plan.ArriveTurn {
 			continue
 		}
-		for _, id := range ids {
+		reserveReadyLaunches(snapshot, item.ids)
+		for _, id := range item.ids {
 			used[id] = true
 		}
-		task := unlaunchedStrikeTask(snapshot.Aviation.Tasks, own.FleetID)
 		if task != nil {
-			if task.TargetCoord != target.coord() {
+			if task.TargetCoord != target.coord() || airTaskTargetFleetID(task) != target.fleetID() {
 				orders = append(orders, setStrikeTargetOrder(task.ID, target))
+				existing := []string{}
+				for _, aircraft := range task.Aircraft {
+					existing = append(existing, aircraft.ID)
+				}
+				orders = append(orders, s.strikeLoadoutOrders(snapshot, existing, target)...)
 			}
-			orders = append(orders, game.Order{Type: "LAUNCH_STRIKE", AircraftIDs: ids, TaskID: task.ID})
+			orders = append(orders, s.strikeAssignmentOrders(snapshot, item.ids, item.status, game.Order{Type: "LAUNCH_STRIKE", AircraftIDs: item.ids, TaskID: task.ID}, target)...)
 			continue
 		}
-		orders = append(orders, launchStrikeOrder(ids, target))
+		orders = append(orders, s.strikeAssignmentOrders(snapshot, item.ids, item.status, launchStrikeOrder(item.ids, target), target)...)
 	}
 	return orders
+}
+
+func (s *HeuristicStrategy) retargetWaitingCarrierStrike(snapshot *Snapshot, own game.FleetGroup, role string) []game.Order {
+	task := unlaunchedStrikeTask(snapshot.Aviation.Tasks, own.FleetID)
+	if task == nil || len(task.Aircraft) == 0 {
+		return nil
+	}
+	target, ok := s.selectStrikeTargetForRole(snapshot, own.Coord, task.Aircraft, role)
+	if !ok || task.TargetCoord == target.coord() && airTaskTargetFleetID(task) == target.fleetID() {
+		return nil
+	}
+	ids := []string{}
+	for _, aircraft := range task.Aircraft {
+		ids = append(ids, aircraft.ID)
+	}
+	orders := []game.Order{setStrikeTargetOrder(task.ID, target)}
+	return append(orders, s.strikeLoadoutOrders(snapshot, ids, target)...)
+}
+
+func (s *HeuristicStrategy) prepareCarrierStrike(snapshot *Snapshot, candidate carrierStrikeCandidate) (preparedCarrierStrike, bool) {
+	own, available, target := candidate.fleet, candidate.aircraft, candidate.target
+	byStatus := map[string][]game.AirUnit{}
+	distance := game.Distance(own.Coord, target.coord())
+	for _, aircraft := range available {
+		if s.strikeRangeAllows(aircraft, distance, target.kind()) {
+			byStatus[aircraft.Status] = append(byStatus[aircraft.Status], aircraft)
+		}
+	}
+	minimum := s.profile.MinimumStrike
+	if target.supplyClearance {
+		minimum = 2
+	}
+	task := unlaunchedStrikeTask(snapshot.Aviation.Tasks, own.FleetID)
+	status := largestCarrierStrikeStatus(byStatus, minimum)
+	if s.marianasCampaign() {
+		status = carrierWaveStatus(byStatus, minimum, task != nil, target.supplyClearance)
+	}
+	if status == "" {
+		return preparedCarrierStrike{}, false
+	}
+	escorts := escortsForStrike(byStatus[status])
+	if target.supplyClearance {
+		escorts = 0
+	}
+	if candidate.coordinated {
+		escorts = minInt(6, maxInt(2, attackerCount(byStatus[status])/3))
+	}
+	maximum := s.profile.MaximumStrike
+	if s.marianasJapan() {
+		maximum = len(byStatus[status])
+	}
+	ids := strikeIDs(byStatus[status], maximum, escorts)
+	if s.marianasCampaign() {
+		ids = capReadyLaunch(snapshot, status, ids)
+	}
+	preparation := 0
+	if status == "hangar" {
+		preparation = 2
+	} else if status == "service" {
+		preparation = 1
+	}
+	if task != nil {
+		existing := []string{}
+		for _, aircraft := range task.Aircraft {
+			existing = append(existing, aircraft.ID)
+		}
+		if len(s.strikeLoadoutOrders(snapshot, existing, target)) > 0 {
+			preparation = maxInt(preparation, 1)
+		}
+	}
+	if len(ids) == 0 || !s.waveNightSafeAfter(snapshot, distance, task, ids, preparation) {
+		return preparedCarrierStrike{}, false
+	}
+	eta := snapshot.Turn + preparation + carrierWaveExtraTurns(snapshot, task, ids) + (distance+1)/2
+	return preparedCarrierStrike{candidate: candidate, task: task, status: status, ids: ids, eta: eta}, true
+}
+
+func (s *HeuristicStrategy) coordinatedArrivalPlan(memory *Memory, prepared []preparedCarrierStrike) *CoordinatedStrikePlan {
+	if !s.marianasJapan() || memory == nil {
+		return nil
+	}
+	groups := map[string][]preparedCarrierStrike{}
+	keys := []string{}
+	for _, item := range prepared {
+		if !item.candidate.coordinated {
+			continue
+		}
+		key := item.candidate.target.fleetID() + "@" + item.candidate.target.coord()
+		if _, exists := groups[key]; !exists {
+			keys = append(keys, key)
+		}
+		groups[key] = append(groups[key], item)
+	}
+	for _, key := range keys {
+		group := groups[key]
+		if len(group) < 2 {
+			continue
+		}
+		arriveTurn := 0
+		for _, item := range group {
+			arriveTurn = maxInt(arriveTurn, item.eta)
+		}
+		target := group[0].candidate.target
+		memory.StrikePlan = &CoordinatedStrikePlan{TargetFleetID: target.fleetID(), TargetCoord: target.coord(), ArriveTurn: arriveTurn}
+		return memory.StrikePlan
+	}
+	memory.StrikePlan = nil
+	return nil
 }
 
 func (s *HeuristicStrategy) planGroundStrikes(snapshot *Snapshot, used map[string]bool) []game.Order {
@@ -163,36 +478,67 @@ func (s *HeuristicStrategy) planGroundStrikes(snapshot *Snapshot, used map[strin
 	orders := []game.Order{}
 	for _, key := range keys {
 		available := groups[key]
-		target, ok := s.selectStrikeTargetFrom(snapshot, coords[key], available)
+		role := ""
+		if s.marianasCampaign() {
+			role = "objective"
+		}
+		target, ok := s.selectStrikeTargetForRole(snapshot, coords[key], available, role)
 		if !ok {
 			continue
 		}
 		distance := game.Distance(coords[key], target.coord())
 		candidates := make([]game.AirUnit, 0, len(available))
 		for _, aircraft := range available {
-			if rangeAllows(aircraft, distance, target.kind()) {
+			if s.strikeRangeAllows(aircraft, distance, target.kind()) {
 				candidates = append(candidates, aircraft)
 			}
 		}
-		if attackerCount(candidates) < s.profile.MinimumStrike {
+		minimum := s.profile.MinimumStrike
+		escorts := escortsForStrike(candidates)
+		if target.supplyClearance {
+			minimum = 2
+			escorts = 0
+		}
+		if attackerCount(candidates) < minimum {
 			continue
 		}
-		ids := strikeIDs(candidates, s.profile.MaximumStrike, escortsForStrike(candidates))
+		ids := strikeIDs(candidates, s.profile.MaximumStrike, escorts)
+		status := available[0].Status
+		airfieldID := candidates[0].CarrierID
+		task := unlaunchedStrikeTask(snapshot.GroundTasks, airfieldID)
+		if !s.waveNightSafe(snapshot, distance, task, ids) {
+			continue
+		}
 		for _, id := range ids {
 			used[id] = true
 		}
-		airfieldID := candidates[0].CarrierID
-		task := unlaunchedStrikeTask(snapshot.GroundTasks, airfieldID)
 		if task != nil {
-			if task.TargetCoord != target.coord() {
+			if task.TargetCoord != target.coord() || airTaskTargetFleetID(task) != target.fleetID() {
 				orders = append(orders, setStrikeTargetOrder(task.ID, target))
+				existing := []string{}
+				for _, aircraft := range task.Aircraft {
+					existing = append(existing, aircraft.ID)
+				}
+				orders = append(orders, s.strikeLoadoutOrders(snapshot, existing, target)...)
 			}
-			orders = append(orders, game.Order{Type: "LAUNCH_STRIKE", AircraftIDs: ids, TaskID: task.ID})
+			orders = append(orders, s.strikeAssignmentOrders(snapshot, ids, status, game.Order{Type: "LAUNCH_STRIKE", AircraftIDs: ids, TaskID: task.ID}, target)...)
 			continue
 		}
-		orders = append(orders, launchStrikeOrder(ids, target))
+		orders = append(orders, s.strikeAssignmentOrders(snapshot, ids, status, launchStrikeOrder(ids, target), target)...)
 	}
 	return orders
+}
+
+func airTaskTargetFleetID(task *game.AirTask) string {
+	if task == nil {
+		return ""
+	}
+	for _, aircraft := range task.Aircraft {
+		if aircraft.TargetFleetID != "" {
+			return aircraft.TargetFleetID
+		}
+	}
+	return ""
 }
 
 func unlaunchedStrikeTask(tasks []game.AirTask, ownerID string) *game.AirTask {
@@ -215,6 +561,228 @@ func setStrikeTargetOrder(taskID string, target strikeTarget) game.Order {
 
 func launchStrikeOrder(ids []string, target strikeTarget) game.Order {
 	return game.Order{Type: "LAUNCH_STRIKE", AircraftIDs: ids, Coord: target.coord(), TargetFleetID: target.fleetID()}
+}
+
+func carrierWaveStatus(groups map[string][]game.AirUnit, minimum int, existing, urgent bool) string {
+	if urgent {
+		for _, status := range []string{"ready", "deck", "service", "hangar"} {
+			if attackerCount(groups[status]) >= minimum {
+				return status
+			}
+		}
+		return ""
+	}
+	if !existing {
+		best, bestScore := "", -1
+		for _, status := range []string{"hangar", "service", "deck"} {
+			attackers := attackerCount(groups[status])
+			if attackers >= minimum && attackers > bestScore {
+				best, bestScore = status, attackers
+			}
+		}
+		if best != "" {
+			return best
+		}
+	}
+	return largestCarrierStrikeStatus(groups, minimum)
+}
+
+func capReadyLaunch(snapshot *Snapshot, status string, ids []string) []string {
+	if status != "ready" && status != "deck" {
+		return ids
+	}
+	carriers := map[string]game.CarrierAirStatus{}
+	aircraftByID := map[string]game.AirUnit{}
+	for _, carrier := range snapshot.Aviation.Carriers {
+		carriers[carrier.UnitID] = carrier
+		for _, aircraft := range carrier.Aircraft {
+			aircraftByID[aircraft.ID] = aircraft
+		}
+	}
+	used := map[string]int{}
+	result := make([]string, 0, len(ids))
+	for _, id := range ids {
+		aircraft := aircraftByID[id]
+		carrier := carriers[aircraft.CarrierID]
+		remaining := carrier.DeckLength - carrier.LaunchUsed - snapshot.pendingLaunch[aircraft.CarrierID] - used[aircraft.CarrierID]
+		if remaining <= 0 {
+			continue
+		}
+		used[aircraft.CarrierID]++
+		result = append(result, id)
+	}
+	return result
+}
+
+func (s *HeuristicStrategy) waveNightSafe(snapshot *Snapshot, distance int, task *game.AirTask, ids []string) bool {
+	return s.waveNightSafeAfter(snapshot, distance, task, ids, 0)
+}
+
+func (s *HeuristicStrategy) waveNightSafeAfter(snapshot *Snapshot, distance int, task *game.AirTask, ids []string, preparation int) bool {
+	if snapshot.Clock == nil || snapshot.Clock.NightInTurns < 0 {
+		return true
+	}
+	if task != nil && (task.LandsAtNight || task.NightMargin < 0) {
+		return false
+	}
+	margin := s.profile.NightSafetyMargin
+	if margin <= 0 {
+		margin = 5
+	}
+	extra := 0
+	if s.marianasCampaign() {
+		extra = carrierWaveExtraTurns(snapshot, task, ids)
+	}
+	flightTurns := (distance + 1) / 2
+	return snapshot.Clock.NightInTurns >= preparation+extra+flightTurns*2+margin
+}
+
+func carrierWaveExtraTurns(snapshot *Snapshot, task *game.AirTask, ids []string) int {
+	type carrierCount struct {
+		deck    int
+		offDeck int
+	}
+	selected := map[string]bool{}
+	for _, id := range ids {
+		selected[id] = true
+	}
+	counts := map[string]carrierCount{}
+	count := func(aircraft game.AirUnit) {
+		current := counts[aircraft.CarrierID]
+		if aircraft.Status == "deck" || aircraft.Status == "ready" || aircraft.Status == "service" && aircraft.DeckService {
+			current.deck++
+		} else if aircraft.Status == "hangar" || aircraft.Status == "service" {
+			current.offDeck++
+		}
+		counts[aircraft.CarrierID] = current
+	}
+	for _, carrier := range snapshot.Aviation.Carriers {
+		for _, aircraft := range carrier.Aircraft {
+			if selected[aircraft.ID] {
+				count(aircraft)
+			}
+		}
+	}
+	if task != nil {
+		for _, aircraft := range task.Aircraft {
+			count(aircraft)
+		}
+	}
+	extra := 0
+	for _, carrier := range snapshot.Aviation.Carriers {
+		count := counts[carrier.UnitID]
+		deckCapacity := carrier.DeckLength - carrier.LaunchUsed - snapshot.pendingLaunch[carrier.UnitID]
+		if deckCapacity <= 0 {
+			deckCapacity = carrier.DeckLength
+		}
+		if count.deck > 0 && deckCapacity > 0 {
+			turns := (count.deck + deckCapacity - 1) / deckCapacity
+			extra = maxInt(extra, turns-1)
+		}
+		elevatorCapacity := 0
+		for _, elevator := range carrier.Elevators {
+			if elevator.Status != "damaged" {
+				elevatorCapacity += elevator.Capacity
+			}
+		}
+		if elevatorCapacity <= 0 {
+			elevatorCapacity = carrier.DeckLength
+		}
+		offDeckCapacity := minInt(carrier.DeckLength, elevatorCapacity)
+		if count.offDeck > 0 && offDeckCapacity > 0 {
+			turns := (count.offDeck + offDeckCapacity - 1) / offDeckCapacity
+			extra = maxInt(extra, (turns-1)*2)
+		}
+	}
+	return extra
+}
+
+func (s *HeuristicStrategy) strikeAssignmentOrders(snapshot *Snapshot, ids []string, status string, launch game.Order, target strikeTarget) []game.Order {
+	orders := []game.Order{launch}
+	if status == "hangar" || status == "service" {
+		orders = append(orders, s.strikeLoadoutOrders(snapshot, ids, target)...)
+	}
+	return orders
+}
+
+func (s *HeuristicStrategy) strikeLoadoutOrders(snapshot *Snapshot, ids []string, target strikeTarget) []game.Order {
+	if !s.marianasCampaign() {
+		return nil
+	}
+	selected := map[string]bool{}
+	for _, id := range ids {
+		selected[id] = true
+	}
+	groups := map[game.Loadout][]string{}
+	consider := func(aircraft game.AirUnit) {
+		if !selected[aircraft.ID] || !assignableStatus(aircraft.Status) {
+			return
+		}
+		loadout, ok := botStrikeLoadout(aircraft, target.kind())
+		if ok && aircraft.Loadout != loadout {
+			groups[loadout] = append(groups[loadout], aircraft.ID)
+		}
+	}
+	for _, carrier := range snapshot.Aviation.Carriers {
+		for _, aircraft := range carrier.Aircraft {
+			consider(aircraft)
+		}
+	}
+	for _, aircraft := range snapshot.GroundAircraft {
+		consider(aircraft)
+	}
+	loadouts := make([]game.Loadout, 0, len(groups))
+	for loadout := range groups {
+		loadouts = append(loadouts, loadout)
+	}
+	sort.Slice(loadouts, func(i, j int) bool { return loadouts[i] < loadouts[j] })
+	orders := []game.Order{}
+	for _, loadout := range loadouts {
+		ids := groups[loadout]
+		sort.Strings(ids)
+		orders = append(orders, game.Order{Type: "SET_LOADOUT", AircraftIDs: ids, Loadout: string(loadout)})
+	}
+	return orders
+}
+
+func botStrikeLoadout(aircraft game.AirUnit, target game.StrikeTarget) (game.Loadout, bool) {
+	if len(aircraft.LoadoutOptions) > 0 {
+		weapon := game.WeaponBomb
+		if target == game.StrikeTargetShip && aircraft.Kind == "torpedo_bomber" {
+			weapon = game.WeaponTorpedo
+		}
+		if loadout, ok := loadoutForWeapon(aircraft.LoadoutOptions, weapon); ok {
+			return loadout, true
+		}
+		if weapon == game.WeaponTorpedo {
+			if loadout, ok := loadoutForWeapon(aircraft.LoadoutOptions, game.WeaponBomb); ok {
+				return loadout, true
+			}
+		}
+		if aircraft.Kind == "fighter" {
+			return loadoutForWeapon(aircraft.LoadoutOptions, game.WeaponAir)
+		}
+		return game.LoadoutNone, false
+	}
+	desired := game.LoadoutForTaskFor(aircraft.Kind, aircraft.Seaplane, aircraft.AntiGround, aircraft.AntiShip, "attack", target, aircraft.TorpedoCapable)
+	if aircraft.Kind == "fighter" && aircraft.BombCapable {
+		desired = game.LoadoutBombTank
+	}
+	return desired, desired != game.LoadoutNone
+}
+
+func loadoutForWeapon(options []game.LoadoutOption, weapon game.Weapon) (game.Loadout, bool) {
+	fallback := game.LoadoutNone
+	for _, option := range options {
+		if option.ID.Weapon() != weapon {
+			continue
+		}
+		if option.ID.HasTank() {
+			return option.ID, true
+		}
+		fallback = option.ID
+	}
+	return fallback, fallback != game.LoadoutNone
 }
 
 func largestCarrierStrikeStatus(groups map[string][]game.AirUnit, minimum int) string {
@@ -274,21 +842,36 @@ func strikeIDs(aircraft []game.AirUnit, maximum, escorts int) []string {
 	return ids
 }
 
-func anyAircraftInRange(aircraft []game.AirUnit, distance int, target game.StrikeTarget) bool {
+func (s *HeuristicStrategy) anyStrikeAircraftInRange(aircraft []game.AirUnit, distance int, target game.StrikeTarget) bool {
 	if len(aircraft) == 0 {
 		return true
 	}
 	for _, item := range aircraft {
-		if rangeAllows(item, distance, target) {
+		if s.strikeRangeAllows(item, distance, target) {
 			return true
 		}
 	}
 	return false
 }
 
+func (s *HeuristicStrategy) strikeRangeAllows(aircraft game.AirUnit, distance int, target game.StrikeTarget) bool {
+	if !rangeAllows(aircraft, distance, target) {
+		return false
+	}
+	if !s.marianasCampaign() {
+		return true
+	}
+	loadout, ok := botStrikeLoadout(aircraft, target)
+	if !ok {
+		return false
+	}
+	radius := game.SortieRangeForTask(aircraft.BaseRange, loadout, "attack") / 2
+	return distance <= maxInt(1, radius-2)
+}
+
 func rangeAllows(aircraft game.AirUnit, distance int, target game.StrikeTarget) bool {
-	loadout := game.LoadoutForTaskFor(aircraft.Kind, aircraft.Seaplane, aircraft.AntiGround, aircraft.AntiShip, "attack", target, aircraft.TorpedoCapable)
-	return distance <= game.SortieRangeForTask(aircraft.BaseRange, loadout, "attack")/2
+	loadout, ok := botStrikeLoadout(aircraft, target)
+	return ok && distance <= game.SortieRangeForTask(aircraft.BaseRange, loadout, "attack")/2
 }
 
 func nightAllows(snapshot *Snapshot, distance int) bool {

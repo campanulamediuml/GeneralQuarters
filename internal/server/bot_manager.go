@@ -86,10 +86,7 @@ func (m *botManager) start(roomID, token, faction, scenario string) error {
 	serverURL := m.serverURL
 	m.mu.Unlock()
 
-	profile := "default"
-	if scenario == "_coral_real" {
-		profile = "coral"
-	}
+	profile := botProfile(scenario, faction)
 	stateDir := filepath.Join(m.logDir, "bots", roomID)
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		return err
@@ -199,6 +196,19 @@ func (m *botManager) storeQuery(ctx context.Context) ([]botPlayer, error) {
 		result = append(result, player)
 	}
 	return result, rows.Err()
+}
+
+func botProfile(scenario, faction string) string {
+	if scenario == "_coral_real" {
+		return "coral"
+	}
+	if scenario == "_marianas" {
+		if faction == "B" {
+			return "marianas_japan"
+		}
+		return "marianas_us"
+	}
+	return "default"
 }
 
 func botExecutables() (string, string, error) {

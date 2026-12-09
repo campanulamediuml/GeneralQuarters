@@ -312,7 +312,10 @@ func (c *Client) readLoop(conn *wsConn) {
 				waiter <- rpcResult{response: response}
 			}
 		case "state":
-			c.requestRefresh()
+			if err := c.applySnapshotPatch(data); err != nil {
+				c.logger.Printf("应用状态补丁失败，改为全量刷新：%v", err)
+				c.requestRefresh()
+			}
 		case "error":
 			c.logger.Printf("服务端 WebSocket 错误")
 		}

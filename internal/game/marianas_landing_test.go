@@ -377,3 +377,52 @@ func TestMarianasCarriersHaveNoGuns(t *testing.T) {
 		}
 	}
 }
+
+func TestMarianasLandingVPTransfersInRealTime(t *testing.T) {
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_marianas")
+	if err != nil {
+		t.Fatalf("加载剧本失败：%v", err)
+	}
+	state, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatalf("建局失败：%v", err)
+	}
+	for _, objective := range state.Objectives {
+		if objective.Kind == ObjectiveSupplies && (objective.Points != 40 || objective.PenaltyVP != 40 || objective.ContestedVP || objective.BonusVP) {
+			t.Fatalf("三岛必须使用40点初始持有分并保留战略胜利限制：%+v", objective)
+		}
+	}
+	expect := func(wantA, wantB float64) {
+		t.Helper()
+		if got := VictoryPoints(state); got["A"] != wantA || got["B"] != wantB {
+			t.Fatalf("实时VP应为 %.1f:%.1f，实际 %v", wantA, wantB, got)
+		}
+		if got := FinalVictoryPoints(state); got["A"] != wantA || got["B"] != wantB {
+			t.Fatalf("终局不应重复计算三岛VP，期望 %.1f:%.1f，实际 %v", wantA, wantB, got)
+		}
+	}
+	state.ShoreSupplies = map[string]int{}
+	expect(0, 120)
+	breakdown := ScoreBreakdown(state)
+	if len(breakdown["B"]) != 3 {
+		t.Fatalf("观战明细初始应显示日军持有三岛各40分：%+v", breakdown)
+	}
+	for _, line := range breakdown["B"] {
+		if line.Kind != "supply" || line.Points != 40 {
+			t.Fatalf("三岛初始持有分明细错误：%+v", line)
+		}
+	}
+	state.ShoreSupplies["A|2763"] = 40
+	expect(40, 80)
+	state.ShoreSupplies["A|2863"] = 48
+	state.ShoreSupplies["A|3162"] = 54
+	expect(120, 0)
+	if !factionCompletedSupplyObjective(state, "A") {
+		t.Fatal("完成全部三岛后仍应满足美军战略胜利条件")
+	}
+	state.ShoreSupplies["A|2863"] = 39
+	expect(80, 40)
+	if factionCompletedSupplyObjective(state, "A") {
+		t.Fatal("任意一岛被打回40以下后应恢复战略胜利限制")
+	}
+}

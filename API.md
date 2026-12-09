@@ -249,7 +249,7 @@ Content-Type: application/json
 | `RECOVER_AIR` | `aircraft_ids` | 将空中 CAP 加入所属舰队共享的等待降落队列；下一回合结算时才分配可用航母并实际着舰，成功后才改绑接收舰；其他任务按自动返航或无线电召回处理 |
 | `LAUNCH_CAP` | `aircraft_ids` | 战斗机执行 CAP；机场 CAP 只守本机场，远程掩护使用 `LAUNCH_COVER` |
 | `LAUNCH_COVER` | `aircraft_ids, coord?` | 战斗机掩护指定 hex；留空时为本机场上空 |
-| `LAUNCH_RECON` | `aircraft_ids, heading, sector_width, task_id?, lane?` | 新建扇面侦察；加入已有组时继承其参数 |
+| `LAUNCH_RECON` | `aircraft_ids, heading, sector_width, task_id?, lane?` | 新建扇面侦察；允许同舰队多母舰混编；加入已有组时继承其参数 |
 | `LAUNCH_STRIKE` | `aircraft_ids, coord?, target_fleet_id?, task_id?, lane?` | 新建或加入打击编队；允许先建组再设目标 |
 | `LAUNCH_ASW` | `aircraft_ids` | 非战斗机执行反潜巡逻 |
 | `LAUNCH_TRANSFER` | `aircraft_ids, coord?, target_fleet_id?` | 转场到合法己方机场或具备接收条件的航母；舰船水机只能转场到己方水上飞机基地；可先建组再设目的地 |
@@ -340,7 +340,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 - 侦察任务的逐机几何位于 `recon_sectors[]`；距离参考为 `distance_reference:{origin,max_distance,cells[]}`。`tasks[].retired=true` 表示合并舰队后已撤销的侦察模板：飞机仍会完成本次飞行，但该任务不再占用航空面板栏位。
 - `clock` 包含 `day/time/night/service_open/launch_open/service_start/launch_start/recover_by/turn_minutes/night_in_turns`；剧本没有时间线时为 null。
 - `wind` 包含盛行风 `wind`、逐格方向 `cells` 和己方舰队关系 `fleets`。方向数字 0–5 依次为 NE/E/SE/SW/W/NW，记录风的来向。
-- `score_breakdown` 以得分阵营分组。损失条目的 `faction` 是损失所属方，因此会出现在对方的得分组中。
+- `score_breakdown` 以得分阵营分组。损失条目的 `faction` 是损失所属方，因此会出现在对方的得分组中。投送条目的 `points` 可随当前滩头物资易手；`penalty_vp` 的初始持有分已包含在 `scores` 中，终局不会重复添加阻止分。
 - `outcome` 包含 `winner/level/reason/scores/turn/turn_cap`；`turn_cap` 是布尔值，不是回合上限数字。
 
 具体战斗数值和胜负公式以规则书及服务端结果为准，客户端不应另写一套。

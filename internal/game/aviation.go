@@ -195,7 +195,7 @@ func aircraftForOrder(state State, faction string, order Order) ([]*AirUnit, *Un
 		}
 		if carrierID == "" {
 			carrierID = aircraft.CarrierID
-		} else if order.Type != "LAUNCH_STRIKE" && order.Type != "LAUNCH_CAP" && order.Type != "LAUNCH_COVER" && order.Type != "RECOVER_AIR" && order.Type != "SET_AIR_CYCLE" && aircraft.CarrierID != carrierID {
+		} else if order.Type != "LAUNCH_STRIKE" && order.Type != "LAUNCH_CAP" && order.Type != "LAUNCH_COVER" && order.Type != "RECOVER_AIR" && order.Type != "SET_AIR_CYCLE" && order.Type != "LAUNCH_RECON" && aircraft.CarrierID != carrierID {
 			// 任务循环开关只改标志位，跨母舰一起点没有任何副作用；
 			// 空战任务栏里同一型 CAP 本来就横跨翔鹤、瑞鹤两艘母舰，
 			// 不放开这条的话"点一下取消整队循环"会被拒绝成"点了没反应"。
@@ -206,6 +206,15 @@ func aircraftForOrder(state State, faction string, order Order) ([]*AirUnit, *Un
 	carrier := state.Units[carrierID]
 	if carrier == nil || carrier.Faction != faction {
 		return nil, nil, fmt.Errorf("母舰不存在")
+	}
+	if order.Type == "LAUNCH_RECON" {
+		fleetID := FleetKey(carrier)
+		for _, aircraft := range aircraftList {
+			mother := state.Units[aircraft.CarrierID]
+			if mother == nil || FleetKey(mother) != fleetID {
+				return nil, nil, fmt.Errorf("侦察编队只能使用同一舰队的算子")
+			}
+		}
 	}
 	// 编队级命令（改目标、改攻法、调优先级、开关循环、无线电召回）只改编队参数，
 	// 不要求这条船现在能做航空作业：编队里可能有一条船甲板被打穿，但另一条船完好在天上。
@@ -360,8 +369,8 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 			if ship == nil || ship.Faction != faction || !AviationAvailable(ship) {
 				return fmt.Errorf("航空算子的母舰损伤状态无法执行航空作业")
 			}
-			if order.Type != "LAUNCH_STRIKE" && order.Type != "LAUNCH_TRANSFER" && aircraft.DefinitionID != definitionID {
-				return fmt.Errorf("CAP和侦察任务必须使用同型算子")
+			if order.Type != "LAUNCH_STRIKE" && order.Type != "LAUNCH_TRANSFER" && order.Type != "LAUNCH_RECON" && aircraft.DefinitionID != definitionID {
+				return fmt.Errorf("CAP任务必须使用同型算子")
 			}
 			if order.Type == "LAUNCH_CAP" && aircraft.Kind != "fighter" {
 				return fmt.Errorf("只有战斗机可以执行CAP")

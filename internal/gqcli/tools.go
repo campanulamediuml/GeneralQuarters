@@ -185,11 +185,6 @@ func (c *Client) command(ctx context.Context, key string, rawParams json.RawMess
 	if err != nil {
 		return nil, err
 	}
-	if err := c.refresh(ctx); err != nil {
-		if object, ok := result.(map[string]any); ok {
-			object["sync_error"] = err.Error()
-		}
-	}
 	return result, nil
 }
 
@@ -221,11 +216,6 @@ func (c *Client) ready(ctx context.Context, params readyParams) (any, error) {
 	result, err := decodeResult(response)
 	if err != nil {
 		return nil, err
-	}
-	if err := c.refresh(ctx); err != nil {
-		if object, ok := result.(map[string]any); ok {
-			object["sync_error"] = err.Error()
-		}
 	}
 	return result, nil
 }

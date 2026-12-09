@@ -298,3 +298,33 @@ func TestAttackRoutesToAirfield(t *testing.T) {
 		t.Fatalf("存在机场时应走对地空袭：%+v", state.AirCombats)
 	}
 }
+
+func TestLostFleetTargetSearchesInsteadOfSwitchingToAirfield(t *testing.T) {
+	state := sandboxState(t)
+	airfield := state.Airfields["af-b-sentry"]
+	aircraft := &AirUnit{ID: "route-stale", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+		Strength: 2, AntiGround: 4, TaskID: "route-stale", TaskKind: "attack", Coord: airfield.Coord, TargetCoord: airfield.Coord,
+		TargetFleetID: "destroyed-fleet", Engaged: true, Loadout: LoadoutBombTank, RemainingRange: 20, MaxRange: 24}
+	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
+	state.RNGState = 7
+
+	events := advanceAttack(&state, aircraft)
+	if aircraft.Engaged {
+		t.Fatalf("舰队目标消失后不得直接接敌同格机场：%+v", aircraft)
+	}
+	if aircraft.Range() >= 20 {
+		t.Fatalf("自由搜索必须消耗航程：%+v", aircraft)
+	}
+	if len(state.AirCombats) != 0 {
+		t.Fatalf("不得擅自把舰队目标改成机场：%+v", state.AirCombats)
+	}
+	targetLost := false
+	for _, event := range events {
+		if event.Type == "attack_target_lost" {
+			targetLost = true
+		}
+	}
+	if !targetLost {
+		t.Fatalf("舰队目标消失应产生丢失目标事件：%+v", events)
+	}
+}

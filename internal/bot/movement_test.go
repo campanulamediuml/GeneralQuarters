@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"reflect"
 	"testing"
 
 	"generalquarters/internal/game"
@@ -65,7 +66,7 @@ func TestMovementIntentIsStableUntilReplanTurn(t *testing.T) {
 	first := memory.Movements["F"]
 	snapshot.Turn++
 	_ = strategy.planMovement(snapshot, memory)
-	if memory.Movements["F"] != first {
+	if !reflect.DeepEqual(memory.Movements["F"], first) {
 		t.Fatalf("未到重规划回合不应改变机动意图：%+v → %+v", first, memory.Movements["F"])
 	}
 }

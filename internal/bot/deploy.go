@@ -40,6 +40,9 @@ func (s *HeuristicStrategy) planDeployment(snapshot *Snapshot) []game.Order {
 
 func (s *HeuristicStrategy) bestDeploymentCoord(snapshot *Snapshot, fleet game.FleetGroup, used map[string]bool) string {
 	area := s.profile.OperatingAreas[snapshot.Faction()]
+	if assignment, ok := s.profile.FleetAssignments[fleet.FleetID]; ok && assignment.Area != "" {
+		area = assignment.Area
+	}
 	best, bestScore := "", int(^uint(0)>>1)
 	for _, coord := range fleet.LegalMoves {
 		if used[coord] {

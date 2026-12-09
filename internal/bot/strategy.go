@@ -6,17 +6,31 @@ import (
 	"generalquarters/internal/game"
 )
 
+type FleetAssignment struct {
+	Role          string
+	Area          string
+	SearchCenter  string
+	EscortFleetID string
+	Objective     string
+}
+
 type Profile struct {
-	Name           string
-	ReconGroups    int
-	CAPPerCarrier  int
-	MinimumStrike  int
-	MaximumStrike  int
-	SearchHeadings map[string][]string
-	OperatingAreas map[string]string
-	PatrolAreas    map[string][]string
-	ObjectiveAreas map[string]string
-	TargetValues   map[string]int
+	Name                 string
+	Campaign             string
+	ReconGroups          int
+	CAPPerCarrier        int
+	MinimumStrike        int
+	MaximumStrike        int
+	NightSafetyMargin    int
+	OpposingStrikeRadius int
+	BomberReconLimit     int
+	NightSeaplaneRecon   bool
+	SearchHeadings       map[string][]string
+	OperatingAreas       map[string]string
+	PatrolAreas          map[string][]string
+	ObjectiveAreas       map[string]string
+	TargetValues         map[string]int
+	FleetAssignments     map[string]FleetAssignment
 }
 
 type HeuristicStrategy struct {
@@ -35,6 +49,7 @@ func (s *HeuristicStrategy) Name() string { return s.profile.Name }
 
 func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Order {
 	memory.Update(snapshot)
+	updateObjectiveEstimates(snapshot, memory)
 	memory.MarkTargeted(snapshot.Aviation.Tasks)
 	if snapshot.Phase == game.PhaseDeploy || snapshot.Entry.Deploying {
 		memory.Rationale = "在合法区域部署编队与潜艇"
@@ -49,7 +64,9 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 	}
 	memory.Rationale = "保持推进、侦察和CAP"
 	if target, ok := s.selectStrikeTarget(snapshot); ok {
-		if target.fleet.FleetID != "" {
+		if target.supplyClearance {
+			memory.Rationale = "优先用舰载机清除" + target.airfield.Name + "（" + target.airfield.Coord + "）的敌方滩头物资，同时维持CAP"
+		} else if target.fleet.FleetID != "" {
 			memory.Rationale = "优先评估对" + target.fleet.FleetName + "（" + target.fleet.FleetID + "）的空袭，同时维持侦察和CAP"
 		} else {
 			memory.Rationale = "优先压制敌方机场" + target.airfield.Name + "（" + target.airfield.Coord + "），同时维持侦察和CAP"
@@ -61,8 +78,14 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 	used := map[string]bool{}
 	orders := s.planMovement(snapshot, memory)
 	orders = append(orders, s.planRecon(snapshot, memory, used)...)
-	orders = append(orders, s.planStrikes(snapshot, used)...)
-	orders = append(orders, s.planCAP(snapshot, used)...)
+	if s.marianasCampaign() {
+		orders = append(orders, s.planCAP(snapshot, used)...)
+		orders = append(orders, s.planSurfaceCover(snapshot, memory, used)...)
+		orders = append(orders, s.planStrikesWithMemory(snapshot, used, memory)...)
+	} else {
+		orders = append(orders, s.planStrikesWithMemory(snapshot, used, memory)...)
+		orders = append(orders, s.planCAP(snapshot, used)...)
+	}
 	orders = append(orders, planExistingCycles(snapshot)...)
 	return orders
 }
@@ -84,6 +107,46 @@ func profileByName(name string) (Profile, error) {
 			SearchHeadings: map[string][]string{"A": {"E", "NE", "SE"}, "B": {"W", "NW", "SW"}},
 			OperatingAreas: map[string]string{}, ObjectiveAreas: map[string]string{},
 			TargetValues: map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+		}, nil
+	case "marianas_japan":
+		return Profile{
+			Name: "marianas_japan", Campaign: "marianas_japan",
+			ReconGroups: 14, CAPPerCarrier: 2, MinimumStrike: 3, MaximumStrike: 24,
+			NightSafetyMargin: 8, OpposingStrikeRadius: 9, BomberReconLimit: 2, NightSeaplaneRecon: true,
+			SearchHeadings: map[string][]string{"B": {"E", "NE", "SE"}},
+			OperatingAreas: map[string]string{"B": "2555"},
+			PatrolAreas:    map[string][]string{"B": {"1850", "2052", "3550", "3452"}},
+			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+			FleetAssignments: map[string]FleetAssignment{
+				"TG1": {Role: "objective", Area: "3550", SearchCenter: "2863"},
+				"TG2": {Role: "main", Area: "1850", SearchCenter: "2384"},
+				"TG3": {Role: "main", Area: "2052", SearchCenter: "2384"},
+				"TG4": {Role: "objective", Area: "3452", SearchCenter: "3162"},
+				"TG5": {Role: "surface", Area: "3357", SearchCenter: "3162"},
+			},
+		}, nil
+	case "marianas_us":
+		return Profile{
+			Name: "marianas_us", Campaign: "marianas_us",
+			ReconGroups: 12, CAPPerCarrier: 2, MinimumStrike: 3, MaximumStrike: 24,
+			NightSafetyMargin: 8,
+			SearchHeadings:    map[string][]string{"A": {"W", "NW", "SW"}},
+			OperatingAreas:    map[string]string{"A": "2555"},
+			PatrolAreas:       map[string][]string{"A": {"2658", "2957", "3258"}},
+			TargetValues:      map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+			FleetAssignments: map[string]FleetAssignment{
+				"TF58.1": {Role: "main", Area: "1455", SearchCenter: "1023"},
+				"TF58.2": {Role: "main", Area: "3555", SearchCenter: "4221"},
+				"TF58.3": {Role: "beach_support", Area: "2955", SearchCenter: "1023"},
+				"CVE1":   {Role: "landing_support", Area: "2755", SearchCenter: "1023", EscortFleetID: "TRN1", Objective: "2763"},
+				"CVE2":   {Role: "landing_support", Area: "2955", SearchCenter: "1023", EscortFleetID: "TRN2", Objective: "2863"},
+				"CVE3":   {Role: "landing_support", Area: "3155", SearchCenter: "4221", EscortFleetID: "TRN3", Objective: "3162"},
+				"CVE4":   {Role: "landing_support", Area: "3055", SearchCenter: "4221"},
+				"TF52":   {Role: "surface_patrol", Area: "2957", SearchCenter: "1023"},
+				"TRN1":   {Role: "transport", Area: "2763"},
+				"TRN2":   {Role: "transport", Area: "2863"},
+				"TRN3":   {Role: "transport", Area: "3162"},
+			},
 		}, nil
 	default:
 		return Profile{}, fmt.Errorf("未知Bot策略变体：%s", name)

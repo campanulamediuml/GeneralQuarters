@@ -30,6 +30,8 @@ func TestSpectatorCoalescesBroadcastBurst(t *testing.T) {
 	if view := readStateView(t, conn, 1); view["turn"] != float64(1) {
 		t.Fatalf("首帧回合=%v", view["turn"])
 	}
+	// 等连接建立期间的异步在线状态推送完成，再统计本回合结算帧。
+	time.Sleep(100 * time.Millisecond)
 
 	if status := host.call(t, http.MethodPost, "/api/v1/rooms/"+created.RoomID+"/ready", map[string]any{"ready": true}, nil); status != http.StatusOK {
 		t.Fatalf("ready status %d", status)
