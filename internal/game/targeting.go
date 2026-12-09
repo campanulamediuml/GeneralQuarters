@@ -312,11 +312,11 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 			}
 			probe := *member
 			probe.Coord = next
-			probe.SetRange(member.Range() - 1)
+			probe.Spend(1)
 			// 抵达目标的那一步不做返航预判：到了目标上空才算"完成任务"，之后由接敌/空袭流程处理。
-			if next != member.TargetCoord && hasRTBDestination(*state, member) && probe.Range() <= rtbDistance(*state, &probe) {
+			if next != member.TargetCoord && hasRTBDestination(*state, member) && probe.AvailableRange() <= rtbDistance(*state, &probe) {
 				member.Returning = true
-				events = append(events, EngineEvent{Type: "attack_rtb", Audience: member.Faction, Text: fmt.Sprintf("%s剩余航程%d已到达返航下限（返航需%d），停止搜索返航", member.Model, member.Range(), rtbDistance(*state, member))})
+				events = append(events, EngineEvent{Type: "attack_rtb", Audience: member.Faction, Text: fmt.Sprintf("%s剩余航程%d已到达返航下限（返航需%d），停止搜索返航", member.Model, member.AvailableRange(), rtbDistance(*state, member))})
 				break
 			}
 			member.Coord = next
@@ -397,9 +397,9 @@ func searchAfterFailedEngage(state *State, aircraft *AirUnit, budget int) []Engi
 		// 走之前先确认回得去（留 2 点余量），烧到临界点就停止搜索返航；
 		// 不设固定回合上限——规则书 622 行只要求"剩余航程不够返航时才停止搜索"。
 		if hasRTBDestination(*state, member) {
-			if need := rtbDistance(*state, member); member.Range() <= need+2 {
+			if need := rtbDistance(*state, member); member.AvailableRange() <= need+2 {
 				member.Returning = true
-				events = append(events, EngineEvent{Type: "attack_rtb", Audience: member.Faction, Text: fmt.Sprintf("%s剩余航程%d，只够返航（需%d），停止搜索返航", member.Model, member.Range(), need)})
+				events = append(events, EngineEvent{Type: "attack_rtb", Audience: member.Faction, Text: fmt.Sprintf("%s剩余航程%d，只够返航（需%d），停止搜索返航", member.Model, member.AvailableRange(), need)})
 				continue
 			}
 		}

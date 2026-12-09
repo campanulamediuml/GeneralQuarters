@@ -1845,10 +1845,10 @@ func AdvanceGroundAir(state *State) []EngineEvent {
 					member.Status = "attack"
 				}
 				events = append(events, EngineEvent{Type: "attack_departed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s攻击编队全部升空，离开机场", aircraft.Model)})
-			} else if airfieldFor(state, aircraft.AirfieldID) != nil && aircraft.Range() <= airfieldRtbDistance(*state, aircraft) {
+			} else if airfieldFor(state, aircraft.AirfieldID) != nil && aircraft.AvailableRange() <= airfieldRtbDistance(*state, aircraft) {
 				// 等编队的时候也要看油：剩的航程只够回家就自己退出，别在跑道上空烧干。
 				aircraft.Returning = true
-				events = append(events, EngineEvent{Type: "attack_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，脱离攻击编队返航", aircraft.Model, aircraft.Range())})
+				events = append(events, EngineEvent{Type: "attack_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，脱离攻击编队返航", aircraft.Model, aircraft.AvailableRange())})
 			} else {
 				aircraft.Spend(1)
 			}
@@ -1998,13 +1998,13 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 			// 剩余航程 <= 回到机场所需距离时停止前进并返航（规则书 618 行），用路径距离而非直线距离。
 			probe := *member
 			probe.Coord = next
-			probe.SetRange(member.Range() - 1)
+			probe.Spend(1)
 			// 抵达目标的那一步不做返航预判（与舰载机一致）：到了目标上空就算完成任务，
 			// 否则编队会在离目标 1 hex 的地方掉头，永远打不到。
-			if next != member.TargetCoord && airfieldFor(state, member.AirfieldID) != nil && probe.Range() <= airfieldRtbDistance(*state, &probe) {
+			if next != member.TargetCoord && airfieldFor(state, member.AirfieldID) != nil && probe.AvailableRange() <= airfieldRtbDistance(*state, &probe) {
 				need := airfieldRtbDistance(*state, member)
 				member.Returning = true
-				events = append(events, EngineEvent{Type: "attack_rtb", Audience: member.Faction, Text: fmt.Sprintf("%s剩余航程%d，只够返航（需%d），脱离打击编队返航", member.Model, member.Range(), need)})
+				events = append(events, EngineEvent{Type: "attack_rtb", Audience: member.Faction, Text: fmt.Sprintf("%s剩余航程%d，只够返航（需%d），脱离打击编队返航", member.Model, member.AvailableRange(), need)})
 				break
 			}
 			member.Coord = next
@@ -2158,7 +2158,7 @@ func projectGroundTaskIntoAircraft(state *State, taskID string) func() {
 			original.Bombed = unit.Bombed
 			original.TankDropped = unit.TankDropped
 			original.Fuel = unit.Fuel
-			original.RemainingRange = unit.Range()
+			original.RemainingRange = unit.ReportedRange()
 			delete(state.Aircraft, unit.ID)
 		}
 		for id, snap := range snapshot {

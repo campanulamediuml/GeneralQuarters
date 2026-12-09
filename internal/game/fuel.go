@@ -88,11 +88,8 @@ func NewFuel(baseRange int, external bool) Fuel {
 	return fuel
 }
 
-// Range 返回编队当前的剩余航程（不含备用油）。
-//
-// 规则书 69 行："航程降至 0 时，飞机还能依靠备用燃料飞行 4hex"，
-// 所以备用油不属于正常航程，单独用 ReserveLeft() 查询。
-// 主油耗尽后会开始动用备用油，此时 Range() 变负（规则书 71-76 行）。
+// Range 返回编队当前的实际剩余飞行航程。
+// 主油未耗尽时返回主油；主油耗尽后返回备用油余额（可能为负数）。
 func (a *AircraftState) Range() int {
 	if a == nil {
 		return 0
@@ -106,6 +103,27 @@ func (a *AircraftState) Range() int {
 	}
 	// 主油已尽：剩余航程由备用油的余额（可能为负）表示。
 	return a.Fuel.Reserve
+}
+
+// AvailableRange 返回任务规划可用的主油航程，不含备用油。
+func (a *AircraftState) AvailableRange() int {
+	if a == nil {
+		return 0
+	}
+	if a.Fuel == (Fuel{}) {
+		return a.RemainingRange
+	}
+	return a.Fuel.Available()
+}
+
+// ReportedRange 返回界面与 API 展示的剩余航程：主油耗尽后为 0，只有备用油透支才为负数。
+func (a *AircraftState) ReportedRange() int {
+	available := a.AvailableRange()
+	actual := a.Range()
+	if available < actual {
+		return available
+	}
+	return actual
 }
 
 // ReserveLeft 返回还剩多少备用油（规则书 69 行）。
@@ -137,12 +155,12 @@ func (a *AircraftState) Spend(hexes int) int {
 	if a.Fuel == (Fuel{}) {
 		a.RemainingRange = 0
 	} else {
-		a.RemainingRange = a.Range()
+		a.RemainingRange = a.ReportedRange()
 	}
 	return hexes
 }
 
-// CanFly 判断剩余航程（不含备用油）是否还能飞满 hexes 格。
+// CanFly 判断不含备用油的主油航程是否还能飞满 hexes 格。
 func (a *AircraftState) CanFly(hexes int) bool {
-	return a != nil && a.Range() >= hexes
+	return a != nil && a.AvailableRange() >= hexes
 }

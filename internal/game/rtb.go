@@ -80,13 +80,13 @@ func (a *AirfieldAirUnit) ReturnDistance(state State) int {
 }
 
 // shouldRTB 判断编队是否已经应该停止当前任务、转向返航。
-// 触发条件：剩余航程不足以覆盖返航所需距离（规则书 618 行）。
+// 触发条件：不含备用油的主油航程不足以覆盖返航所需距离（规则书 618 行）。
 func shouldRTB(state State, aircraft Aircraft) bool {
 	core := aircraft.Core()
 	if core == nil || core.Returning {
 		return false
 	}
-	return aircraft.Range() <= aircraft.ReturnDistance(state)
+	return core.AvailableRange() <= aircraft.ReturnDistance(state)
 }
 
 // flightPathLength 用 BFS 求两个 hex 之间的实际飞行步数（考虑岛屿与暗礁）。

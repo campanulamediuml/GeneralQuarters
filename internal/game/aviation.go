@@ -2174,9 +2174,10 @@ func AdvanceAviation(state *State) []EngineEvent {
 				aircraft.Coord = carrier.Coord
 				aircraft.PatrolCoord = carrier.Coord
 				// 规则书 210 行：CAP 燃料不足时自动返航，不能一直烧到航程 -5 被销毁。
-				if hasRTBDestination(*state, aircraft) && aircraft.Range() <= rtbDistance(*state, aircraft) {
+				if hasRTBDestination(*state, aircraft) && aircraft.AvailableRange() <= rtbDistance(*state, aircraft) {
 					aircraft.Returning = true
-					events = append(events, EngineEvent{Type: "cap_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，自动返航", aircraft.Model, aircraft.Range())})
+					events = append(events, EngineEvent{Type: "cap_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，自动返航", aircraft.Model, aircraft.AvailableRange())})
+					events = append(events, advanceAircraftReturn(state, aircraft)...)
 					continue
 				}
 				aircraft.Spend(1)
@@ -2192,7 +2193,8 @@ func AdvanceAviation(state *State) []EngineEvent {
 			// 不能让一架等编队的飞机在母舰上空烧到油尽坠毁。
 			if shouldRTB(*state, aircraft) {
 				aircraft.Returning = true
-				events = append(events, EngineEvent{Type: "attack_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，脱离攻击编队返航", aircraft.Model, aircraft.Range())})
+				events = append(events, EngineEvent{Type: "attack_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，脱离攻击编队返航", aircraft.Model, aircraft.AvailableRange())})
+				events = append(events, advanceAircraftReturn(state, aircraft)...)
 				continue
 			}
 			aircraft.Spend(1)

@@ -146,6 +146,7 @@ function bomberLane(index: number) {
         <span>攻击编队 · {{ report.attacker_faction }}</span>
         <strong>{{ report.attacker_models.join(' / ') }}</strong>
         <small>{{ report.attacker_count }} 个航空算子</small>
+        <small v-if="showStrikeScene && report.bombers" class="strike-count">{{ report.bombers.length }} 个进入攻击</small>
       </div>
       <div class="combat-side defender">
         <span>{{ defenderTitle }}</span>
@@ -266,7 +267,7 @@ function bomberLane(index: number) {
 .combat-stage{position:relative;flex:1;min-height:340px;overflow:hidden}
 .combat-stage:before{content:'';position:absolute;inset:0;background-image:linear-gradient(#27414a33 1px,transparent 1px),linear-gradient(90deg,#27414a33 1px,transparent 1px);background-size:48px 48px}
 .combat-side{position:absolute;top:18px;z-index:3;display:flex;flex-direction:column;gap:4px}
-.strike .combat-side.attacker{opacity:0;pointer-events:none}
+.strike .combat-side.attacker{max-width:25%}
 .combat-side.attacker{left:0}
 .combat-side.defender{right:0;text-align:right}
 .combat-side span{color:#7f9da3;font-size:10px;letter-spacing:1px}
@@ -294,7 +295,8 @@ function bomberLane(index: number) {
 .losses .plane.down,.resolved .plane.down{animation:plane-down 1.1s ease-in forwards}
 
 /* 空对舰 / 空对地：飞机在上，目标在下方，俯冲对准分配到的船 */
-.strike-air{position:absolute;left:4%;right:4%;top:34px;bottom:42%;z-index:2}
+.strike-air{position:absolute;left:4%;right:4%;top:96px;bottom:42%;z-index:2}
+.strike-count{color:#c9b98a}
 .dive-plane{position:absolute;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;margin-left:-34px;transition:transform 1.1s cubic-bezier(.3,.7,.3,1)}
 .dive-plane svg{width:58px;height:42px;fill:#9ed6e8;filter:drop-shadow(0 0 10px #65bad066);transform:rotate(180deg)}
 .dive-plane img{width:58px;height:42px;object-fit:contain;filter:drop-shadow(0 0 10px #65bad066);transform:rotate(180deg)}

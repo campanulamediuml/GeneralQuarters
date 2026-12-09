@@ -621,7 +621,7 @@ func dropTank(aircraft *AirUnit) int {
 	}
 	aircraft.TankDropped = true
 	wasted := aircraft.Fuel.DropTank()
-	aircraft.RemainingRange = aircraft.Range()
+	aircraft.RemainingRange = aircraft.ReportedRange()
 	return wasted
 }
 
@@ -635,7 +635,7 @@ func markBombed(aircraft *AirUnit) {
 	if delta > 0 {
 		aircraft.Fuel.Internal += delta
 	}
-	aircraft.RemainingRange = aircraft.Range()
+	aircraft.RemainingRange = aircraft.ReportedRange()
 }
 
 // validateLoadoutOrder 校验换挂载命令：只能给机库/整备/甲板待命的飞机换挂载，

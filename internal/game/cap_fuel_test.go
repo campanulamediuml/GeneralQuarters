@@ -77,3 +77,73 @@ func TestCAPKeepsPatrollingWithFuel(t *testing.T) {
 		t.Fatalf("油量充足时 CAP 应继续巡逻：%+v", aircraft)
 	}
 }
+
+func TestCAPZeroMainFuelQueuesAndLandsNextTurn(t *testing.T) {
+	state := sandboxState(t)
+	aircraft := state.Aircraft["b-cv-01-fighter-x1"]
+	mother := state.Units[aircraft.CarrierID]
+	aircraft.Status = "cap"
+	aircraft.TaskID = "cap-test"
+	aircraft.TaskKind = "cap"
+	aircraft.Coord = mother.Coord
+	aircraft.OriginCoord = mother.Coord
+	aircraft.OnCycle = false
+	aircraft.CycleOptOut = true
+	aircraft.Fuel = Fuel{Reserve: ReserveRange}
+	aircraft.RemainingRange = 0
+
+	AdvanceAviation(&state)
+	if !aircraft.Returning || aircraft.Status != "recovery" || !aircraft.LandingWait {
+		t.Fatalf("主油耗尽的 CAP 应在当回合进入降落队列：%+v", aircraft)
+	}
+	if aircraft.ReserveLeft() != ReserveRange || aircraft.RemainingRange != 0 {
+		t.Fatalf("进入降落队列不应消耗备用油：reserve=%d display=%d", aircraft.ReserveLeft(), aircraft.RemainingRange)
+	}
+
+	AdvanceAviation(&state)
+	plane := state.Aircraft[aircraft.ID]
+	if plane == nil {
+		t.Fatal("0 主油、满备用油的 CAP 下一回合应安全着舰")
+	}
+	if plane.Status == "recovery" || plane.Returning {
+		t.Fatalf("CAP 下一回合应完成着舰：%+v", plane)
+	}
+	if plane.ReserveLeft() != ReserveRange || plane.RemainingRange != 0 {
+		t.Fatalf("安全着舰不应消耗备用油：reserve=%d display=%d", plane.ReserveLeft(), plane.RemainingRange)
+	}
+}
+
+func TestCAPOnlySpendsReserveWhileWaitingToLand(t *testing.T) {
+	state := sandboxState(t)
+	aircraft := state.Aircraft["b-cv-01-fighter-x1"]
+	carrier := state.Units[aircraft.CarrierID]
+	aircraft.Status = "cap"
+	aircraft.TaskID = "cap-test"
+	aircraft.TaskKind = "cap"
+	aircraft.Coord = carrier.Coord
+	aircraft.OriginCoord = carrier.Coord
+	aircraft.OnCycle = false
+	aircraft.CycleOptOut = true
+	aircraft.Fuel = Fuel{Reserve: ReserveRange}
+	aircraft.RemainingRange = 0
+
+	AdvanceAviation(&state)
+	for remaining := ReserveRange - 1; remaining >= 0; remaining-- {
+		carrier.Deck.Operation = "launch"
+		AdvanceAviation(&state)
+		plane := state.Aircraft[aircraft.ID]
+		if plane == nil || plane.Status != "recovery" || !plane.Returning {
+			t.Fatalf("甲板占用时 CAP 应继续排队：%+v", plane)
+		}
+		if plane.ReserveLeft() != remaining || plane.RemainingRange != 0 {
+			t.Fatalf("排队回合 %d 的备用油或显示错误：reserve=%d display=%d", remaining, plane.ReserveLeft(), plane.RemainingRange)
+		}
+	}
+
+	carrier.Deck.Operation = "launch"
+	AdvanceAviation(&state)
+	plane := state.Aircraft[aircraft.ID]
+	if plane == nil || plane.ReserveLeft() != -1 || plane.RemainingRange != -1 {
+		t.Fatalf("备用油耗尽后继续排队应显示 -1：%+v", plane)
+	}
+}

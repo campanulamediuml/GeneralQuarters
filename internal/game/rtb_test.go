@@ -135,3 +135,30 @@ func TestEngagementTriedOncePerTurn(t *testing.T) {
 		t.Fatal("判定之后应当标记本回合已判定")
 	}
 }
+
+func TestShouldRTBUsesMainFuelOnly(t *testing.T) {
+	state := sandboxState(t)
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "reserve-probe", Faction: "B", Coord: "0202"}, CarrierID: "b-cv-01"}
+	need := rtbDistance(state, aircraft)
+	aircraft.Fuel = Fuel{Internal: need + 1, Reserve: ReserveRange}
+	aircraft.RemainingRange = need + 1
+	if shouldRTB(state, aircraft) {
+		t.Fatal("主油仍多于返航距离时不应返航")
+	}
+
+	aircraft.Fuel.Internal = need
+	aircraft.RemainingRange = need
+	if !shouldRTB(state, aircraft) {
+		t.Fatal("主油等于返航距离时应立即返航")
+	}
+	if aircraft.ReserveLeft() != ReserveRange {
+		t.Fatalf("自动返航不应消耗备用油：%d", aircraft.ReserveLeft())
+	}
+
+	aircraft.Coord = state.Units[aircraft.CarrierID].Coord
+	aircraft.Fuel = Fuel{Reserve: ReserveRange}
+	aircraft.RemainingRange = 0
+	if !shouldRTB(state, aircraft) {
+		t.Fatal("返航距离为 0 时，主油耗尽就应返航，不能等待备用油烧完")
+	}
+}

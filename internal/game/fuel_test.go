@@ -122,3 +122,29 @@ func TestSpendExactlyExhaustsLegacyRange(t *testing.T) {
 		t.Fatalf("岸基飞机燃油耗尽后不应重新装回旧航程：%+v", groundPlane)
 	}
 }
+
+func TestReportedRangeShowsZeroUntilReserveOverdraft(t *testing.T) {
+	aircraft := &AirUnit{AircraftState: AircraftState{Fuel: Fuel{Internal: 1, Reserve: ReserveRange}}}
+	aircraft.RemainingRange = aircraft.ReportedRange()
+	if aircraft.RemainingRange != 1 {
+		t.Fatalf("主油 1 时面板应显示 1，实际 %d", aircraft.RemainingRange)
+	}
+
+	aircraft.Spend(1)
+	if aircraft.Range() != ReserveRange || aircraft.RemainingRange != 0 {
+		t.Fatalf("主油耗尽后备用油不应显示为正常航程：range=%d display=%d", aircraft.Range(), aircraft.RemainingRange)
+	}
+	for remaining := ReserveRange - 1; remaining >= 0; remaining-- {
+		aircraft.Spend(1)
+		if aircraft.ReserveLeft() != remaining || aircraft.RemainingRange != 0 {
+			t.Fatalf("备用油 %d 时面板应仍显示 0：display=%d", remaining, aircraft.RemainingRange)
+		}
+	}
+
+	for want := -1; want >= -3; want-- {
+		aircraft.Spend(1)
+		if aircraft.RemainingRange != want {
+			t.Fatalf("备用油透支后面板应显示 %d，实际 %d", want, aircraft.RemainingRange)
+		}
+	}
+}

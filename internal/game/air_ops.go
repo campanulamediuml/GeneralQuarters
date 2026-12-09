@@ -72,9 +72,10 @@ func advanceASW(state *State, aircraft *AirUnit) []EngineEvent {
 	aircraft.TargetCoord = carrier.Coord
 	aircraft.PatrolCoord = carrier.Coord
 	// 和 CAP 一样：燃料只够回家就自动返航，不能一直烧到航程 -5 被销毁。
-	if hasRTBDestination(*state, aircraft) && aircraft.Range() <= rtbDistance(*state, aircraft) {
+	if hasRTBDestination(*state, aircraft) && aircraft.AvailableRange() <= rtbDistance(*state, aircraft) {
 		aircraft.Returning = true
-		return []EngineEvent{{Type: "asw_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，撤出反潜巡逻返航", aircraft.Model, aircraft.Range())}}
+		events := []EngineEvent{{Type: "asw_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，撤出反潜巡逻返航", aircraft.Model, aircraft.AvailableRange())}}
+		return append(events, advanceAircraftReturn(state, aircraft)...)
 	}
 	aircraft.Spend(1)
 	return nil
@@ -100,9 +101,9 @@ func advanceTransfer(state *State, aircraft *AirUnit) []EngineEvent {
 	}
 	if aircraft.Coord != aircraft.TargetCoord {
 		// 追着舰队飞可能越追越远：剩的油连目标格都够不着就放弃，别烧到航程 -5 被销毁。
-		if aircraft.Range() < Distance(aircraft.Coord, aircraft.TargetCoord) {
+		if aircraft.AvailableRange() < Distance(aircraft.Coord, aircraft.TargetCoord) {
 			aircraft.Returning = true
-			return []EngineEvent{{Type: "transfer_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d够不到%s，放弃转场返航母舰", aircraft.Model, aircraft.Range(), aircraft.TargetCoord)}}
+			return []EngineEvent{{Type: "transfer_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d够不到%s，放弃转场返航母舰", aircraft.Model, aircraft.AvailableRange(), aircraft.TargetCoord)}}
 		}
 		// 规则书 209 行：直接转场的飞机每回合只移动 1 hex。
 		for steps := 0; steps < 1 && aircraft.Coord != aircraft.TargetCoord; steps++ {
