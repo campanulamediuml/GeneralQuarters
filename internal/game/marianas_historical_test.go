@@ -2,6 +2,7 @@ package game
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -45,6 +46,8 @@ func TestMarianasHistoricalOrderOfBattle(t *testing.T) {
 	fleetCounts := map[string]int{}
 	fastCarrierTypes := map[string]int{}
 	japaneseTypes := map[string]int{}
+	supportTypes := map[string]int{}
+	supportEscorts := 0
 	names := map[string]string{}
 	for _, deployment := range scenario.Deployments {
 		definition := definitions[deployment.Ship]
@@ -56,11 +59,17 @@ func TestMarianasHistoricalOrderOfBattle(t *testing.T) {
 		}
 		if deployment.Faction == "B" {
 			japaneseTypes[definition.Type]++
+		} else if !strings.HasPrefix(deployment.FleetID, "TF58") {
+			if strings.HasPrefix(deployment.ID, "us-de-") {
+				supportEscorts++
+			} else {
+				supportTypes[definition.Type]++
+			}
 		}
 	}
 	expectedFleets := map[string]int{
 		"TF58.1": 23, "TF58.2": 20, "TF58.3": 22, "TF58.4": 21, "TF58.7": 24,
-		"TF52": 19, "CVE1": 10, "CVE2": 9, "TRN1": 24, "TRN2": 24, "TRN3": 24,
+		"TF52": 31, "CVE1": 10, "CVE2": 11, "TRN1": 34, "TRN2": 33, "TRN3": 33,
 		"TG3": 13, "TG2": 13, "TG4": 8, "TG5": 15,
 	}
 	if !reflect.DeepEqual(fleetCounts, expectedFleets) {
@@ -74,6 +83,10 @@ func TestMarianasHistoricalOrderOfBattle(t *testing.T) {
 	if !reflect.DeepEqual(japaneseTypes, expectedJapaneseTypes) {
 		t.Fatalf("日军舰种统计错误：%+v", japaneseTypes)
 	}
+	expectedSupportTypes := map[string]int{"BB": 7, "CA": 1, "CL": 2, "CVE": 9, "DD": 69, "TRS": 36}
+	if !reflect.DeepEqual(supportTypes, expectedSupportTypes) || supportEscorts != 28 {
+		t.Fatalf("登陆支援舰种统计错误：%+v，护航驱逐舰 %d", supportTypes, supportEscorts)
+	}
 	for name, fleetID := range map[string]string{
 		"大黄蜂": "TF58.1", "约克城": "TF58.1", "贝劳伍德": "TF58.1", "巴丹": "TF58.1",
 		"邦克山": "TF58.2", "黄蜂": "TF58.2", "卡伯特": "TF58.2", "蒙特雷": "TF58.2",
@@ -81,6 +94,8 @@ func TestMarianasHistoricalOrderOfBattle(t *testing.T) {
 		"埃塞克斯": "TF58.4", "兰利": "TF58.4", "考彭斯": "TF58.4",
 		"大凤": "TG3", "翔鹤": "TG3", "瑞鹤": "TG3", "隼鹰": "TG2", "飞鹰": "TG2", "龙凤": "TG2",
 		"千岁": "TG4", "千代田": "TG4", "瑞凤": "TG4", "大和": "TG5", "武藏": "TG5", "长门": "TG2",
+		"波特兰": "TF52", "火奴鲁鲁": "TF52", "圣路易斯": "TF52",
+		"珊瑚海": "CVE2", "科雷希多": "CVE2", "厄文": "CVE1", "欧文": "TF58.2",
 	} {
 		if names[name] != fleetID {
 			t.Errorf("%s 应属于 %s，实际 %s", name, fleetID, names[name])
@@ -130,7 +145,53 @@ func TestMarianasHistoricalCarrierAirGroups(t *testing.T) {
 			t.Errorf("第601航空队应为普通，实际 %s", skills[carrier])
 		}
 	}
+	if counts["珊瑚海"]["fm2"] != 2 || counts["珊瑚海"]["sbd5"] != 1 || counts["珊瑚海"]["tbf"] != 4 {
+		t.Errorf("珊瑚海航空队配置错误：%+v", counts["珊瑚海"])
+	}
+	if counts["科雷希多"]["fm2"] != 4 || counts["科雷希多"]["tbf"] != 3 {
+		t.Errorf("科雷希多航空队配置错误：%+v", counts["科雷希多"])
+	}
 	if len(catalog.Air) != 19 {
 		t.Fatalf("历史单位库应包含新增的 SBD-5，共 19 种飞机，实际 %d", len(catalog.Air))
+	}
+	for _, unit := range catalog.Units {
+		if unit.ID != "us-cv-06" {
+			continue
+		}
+		if unit.Card.Class != "埃塞克斯级" || unit.Picture != "misc/image/ship/library/USA_CV5_ship.png" {
+			t.Errorf("列克星敦（CV-16）应使用埃塞克斯级卡面与素材：%+v", unit)
+		}
+	}
+}
+
+func TestMarianasHistoricalShipRefits(t *testing.T) {
+	_, _, catalog, err := LoadScenario("../../content", "_marianas_historical")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := map[string]struct {
+		class   string
+		guns    int
+		caliber float64
+	}{
+		"jp-ca-03": {class: "最上级（航空改装）", guns: 6, caliber: 8},
+		"jp-ca-06": {class: "高雄级（防空改装）", guns: 8, caliber: 8},
+		"us-ca-09": {class: "波特兰级", guns: 9, caliber: 8},
+		"us-cl-14": {class: "布鲁克林级", guns: 15, caliber: 6},
+		"us-cl-15": {class: "圣路易斯级", guns: 15, caliber: 6},
+		"us-de-01": {class: "约翰·C·巴特勒级", guns: 3, caliber: 3},
+	}
+	for _, unit := range catalog.Units {
+		want, ok := expected[unit.ID]
+		if !ok {
+			continue
+		}
+		if unit.Card.Class != want.class || unit.Card.MainGunCount != want.guns || unit.Card.MainGunCaliber != want.caliber {
+			t.Errorf("%s 的历史卡面错误：%+v", unit.Name, unit.Card)
+		}
+		delete(expected, unit.ID)
+	}
+	if len(expected) != 0 {
+		t.Errorf("缺少历史舰船定义：%+v", expected)
 	}
 }

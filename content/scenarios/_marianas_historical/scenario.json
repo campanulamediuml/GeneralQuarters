@@ -979,6 +979,30 @@
    "ship": "us-bb-14"
   },
   {
+   "id": "us-ca-09",
+   "faction": "A",
+   "name": "波特兰",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-ca-09"
+  },
+  {
+   "id": "us-cl-14",
+   "faction": "A",
+   "name": "火奴鲁鲁",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-cl-14"
+  },
+  {
+   "id": "us-cl-15",
+   "faction": "A",
+   "name": "圣路易斯",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-cl-15"
+  },
+  {
    "id": "us-dd-68",
    "faction": "A",
    "name": "火力支援护航舰01",
@@ -1075,6 +1099,78 @@
    "ship": "us-dd-79"
   },
   {
+   "id": "us-dd-128",
+   "faction": "A",
+   "name": "火力支援护航舰13",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-128"
+  },
+  {
+   "id": "us-dd-129",
+   "faction": "A",
+   "name": "火力支援护航舰14",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-129"
+  },
+  {
+   "id": "us-dd-130",
+   "faction": "A",
+   "name": "火力支援护航舰15",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-130"
+  },
+  {
+   "id": "us-dd-131",
+   "faction": "A",
+   "name": "火力支援护航舰16",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-131"
+  },
+  {
+   "id": "us-dd-132",
+   "faction": "A",
+   "name": "火力支援护航舰17",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-132"
+  },
+  {
+   "id": "us-dd-133",
+   "faction": "A",
+   "name": "火力支援护航舰18",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-133"
+  },
+  {
+   "id": "us-dd-134",
+   "faction": "A",
+   "name": "火力支援护航舰19",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-134"
+  },
+  {
+   "id": "us-dd-135",
+   "faction": "A",
+   "name": "火力支援护航舰20",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-135"
+  },
+  {
+   "id": "us-dd-136",
+   "faction": "A",
+   "name": "火力支援护航舰21",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-136"
+  },
+  {
    "id": "us-cve-01",
    "faction": "A",
    "name": "方肖湾",
@@ -1117,7 +1213,7 @@
   {
    "id": "us-dd-81",
    "faction": "A",
-   "name": "欧文",
+   "name": "厄文",
    "fleet_id": "CVE1",
    "fleet_name": "第52.14护航航母群",
    "ship": "us-dd-81"
@@ -1177,6 +1273,22 @@
    "fleet_id": "CVE2",
    "fleet_name": "第52.11护航航母群",
    "ship": "us-cve-07"
+  },
+  {
+   "id": "us-cve-08",
+   "faction": "A",
+   "name": "珊瑚海",
+   "fleet_id": "CVE2",
+   "fleet_name": "第52.11护航航母群",
+   "ship": "us-cve-08"
+  },
+  {
+   "id": "us-cve-09",
+   "faction": "A",
+   "name": "科雷希多",
+   "fleet_id": "CVE2",
+   "fleet_name": "第52.11护航航母群",
+   "ship": "us-cve-09"
   },
   {
    "id": "us-dd-86",
@@ -1801,6 +1913,230 @@
    "fleet_id": "TRN3",
    "fleet_name": "第3登陆运输队",
    "ship": "us-dd-127"
+  },
+  {
+   "id": "us-de-01",
+   "faction": "A",
+   "name": "运输队护航驱逐舰01",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-de-01"
+  },
+  {
+   "id": "us-de-02",
+   "faction": "A",
+   "name": "运输队护航驱逐舰02",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-de-02"
+  },
+  {
+   "id": "us-de-03",
+   "faction": "A",
+   "name": "运输队护航驱逐舰03",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-de-03"
+  },
+  {
+   "id": "us-de-04",
+   "faction": "A",
+   "name": "运输队护航驱逐舰04",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-de-04"
+  },
+  {
+   "id": "us-de-05",
+   "faction": "A",
+   "name": "运输队护航驱逐舰05",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-de-05"
+  },
+  {
+   "id": "us-de-06",
+   "faction": "A",
+   "name": "运输队护航驱逐舰06",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-de-06"
+  },
+  {
+   "id": "us-de-07",
+   "faction": "A",
+   "name": "运输队护航驱逐舰07",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-de-07"
+  },
+  {
+   "id": "us-de-08",
+   "faction": "A",
+   "name": "运输队护航驱逐舰08",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-de-08"
+  },
+  {
+   "id": "us-de-09",
+   "faction": "A",
+   "name": "运输队护航驱逐舰09",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-de-09"
+  },
+  {
+   "id": "us-de-10",
+   "faction": "A",
+   "name": "运输队护航驱逐舰10",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-de-10"
+  },
+  {
+   "id": "us-de-11",
+   "faction": "A",
+   "name": "运输队护航驱逐舰11",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-de-11"
+  },
+  {
+   "id": "us-de-12",
+   "faction": "A",
+   "name": "运输队护航驱逐舰12",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-de-12"
+  },
+  {
+   "id": "us-de-13",
+   "faction": "A",
+   "name": "运输队护航驱逐舰13",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-de-13"
+  },
+  {
+   "id": "us-de-14",
+   "faction": "A",
+   "name": "运输队护航驱逐舰14",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-de-14"
+  },
+  {
+   "id": "us-de-15",
+   "faction": "A",
+   "name": "运输队护航驱逐舰15",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-de-15"
+  },
+  {
+   "id": "us-de-16",
+   "faction": "A",
+   "name": "运输队护航驱逐舰16",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-de-16"
+  },
+  {
+   "id": "us-de-17",
+   "faction": "A",
+   "name": "运输队护航驱逐舰17",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-de-17"
+  },
+  {
+   "id": "us-de-18",
+   "faction": "A",
+   "name": "运输队护航驱逐舰18",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-de-18"
+  },
+  {
+   "id": "us-de-19",
+   "faction": "A",
+   "name": "运输队护航驱逐舰19",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-de-19"
+  },
+  {
+   "id": "us-de-20",
+   "faction": "A",
+   "name": "运输队护航驱逐舰20",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-de-20"
+  },
+  {
+   "id": "us-de-21",
+   "faction": "A",
+   "name": "运输队护航驱逐舰21",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-de-21"
+  },
+  {
+   "id": "us-de-22",
+   "faction": "A",
+   "name": "运输队护航驱逐舰22",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-de-22"
+  },
+  {
+   "id": "us-de-23",
+   "faction": "A",
+   "name": "运输队护航驱逐舰23",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-de-23"
+  },
+  {
+   "id": "us-de-24",
+   "faction": "A",
+   "name": "运输队护航驱逐舰24",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-de-24"
+  },
+  {
+   "id": "us-de-25",
+   "faction": "A",
+   "name": "运输队护航驱逐舰25",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-de-25"
+  },
+  {
+   "id": "us-de-26",
+   "faction": "A",
+   "name": "运输队护航驱逐舰26",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-de-26"
+  },
+  {
+   "id": "us-de-27",
+   "faction": "A",
+   "name": "运输队护航驱逐舰27",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-de-27"
+  },
+  {
+   "id": "us-de-28",
+   "faction": "A",
+   "name": "运输队护航驱逐舰28",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-de-28"
   },
   {
    "id": "jp-cv-01",
@@ -3931,6 +4267,90 @@
    "skill": "veteran"
   },
   {
+   "id": "us-cve-08-fm2-x1",
+   "unit": "fm2",
+   "carrier": "us-cve-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-08-fm2-x2",
+   "unit": "fm2",
+   "carrier": "us-cve-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-08-sbd5-x1",
+   "unit": "sbd5",
+   "carrier": "us-cve-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-08-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cve-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-08-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cve-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-08-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cve-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-08-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-09-fm2-x1",
+   "unit": "fm2",
+   "carrier": "us-cve-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-09-fm2-x2",
+   "unit": "fm2",
+   "carrier": "us-cve-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-09-fm2-x3",
+   "unit": "fm2",
+   "carrier": "us-cve-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-09-fm2-x4",
+   "unit": "fm2",
+   "carrier": "us-cve-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-09-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cve-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-09-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cve-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-09-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cve-09",
+   "skill": "veteran"
+  },
+  {
    "id": "jp-cv-01-a6m5-x1",
    "unit": "a6m5",
    "carrier": "jp-cv-01",
@@ -4768,6 +5188,24 @@
    "id": "us-bb-14-os2u-x1",
    "unit": "os2u",
    "carrier": "us-bb-14",
+   "skill": "regular"
+  },
+  {
+   "id": "us-ca-09-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-ca-09",
+   "skill": "regular"
+  },
+  {
+   "id": "us-cl-14-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-cl-14",
+   "skill": "regular"
+  },
+  {
+   "id": "us-cl-15-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-cl-15",
    "skill": "regular"
   },
   {
