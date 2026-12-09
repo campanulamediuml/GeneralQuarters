@@ -20,8 +20,8 @@ func TestEveryCatalogPictureFileExists(t *testing.T) {
 			t.Errorf("%s picture=%q 找不到文件：%v", label, picture, err)
 		}
 	}
-	// 两个剧本各自的单位库都要查：马里亚纳独有的大和/埃塞克斯级图很容易漏。
-	for _, scenarioID := range []string{"_coral_real", "_marianas"} {
+	// 各剧本的单位库都要查：马里亚纳独有的大和/埃塞克斯级图很容易漏。
+	for _, scenarioID := range []string{"_coral_real", "_marianas", "_marianas_historical"} {
 		_, _, catalog, err := LoadScenario(root, scenarioID)
 		if err != nil {
 			t.Fatal(err)
@@ -41,7 +41,7 @@ func TestShipPicturesCarryAlpha(t *testing.T) {
 	root := "../../content"
 	seen := map[string]bool{}
 	units := []UnitDefinition{}
-	for _, scenarioID := range []string{"_coral_real", "_marianas"} {
+	for _, scenarioID := range []string{"_coral_real", "_marianas", "_marianas_historical"} {
 		_, _, catalog, err := LoadScenario(root, scenarioID)
 		if err != nil {
 			t.Fatal(err)

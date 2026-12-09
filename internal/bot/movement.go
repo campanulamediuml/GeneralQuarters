@@ -663,7 +663,7 @@ func lockedNightSurfaceTarget(snapshot *Snapshot, fleet game.FleetGroup, previou
 }
 
 func mainCarrierFleet(fleetID string) bool {
-	return fleetID == "TF58.1" || fleetID == "TF58.2"
+	return fleetID == "TF58.1" || fleetID == "TF58.2" || fleetID == "TF58.4"
 }
 
 func mainCarrierThreatNear(snapshot *Snapshot, coord string, radius int) bool {

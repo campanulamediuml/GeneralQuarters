@@ -9,6 +9,15 @@ func TestBotProfileSelectsMarianasStrategies(t *testing.T) {
 	if got := botProfile("_marianas", "A"); got != "marianas_us" {
 		t.Fatalf("马里亚纳美军应使用专用策略，实际 %s", got)
 	}
+	for _, faction := range []string{"A", "B"} {
+		want := "marianas_us"
+		if faction == "B" {
+			want = "marianas_japan"
+		}
+		if got := botProfile("_marianas_historical", faction); got != want {
+			t.Fatalf("历史马里亚纳 %s 应使用专用策略 %s，实际 %s", faction, want, got)
+		}
+	}
 	if got := botProfile("_coral_real", "B"); got != "coral" {
 		t.Fatalf("珊瑚海策略回归：%s", got)
 	}

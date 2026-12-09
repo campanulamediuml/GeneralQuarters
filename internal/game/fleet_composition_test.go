@@ -88,9 +88,9 @@ func TestMergeFleetRequiresEscorts(t *testing.T) {
 	}
 }
 
-// 两个剧本开局的每支舰队都必须自己满足护航要求，否则玩家一动就被校验顶回来。
+// 各剧本开局的每支舰队都必须自己满足护航要求，否则玩家一动就被校验顶回来。
 func TestScenarioFleetsSatisfyEscortRule(t *testing.T) {
-	for _, scenarioID := range []string{"_coral_real", "_marianas"} {
+	for _, scenarioID := range []string{"_coral_real", "_marianas", "_marianas_historical"} {
 		scenario, gameMap, catalog, err := LoadScenario("../../content", scenarioID)
 		if err != nil {
 			t.Fatalf("%s 加载失败：%v", scenarioID, err)

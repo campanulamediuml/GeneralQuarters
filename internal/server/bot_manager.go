@@ -202,7 +202,7 @@ func botProfile(scenario, faction string) string {
 	if scenario == "_coral_real" {
 		return "coral"
 	}
-	if scenario == "_marianas" {
+	if scenario == "_marianas" || scenario == "_marianas_historical" {
 		if faction == "B" {
 			return "marianas_japan"
 		}

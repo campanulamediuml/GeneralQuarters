@@ -6,6 +6,7 @@ import apiMarkdown from '../../../API.md?raw'
 import coralMarkdown from '../../../剧本/珊瑚海.md?raw'
 import midwayMarkdown from '../../../剧本/中途岛.md?raw'
 import marianasMarkdown from '../../../剧本/马里亚纳.md?raw'
+import marianasHistoricalMarkdown from '../../../剧本/马里亚纳历史.md?raw'
 import symmetricMarkdown from '../../../剧本/对称海域.md?raw'
 import MarkdownText from '../components/MarkdownText'
 import { blockSearchText, parseMarkdown, type MarkdownBlock } from '../markdown'
@@ -82,6 +83,15 @@ const scenarioDocuments: Record<string, ManualDocument> = {
     description: '架空战役背景、登陆目标、部署、舰队与航空编成。',
     source: scenarioSource(marianasMarkdown),
     reference: 'MARIANAS SCENARIO',
+    otherPath: '/rules',
+    otherLabel: '查阅完整规则书',
+  },
+  _marianas_historical: {
+    title: '马里亚纳 · 1944年6月（历史编成）',
+    kicker: 'OPERATION BRIEF · PHILIPPINE SEA',
+    description: '历史战役背景、登陆目标、部署、舰队与航空编成。',
+    source: scenarioSource(marianasHistoricalMarkdown),
+    reference: 'PHILIPPINE SEA SCENARIO',
     otherPath: '/rules',
     otherLabel: '查阅完整规则书',
   },

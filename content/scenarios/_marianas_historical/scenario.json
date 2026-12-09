@@ -1,0 +1,5312 @@
+{
+ "id": "_marianas_historical",
+ "version": 1,
+ "name": "马里亚纳 · 1944年6月（历史编成）",
+ "map": "_marianas",
+ "units": "marianas_historical",
+ "year": 1944,
+ "night": false,
+ "day_hours": 4.0,
+ "turns_per_day": 72,
+ "weather_turns": 6,
+ "max_turns": 360,
+ "fleet_max_ships": 45,
+ "unload_interval": 6,
+ "wind": "E",
+ "doctrines": {
+  "A": "us",
+  "B": "japan"
+ },
+ "timeline": {
+  "turn_minutes": 20,
+  "service_start": "04:00",
+  "launch_start": "05:30",
+  "recover_by": "19:40"
+ },
+ "description": "历史编成：1944 年 6 月 19–20 日菲律宾海海战。美军第 58 特混舰队按 TF58.1、58.2、58.3、58.4 四个航母大队和 TF58.7 战列舰大队展开；日军投入小泽第一机动舰队的甲、乙部队及栗田前锋部队。\n\n- 美军目标：在塞班（2763）、天宁（2863）、关岛（3162）各投送 40 点物资。\n- 三个地点各有 40 VP，初始由日军持有；某地达到 40 点时日军失去 40 VP、美军获得 40 VP，跌回 40 以下时立即还给日军。\n- 第 360 回合按双方 VP 比值结算；一方全军覆没时立即判另一方胜利。\n- 美军必须完成全部三个登陆目标才可获得战略胜利，缺少任意一个时最高为战术胜利。\n\n地图、部署区、时间线、撤离方向、潜艇数量和胜利条件与现有马里亚纳剧本相同。主力舰艇和航母航空队按历史战斗序列配置；三支运输队及其护航兵力是为三岛投送目标保留的游戏化抽象，不表示逐船还原整个“征粮者行动”。详细编成见《剧本/马里亚纳历史.md》。",
+ "deploy_zones": [
+  {
+   "faction": "A",
+   "anchor": "2384",
+   "radius": 8
+  },
+  {
+   "faction": "B",
+   "anchor": "1023",
+   "radius": 6
+  },
+  {
+   "faction": "B",
+   "anchor": "4221",
+   "radius": 6
+  }
+ ],
+ "deployments": [
+  {
+   "id": "us-cv-01",
+   "faction": "A",
+   "name": "大黄蜂",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-cv-01"
+  },
+  {
+   "id": "us-cv-02",
+   "faction": "A",
+   "name": "约克城",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-cv-02"
+  },
+  {
+   "id": "us-cvl-01",
+   "faction": "A",
+   "name": "贝劳伍德",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-cvl-01"
+  },
+  {
+   "id": "us-cvl-02",
+   "faction": "A",
+   "name": "巴丹",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-cvl-02"
+  },
+  {
+   "id": "us-ca-01",
+   "faction": "A",
+   "name": "巴尔的摩",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-ca-01"
+  },
+  {
+   "id": "us-ca-02",
+   "faction": "A",
+   "name": "波士顿",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-ca-02"
+  },
+  {
+   "id": "us-ca-03",
+   "faction": "A",
+   "name": "堪培拉",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-ca-03"
+  },
+  {
+   "id": "us-cl-01",
+   "faction": "A",
+   "name": "圣胡安",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-cl-01"
+  },
+  {
+   "id": "us-cl-02",
+   "faction": "A",
+   "name": "奥克兰",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-cl-02"
+  },
+  {
+   "id": "us-dd-01",
+   "faction": "A",
+   "name": "贝尔",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-01"
+  },
+  {
+   "id": "us-dd-02",
+   "faction": "A",
+   "name": "博伊德",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-02"
+  },
+  {
+   "id": "us-dd-03",
+   "faction": "A",
+   "name": "布拉德福德",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-03"
+  },
+  {
+   "id": "us-dd-04",
+   "faction": "A",
+   "name": "布朗",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-04"
+  },
+  {
+   "id": "us-dd-05",
+   "faction": "A",
+   "name": "伯恩斯",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-05"
+  },
+  {
+   "id": "us-dd-06",
+   "faction": "A",
+   "name": "沙雷特",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-06"
+  },
+  {
+   "id": "us-dd-07",
+   "faction": "A",
+   "name": "康纳",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-07"
+  },
+  {
+   "id": "us-dd-08",
+   "faction": "A",
+   "name": "考埃尔",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-08"
+  },
+  {
+   "id": "us-dd-09",
+   "faction": "A",
+   "name": "艾扎德",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-09"
+  },
+  {
+   "id": "us-dd-10",
+   "faction": "A",
+   "name": "克雷文",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-10"
+  },
+  {
+   "id": "us-dd-11",
+   "faction": "A",
+   "name": "格里德利",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-11"
+  },
+  {
+   "id": "us-dd-12",
+   "faction": "A",
+   "name": "莫里",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-12"
+  },
+  {
+   "id": "us-dd-13",
+   "faction": "A",
+   "name": "麦考尔",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-13"
+  },
+  {
+   "id": "us-dd-14",
+   "faction": "A",
+   "name": "赫尔姆",
+   "fleet_id": "TF58.1",
+   "fleet_name": "第58.1特混大队（克拉克）",
+   "ship": "us-dd-14"
+  },
+  {
+   "id": "us-cv-03",
+   "faction": "A",
+   "name": "邦克山",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-cv-03"
+  },
+  {
+   "id": "us-cv-04",
+   "faction": "A",
+   "name": "黄蜂",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-cv-04"
+  },
+  {
+   "id": "us-cvl-03",
+   "faction": "A",
+   "name": "卡伯特",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-cvl-03"
+  },
+  {
+   "id": "us-cvl-04",
+   "faction": "A",
+   "name": "蒙特雷",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-cvl-04"
+  },
+  {
+   "id": "us-ca-04",
+   "faction": "A",
+   "name": "明尼阿波利斯",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-ca-04"
+  },
+  {
+   "id": "us-cl-03",
+   "faction": "A",
+   "name": "圣菲",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-cl-03"
+  },
+  {
+   "id": "us-cl-04",
+   "faction": "A",
+   "name": "莫比尔",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-cl-04"
+  },
+  {
+   "id": "us-cl-05",
+   "faction": "A",
+   "name": "比洛克西",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-cl-05"
+  },
+  {
+   "id": "us-dd-15",
+   "faction": "A",
+   "name": "希科克斯",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-dd-15"
+  },
+  {
+   "id": "us-dd-16",
+   "faction": "A",
+   "name": "亨特",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-dd-16"
+  },
+  {
+   "id": "us-dd-17",
+   "faction": "A",
+   "name": "刘易斯·汉考克",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-dd-17"
+  },
+  {
+   "id": "us-dd-18",
+   "faction": "A",
+   "name": "马歇尔",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-dd-18"
+  },
+  {
+   "id": "us-dd-19",
+   "faction": "A",
+   "name": "米勒",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-dd-19"
+  },
+  {
+   "id": "us-dd-20",
+   "faction": "A",
+   "name": "欧文",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-dd-20"
+  },
+  {
+   "id": "us-dd-21",
+   "faction": "A",
+   "name": "斯蒂芬·波特",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-dd-21"
+  },
+  {
+   "id": "us-dd-22",
+   "faction": "A",
+   "name": "沙利文兄弟",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-dd-22"
+  },
+  {
+   "id": "us-dd-23",
+   "faction": "A",
+   "name": "廷吉",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-dd-23"
+  },
+  {
+   "id": "us-dd-24",
+   "faction": "A",
+   "name": "杜威",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-dd-24"
+  },
+  {
+   "id": "us-dd-25",
+   "faction": "A",
+   "name": "赫尔",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-dd-25"
+  },
+  {
+   "id": "us-dd-26",
+   "faction": "A",
+   "name": "麦克多诺",
+   "fleet_id": "TF58.2",
+   "fleet_name": "第58.2特混大队（蒙哥马利）",
+   "ship": "us-dd-26"
+  },
+  {
+   "id": "us-cv-05",
+   "faction": "A",
+   "name": "企业",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-cv-05"
+  },
+  {
+   "id": "us-cv-06",
+   "faction": "A",
+   "name": "列克星敦",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-cv-06"
+  },
+  {
+   "id": "us-cvl-05",
+   "faction": "A",
+   "name": "圣哈辛托",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-cvl-05"
+  },
+  {
+   "id": "us-cvl-06",
+   "faction": "A",
+   "name": "普林斯顿",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-cvl-06"
+  },
+  {
+   "id": "us-ca-05",
+   "faction": "A",
+   "name": "印第安纳波利斯",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-ca-05"
+  },
+  {
+   "id": "us-cl-06",
+   "faction": "A",
+   "name": "蒙彼利埃",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-cl-06"
+  },
+  {
+   "id": "us-cl-07",
+   "faction": "A",
+   "name": "克利夫兰",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-cl-07"
+  },
+  {
+   "id": "us-cl-08",
+   "faction": "A",
+   "name": "伯明翰",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-cl-08"
+  },
+  {
+   "id": "us-cl-09",
+   "faction": "A",
+   "name": "里诺",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-cl-09"
+  },
+  {
+   "id": "us-dd-27",
+   "faction": "A",
+   "name": "安东尼",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-27"
+  },
+  {
+   "id": "us-dd-28",
+   "faction": "A",
+   "name": "布雷恩",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-28"
+  },
+  {
+   "id": "us-dd-29",
+   "faction": "A",
+   "name": "卡珀顿",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-29"
+  },
+  {
+   "id": "us-dd-30",
+   "faction": "A",
+   "name": "克拉伦斯·K·布朗森",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-30"
+  },
+  {
+   "id": "us-dd-31",
+   "faction": "A",
+   "name": "科格斯韦尔",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-31"
+  },
+  {
+   "id": "us-dd-32",
+   "faction": "A",
+   "name": "科滕",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-32"
+  },
+  {
+   "id": "us-dd-33",
+   "faction": "A",
+   "name": "多奇",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-33"
+  },
+  {
+   "id": "us-dd-34",
+   "faction": "A",
+   "name": "加特林",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-34"
+  },
+  {
+   "id": "us-dd-35",
+   "faction": "A",
+   "name": "希利",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-35"
+  },
+  {
+   "id": "us-dd-36",
+   "faction": "A",
+   "name": "英格索尔",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-36"
+  },
+  {
+   "id": "us-dd-37",
+   "faction": "A",
+   "name": "纳普",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-37"
+  },
+  {
+   "id": "us-dd-38",
+   "faction": "A",
+   "name": "特里",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-38"
+  },
+  {
+   "id": "us-dd-39",
+   "faction": "A",
+   "name": "沃兹沃思",
+   "fleet_id": "TF58.3",
+   "fleet_name": "第58.3特混大队（里夫斯）",
+   "ship": "us-dd-39"
+  },
+  {
+   "id": "us-cv-07",
+   "faction": "A",
+   "name": "埃塞克斯",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-cv-07"
+  },
+  {
+   "id": "us-cvl-07",
+   "faction": "A",
+   "name": "兰利",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-cvl-07"
+  },
+  {
+   "id": "us-cvl-08",
+   "faction": "A",
+   "name": "考彭斯",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-cvl-08"
+  },
+  {
+   "id": "us-cl-10",
+   "faction": "A",
+   "name": "文森斯",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-cl-10"
+  },
+  {
+   "id": "us-cl-11",
+   "faction": "A",
+   "name": "休斯顿",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-cl-11"
+  },
+  {
+   "id": "us-cl-12",
+   "faction": "A",
+   "name": "迈阿密",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-cl-12"
+  },
+  {
+   "id": "us-cl-13",
+   "faction": "A",
+   "name": "圣迭戈",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-cl-13"
+  },
+  {
+   "id": "us-dd-40",
+   "faction": "A",
+   "name": "查尔斯·奥斯本",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-40"
+  },
+  {
+   "id": "us-dd-41",
+   "faction": "A",
+   "name": "斯坦利",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-41"
+  },
+  {
+   "id": "us-dd-42",
+   "faction": "A",
+   "name": "戴森",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-42"
+  },
+  {
+   "id": "us-dd-43",
+   "faction": "A",
+   "name": "康弗斯",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-43"
+  },
+  {
+   "id": "us-dd-44",
+   "faction": "A",
+   "name": "斯彭斯",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-44"
+  },
+  {
+   "id": "us-dd-45",
+   "faction": "A",
+   "name": "撒切尔",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-45"
+  },
+  {
+   "id": "us-dd-46",
+   "faction": "A",
+   "name": "凯斯",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-46"
+  },
+  {
+   "id": "us-dd-47",
+   "faction": "A",
+   "name": "兰斯当",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-47"
+  },
+  {
+   "id": "us-dd-48",
+   "faction": "A",
+   "name": "拉德纳",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-48"
+  },
+  {
+   "id": "us-dd-49",
+   "faction": "A",
+   "name": "麦卡拉",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-49"
+  },
+  {
+   "id": "us-dd-50",
+   "faction": "A",
+   "name": "朗",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-50"
+  },
+  {
+   "id": "us-dd-51",
+   "faction": "A",
+   "name": "斯特雷特",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-51"
+  },
+  {
+   "id": "us-dd-52",
+   "faction": "A",
+   "name": "威尔逊",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-52"
+  },
+  {
+   "id": "us-dd-53",
+   "faction": "A",
+   "name": "埃利特",
+   "fleet_id": "TF58.4",
+   "fleet_name": "第58.4特混大队（哈里尔）",
+   "ship": "us-dd-53"
+  },
+  {
+   "id": "us-bb-01",
+   "faction": "A",
+   "name": "北卡罗来纳",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-bb-01"
+  },
+  {
+   "id": "us-bb-02",
+   "faction": "A",
+   "name": "华盛顿",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-bb-02"
+  },
+  {
+   "id": "us-bb-03",
+   "faction": "A",
+   "name": "依阿华",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-bb-03"
+  },
+  {
+   "id": "us-bb-04",
+   "faction": "A",
+   "name": "新泽西",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-bb-04"
+  },
+  {
+   "id": "us-bb-05",
+   "faction": "A",
+   "name": "印第安纳",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-bb-05"
+  },
+  {
+   "id": "us-bb-06",
+   "faction": "A",
+   "name": "南达科他",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-bb-06"
+  },
+  {
+   "id": "us-bb-07",
+   "faction": "A",
+   "name": "阿拉巴马",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-bb-07"
+  },
+  {
+   "id": "us-ca-06",
+   "faction": "A",
+   "name": "威奇塔",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-ca-06"
+  },
+  {
+   "id": "us-ca-07",
+   "faction": "A",
+   "name": "新奥尔良",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-ca-07"
+  },
+  {
+   "id": "us-ca-08",
+   "faction": "A",
+   "name": "旧金山",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-ca-08"
+  },
+  {
+   "id": "us-dd-54",
+   "faction": "A",
+   "name": "塞尔弗里奇",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-54"
+  },
+  {
+   "id": "us-dd-55",
+   "faction": "A",
+   "name": "哈尔福德",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-55"
+  },
+  {
+   "id": "us-dd-56",
+   "faction": "A",
+   "name": "盖斯特",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-56"
+  },
+  {
+   "id": "us-dd-57",
+   "faction": "A",
+   "name": "贝内特",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-57"
+  },
+  {
+   "id": "us-dd-58",
+   "faction": "A",
+   "name": "富勒姆",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-58"
+  },
+  {
+   "id": "us-dd-59",
+   "faction": "A",
+   "name": "哈德森",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-59"
+  },
+  {
+   "id": "us-dd-60",
+   "faction": "A",
+   "name": "亚纳尔",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-60"
+  },
+  {
+   "id": "us-dd-61",
+   "faction": "A",
+   "name": "特文宁",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-61"
+  },
+  {
+   "id": "us-dd-62",
+   "faction": "A",
+   "name": "斯托克汉姆",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-62"
+  },
+  {
+   "id": "us-dd-63",
+   "faction": "A",
+   "name": "蒙森",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-63"
+  },
+  {
+   "id": "us-dd-64",
+   "faction": "A",
+   "name": "巴格利",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-64"
+  },
+  {
+   "id": "us-dd-65",
+   "faction": "A",
+   "name": "马格福德",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-65"
+  },
+  {
+   "id": "us-dd-66",
+   "faction": "A",
+   "name": "帕特森",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-66"
+  },
+  {
+   "id": "us-dd-67",
+   "faction": "A",
+   "name": "科宁厄姆",
+   "fleet_id": "TF58.7",
+   "fleet_name": "第58.7战列舰大队（李）",
+   "ship": "us-dd-67"
+  },
+  {
+   "id": "us-bb-08",
+   "faction": "A",
+   "name": "田纳西",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-bb-08"
+  },
+  {
+   "id": "us-bb-09",
+   "faction": "A",
+   "name": "加利福尼亚",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-bb-09"
+  },
+  {
+   "id": "us-bb-10",
+   "faction": "A",
+   "name": "马里兰",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-bb-10"
+  },
+  {
+   "id": "us-bb-11",
+   "faction": "A",
+   "name": "科罗拉多",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-bb-11"
+  },
+  {
+   "id": "us-bb-12",
+   "faction": "A",
+   "name": "新墨西哥",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-bb-12"
+  },
+  {
+   "id": "us-bb-13",
+   "faction": "A",
+   "name": "爱达荷",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-bb-13"
+  },
+  {
+   "id": "us-bb-14",
+   "faction": "A",
+   "name": "宾夕法尼亚",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-bb-14"
+  },
+  {
+   "id": "us-dd-68",
+   "faction": "A",
+   "name": "火力支援护航舰01",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-68"
+  },
+  {
+   "id": "us-dd-69",
+   "faction": "A",
+   "name": "火力支援护航舰02",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-69"
+  },
+  {
+   "id": "us-dd-70",
+   "faction": "A",
+   "name": "火力支援护航舰03",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-70"
+  },
+  {
+   "id": "us-dd-71",
+   "faction": "A",
+   "name": "火力支援护航舰04",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-71"
+  },
+  {
+   "id": "us-dd-72",
+   "faction": "A",
+   "name": "火力支援护航舰05",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-72"
+  },
+  {
+   "id": "us-dd-73",
+   "faction": "A",
+   "name": "火力支援护航舰06",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-73"
+  },
+  {
+   "id": "us-dd-74",
+   "faction": "A",
+   "name": "火力支援护航舰07",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-74"
+  },
+  {
+   "id": "us-dd-75",
+   "faction": "A",
+   "name": "火力支援护航舰08",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-75"
+  },
+  {
+   "id": "us-dd-76",
+   "faction": "A",
+   "name": "火力支援护航舰09",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-76"
+  },
+  {
+   "id": "us-dd-77",
+   "faction": "A",
+   "name": "火力支援护航舰10",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-77"
+  },
+  {
+   "id": "us-dd-78",
+   "faction": "A",
+   "name": "火力支援护航舰11",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-78"
+  },
+  {
+   "id": "us-dd-79",
+   "faction": "A",
+   "name": "火力支援护航舰12",
+   "fleet_id": "TF52",
+   "fleet_name": "第52特混舰队（火力支援）",
+   "ship": "us-dd-79"
+  },
+  {
+   "id": "us-cve-01",
+   "faction": "A",
+   "name": "方肖湾",
+   "fleet_id": "CVE1",
+   "fleet_name": "第52.14护航航母群",
+   "ship": "us-cve-01"
+  },
+  {
+   "id": "us-cve-02",
+   "faction": "A",
+   "name": "中途岛",
+   "fleet_id": "CVE1",
+   "fleet_name": "第52.14护航航母群",
+   "ship": "us-cve-02"
+  },
+  {
+   "id": "us-cve-03",
+   "faction": "A",
+   "name": "白平原",
+   "fleet_id": "CVE1",
+   "fleet_name": "第52.14护航航母群",
+   "ship": "us-cve-03"
+  },
+  {
+   "id": "us-cve-04",
+   "faction": "A",
+   "name": "加里宁湾",
+   "fleet_id": "CVE1",
+   "fleet_name": "第52.14护航航母群",
+   "ship": "us-cve-04"
+  },
+  {
+   "id": "us-dd-80",
+   "faction": "A",
+   "name": "卡辛·杨",
+   "fleet_id": "CVE1",
+   "fleet_name": "第52.14护航航母群",
+   "ship": "us-dd-80"
+  },
+  {
+   "id": "us-dd-81",
+   "faction": "A",
+   "name": "欧文",
+   "fleet_id": "CVE1",
+   "fleet_name": "第52.14护航航母群",
+   "ship": "us-dd-81"
+  },
+  {
+   "id": "us-dd-82",
+   "faction": "A",
+   "name": "罗斯",
+   "fleet_id": "CVE1",
+   "fleet_name": "第52.14护航航母群",
+   "ship": "us-dd-82"
+  },
+  {
+   "id": "us-dd-83",
+   "faction": "A",
+   "name": "波特菲尔德",
+   "fleet_id": "CVE1",
+   "fleet_name": "第52.14护航航母群",
+   "ship": "us-dd-83"
+  },
+  {
+   "id": "us-dd-84",
+   "faction": "A",
+   "name": "卡拉汉",
+   "fleet_id": "CVE1",
+   "fleet_name": "第52.14护航航母群",
+   "ship": "us-dd-84"
+  },
+  {
+   "id": "us-dd-85",
+   "faction": "A",
+   "name": "朗肖",
+   "fleet_id": "CVE1",
+   "fleet_name": "第52.14护航航母群",
+   "ship": "us-dd-85"
+  },
+  {
+   "id": "us-cve-05",
+   "faction": "A",
+   "name": "基特昆湾",
+   "fleet_id": "CVE2",
+   "fleet_name": "第52.11护航航母群",
+   "ship": "us-cve-05"
+  },
+  {
+   "id": "us-cve-06",
+   "faction": "A",
+   "name": "甘比尔湾",
+   "fleet_id": "CVE2",
+   "fleet_name": "第52.11护航航母群",
+   "ship": "us-cve-06"
+  },
+  {
+   "id": "us-cve-07",
+   "faction": "A",
+   "name": "内亨塔湾",
+   "fleet_id": "CVE2",
+   "fleet_name": "第52.11护航航母群",
+   "ship": "us-cve-07"
+  },
+  {
+   "id": "us-dd-86",
+   "faction": "A",
+   "name": "劳斯",
+   "fleet_id": "CVE2",
+   "fleet_name": "第52.11护航航母群",
+   "ship": "us-dd-86"
+  },
+  {
+   "id": "us-dd-87",
+   "faction": "A",
+   "name": "莫里森",
+   "fleet_id": "CVE2",
+   "fleet_name": "第52.11护航航母群",
+   "ship": "us-dd-87"
+  },
+  {
+   "id": "us-dd-88",
+   "faction": "A",
+   "name": "贝纳姆",
+   "fleet_id": "CVE2",
+   "fleet_name": "第52.11护航航母群",
+   "ship": "us-dd-88"
+  },
+  {
+   "id": "us-dd-89",
+   "faction": "A",
+   "name": "布拉德",
+   "fleet_id": "CVE2",
+   "fleet_name": "第52.11护航航母群",
+   "ship": "us-dd-89"
+  },
+  {
+   "id": "us-dd-90",
+   "faction": "A",
+   "name": "基德",
+   "fleet_id": "CVE2",
+   "fleet_name": "第52.11护航航母群",
+   "ship": "us-dd-90"
+  },
+  {
+   "id": "us-dd-91",
+   "faction": "A",
+   "name": "昌西",
+   "fleet_id": "CVE2",
+   "fleet_name": "第52.11护航航母群",
+   "ship": "us-dd-91"
+  },
+  {
+   "id": "us-trs-01",
+   "faction": "A",
+   "name": "大型运输船01",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-trs-01"
+  },
+  {
+   "id": "us-dd-92",
+   "faction": "A",
+   "name": "运输队护航舰01",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-dd-92"
+  },
+  {
+   "id": "us-trs-02",
+   "faction": "A",
+   "name": "大型运输船02",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-trs-02"
+  },
+  {
+   "id": "us-dd-93",
+   "faction": "A",
+   "name": "运输队护航舰02",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-dd-93"
+  },
+  {
+   "id": "us-trs-03",
+   "faction": "A",
+   "name": "大型运输船03",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-trs-03"
+  },
+  {
+   "id": "us-dd-94",
+   "faction": "A",
+   "name": "运输队护航舰03",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-dd-94"
+  },
+  {
+   "id": "us-trs-04",
+   "faction": "A",
+   "name": "大型运输船04",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-trs-04"
+  },
+  {
+   "id": "us-dd-95",
+   "faction": "A",
+   "name": "运输队护航舰04",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-dd-95"
+  },
+  {
+   "id": "us-trs-05",
+   "faction": "A",
+   "name": "大型运输船05",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-trs-05"
+  },
+  {
+   "id": "us-dd-96",
+   "faction": "A",
+   "name": "运输队护航舰05",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-dd-96"
+  },
+  {
+   "id": "us-trs-06",
+   "faction": "A",
+   "name": "大型运输船06",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-trs-06"
+  },
+  {
+   "id": "us-dd-97",
+   "faction": "A",
+   "name": "运输队护航舰06",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-dd-97"
+  },
+  {
+   "id": "us-trs-07",
+   "faction": "A",
+   "name": "大型运输船07",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-trs-07"
+  },
+  {
+   "id": "us-dd-98",
+   "faction": "A",
+   "name": "运输队护航舰07",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-dd-98"
+  },
+  {
+   "id": "us-trs-08",
+   "faction": "A",
+   "name": "大型运输船08",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-trs-08"
+  },
+  {
+   "id": "us-dd-99",
+   "faction": "A",
+   "name": "运输队护航舰08",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-dd-99"
+  },
+  {
+   "id": "us-trs-09",
+   "faction": "A",
+   "name": "大型运输船09",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-trs-09"
+  },
+  {
+   "id": "us-dd-100",
+   "faction": "A",
+   "name": "运输队护航舰09",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-dd-100"
+  },
+  {
+   "id": "us-trs-10",
+   "faction": "A",
+   "name": "大型运输船10",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-trs-10"
+  },
+  {
+   "id": "us-dd-101",
+   "faction": "A",
+   "name": "运输队护航舰10",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-dd-101"
+  },
+  {
+   "id": "us-trs-11",
+   "faction": "A",
+   "name": "大型运输船11",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-trs-11"
+  },
+  {
+   "id": "us-dd-102",
+   "faction": "A",
+   "name": "运输队护航舰11",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-dd-102"
+  },
+  {
+   "id": "us-trs-12",
+   "faction": "A",
+   "name": "大型运输船12",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-trs-12"
+  },
+  {
+   "id": "us-dd-103",
+   "faction": "A",
+   "name": "运输队护航舰12",
+   "fleet_id": "TRN1",
+   "fleet_name": "第1登陆运输队",
+   "ship": "us-dd-103"
+  },
+  {
+   "id": "us-trs-13",
+   "faction": "A",
+   "name": "大型运输船13",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-trs-13"
+  },
+  {
+   "id": "us-dd-104",
+   "faction": "A",
+   "name": "运输队护航舰13",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-dd-104"
+  },
+  {
+   "id": "us-trs-14",
+   "faction": "A",
+   "name": "大型运输船14",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-trs-14"
+  },
+  {
+   "id": "us-dd-105",
+   "faction": "A",
+   "name": "运输队护航舰14",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-dd-105"
+  },
+  {
+   "id": "us-trs-15",
+   "faction": "A",
+   "name": "大型运输船15",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-trs-15"
+  },
+  {
+   "id": "us-dd-106",
+   "faction": "A",
+   "name": "运输队护航舰15",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-dd-106"
+  },
+  {
+   "id": "us-trs-16",
+   "faction": "A",
+   "name": "大型运输船16",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-trs-16"
+  },
+  {
+   "id": "us-dd-107",
+   "faction": "A",
+   "name": "运输队护航舰16",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-dd-107"
+  },
+  {
+   "id": "us-trs-17",
+   "faction": "A",
+   "name": "大型运输船17",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-trs-17"
+  },
+  {
+   "id": "us-dd-108",
+   "faction": "A",
+   "name": "运输队护航舰17",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-dd-108"
+  },
+  {
+   "id": "us-trs-18",
+   "faction": "A",
+   "name": "大型运输船18",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-trs-18"
+  },
+  {
+   "id": "us-dd-109",
+   "faction": "A",
+   "name": "运输队护航舰18",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-dd-109"
+  },
+  {
+   "id": "us-trs-19",
+   "faction": "A",
+   "name": "大型运输船19",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-trs-19"
+  },
+  {
+   "id": "us-dd-110",
+   "faction": "A",
+   "name": "运输队护航舰19",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-dd-110"
+  },
+  {
+   "id": "us-trs-20",
+   "faction": "A",
+   "name": "大型运输船20",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-trs-20"
+  },
+  {
+   "id": "us-dd-111",
+   "faction": "A",
+   "name": "运输队护航舰20",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-dd-111"
+  },
+  {
+   "id": "us-trs-21",
+   "faction": "A",
+   "name": "大型运输船21",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-trs-21"
+  },
+  {
+   "id": "us-dd-112",
+   "faction": "A",
+   "name": "运输队护航舰21",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-dd-112"
+  },
+  {
+   "id": "us-trs-22",
+   "faction": "A",
+   "name": "大型运输船22",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-trs-22"
+  },
+  {
+   "id": "us-dd-113",
+   "faction": "A",
+   "name": "运输队护航舰22",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-dd-113"
+  },
+  {
+   "id": "us-trs-23",
+   "faction": "A",
+   "name": "大型运输船23",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-trs-23"
+  },
+  {
+   "id": "us-dd-114",
+   "faction": "A",
+   "name": "运输队护航舰23",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-dd-114"
+  },
+  {
+   "id": "us-trs-24",
+   "faction": "A",
+   "name": "大型运输船24",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-trs-24"
+  },
+  {
+   "id": "us-dd-115",
+   "faction": "A",
+   "name": "运输队护航舰24",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
+   "ship": "us-dd-115"
+  },
+  {
+   "id": "us-trs-25",
+   "faction": "A",
+   "name": "大型运输船25",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-trs-25"
+  },
+  {
+   "id": "us-dd-116",
+   "faction": "A",
+   "name": "运输队护航舰25",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-dd-116"
+  },
+  {
+   "id": "us-trs-26",
+   "faction": "A",
+   "name": "大型运输船26",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-trs-26"
+  },
+  {
+   "id": "us-dd-117",
+   "faction": "A",
+   "name": "运输队护航舰26",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-dd-117"
+  },
+  {
+   "id": "us-trs-27",
+   "faction": "A",
+   "name": "大型运输船27",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-trs-27"
+  },
+  {
+   "id": "us-dd-118",
+   "faction": "A",
+   "name": "运输队护航舰27",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-dd-118"
+  },
+  {
+   "id": "us-trs-28",
+   "faction": "A",
+   "name": "大型运输船28",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-trs-28"
+  },
+  {
+   "id": "us-dd-119",
+   "faction": "A",
+   "name": "运输队护航舰28",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-dd-119"
+  },
+  {
+   "id": "us-trs-29",
+   "faction": "A",
+   "name": "大型运输船29",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-trs-29"
+  },
+  {
+   "id": "us-dd-120",
+   "faction": "A",
+   "name": "运输队护航舰29",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-dd-120"
+  },
+  {
+   "id": "us-trs-30",
+   "faction": "A",
+   "name": "大型运输船30",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-trs-30"
+  },
+  {
+   "id": "us-dd-121",
+   "faction": "A",
+   "name": "运输队护航舰30",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-dd-121"
+  },
+  {
+   "id": "us-trs-31",
+   "faction": "A",
+   "name": "大型运输船31",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-trs-31"
+  },
+  {
+   "id": "us-dd-122",
+   "faction": "A",
+   "name": "运输队护航舰31",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-dd-122"
+  },
+  {
+   "id": "us-trs-32",
+   "faction": "A",
+   "name": "大型运输船32",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-trs-32"
+  },
+  {
+   "id": "us-dd-123",
+   "faction": "A",
+   "name": "运输队护航舰32",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-dd-123"
+  },
+  {
+   "id": "us-trs-33",
+   "faction": "A",
+   "name": "大型运输船33",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-trs-33"
+  },
+  {
+   "id": "us-dd-124",
+   "faction": "A",
+   "name": "运输队护航舰33",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-dd-124"
+  },
+  {
+   "id": "us-trs-34",
+   "faction": "A",
+   "name": "大型运输船34",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-trs-34"
+  },
+  {
+   "id": "us-dd-125",
+   "faction": "A",
+   "name": "运输队护航舰34",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-dd-125"
+  },
+  {
+   "id": "us-trs-35",
+   "faction": "A",
+   "name": "大型运输船35",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-trs-35"
+  },
+  {
+   "id": "us-dd-126",
+   "faction": "A",
+   "name": "运输队护航舰35",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-dd-126"
+  },
+  {
+   "id": "us-trs-36",
+   "faction": "A",
+   "name": "大型运输船36",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-trs-36"
+  },
+  {
+   "id": "us-dd-127",
+   "faction": "A",
+   "name": "运输队护航舰36",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
+   "ship": "us-dd-127"
+  },
+  {
+   "id": "jp-cv-01",
+   "faction": "B",
+   "name": "大凤",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-cv-01"
+  },
+  {
+   "id": "jp-cv-02",
+   "faction": "B",
+   "name": "翔鹤",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-cv-02"
+  },
+  {
+   "id": "jp-cv-03",
+   "faction": "B",
+   "name": "瑞鹤",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-cv-03"
+  },
+  {
+   "id": "jp-ca-01",
+   "faction": "B",
+   "name": "妙高",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-ca-01"
+  },
+  {
+   "id": "jp-ca-02",
+   "faction": "B",
+   "name": "羽黑",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-ca-02"
+  },
+  {
+   "id": "jp-cl-01",
+   "faction": "B",
+   "name": "矢矧",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-cl-01"
+  },
+  {
+   "id": "jp-dd-01",
+   "faction": "B",
+   "name": "朝云",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-dd-01"
+  },
+  {
+   "id": "jp-dd-02",
+   "faction": "B",
+   "name": "矶风",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-dd-02"
+  },
+  {
+   "id": "jp-dd-03",
+   "faction": "B",
+   "name": "浦风",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-dd-03"
+  },
+  {
+   "id": "jp-dd-04",
+   "faction": "B",
+   "name": "秋月",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-dd-04"
+  },
+  {
+   "id": "jp-dd-05",
+   "faction": "B",
+   "name": "初月",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-dd-05"
+  },
+  {
+   "id": "jp-dd-06",
+   "faction": "B",
+   "name": "若月",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-dd-06"
+  },
+  {
+   "id": "jp-dd-07",
+   "faction": "B",
+   "name": "霜月",
+   "fleet_id": "TG3",
+   "fleet_name": "甲部队（小泽）",
+   "ship": "jp-dd-07"
+  },
+  {
+   "id": "jp-cv-04",
+   "faction": "B",
+   "name": "隼鹰",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-cv-04"
+  },
+  {
+   "id": "jp-cv-05",
+   "faction": "B",
+   "name": "飞鹰",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-cv-05"
+  },
+  {
+   "id": "jp-cvl-01",
+   "faction": "B",
+   "name": "龙凤",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-cvl-01"
+  },
+  {
+   "id": "jp-bb-01",
+   "faction": "B",
+   "name": "长门",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-bb-01"
+  },
+  {
+   "id": "jp-ca-03",
+   "faction": "B",
+   "name": "最上",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-ca-03"
+  },
+  {
+   "id": "jp-dd-08",
+   "faction": "B",
+   "name": "满潮",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-dd-08"
+  },
+  {
+   "id": "jp-dd-09",
+   "faction": "B",
+   "name": "山云",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-dd-09"
+  },
+  {
+   "id": "jp-dd-10",
+   "faction": "B",
+   "name": "野分",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-dd-10"
+  },
+  {
+   "id": "jp-dd-11",
+   "faction": "B",
+   "name": "浜风",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-dd-11"
+  },
+  {
+   "id": "jp-dd-12",
+   "faction": "B",
+   "name": "早霜",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-dd-12"
+  },
+  {
+   "id": "jp-dd-13",
+   "faction": "B",
+   "name": "秋霜",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-dd-13"
+  },
+  {
+   "id": "jp-dd-14",
+   "faction": "B",
+   "name": "时雨",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-dd-14"
+  },
+  {
+   "id": "jp-dd-15",
+   "faction": "B",
+   "name": "五月雨",
+   "fleet_id": "TG2",
+   "fleet_name": "乙部队（城岛）",
+   "ship": "jp-dd-15"
+  },
+  {
+   "id": "jp-cvl-02",
+   "faction": "B",
+   "name": "千岁",
+   "fleet_id": "TG4",
+   "fleet_name": "前锋部队·第3航空战队",
+   "ship": "jp-cvl-02"
+  },
+  {
+   "id": "jp-cvl-03",
+   "faction": "B",
+   "name": "千代田",
+   "fleet_id": "TG4",
+   "fleet_name": "前锋部队·第3航空战队",
+   "ship": "jp-cvl-03"
+  },
+  {
+   "id": "jp-cvl-04",
+   "faction": "B",
+   "name": "瑞凤",
+   "fleet_id": "TG4",
+   "fleet_name": "前锋部队·第3航空战队",
+   "ship": "jp-cvl-04"
+  },
+  {
+   "id": "jp-cl-02",
+   "faction": "B",
+   "name": "能代",
+   "fleet_id": "TG4",
+   "fleet_name": "前锋部队·第3航空战队",
+   "ship": "jp-cl-02"
+  },
+  {
+   "id": "jp-dd-16",
+   "faction": "B",
+   "name": "岛风",
+   "fleet_id": "TG4",
+   "fleet_name": "前锋部队·第3航空战队",
+   "ship": "jp-dd-16"
+  },
+  {
+   "id": "jp-dd-17",
+   "faction": "B",
+   "name": "岸波",
+   "fleet_id": "TG4",
+   "fleet_name": "前锋部队·第3航空战队",
+   "ship": "jp-dd-17"
+  },
+  {
+   "id": "jp-dd-18",
+   "faction": "B",
+   "name": "冲波",
+   "fleet_id": "TG4",
+   "fleet_name": "前锋部队·第3航空战队",
+   "ship": "jp-dd-18"
+  },
+  {
+   "id": "jp-dd-19",
+   "faction": "B",
+   "name": "长波",
+   "fleet_id": "TG4",
+   "fleet_name": "前锋部队·第3航空战队",
+   "ship": "jp-dd-19"
+  },
+  {
+   "id": "jp-bb-02",
+   "faction": "B",
+   "name": "大和",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-bb-02"
+  },
+  {
+   "id": "jp-bb-03",
+   "faction": "B",
+   "name": "武藏",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-bb-03"
+  },
+  {
+   "id": "jp-bc-01",
+   "faction": "B",
+   "name": "金刚",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-bc-01"
+  },
+  {
+   "id": "jp-bc-02",
+   "faction": "B",
+   "name": "榛名",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-bc-02"
+  },
+  {
+   "id": "jp-ca-04",
+   "faction": "B",
+   "name": "爱宕",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-ca-04"
+  },
+  {
+   "id": "jp-ca-05",
+   "faction": "B",
+   "name": "高雄",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-ca-05"
+  },
+  {
+   "id": "jp-ca-06",
+   "faction": "B",
+   "name": "摩耶",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-ca-06"
+  },
+  {
+   "id": "jp-ca-07",
+   "faction": "B",
+   "name": "鸟海",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-ca-07"
+  },
+  {
+   "id": "jp-ca-08",
+   "faction": "B",
+   "name": "铃谷",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-ca-08"
+  },
+  {
+   "id": "jp-ca-09",
+   "faction": "B",
+   "name": "熊野",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-ca-09"
+  },
+  {
+   "id": "jp-ca-10",
+   "faction": "B",
+   "name": "利根",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-ca-10"
+  },
+  {
+   "id": "jp-ca-11",
+   "faction": "B",
+   "name": "筑摩",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-ca-11"
+  },
+  {
+   "id": "jp-dd-20",
+   "faction": "B",
+   "name": "朝霜",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-dd-20"
+  },
+  {
+   "id": "jp-dd-21",
+   "faction": "B",
+   "name": "玉波",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-dd-21"
+  },
+  {
+   "id": "jp-dd-22",
+   "faction": "B",
+   "name": "藤波",
+   "fleet_id": "TG5",
+   "fleet_name": "前锋部队·水面战斗群（栗田）",
+   "ship": "jp-dd-22"
+  }
+ ],
+ "air_deployments": [
+  {
+   "id": "us-cv-01-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-f6f-x8",
+   "unit": "f6f",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-f6f-x9",
+   "unit": "f6f",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-f6f-x10",
+   "unit": "f6f",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-sb2c-x1",
+   "unit": "sb2c",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-sb2c-x2",
+   "unit": "sb2c",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-sb2c-x3",
+   "unit": "sb2c",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-sb2c-x4",
+   "unit": "sb2c",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-sb2c-x5",
+   "unit": "sb2c",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-sb2c-x6",
+   "unit": "sb2c",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-sb2c-x7",
+   "unit": "sb2c",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-sb2c-x8",
+   "unit": "sb2c",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-sb2c-x9",
+   "unit": "sb2c",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-01-tbf-x5",
+   "unit": "tbf",
+   "carrier": "us-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-f6f-x8",
+   "unit": "f6f",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-f6f-x9",
+   "unit": "f6f",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-f6f-x10",
+   "unit": "f6f",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-sb2c-x1",
+   "unit": "sb2c",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-sb2c-x2",
+   "unit": "sb2c",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-sb2c-x3",
+   "unit": "sb2c",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-sb2c-x4",
+   "unit": "sb2c",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-sb2c-x5",
+   "unit": "sb2c",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-sb2c-x6",
+   "unit": "sb2c",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-sb2c-x7",
+   "unit": "sb2c",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-sb2c-x8",
+   "unit": "sb2c",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-sb2c-x9",
+   "unit": "sb2c",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-sbd5-x1",
+   "unit": "sbd5",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-02-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-f6f-x8",
+   "unit": "f6f",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-f6f-x9",
+   "unit": "f6f",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-f6f-x10",
+   "unit": "f6f",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-f6f-x11",
+   "unit": "f6f",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-sb2c-x1",
+   "unit": "sb2c",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-sb2c-x2",
+   "unit": "sb2c",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-sb2c-x3",
+   "unit": "sb2c",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-sb2c-x4",
+   "unit": "sb2c",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-sb2c-x5",
+   "unit": "sb2c",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-sb2c-x6",
+   "unit": "sb2c",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-sb2c-x7",
+   "unit": "sb2c",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-sb2c-x8",
+   "unit": "sb2c",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-03-tbf-x5",
+   "unit": "tbf",
+   "carrier": "us-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-f6f-x8",
+   "unit": "f6f",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-f6f-x9",
+   "unit": "f6f",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-f6f-x10",
+   "unit": "f6f",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-sb2c-x1",
+   "unit": "sb2c",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-sb2c-x2",
+   "unit": "sb2c",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-sb2c-x3",
+   "unit": "sb2c",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-sb2c-x4",
+   "unit": "sb2c",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-sb2c-x5",
+   "unit": "sb2c",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-sb2c-x6",
+   "unit": "sb2c",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-sb2c-x7",
+   "unit": "sb2c",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-sb2c-x8",
+   "unit": "sb2c",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-sb2c-x9",
+   "unit": "sb2c",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-04-tbf-x5",
+   "unit": "tbf",
+   "carrier": "us-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-f6f-x8",
+   "unit": "f6f",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-f6f-x9",
+   "unit": "f6f",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-f6f-x10",
+   "unit": "f6f",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-f6f-x11",
+   "unit": "f6f",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-f6f-x12",
+   "unit": "f6f",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-sbd5-x1",
+   "unit": "sbd5",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-sbd5-x2",
+   "unit": "sbd5",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-sbd5-x3",
+   "unit": "sbd5",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-sbd5-x4",
+   "unit": "sbd5",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-sbd5-x5",
+   "unit": "sbd5",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-sbd5-x6",
+   "unit": "sbd5",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-sbd5-x7",
+   "unit": "sbd5",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-05-tbf-x5",
+   "unit": "tbf",
+   "carrier": "us-cv-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-f6f-x8",
+   "unit": "f6f",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-f6f-x9",
+   "unit": "f6f",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-f6f-x10",
+   "unit": "f6f",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-f6f-x11",
+   "unit": "f6f",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-sbd5-x1",
+   "unit": "sbd5",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-sbd5-x2",
+   "unit": "sbd5",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-sbd5-x3",
+   "unit": "sbd5",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-sbd5-x4",
+   "unit": "sbd5",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-sbd5-x5",
+   "unit": "sbd5",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-sbd5-x6",
+   "unit": "sbd5",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-sbd5-x7",
+   "unit": "sbd5",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-sbd5-x8",
+   "unit": "sbd5",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-06-tbf-x5",
+   "unit": "tbf",
+   "carrier": "us-cv-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-f6f-x8",
+   "unit": "f6f",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-f6f-x9",
+   "unit": "f6f",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-f6f-x10",
+   "unit": "f6f",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-sb2c-x1",
+   "unit": "sb2c",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-sb2c-x2",
+   "unit": "sb2c",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-sb2c-x3",
+   "unit": "sb2c",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-sb2c-x4",
+   "unit": "sb2c",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-sb2c-x5",
+   "unit": "sb2c",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-sb2c-x6",
+   "unit": "sb2c",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-sb2c-x7",
+   "unit": "sb2c",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-sb2c-x8",
+   "unit": "sb2c",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-sb2c-x9",
+   "unit": "sb2c",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cv-07-tbf-x5",
+   "unit": "tbf",
+   "carrier": "us-cv-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-01-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cvl-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-01-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cvl-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-01-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cvl-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-01-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cvl-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-01-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cvl-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-01-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cvl-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-01-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cvl-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-01-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cvl-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-01-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cvl-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-02-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cvl-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-02-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cvl-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-02-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cvl-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-02-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cvl-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-02-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cvl-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-02-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cvl-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-02-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cvl-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-02-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cvl-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-02-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cvl-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-03-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cvl-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-03-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cvl-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-03-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cvl-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-03-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cvl-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-03-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cvl-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-03-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cvl-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-03-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cvl-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-03-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cvl-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-03-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cvl-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-04-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cvl-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-04-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cvl-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-04-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cvl-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-04-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cvl-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-04-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cvl-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-04-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cvl-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-04-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cvl-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-04-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cvl-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-04-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cvl-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-05-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cvl-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-05-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cvl-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-05-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cvl-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-05-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cvl-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-05-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cvl-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-05-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cvl-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-05-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cvl-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-05-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cvl-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-05-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cvl-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-06-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cvl-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-06-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cvl-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-06-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cvl-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-06-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cvl-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-06-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cvl-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-06-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cvl-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-06-f6f-x7",
+   "unit": "f6f",
+   "carrier": "us-cvl-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-06-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cvl-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-06-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cvl-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-07-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cvl-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-07-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cvl-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-07-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cvl-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-07-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cvl-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-07-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cvl-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-07-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cvl-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-07-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cvl-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-07-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cvl-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-07-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cvl-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-08-f6f-x1",
+   "unit": "f6f",
+   "carrier": "us-cvl-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-08-f6f-x2",
+   "unit": "f6f",
+   "carrier": "us-cvl-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-08-f6f-x3",
+   "unit": "f6f",
+   "carrier": "us-cvl-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-08-f6f-x4",
+   "unit": "f6f",
+   "carrier": "us-cvl-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-08-f6f-x5",
+   "unit": "f6f",
+   "carrier": "us-cvl-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-08-f6f-x6",
+   "unit": "f6f",
+   "carrier": "us-cvl-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-08-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cvl-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-08-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cvl-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cvl-08-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cvl-08",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-01-fm2-x1",
+   "unit": "fm2",
+   "carrier": "us-cve-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-01-fm2-x2",
+   "unit": "fm2",
+   "carrier": "us-cve-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-01-fm2-x3",
+   "unit": "fm2",
+   "carrier": "us-cve-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-01-fm2-x4",
+   "unit": "fm2",
+   "carrier": "us-cve-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-01-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cve-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-01-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cve-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-01-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cve-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-02-fm2-x1",
+   "unit": "fm2",
+   "carrier": "us-cve-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-02-fm2-x2",
+   "unit": "fm2",
+   "carrier": "us-cve-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-02-fm2-x3",
+   "unit": "fm2",
+   "carrier": "us-cve-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-02-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cve-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-02-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cve-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-02-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cve-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-02-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-03-fm2-x1",
+   "unit": "fm2",
+   "carrier": "us-cve-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-03-fm2-x2",
+   "unit": "fm2",
+   "carrier": "us-cve-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-03-fm2-x3",
+   "unit": "fm2",
+   "carrier": "us-cve-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-03-fm2-x4",
+   "unit": "fm2",
+   "carrier": "us-cve-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-03-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cve-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-03-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cve-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-03-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cve-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-04-fm2-x1",
+   "unit": "fm2",
+   "carrier": "us-cve-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-04-fm2-x2",
+   "unit": "fm2",
+   "carrier": "us-cve-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-04-fm2-x3",
+   "unit": "fm2",
+   "carrier": "us-cve-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-04-fm2-x4",
+   "unit": "fm2",
+   "carrier": "us-cve-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-04-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cve-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-04-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cve-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-04-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cve-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-05-fm2-x1",
+   "unit": "fm2",
+   "carrier": "us-cve-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-05-fm2-x2",
+   "unit": "fm2",
+   "carrier": "us-cve-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-05-fm2-x3",
+   "unit": "fm2",
+   "carrier": "us-cve-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-05-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cve-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-05-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cve-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-05-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cve-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-05-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-05",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-06-fm2-x1",
+   "unit": "fm2",
+   "carrier": "us-cve-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-06-fm2-x2",
+   "unit": "fm2",
+   "carrier": "us-cve-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-06-fm2-x3",
+   "unit": "fm2",
+   "carrier": "us-cve-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-06-fm2-x4",
+   "unit": "fm2",
+   "carrier": "us-cve-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-06-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cve-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-06-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cve-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-06-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cve-06",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-07-fm2-x1",
+   "unit": "fm2",
+   "carrier": "us-cve-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-07-fm2-x2",
+   "unit": "fm2",
+   "carrier": "us-cve-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-07-fm2-x3",
+   "unit": "fm2",
+   "carrier": "us-cve-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-07-tbf-x1",
+   "unit": "tbf",
+   "carrier": "us-cve-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-07-tbf-x2",
+   "unit": "tbf",
+   "carrier": "us-cve-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-07-tbf-x3",
+   "unit": "tbf",
+   "carrier": "us-cve-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "us-cve-07-tbf-x4",
+   "unit": "tbf",
+   "carrier": "us-cve-07",
+   "skill": "veteran"
+  },
+  {
+   "id": "jp-cv-01-a6m5-x1",
+   "unit": "a6m5",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-a6m5-x2",
+   "unit": "a6m5",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-a6m5-x3",
+   "unit": "a6m5",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-a6m5-x4",
+   "unit": "a6m5",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-a6m5-x5",
+   "unit": "a6m5",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-a6m5-x6",
+   "unit": "a6m5",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-a6m5-x7",
+   "unit": "a6m5",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-a6m5-x8",
+   "unit": "a6m5",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-d4y-x1",
+   "unit": "d4y",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-d4y-x2",
+   "unit": "d4y",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-d4y-x3",
+   "unit": "d4y",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-d4y-x4",
+   "unit": "d4y",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-d4y-x5",
+   "unit": "d4y",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-d4y-x6",
+   "unit": "d4y",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-d4y-x7",
+   "unit": "d4y",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-d3a1-x1",
+   "unit": "d3a1",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-b6n-x1",
+   "unit": "b6n",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-b6n-x2",
+   "unit": "b6n",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-b6n-x3",
+   "unit": "b6n",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-01-b6n-x4",
+   "unit": "b6n",
+   "carrier": "jp-cv-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-a6m5-x1",
+   "unit": "a6m5",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-a6m5-x2",
+   "unit": "a6m5",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-a6m5-x3",
+   "unit": "a6m5",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-a6m5-x4",
+   "unit": "a6m5",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-a6m5-x5",
+   "unit": "a6m5",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-a6m5-x6",
+   "unit": "a6m5",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-a6m5-x7",
+   "unit": "a6m5",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-d4y-x1",
+   "unit": "d4y",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-d4y-x2",
+   "unit": "d4y",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-d4y-x3",
+   "unit": "d4y",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-d4y-x4",
+   "unit": "d4y",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-d4y-x5",
+   "unit": "d4y",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-d4y-x6",
+   "unit": "d4y",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-b6n-x1",
+   "unit": "b6n",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-b6n-x2",
+   "unit": "b6n",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-b6n-x3",
+   "unit": "b6n",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-b6n-x4",
+   "unit": "b6n",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-02-b6n-x5",
+   "unit": "b6n",
+   "carrier": "jp-cv-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-a6m5-x1",
+   "unit": "a6m5",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-a6m5-x2",
+   "unit": "a6m5",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-a6m5-x3",
+   "unit": "a6m5",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-a6m5-x4",
+   "unit": "a6m5",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-a6m5-x5",
+   "unit": "a6m5",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-a6m5-x6",
+   "unit": "a6m5",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-a6m5-x7",
+   "unit": "a6m5",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-d4y-x1",
+   "unit": "d4y",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-d4y-x2",
+   "unit": "d4y",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-d4y-x3",
+   "unit": "d4y",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-d4y-x4",
+   "unit": "d4y",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-d4y-x5",
+   "unit": "d4y",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-d4y-x6",
+   "unit": "d4y",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-d3a1-x1",
+   "unit": "d3a1",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-b6n-x1",
+   "unit": "b6n",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-b6n-x2",
+   "unit": "b6n",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-b6n-x3",
+   "unit": "b6n",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-03-b6n-x4",
+   "unit": "b6n",
+   "carrier": "jp-cv-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-cv-04-a6m5-x1",
+   "unit": "a6m5",
+   "carrier": "jp-cv-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-04-a6m5-x2",
+   "unit": "a6m5",
+   "carrier": "jp-cv-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-04-a6m5-x3",
+   "unit": "a6m5",
+   "carrier": "jp-cv-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-04-a6m5-x4",
+   "unit": "a6m5",
+   "carrier": "jp-cv-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-04-a6m5-x5",
+   "unit": "a6m5",
+   "carrier": "jp-cv-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-04-a6m5-x6",
+   "unit": "a6m5",
+   "carrier": "jp-cv-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-04-a6m5-x7",
+   "unit": "a6m5",
+   "carrier": "jp-cv-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-04-d4y-x1",
+   "unit": "d4y",
+   "carrier": "jp-cv-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-04-d4y-x2",
+   "unit": "d4y",
+   "carrier": "jp-cv-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-04-d3a1-x1",
+   "unit": "d3a1",
+   "carrier": "jp-cv-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-04-b6n-x1",
+   "unit": "b6n",
+   "carrier": "jp-cv-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-04-b6n-x2",
+   "unit": "b6n",
+   "carrier": "jp-cv-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-05-a6m5-x1",
+   "unit": "a6m5",
+   "carrier": "jp-cv-05",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-05-a6m5-x2",
+   "unit": "a6m5",
+   "carrier": "jp-cv-05",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-05-a6m5-x3",
+   "unit": "a6m5",
+   "carrier": "jp-cv-05",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-05-a6m5-x4",
+   "unit": "a6m5",
+   "carrier": "jp-cv-05",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-05-a6m5-x5",
+   "unit": "a6m5",
+   "carrier": "jp-cv-05",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-05-a6m5-x6",
+   "unit": "a6m5",
+   "carrier": "jp-cv-05",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-05-a6m5-x7",
+   "unit": "a6m5",
+   "carrier": "jp-cv-05",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-05-d4y-x1",
+   "unit": "d4y",
+   "carrier": "jp-cv-05",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-05-d4y-x2",
+   "unit": "d4y",
+   "carrier": "jp-cv-05",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-05-d3a1-x1",
+   "unit": "d3a1",
+   "carrier": "jp-cv-05",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-05-b6n-x1",
+   "unit": "b6n",
+   "carrier": "jp-cv-05",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cv-05-b6n-x2",
+   "unit": "b6n",
+   "carrier": "jp-cv-05",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-01-a6m5-x1",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-01",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-01-a6m5-x2",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-01",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-01-a6m5-x3",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-01",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-01-a6m5-x4",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-01",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-01-a6m5-x5",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-01",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-01-d4y-x1",
+   "unit": "d4y",
+   "carrier": "jp-cvl-01",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-01-d3a1-x1",
+   "unit": "d3a1",
+   "carrier": "jp-cvl-01",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-01-b6n-x1",
+   "unit": "b6n",
+   "carrier": "jp-cvl-01",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-02-a6m5-x1",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-02",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-02-a6m5-x2",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-02",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-02-a6m5-x3",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-02",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-02-a6m5-x4",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-02",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-02-b5n2-x1",
+   "unit": "b5n2",
+   "carrier": "jp-cvl-02",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-02-b5n2-x2",
+   "unit": "b5n2",
+   "carrier": "jp-cvl-02",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-02-b6n-x1",
+   "unit": "b6n",
+   "carrier": "jp-cvl-02",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-03-a6m5-x1",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-03",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-03-a6m5-x2",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-03",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-03-a6m5-x3",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-03",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-03-a6m5-x4",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-03",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-03-b5n2-x1",
+   "unit": "b5n2",
+   "carrier": "jp-cvl-03",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-03-b5n2-x2",
+   "unit": "b5n2",
+   "carrier": "jp-cvl-03",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-03-b6n-x1",
+   "unit": "b6n",
+   "carrier": "jp-cvl-03",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-04-a6m5-x1",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-04-a6m5-x2",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-04-a6m5-x3",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-04-a6m5-x4",
+   "unit": "a6m5",
+   "carrier": "jp-cvl-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-04-b5n2-x1",
+   "unit": "b5n2",
+   "carrier": "jp-cvl-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-04-b5n2-x2",
+   "unit": "b5n2",
+   "carrier": "jp-cvl-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "jp-cvl-04-b6n-x1",
+   "unit": "b6n",
+   "carrier": "jp-cvl-04",
+   "skill": "rookie"
+  },
+  {
+   "id": "us-ca-01-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-ca-01",
+   "skill": "regular"
+  },
+  {
+   "id": "us-ca-02-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-ca-02",
+   "skill": "regular"
+  },
+  {
+   "id": "us-ca-03-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-ca-03",
+   "skill": "regular"
+  },
+  {
+   "id": "us-ca-04-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-ca-04",
+   "skill": "regular"
+  },
+  {
+   "id": "us-cl-03-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-cl-03",
+   "skill": "regular"
+  },
+  {
+   "id": "us-cl-04-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-cl-04",
+   "skill": "regular"
+  },
+  {
+   "id": "us-cl-05-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-cl-05",
+   "skill": "regular"
+  },
+  {
+   "id": "us-ca-05-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-ca-05",
+   "skill": "regular"
+  },
+  {
+   "id": "us-cl-06-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-cl-06",
+   "skill": "regular"
+  },
+  {
+   "id": "us-cl-07-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-cl-07",
+   "skill": "regular"
+  },
+  {
+   "id": "us-cl-08-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-cl-08",
+   "skill": "regular"
+  },
+  {
+   "id": "us-cl-10-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-cl-10",
+   "skill": "regular"
+  },
+  {
+   "id": "us-cl-11-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-cl-11",
+   "skill": "regular"
+  },
+  {
+   "id": "us-cl-12-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-cl-12",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-01-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-01",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-02-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-02",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-03-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-03",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-04-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-04",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-05-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-05",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-06-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-06",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-07-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-07",
+   "skill": "regular"
+  },
+  {
+   "id": "us-ca-06-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-ca-06",
+   "skill": "regular"
+  },
+  {
+   "id": "us-ca-07-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-ca-07",
+   "skill": "regular"
+  },
+  {
+   "id": "us-ca-08-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-ca-08",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-08-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-08",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-09-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-09",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-10-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-10",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-11-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-11",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-12-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-12",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-13-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-13",
+   "skill": "regular"
+  },
+  {
+   "id": "us-bb-14-os2u-x1",
+   "unit": "os2u",
+   "carrier": "us-bb-14",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-01-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-ca-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-01-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-ca-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-02-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-ca-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-02-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-ca-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-bb-01-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-bb-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-bb-01-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-bb-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-03-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-ca-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-03-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-ca-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-03-e13a-x3",
+   "unit": "e13a",
+   "carrier": "jp-ca-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-bb-02-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-bb-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-bb-02-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-bb-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-bb-03-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-bb-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-bb-03-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-bb-03",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-bc-01-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-bc-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-bc-01-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-bc-01",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-bc-02-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-bc-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-bc-02-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-bc-02",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-04-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-ca-04",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-04-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-ca-04",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-05-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-ca-05",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-05-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-ca-05",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-06-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-ca-06",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-06-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-ca-06",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-07-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-ca-07",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-07-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-ca-07",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-08-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-ca-08",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-08-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-ca-08",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-09-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-ca-09",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-09-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-ca-09",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-10-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-ca-10",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-10-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-ca-10",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-11-e13a-x1",
+   "unit": "e13a",
+   "carrier": "jp-ca-11",
+   "skill": "regular"
+  },
+  {
+   "id": "jp-ca-11-e13a-x2",
+   "unit": "e13a",
+   "carrier": "jp-ca-11",
+   "skill": "regular"
+  }
+ ],
+ "airfields": [
+  {
+   "id": "af-b-saipan",
+   "faction": "B",
+   "name": "塞班机场",
+   "coord": "2763",
+   "type": "large",
+   "runways": 4,
+   "radar": true,
+   "heavy_aa": 8.0,
+   "light_aa": 12.0,
+   "coastal": 8,
+   "aircraft": [
+    "af-b-saipan-a6m5-1",
+    "af-b-saipan-a6m5-2",
+    "af-b-saipan-a6m5-3",
+    "af-b-saipan-a6m5-4",
+    "af-b-saipan-a6m5-5",
+    "af-b-saipan-a6m5-6",
+    "af-b-saipan-g4m2-1",
+    "af-b-saipan-g4m2-2",
+    "af-b-saipan-g4m2-3",
+    "af-b-saipan-g4m2-4",
+    "af-b-saipan-g4m2-5",
+    "af-b-saipan-g4m2-6",
+    "af-b-saipan-p1y-1",
+    "af-b-saipan-p1y-2",
+    "af-b-saipan-p1y-3",
+    "af-b-saipan-p1y-4"
+   ]
+  },
+  {
+   "id": "af-b-tinian",
+   "faction": "B",
+   "name": "天宁机场",
+   "coord": "2863",
+   "type": "large",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 6.0,
+   "light_aa": 10.0,
+   "coastal": 8,
+   "aircraft": [
+    "af-b-tinian-a6m5-1",
+    "af-b-tinian-a6m5-2",
+    "af-b-tinian-a6m5-3",
+    "af-b-tinian-a6m5-4",
+    "af-b-tinian-g4m2-1",
+    "af-b-tinian-g4m2-2",
+    "af-b-tinian-g4m2-3",
+    "af-b-tinian-g4m2-4",
+    "af-b-tinian-p1y-1",
+    "af-b-tinian-p1y-2",
+    "af-b-tinian-p1y-3",
+    "af-b-tinian-p1y-4",
+    "af-b-tinian-p1y-5",
+    "af-b-tinian-p1y-6"
+   ]
+  },
+  {
+   "id": "af-b-guam",
+   "faction": "B",
+   "name": "关岛机场",
+   "coord": "3162",
+   "type": "large",
+   "runways": 4,
+   "radar": true,
+   "heavy_aa": 8.0,
+   "light_aa": 14.0,
+   "coastal": 8,
+   "aircraft": [
+    "af-b-guam-a6m5-1",
+    "af-b-guam-a6m5-2",
+    "af-b-guam-a6m5-3",
+    "af-b-guam-a6m5-4",
+    "af-b-guam-a6m5-5",
+    "af-b-guam-a6m5-6",
+    "af-b-guam-g4m2-1",
+    "af-b-guam-g4m2-2",
+    "af-b-guam-g4m2-3",
+    "af-b-guam-g4m2-4",
+    "af-b-guam-g4m2-5",
+    "af-b-guam-g4m2-6"
+   ]
+  },
+  {
+   "id": "af-b-rota",
+   "faction": "B",
+   "name": "罗塔机场",
+   "coord": "2961",
+   "type": "small",
+   "runways": 2,
+   "radar": false,
+   "heavy_aa": 2.0,
+   "light_aa": 4.0,
+   "coastal": 8,
+   "aircraft": [
+    "af-b-rota-a6m5-rookie-1",
+    "af-b-rota-a6m5-rookie-2",
+    "af-b-rota-a6m5-rookie-3",
+    "af-b-rota-a6m5-rookie-4",
+    "af-b-rota-a6m5-rookie-5",
+    "af-b-rota-a6m5-rookie-6"
+   ]
+  },
+  {
+   "id": "af-b-yap",
+   "faction": "B",
+   "name": "雅浦机场",
+   "coord": "4245",
+   "type": "medium",
+   "runways": 3,
+   "radar": false,
+   "heavy_aa": 4.0,
+   "light_aa": 6.0,
+   "coastal": 8,
+   "aircraft": [
+    "af-b-yap-a6m5-rookie-1",
+    "af-b-yap-a6m5-rookie-2",
+    "af-b-yap-a6m5-rookie-3",
+    "af-b-yap-a6m5-rookie-4",
+    "af-b-yap-g4m2-rookie-1",
+    "af-b-yap-g4m2-rookie-2",
+    "af-b-yap-g4m2-rookie-3",
+    "af-b-yap-g4m2-rookie-4",
+    "af-b-yap-p1y-rookie-1",
+    "af-b-yap-p1y-rookie-2"
+   ]
+  },
+  {
+   "id": "af-b-palau",
+   "faction": "B",
+   "name": "帕劳机场",
+   "coord": "4736",
+   "type": "medium",
+   "runways": 3,
+   "radar": false,
+   "heavy_aa": 4.0,
+   "light_aa": 8.0,
+   "coastal": 8,
+   "aircraft": [
+    "af-b-palau-a6m5-1",
+    "af-b-palau-a6m5-2",
+    "af-b-palau-a6m5-3",
+    "af-b-palau-a6m5-4",
+    "af-b-palau-p1y-1",
+    "af-b-palau-p1y-2",
+    "af-b-palau-p1y-3",
+    "af-b-palau-p1y-4"
+   ]
+  },
+  {
+   "id": "af-b-saipan-sea",
+   "faction": "B",
+   "name": "塞班水上飞机基地",
+   "coord": "2663",
+   "type": "seaplane",
+   "runways": 3,
+   "radar": false,
+   "heavy_aa": 0.0,
+   "light_aa": 2.0,
+   "coastal": 0,
+   "aircraft": [
+    "af-b-saipan-sea-h8k-1",
+    "af-b-saipan-sea-h8k-2",
+    "af-b-saipan-sea-h8k-3",
+    "af-b-saipan-sea-e13a-1",
+    "af-b-saipan-sea-e13a-2",
+    "af-b-saipan-sea-e13a-3",
+    "af-b-saipan-sea-e13a-4"
+   ]
+  },
+  {
+   "id": "af-b-guam-sea",
+   "faction": "B",
+   "name": "阿普拉水上飞机基地",
+   "coord": "3161",
+   "type": "seaplane",
+   "runways": 3,
+   "radar": false,
+   "heavy_aa": 0.0,
+   "light_aa": 2.0,
+   "coastal": 0,
+   "aircraft": [
+    "af-b-guam-sea-h8k-1",
+    "af-b-guam-sea-h8k-2",
+    "af-b-guam-sea-h8k-3",
+    "af-b-guam-sea-e13a-1",
+    "af-b-guam-sea-e13a-2",
+    "af-b-guam-sea-e13a-3"
+   ]
+  },
+  {
+   "id": "af-b-palau-sea",
+   "faction": "B",
+   "name": "帕劳水上飞机基地",
+   "coord": "4733",
+   "type": "seaplane",
+   "runways": 3,
+   "radar": false,
+   "heavy_aa": 0.0,
+   "light_aa": 2.0,
+   "coastal": 0,
+   "aircraft": [
+    "af-b-palau-sea-h8k-1",
+    "af-b-palau-sea-h8k-2",
+    "af-b-palau-sea-e13a-1",
+    "af-b-palau-sea-e13a-2"
+   ]
+  },
+  {
+   "id": "af-b-truk",
+   "faction": "B",
+   "name": "特鲁克机场",
+   "coord": "4776",
+   "type": "large",
+   "runways": 4,
+   "radar": true,
+   "heavy_aa": 8.0,
+   "light_aa": 12.0,
+   "coastal": 8,
+   "aircraft": [
+    "af-b-truk-a6m5-1",
+    "af-b-truk-a6m5-2",
+    "af-b-truk-g4m2-1",
+    "af-b-truk-g4m2-2"
+   ]
+  },
+  {
+   "id": "af-b-iwo",
+   "faction": "B",
+   "name": "硫磺岛机场",
+   "coord": "0552",
+   "type": "medium",
+   "runways": 3,
+   "radar": true,
+   "heavy_aa": 6.0,
+   "light_aa": 10.0,
+   "coastal": 8,
+   "aircraft": [
+    "af-b-iwo-a6m5-1",
+    "af-b-iwo-a6m5-2",
+    "af-b-iwo-a6m5-3",
+    "af-b-iwo-a6m5-4",
+    "af-b-iwo-g4m2-1",
+    "af-b-iwo-g4m2-2"
+   ]
+  },
+  {
+   "id": "af-b-davao",
+   "faction": "B",
+   "name": "达沃机场",
+   "coord": "4815",
+   "type": "large",
+   "runways": 4,
+   "radar": true,
+   "heavy_aa": 8.0,
+   "light_aa": 12.0,
+   "coastal": 8,
+   "aircraft": [
+    "af-b-davao-a6m5-1",
+    "af-b-davao-a6m5-2",
+    "af-b-davao-a6m5-3",
+    "af-b-davao-a6m5-4",
+    "af-b-davao-a6m5-5",
+    "af-b-davao-a6m5-6",
+    "af-b-davao-g4m2-1",
+    "af-b-davao-g4m2-2",
+    "af-b-davao-g4m2-3",
+    "af-b-davao-p1y-1",
+    "af-b-davao-p1y-2",
+    "af-b-davao-p1y-3"
+   ]
+  }
+ ],
+ "objectives": [
+  {
+   "id": "carrier-war",
+   "text": "击沉敌航母（按机库容量计入 VP），最终胜负由 VP 比值决定",
+   "kind": "score"
+  },
+  {
+   "id": "attrition",
+   "text": "每摧毁一个航空算子计 0.25 VP",
+   "kind": "score"
+  },
+  {
+   "id": "landing-saipan",
+   "text": "在塞班投送至少 40 点物资（40 VP 初始由日军持有，完成后易手）",
+   "kind": "supplies",
+   "coord": "2763",
+   "faction": "A",
+   "value": 40,
+   "points": 40,
+   "penalty_vp": 40,
+   "decisive": false
+  },
+  {
+   "id": "landing-tinian",
+   "text": "在天宁投送至少 40 点物资（40 VP 初始由日军持有，完成后易手）",
+   "kind": "supplies",
+   "coord": "2863",
+   "faction": "A",
+   "value": 40,
+   "points": 40,
+   "penalty_vp": 40,
+   "decisive": false
+  },
+  {
+   "id": "landing-guam",
+   "text": "在关岛投送至少 40 点物资（40 VP 初始由日军持有，完成后易手）",
+   "kind": "supplies",
+   "coord": "3162",
+   "faction": "A",
+   "value": 40,
+   "points": 40,
+   "penalty_vp": 40,
+   "decisive": false
+  }
+ ],
+ "withdraw_directions": {
+  "A": "E",
+  "B": "W"
+ },
+ "submarines": [
+  {
+   "faction": "A",
+   "count": 28,
+   "name": "大青花鱼",
+   "picture": "misc/image/ship/library/USA_SS1_ship.png",
+   "move_interval": 6
+  },
+  {
+   "faction": "B",
+   "count": 24,
+   "name": "伊号",
+   "picture": "misc/image/ship/library/JAP_SS1_ship.png",
+   "move_interval": 6
+  }
+ ]
+}
