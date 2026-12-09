@@ -20,16 +20,16 @@ func TestDeckSizedRecoveryKeepsTaskGroup(t *testing.T) {
 			current++
 		}
 	}
-	// 甲板只有 1 位时，第二架落到同编队的另一艘航母上（同一 hex），
-	// 既不硬塞进这条甲板，也不转场去几十格外的小机场。
-	if current != 2 {
-		t.Fatalf("两架都应落地（第二架换一艘航母）：实际降落 %d", current)
+	// 日军原母舰只是甲板占满时，第二架在原母舰上空等待，
+	// 既不硬塞进这条甲板，也不改降僚舰或转场去机场。
+	if current != 1 {
+		t.Fatalf("甲板只有 1 位时应只降落 1 架，实际降落 %d", current)
 	}
 	if deckUsed(state, carrier.ID) != 1 {
 		t.Fatalf("航母甲板只应接收 1 架：%d", deckUsed(state, carrier.ID))
 	}
-	if second.CarrierID == carrier.ID {
-		t.Fatalf("第二架不该塞进已满的 %s", carrier.ID)
+	if second.CarrierID != carrier.ID || second.Status != "recon" || !second.Returning {
+		t.Fatalf("第二架应留在原母舰上空等待：%+v", second)
 	}
 	if diverted := state.GroundAir[second.ID]; diverted != nil {
 		t.Fatalf("甲板满不该把飞机送去机场：%+v", diverted)

@@ -94,8 +94,8 @@ func TestLandingRespectsDeckCapacityWithinOneTurn(t *testing.T) {
 			landed++
 		}
 	}
-	// 第 3 架换一艘航母落地（同编队同 hex），而不是硬塞或瞬移去机场。
-	if landed != 3 || deckUsed(state, carrier.ID) != 2 {
+	// 日军第 3 架在原母舰上空等待，而不是硬塞、改降僚舰或瞬移去机场。
+	if landed != 2 || deckUsed(state, carrier.ID) != 2 {
 		t.Fatalf("甲板长度 2 时这条甲板只接 2 架，实际降落 %d 架、甲板占用 %d", landed, deckUsed(state, carrier.ID))
 	}
 	if diverted := state.GroundAir["r3"]; diverted != nil {
@@ -103,10 +103,10 @@ func TestLandingRespectsDeckCapacityWithinOneTurn(t *testing.T) {
 	}
 	r3 := state.Aircraft["r3"]
 	if r3 == nil {
-		t.Fatalf("第 3 架应换一艘航母降落，而不是消失")
+		t.Fatal("第 3 架应继续等待，而不是消失")
 	}
-	if r3.CarrierID == carrier.ID {
-		t.Fatalf("第 3 架不该塞进已满的 %s", carrier.ID)
+	if r3.CarrierID != carrier.ID || r3.Status != "recon" || !r3.Returning {
+		t.Fatalf("第 3 架应保留原母舰并继续返航等待：%+v", r3)
 	}
 }
 

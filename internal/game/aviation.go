@@ -2510,6 +2510,36 @@ func altLanding(state *State, aircraft *AirUnit) *Unit {
 	return candidates[0]
 }
 
+// operationalFleetCarrier 找原舰队内仍具航空能力的航母。它可能恰好甲板已满或正在放飞，
+// 这时飞机应把它作为等待点，而不是立即越过舰队边界备降。
+func operationalFleetCarrier(state *State, aircraft *AirUnit, fleetID string) *Unit {
+	if aircraft == nil || fleetID == "" {
+		return nil
+	}
+	candidates := []*Unit{}
+	for _, id := range sortedUnitIDs(state.Units) {
+		unit := state.Units[id]
+		if unit == nil || unit.ID == aircraft.CarrierID || unit.Faction != aircraft.Faction || FleetKey(unit) != fleetID || !IsCarrier(unit) {
+			continue
+		}
+		if unit.Deck == nil || aviationBlockReason(*state, unit) != "" {
+			continue
+		}
+		candidates = append(candidates, unit)
+	}
+	sort.SliceStable(candidates, func(i, j int) bool {
+		left, right := Distance(aircraft.Coord, candidates[i].Coord), Distance(aircraft.Coord, candidates[j].Coord)
+		if left != right {
+			return left < right
+		}
+		return candidates[i].ID < candidates[j].ID
+	})
+	if len(candidates) == 0 {
+		return nil
+	}
+	return candidates[0]
+}
+
 // airfieldCanAccept 判断机场能否接收这架舰载机：有可用跑道（无跑道也能降，但要走迫降判定），
 // 机场不是被摧毁状态，且机场类型支持该机型（野战机场只收战斗机）。
 func airfieldCanAccept(state *State, airfield *Airfield, aircraft *AirUnit) bool {
@@ -2553,6 +2583,9 @@ func alternateAirfield(state *State, aircraft *AirUnit) *Airfield {
 func americanFleetLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
 	if carrier == nil || aircraft.Faction != "A" || aircraft.Seaplane {
 		return nil
+	}
+	if CanLandAircraft(*state, carrier) {
+		return carrier
 	}
 	fleetID := FleetKey(carrier)
 	var best *Unit
@@ -2605,6 +2638,8 @@ func seaplaneLandingBlockReason(state State, carrier *Unit) string {
 }
 
 // landingCarrier 选定本次实际接收飞机的平台；只有选定后才应该判夜间或备用油事故。
+// 美军在原母舰暂时不能降落时可以使用同舰队空位；日军只在母舰上空等待。
+// 原母舰失去航空能力后的改绑在 advanceAircraftReturn 中完成，不在这里临时换舰。
 func landingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
 	if aircraft.Seaplane {
 		if carrier != nil && seaplaneLandingBlockReason(*state, carrier) == "" {
@@ -2618,32 +2653,16 @@ func landingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
 	if carrier != nil && CanLandAircraft(*state, carrier) {
 		return carrier
 	}
-	// 同一编队里另一艘航母还能收，就落到那艘上：两艘航母不是一条船，
-	// 一艘甲板在抢修不代表整个编队没地方降落。只接受同格（或相邻一格）的航母，
-	// 远处的航母不能凭空接住这架飞机。水上飞机只能回自己的母舰或机场（见 altLanding）。
-	if host := altLanding(state, aircraft); host != nil && host.ID != aircraft.CarrierID &&
-		Distance(aircraft.Coord, host.Coord) <= 1 {
-		return host
-	}
 	return nil
 }
 
 // landIfCapacity 统一着舰入口：先确认甲板真的有空间，再落地，避免同一回合多架返航飞机叠加上限。
-// 甲板满或母舰沉没时，按规则书"尽力飞往最近的可以备降的机场"转场到机场机库；都没有则返回 false 继续盘旋。
+// 暂时没有接收舰只返回 false；是否因母舰失去航空能力而备降，由返航推进统一决定。
 func landIfCapacity(state *State, aircraft *AirUnit, carrier *Unit) bool {
 	if host := landingCarrier(state, aircraft, carrier); host != nil {
 		aircraft.CarrierID = host.ID
 		landOnCarrier(state, aircraft, host)
 		return true
-	}
-	// 甲板暂时占满/在抢修：盘旋等待，不转场、更不瞬移。
-	// 只有母舰沉没或甲板被彻底摧毁（永久失去回收能力）才谈备降，
-	// 而且备降是"自己飞过去"，到得了才落，到不了就继续飞。
-	if permanentlyUnlandable(*state, aircraft) {
-		if airfield := alternateAirfield(state, aircraft); airfield != nil && aircraft.DivertAirfield == "" {
-			aircraft.DivertAirfield = airfield.ID
-			aircraft.TargetCoord = airfield.Coord
-		}
 	}
 	return false
 }
@@ -2673,23 +2692,6 @@ func landOnCarrier(state *State, aircraft *AirUnit, carrier *Unit) {
 	}
 	aircraft.DivertAirfield = ""
 	LandAircraft(state, aircraft, carrier)
-}
-
-// permanentlyUnlandable 判断这个阵营是不是已经没有能回收的甲板：
-// 所有航母不是沉了就是飞行甲板被彻底摧毁。只要还有一艘能修、能腾出甲板，
-// 飞机就该在天上等，而不是被送去机场。
-func permanentlyUnlandable(state State, aircraft *AirUnit) bool {
-	for _, id := range sortedUnitIDs(state.Units) {
-		unit := state.Units[id]
-		if unit == nil || unit.Faction != aircraft.Faction || !IsCarrier(unit) {
-			continue
-		}
-		if unit.Damage == nil || !unit.Damage.DeckDestroyed {
-			return false
-		}
-	}
-	// 一艘航母都没有，或者全都被打废了甲板：这时候机场才是唯一出路。
-	return true
 }
 
 // advanceAirfieldDivert 让失去甲板的算子自己飞到备降机场，抵达之后才真正着陆。
