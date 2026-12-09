@@ -62,15 +62,15 @@ func TestUSReconBaseBonus(t *testing.T) {
 	state := State{RNGState: 1, Year: 1944, Doctrines: map[string]string{"A": "us", "B": "japan"},
 		Map: MapDefinition{Rows: 3, Cols: 5}}
 	members := []Unit{{ID: "t1", FleetID: "target", Faction: "B", Type: "DD", Coord: "0104"}}
-	us := &AirUnit{OriginCoord: "0101", SectorWidth: 60, Faction: "A"}
-	jp := &AirUnit{OriginCoord: "0101", SectorWidth: 60, Faction: "B"}
+	us := &AirUnit{AircraftState: AircraftState{OriginCoord: "0101", SectorWidth: 60, Faction: "A"}}
+	jp := &AirUnit{AircraftState: AircraftState{OriginCoord: "0101", SectorWidth: 60, Faction: "B"}}
 	diff := reconDetectionChance(state, us, members) - reconDetectionChance(state, jp, members)
 	if diff != 10 {
 		t.Fatalf("美军侦察基础值应比日军高 10 点，实际差 %v", diff)
 	}
 	// 地面机场侦察走同一个字段。
-	groundDiff := groundReconChance(state, &AirfieldAirUnit{Faction: "A", SectorWidth: 60, OriginCoord: "0101"}, members) -
-		groundReconChance(state, &AirfieldAirUnit{Faction: "B", SectorWidth: 60, OriginCoord: "0101"}, members)
+	groundDiff := groundReconChance(state, &AirfieldAirUnit{AircraftState: AircraftState{Faction: "A", SectorWidth: 60, OriginCoord: "0101"}}, members) -
+		groundReconChance(state, &AirfieldAirUnit{AircraftState: AircraftState{Faction: "B", SectorWidth: 60, OriginCoord: "0101"}}, members)
 	if groundDiff != 10 {
 		t.Fatalf("陆基侦察也应带美军 +10，实际差 %v", groundDiff)
 	}

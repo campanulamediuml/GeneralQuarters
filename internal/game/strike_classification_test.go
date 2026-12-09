@@ -19,8 +19,8 @@ func TestTorpedoBomberWithBombsIsABomber(t *testing.T) {
 		Aircraft: map[string]*AirUnit{},
 	}
 	ship := state.Units["bb"]
-	bombTBF := &AirUnit{ID: "tbf-bomb", Faction: "A", Kind: "torpedo_bomber", Model: "TBF 复仇者", Loadout: LoadoutBombTank}
-	torpedoTBF := &AirUnit{ID: "tbf-torp", Faction: "A", Kind: "torpedo_bomber", Model: "TBF 复仇者", Loadout: LoadoutTorpedoTank}
+	bombTBF := &AirUnit{AircraftState: AircraftState{ID: "tbf-bomb", Faction: "A", Kind: "torpedo_bomber", Model: "TBF 复仇者", Loadout: LoadoutBombTank}}
+	torpedoTBF := &AirUnit{AircraftState: AircraftState{ID: "tbf-torp", Faction: "A", Kind: "torpedo_bomber", Model: "TBF 复仇者", Loadout: LoadoutTorpedoTank}}
 
 	if isTorpedoAttack(bombTBF) {
 		t.Fatal("挂炸弹的鱼雷机不应按鱼雷机结算")
@@ -46,8 +46,8 @@ func TestTorpedoBomberWithBombsIsABomber(t *testing.T) {
 
 // B-26 挂鱼雷是低空突击：照常吃轻防空翻倍；挂炸弹才走高空免疫。
 func TestB26LoadoutDecidesAltitude(t *testing.T) {
-	bomb := &AirUnit{ID: "b26-bomb", Kind: "medium_bomber", Model: "B-26 劫掠者", TorpedoCapable: true, HighAltitudeBomber: true, Loadout: LoadoutBomb}
-	torpedo := &AirUnit{ID: "b26-torp", Kind: "medium_bomber", Model: "B-26 劫掠者", TorpedoCapable: true, HighAltitudeBomber: true, Loadout: LoadoutTorpedoTank}
+	bomb := &AirUnit{AircraftState: AircraftState{ID: "b26-bomb", Kind: "medium_bomber", Model: "B-26 劫掠者", TorpedoCapable: true, HighAltitudeBomber: true, Loadout: LoadoutBomb}}
+	torpedo := &AirUnit{AircraftState: AircraftState{ID: "b26-torp", Kind: "medium_bomber", Model: "B-26 劫掠者", TorpedoCapable: true, HighAltitudeBomber: true, Loadout: LoadoutTorpedoTank}}
 
 	if !isHighAltitudeBomber(bomb) {
 		t.Fatal("B-26 挂炸弹应在高空投弹")
@@ -79,8 +79,8 @@ func TestMediumBomberIgnoresShipLightAA(t *testing.T) {
 		},
 		Aircraft: map[string]*AirUnit{},
 	}
-	b25 := &AirUnit{ID: "b25", Faction: "A", Kind: "level_bomber", Model: "B-25 米切尔", Status: "attack",
-		Coord: "0202", Strength: 4, AntiShip: 2, Loadout: LoadoutBomb}
+	b25 := &AirUnit{AircraftState: AircraftState{ID: "b25", Faction: "A", Kind: "level_bomber", Model: "B-25 米切尔", Status: "attack",
+		Coord: "0202", Strength: 4, AntiShip: 2, Loadout: LoadoutBomb}}
 	state.Aircraft[b25.ID] = b25
 	report := &AirCombatReport{}
 	resolveBombingWave(state, []*AirUnit{b25}, []Unit{*state.Units["bb"]}, false, true, report)

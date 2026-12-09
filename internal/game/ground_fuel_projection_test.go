@@ -16,10 +16,9 @@ func TestGroundStrikeProjectionPreservesFuelThroughBombingAndReturn(t *testing.T
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			plane := &AirfieldAirUnit{
-				ID: "ground-bomber", AirfieldID: "midway", Faction: "A", Model: test.model,
+			plane := &AirfieldAirUnit{AircraftState: AircraftState{ID: "ground-bomber", Faction: "A", Model: test.model,
 				Status: "attack", TaskID: "strike", TaskKind: "attack", Loadout: test.loadout,
-				Fuel: test.fuel, RemainingRange: test.fuel.Total(),
+				Fuel: test.fuel, RemainingRange: test.fuel.Total()}, AirfieldID: "midway",
 			}
 			plane.RemainingRange = plane.Range()
 			state := State{Aircraft: map[string]*AirUnit{}, GroundAir: map[string]*AirfieldAirUnit{plane.ID: plane}}
@@ -46,9 +45,8 @@ func TestGroundStrikeProjectionPreservesFuelThroughBombingAndReturn(t *testing.T
 }
 
 func TestGroundProjectionPreservesTankDropAndReserve(t *testing.T) {
-	plane := &AirfieldAirUnit{
-		ID: "ground-bomber", Status: "attack", TaskID: "strike", TaskKind: "attack",
-		Loadout: LoadoutBombTank, Fuel: Fuel{Tank: 2, Internal: 30, Reserve: ReserveRange}, RemainingRange: 32,
+	plane := &AirfieldAirUnit{AircraftState: AircraftState{ID: "ground-bomber", Status: "attack", TaskID: "strike", TaskKind: "attack",
+		Loadout: LoadoutBombTank, Fuel: Fuel{Tank: 2, Internal: 30, Reserve: ReserveRange}, RemainingRange: 32},
 	}
 	state := State{Aircraft: map[string]*AirUnit{}, GroundAir: map[string]*AirfieldAirUnit{plane.ID: plane}}
 	restore := projectGroundTaskIntoAircraft(&state, plane.TaskID)
@@ -65,9 +63,8 @@ func TestGroundProjectionPreservesTankDropAndReserve(t *testing.T) {
 }
 
 func TestGroundProjectionSupportsLegacyFlatRange(t *testing.T) {
-	plane := &AirfieldAirUnit{
-		ID: "legacy-b26", Status: "attack", TaskID: "strike", TaskKind: "attack",
-		Loadout: LoadoutTorpedoTank, RemainingRange: 17,
+	plane := &AirfieldAirUnit{AircraftState: AircraftState{ID: "legacy-b26", Status: "attack", TaskID: "strike", TaskKind: "attack",
+		Loadout: LoadoutTorpedoTank, RemainingRange: 17},
 	}
 	state := State{Aircraft: map[string]*AirUnit{}, GroundAir: map[string]*AirfieldAirUnit{plane.ID: plane}}
 	restore := projectGroundTaskIntoAircraft(&state, plane.TaskID)

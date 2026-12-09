@@ -13,7 +13,7 @@ func TestGroundFighterTransfersOntoCarrier(t *testing.T) {
 	}
 	state.Airfields["af"] = &Airfield{ID: "af", Faction: "A", Name: "凯恩斯机场", Coord: "0101", Type: AirfieldLarge, Runways: 3, Strength: 15, MaxStrength: 15, HangarCapacity: AirfieldHangarUnlimited}
 	state.Units["cv"] = &Unit{ID: "cv", Faction: "A", Type: "CV", Name: "列克星敦", Coord: "0103", Strength: 4, MaxStrength: 4, Card: ShipCard{HangarCapacity: 24, Aircraft: 20}, Deck: &FlightDeck{Length: 8}}
-	state.GroundAir["f1"] = &AirfieldAirUnit{ID: "f1", DefinitionID: "fighter", AirfieldID: "af", Faction: "A", Model: "F4F 野猫", Kind: "fighter", Status: "hangar", BaseRange: 9, MaxRange: 16, RemainingRange: 16}
+	state.GroundAir["f1"] = &AirfieldAirUnit{AircraftState: AircraftState{ID: "f1", DefinitionID: "fighter", Faction: "A", Model: "F4F 野猫", Kind: "fighter", Status: "hangar", BaseRange: 9, MaxRange: 16, RemainingRange: 16}, AirfieldID: "af"}
 
 	order := Order{Type: "LAUNCH_TRANSFER", AircraftIDs: []string{"f1"}, Coord: "0103"}
 	if err := ValidateGroundAirOrder(state, order); err != nil {

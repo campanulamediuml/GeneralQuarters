@@ -33,11 +33,10 @@ func addDefenderFleet(state *State, id, typ, coord string, heavyAA, lightAA floa
 }
 
 func addAttacker(state *State, id, kind string, airCombat, antiShip int, loadout Loadout) *AirUnit {
-	state.Aircraft[id] = &AirUnit{
-		ID: id, Faction: "A", Kind: kind, Model: "TEST", Status: "attack", TaskID: "task-a", TaskKind: "attack",
+	state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Kind: kind, Model: "TEST", Status: "attack", TaskID: "task-a", TaskKind: "attack",
 		Coord: "0202", TargetCoord: "0202", Strength: 3,
 		AirCombat: airCombat, AntiShip: antiShip, Loadout: loadout,
-		MaxRange: 10, Fuel: Fuel{Internal: 10}, RemainingRange: 10, BaseRange: 10,
+		MaxRange: 10, Fuel: Fuel{Internal: 10}, RemainingRange: 10, BaseRange: 10},
 	}
 	return state.Aircraft[id]
 }
@@ -120,8 +119,8 @@ func TestDogfightChanceStatistics(t *testing.T) {
 		state := buildStrikeState()
 		hit, runs := 0, 3000
 		for i := 0; i < runs; i++ {
-			att := &AirUnit{ID: "x", Faction: "A", Kind: "fighter", Status: "attack", TaskID: "ta", Strength: 4, AirCombat: c.a}
-			def := &AirUnit{ID: "y", Faction: "B", Kind: "fighter", Status: "cap", TaskID: "tb", Strength: 4, AirCombat: c.d}
+			att := &AirUnit{AircraftState: AircraftState{ID: "x", Faction: "A", Kind: "fighter", Status: "attack", TaskID: "ta", Strength: 4, AirCombat: c.a}}
+			def := &AirUnit{AircraftState: AircraftState{ID: "y", Faction: "B", Kind: "fighter", Status: "cap", TaskID: "tb", Strength: 4, AirCombat: c.d}}
 			state.Aircraft = map[string]*AirUnit{"x": att, "y": def}
 			report := &AirCombatReport{}
 			// hitUnits 是"命中判定成功"的唯一可靠信号：
@@ -144,7 +143,7 @@ func TestAircraftDamageTableDistribution(t *testing.T) {
 	counts := map[string]int{}
 	const runs = 4000
 	for i := 0; i < runs; i++ {
-		aircraft := &AirUnit{ID: "d", Faction: "A", Kind: "dive_bomber", Strength: 2}
+		aircraft := &AirUnit{AircraftState: AircraftState{ID: "d", Faction: "A", Kind: "dive_bomber", Strength: 2}}
 		state.Aircraft = map[string]*AirUnit{"d": aircraft}
 		outcome, _ := applyAircraftHit(state, aircraft)
 		counts[outcome]++
@@ -160,8 +159,8 @@ func TestAircraftDamageTableDistribution(t *testing.T) {
 func TestLightAAValueModifiers(t *testing.T) {
 	state := buildStrikeState()
 	ship := addDefenderFleet(state, "s", "CA", "0202", 0, 10)
-	bomber := &AirUnit{Kind: "dive_bomber"}
-	torpedo := &AirUnit{Kind: "torpedo_bomber"}
+	bomber := &AirUnit{AircraftState: AircraftState{Kind: "dive_bomber"}}
+	torpedo := &AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber"}}
 	if got := lightAAValue(*state, bomber, ship); math.Abs(got-10) > 0.01 {
 		t.Fatalf("基础轻防空应为 10，实际 %.1f", got)
 	}

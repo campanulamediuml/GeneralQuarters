@@ -99,7 +99,7 @@ func TestCarrierStrikeJoinInheritsTargetFleet(t *testing.T) {
 
 func TestAttackMovesTowardTargetAndConsumesRange(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "strike", Faction: "B", Model: "SB2C", Status: "attack", Coord: "0208", OriginCoord: "0208", TargetCoord: "0202", RemainingRange: 12, MaxRange: 12}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "strike", Faction: "B", Model: "SB2C", Status: "attack", Coord: "0208", OriginCoord: "0208", TargetCoord: "0202", RemainingRange: 12, MaxRange: 12}}
 	state.Aircraft["strike"] = aircraft
 	advanceAttack(&state, aircraft)
 	if aircraft.Coord != "0206" || aircraft.Range() != 10 {
@@ -137,9 +137,8 @@ func TestAttackWaitsForTargetBeforeDeparture(t *testing.T) {
 // 盲打：目标 hex 上空没有舰队时，编队抵达后进行接敌判定并失败，不能发起空袭。
 func TestBlindStrikeSearchesAndFailsOnEmptyHex(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{
-		ID: "blind", Faction: "B", Model: "D3A", Kind: "dive_bomber", Status: "attack",
-		Coord: "0404", OriginCoord: "0208", TargetCoord: "0404", RemainingRange: 12, MaxRange: 12, AntiShip: 4,
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "blind", Faction: "B", Model: "D3A", Kind: "dive_bomber", Status: "attack",
+		Coord: "0404", OriginCoord: "0208", TargetCoord: "0404", RemainingRange: 12, MaxRange: 12, AntiShip: 4},
 	}
 	state.Aircraft[aircraft.ID] = aircraft
 	events := tryEngage(&state, aircraft, "0404")
@@ -167,9 +166,8 @@ func TestBlindStrikeEngagesWhenTargetIsThere(t *testing.T) {
 			unit.Coord = coord
 		}
 	}
-	aircraft := &AirUnit{
-		ID: "blind2", Faction: "B", Model: "D3A", Kind: "dive_bomber", Status: "attack",
-		Coord: coord, OriginCoord: "0208", TargetCoord: coord, RemainingRange: 12, MaxRange: 12, AntiShip: 4,
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "blind2", Faction: "B", Model: "D3A", Kind: "dive_bomber", Status: "attack",
+		Coord: coord, OriginCoord: "0208", TargetCoord: coord, RemainingRange: 12, MaxRange: 12, AntiShip: 4},
 	}
 	state.Aircraft[aircraft.ID] = aircraft
 	tryEngage(&state, aircraft, coord)

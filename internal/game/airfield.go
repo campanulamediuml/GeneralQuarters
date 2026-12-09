@@ -135,7 +135,7 @@ func airfieldContactView(state State, airfield *Airfield, contact AirfieldContac
 func groundedAirCount(state State, airfieldID string) int {
 	count := 0
 	for _, aircraft := range state.GroundAir {
-		if aircraft.AirfieldID == airfieldID && !airfieldAirborne(aircraft) {
+		if aircraft.AirfieldID == airfieldID && !airborne(aircraft) {
 			count++
 		}
 	}
@@ -170,7 +170,7 @@ func VisibleGroundAir(state State, faction string) []AirfieldAirStatus {
 		for _, aircraftID := range sortedGroundAirIDs(state, airfield.ID) {
 			aircraft := state.GroundAir[aircraftID]
 			status.Aircraft = append(status.Aircraft, withLoadoutAttackGround(*aircraft))
-			if !airfieldAirborne(aircraft) {
+			if !airborne(aircraft) {
 				status.HangarUsed++
 			}
 		}
@@ -228,7 +228,7 @@ const AirfieldHangarUnlimited = 99999
 func airfieldHangarUsed(state State, airfieldID string) int {
 	used := 0
 	for _, aircraft := range state.GroundAir {
-		if aircraft != nil && aircraft.AirfieldID == airfieldID && !airfieldAirborne(aircraft) {
+		if aircraft != nil && aircraft.AirfieldID == airfieldID && !airborne(aircraft) {
 			used++
 		}
 	}
@@ -337,19 +337,11 @@ func boardGroundAircraftOnCarrier(state *State, aircraft *AirfieldAirUnit, carri
 	carrier.Deck.Operation = "recover"
 }
 
-func airfieldAirborne(aircraft *AirfieldAirUnit) bool {
-	switch aircraft.Status {
-	case "cap", "asw", "cover", "recon", "attack_holding", "attack", "transfer":
-		return true
-	}
-	return false
-}
-
 // firstAirborneGroundMember 是机场侧的同一套取值：编队牌的位置与"返航中"状态
 // 必须看还在天上的那一架，而不是 ID 最小的那一架（它可能已经落回跑道）。
 func firstAirborneGroundMember(list []*AirfieldAirUnit) *AirfieldAirUnit {
 	for _, aircraft := range list {
-		if airfieldAirborne(aircraft) {
+		if airborne(aircraft) {
 			return aircraft
 		}
 	}
@@ -930,7 +922,7 @@ func groundAircraftView(aircraft *AirUnit) *AirfieldAirUnit {
 	if aircraft == nil {
 		return &AirfieldAirUnit{}
 	}
-	return &AirfieldAirUnit{ID: aircraft.ID, Model: aircraft.Model, Kind: aircraft.Kind, Skill: aircraft.Skill, Seaplane: aircraft.Seaplane, Damaged: aircraft.Damaged || aircraft.Confusion}
+	return &AirfieldAirUnit{AircraftState: AircraftState{ID: aircraft.ID, Model: aircraft.Model, Kind: aircraft.Kind, Skill: aircraft.Skill, Seaplane: aircraft.Seaplane, Damaged: aircraft.Damaged || aircraft.Confusion}}
 }
 
 // destroyGroundAircraft 摧毁机场上至多 n 个随机地面飞机算子（优先机库内整装待发的）。
@@ -938,7 +930,7 @@ func destroyGroundAircraft(state *State, airfield *Airfield, n int) int {
 	ids := []string{}
 	for _, id := range sortedGroundAirIDs(*state, airfield.ID) {
 		aircraft := state.GroundAir[id]
-		if aircraft != nil && !airfieldAirborne(aircraft) {
+		if aircraft != nil && !airborne(aircraft) {
 			ids = append(ids, id)
 		}
 	}
@@ -956,7 +948,7 @@ func applyGroundStrafeHit(state *State, airfield *Airfield, attackerModel string
 	ids := []string{}
 	for _, id := range sortedGroundAirIDs(*state, airfield.ID) {
 		aircraft := state.GroundAir[id]
-		if aircraft != nil && !airfieldAirborne(aircraft) {
+		if aircraft != nil && !airborne(aircraft) {
 			ids = append(ids, id)
 		}
 	}
@@ -1432,7 +1424,7 @@ func groundTaskLanes(state State, airfieldID, kind string) map[int]bool {
 			continue
 		}
 		// 已经离场的不占栏位：编队飞走之后面板该把那一栏交出来。
-		if airfieldAirborne(aircraft) {
+		if airborne(aircraft) {
 			continue
 		}
 		occupied[aircraft.TaskLane] = true
@@ -1790,7 +1782,7 @@ func AdvanceGroundAir(state *State) []EngineEvent {
 		if aircraft == nil {
 			continue
 		}
-		if !airfieldAirborne(aircraft) {
+		if !airborne(aircraft) {
 			// 地面上的算子不可能是"返航中"：落地那一刻就该清掉。老存档里可能留着 true，
 			// 这里统一纠正——否则它会被当成"已经在回家"的成员，跳过设目标、也进不了编队出发判定。
 			aircraft.Returning = false
@@ -2179,8 +2171,7 @@ func projectGroundTaskIntoAircraft(state *State, taskID string) func() {
 
 // nextGroundFlightCoord 是空军版寻路：与 nextFlightCoord 相同，只是没有母舰时按"纯水面舰队"通行。
 func nextGroundFlightCoord(state State, aircraft *AirfieldAirUnit, from, target string) string {
-	probe := &AirUnit{ID: aircraft.ID, Faction: aircraft.Faction, Coord: from, CarrierID: ""}
-	return nextFlightCoord(state, probe, target)
+	return nextFlightCoord(state, aircraft, target)
 }
 
 // advanceGroundAirReturn 朝机场返航；抵达且跑道可用时降落。
@@ -2427,7 +2418,7 @@ func advanceGroundTransfer(state *State, aircraft *AirfieldAirUnit) []EngineEven
 		if state.GroundAir[member.ID] == nil {
 			continue
 		}
-		if member.Returning && airfieldAirborne(member) {
+		if member.Returning && airborne(member) {
 			completed = false
 			continue
 		}
@@ -2625,7 +2616,7 @@ func fleetTrackedByOtherGround(state *State, aircraft *AirfieldAirUnit, fleetID 
 		}
 	}
 	for _, other := range state.GroundAir {
-		if other.ID != aircraft.ID && other.TrackingFleetID == fleetID && airfieldAirborne(other) {
+		if other.ID != aircraft.ID && other.TrackingFleetID == fleetID && airborne(other) {
 			return true
 		}
 	}
@@ -2717,7 +2708,7 @@ func GroundAviationView(state State, faction string) AviationView {
 			unit := withLoadoutView(groundAirUnit(state, member), SupplyOfAirfield(state, member.AirfieldID))
 			task.Aircraft = append(task.Aircraft, withLoadoutAttack(unit))
 			task.AircraftIDs = append(task.AircraftIDs, member.ID)
-			if airfieldAirborne(member) {
+			if airborne(member) {
 				task.AirborneCount++
 				// "这波天黑前回不回得来"：服务器不再替打击编队强制掉头，
 				// 这条折算就是玩家唯一的护栏，前端据此显示"这波回不来"。
@@ -2881,8 +2872,7 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 	if fuel == (Fuel{}) && aircraft.Range() != 0 {
 		fuel = Fuel{Internal: aircraft.Range()}
 	}
-	return AirUnit{
-		ID: aircraft.ID, DefinitionID: aircraft.DefinitionID, CarrierID: aircraft.AirfieldID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind,
+	return AirUnit{AircraftState: AircraftState{ID: aircraft.ID, DefinitionID: aircraft.DefinitionID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind,
 		Skill: aircraft.Skill, Picture: aircraft.Picture, PictureMode: aircraft.PictureMode,
 		Status: aircraft.Status, Strength: aircraft.Strength, MaxRange: aircraft.MaxRange, RemainingRange: aircraft.Range(), Fuel: fuel,
 		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround, BombCapable: aircraft.BombCapable,
@@ -2895,7 +2885,7 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 		Coord: aircraft.Coord, OriginCoord: aircraft.OriginCoord, TargetCoord: aircraft.TargetCoord, TargetFleetID: aircraft.TargetFleetID, Heading: aircraft.Heading,
 		SectorWidth: aircraft.SectorWidth, ReconRadius: aircraft.ReconRadius, ReconDistance: aircraft.ReconDistance,
 		ReconRadiusLimit: aircraft.ReconRadiusLimit, Returning: aircraft.Returning, OpportunityAttack: aircraft.OpportunityAttack, TrackingFleetID: aircraft.TrackingFleetID,
-		Confusion: aircraft.Damaged, Damaged: aircraft.Damaged, Maintenance: aircraft.Maintenance,
+		Damaged: aircraft.Damaged, Maintenance: aircraft.Maintenance,
 		// 挂载与航程账面也要投影：机库里的陆基机同样能换挂载，
 		// 少了这几个字段前端只能显示一个空的下拉框和"未配置"。
 		BaseRange: aircraft.BaseRange, Loadout: aircraft.Loadout, LoadoutManual: aircraft.LoadoutManual,
@@ -2903,7 +2893,9 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 		// 循环开关也要投影出去：机场算子的任务卡和舰载机共用一套渲染，
 		// 少了 on_cycle 这里就永远画不出蓝色循环角标，玩家也点不到那盏灯。
 		OnCycle: aircraft.OnCycle, CycleKind: aircraft.CycleKind, CycleTarget: aircraft.CycleTarget,
-		CycleOptOut: aircraft.CycleOptOut,
+		CycleOptOut: aircraft.CycleOptOut}, CarrierID: aircraft.AirfieldID,
+
+		Confusion: aircraft.Damaged,
 	}
 }
 

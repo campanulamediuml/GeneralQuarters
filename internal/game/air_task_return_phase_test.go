@@ -13,10 +13,11 @@ func TestRecalledAttackFormationStaysDeparted(t *testing.T) {
 	if carrier == nil {
 		t.Fatal("找不到翔鹤")
 	}
-	plane := &AirUnit{ID: "strike-ret", CarrierID: carrier.ID, Faction: "B", Kind: "dive_bomber", Model: "D3A1",
+	plane := &AirUnit{AircraftState: AircraftState{ID: "strike-ret", Faction: "B", Kind: "dive_bomber", Model: "D3A1",
 		Status: "attack", Strength: 1, AirCombat: 1, AntiShip: 3,
 		TaskID: "strike-ret", TaskKind: "attack", Coord: "1931", OriginCoord: carrier.Coord,
-		TargetCoord: "", Returning: true}
+		TargetCoord: "", Returning: true}, CarrierID: carrier.ID,
+	}
 	plane.SetRange(20)
 	state.Aircraft = map[string]*AirUnit{plane.ID: plane}
 
@@ -50,10 +51,11 @@ func TestAssemblingAttackFormationKeepsPhase(t *testing.T) {
 	if carrier == nil {
 		t.Fatal("找不到翔鹤")
 	}
-	plane := &AirUnit{ID: "strike-wait", CarrierID: carrier.ID, Faction: "B", Kind: "dive_bomber", Model: "D3A1",
+	plane := &AirUnit{AircraftState: AircraftState{ID: "strike-wait", Faction: "B", Kind: "dive_bomber", Model: "D3A1",
 		Status: "attack", Strength: 1, AirCombat: 1, AntiShip: 3,
 		TaskID: "strike-wait", TaskKind: "attack", Coord: carrier.Coord, OriginCoord: carrier.Coord,
-		TargetCoord: ""}
+		TargetCoord: ""}, CarrierID: carrier.ID,
+	}
 	plane.SetRange(20)
 	state.Aircraft = map[string]*AirUnit{plane.ID: plane}
 

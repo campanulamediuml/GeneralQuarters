@@ -50,7 +50,7 @@ func TestStrikeModifiersShareDiceTierTable(t *testing.T) {
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			state := State{RNGState: 7, Night: test.night}
-			attacker := &AirUnit{Kind: "torpedo_bomber", Loadout: test.loadout, Skill: test.skill}
+			attacker := &AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber", Loadout: test.loadout, Skill: test.skill}}
 			tier, triggered := rollPilotTier(&state, test.skill, strikeBaseDiceTier(state, attacker))
 			if !triggered || tier != test.expect {
 				t.Fatalf("最终档位应为 %s，实际 %s", test.expect, tier)
@@ -94,10 +94,9 @@ func TestGroundStrikePilotTierDoesNotAddAttempts(t *testing.T) {
 	t.Cleanup(func() { pilotTriggerRate = previous })
 	state := sandboxState(t)
 	airfield := state.Airfields["af-b-sentry"]
-	attacker := &AirUnit{
-		ID: "ace-ground", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C",
+	attacker := &AirUnit{AircraftState: AircraftState{ID: "ace-ground", Faction: "A", Kind: "dive_bomber", Model: "SB2C",
 		Status: "attack", Skill: PilotAce, Strength: 2, AntiGround: 3, TaskID: "ground-task", TaskKind: "attack",
-		Loadout: LoadoutBombTank, Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12,
+		Loadout: LoadoutBombTank, Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01",
 	}
 	state.Aircraft = map[string]*AirUnit{attacker.ID: attacker}
 	resolveGroundStrike(&state, "ground-task", airfield.Coord)

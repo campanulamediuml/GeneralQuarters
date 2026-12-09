@@ -6,8 +6,8 @@ import "testing"
 // 以及"每个算子分配到了哪艘船、命中几次"，前端据此把飞机绘到对应目标上方。
 func TestStrikeReportCarriesFleetAndAllocations(t *testing.T) {
 	state := sandboxState(t)
-	attacker := &AirUnit{ID: "sb2c-a", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack", Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "sb2c-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 8, MaxRange: 12}
-	torpedo := &AirUnit{ID: "tbf-a", CarrierID: "a2-cv-01", Faction: "A", Kind: "torpedo_bomber", Model: "TBF", Status: "attack", Strength: 2, AirCombat: 1, AntiShip: 5, TaskID: "sb2c-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 8, MaxRange: 12}
+	attacker := &AirUnit{AircraftState: AircraftState{ID: "sb2c-a", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack", Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "sb2c-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01"}
+	torpedo := &AirUnit{AircraftState: AircraftState{ID: "tbf-a", Faction: "A", Kind: "torpedo_bomber", Model: "TBF", Status: "attack", Strength: 2, AirCombat: 1, AntiShip: 5, TaskID: "sb2c-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01"}
 	state.Aircraft = map[string]*AirUnit{attacker.ID: attacker, torpedo.ID: torpedo}
 	state.RNGState = 4242
 	// 舰队搬到目标 hex（sandbox 中 b2 舰队即 0608）

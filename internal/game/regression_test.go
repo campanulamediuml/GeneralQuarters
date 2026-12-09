@@ -53,7 +53,7 @@ func TestAdvanceMovementCooldownLocksFleetUntilZero(t *testing.T) {
 // TestLandedReconStaysVisibleInTaskBar 回归：侦察机着舰时若清空 TaskID，整组侦察任务会从任务栏消失。
 func TestLandedReconStaysVisibleInTaskBar(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "a2-cv-04-dive_bomber-x1", CarrierID: "a2-cv-01", Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "recon", Strength: 1, TaskID: "a2-cv-04-dive_bomber-x1", TaskKind: "recon", Heading: "E", SectorWidth: 60, ReconRadius: 3, OriginCoord: "0602", Coord: "0602", Returning: true, RemainingRange: 10, MaxRange: 16}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "a2-cv-04-dive_bomber-x1", Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "recon", Strength: 1, TaskID: "a2-cv-04-dive_bomber-x1", TaskKind: "recon", Heading: "E", SectorWidth: 60, ReconRadius: 3, OriginCoord: "0602", Coord: "0602", Returning: true, RemainingRange: 10, MaxRange: 16}, CarrierID: "a2-cv-01"}
 	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 	state.Units[aircraft.CarrierID].Deck.Operation = ""
 	landIfCapacity(&state, aircraft, state.Units[aircraft.CarrierID])
@@ -80,9 +80,9 @@ func TestLandingRespectsDeckCapacityWithinOneTurn(t *testing.T) {
 	carrier.Deck.Length = 2
 	state.Aircraft = map[string]*AirUnit{}
 	fleet := []*AirUnit{
-		{ID: "r1", CarrierID: "b-cv-01", Faction: "B", Kind: "recon", Status: "recon", TaskID: "r", Coord: carrier.Coord, Returning: true, MaxRange: 10, RemainingRange: 5},
-		{ID: "r2", CarrierID: "b-cv-01", Faction: "B", Kind: "recon", Status: "recon", TaskID: "r", Coord: carrier.Coord, Returning: true, MaxRange: 10, RemainingRange: 5},
-		{ID: "r3", CarrierID: "b-cv-01", Faction: "B", Kind: "recon", Status: "recon", TaskID: "r", Coord: carrier.Coord, Returning: true, MaxRange: 10, RemainingRange: 5},
+		{AircraftState: AircraftState{ID: "r1", Faction: "B", Kind: "recon", Status: "recon", TaskID: "r", Coord: carrier.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}, CarrierID: "b-cv-01"},
+		{AircraftState: AircraftState{ID: "r2", Faction: "B", Kind: "recon", Status: "recon", TaskID: "r", Coord: carrier.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}, CarrierID: "b-cv-01"},
+		{AircraftState: AircraftState{ID: "r3", Faction: "B", Kind: "recon", Status: "recon", TaskID: "r", Coord: carrier.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}, CarrierID: "b-cv-01"},
 	}
 	for _, aircraft := range fleet {
 		state.Aircraft[aircraft.ID] = aircraft
@@ -115,7 +115,7 @@ func TestStrikeHitChanceSpeedDirection(t *testing.T) {
 	state := sandboxState(t)
 	slow := &Unit{ID: "slow", Type: "CL", Faction: "B", Coord: "0608", Card: ShipCard{SpeedClass: "slow", DamageControl: 5}}
 	fast := &Unit{ID: "fast", Type: "CL", Faction: "B", Coord: "0608", Card: ShipCard{SpeedClass: "fast", DamageControl: 5}}
-	attacker := &AirUnit{ID: "sb", Kind: "dive_bomber", Faction: "A", AntiShip: 4}
+	attacker := &AirUnit{AircraftState: AircraftState{ID: "sb", Kind: "dive_bomber", Faction: "A", AntiShip: 4}}
 	slowChance := strikeHitChance(state, attacker, slow, false, true)
 	fastChance := strikeHitChance(state, attacker, fast, false, true)
 	if fastChance != slowChance-10 {
@@ -127,8 +127,8 @@ func TestStrikeHitChanceSpeedDirection(t *testing.T) {
 func TestAirCombatWinnerNotConfusedByReturn(t *testing.T) {
 	// 一个幸存攻击机对一架 CAP：若把"返航"当成"全灭"，胜负会被错误判给防守方。
 	state := sandboxState(t)
-	attacker := &AirUnit{ID: "atk", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack", Strength: 2, AirCombat: 1, AntiShip: 0, TaskID: "atk", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 8, MaxRange: 12}
-	capAircraft := &AirUnit{ID: "cap-b", CarrierID: "b-cv-01", Faction: "B", Kind: "fighter", Model: "F6F", Status: "cap", Strength: 3, AirCombat: 5, TaskID: "cap-TG-B", TaskKind: "cap"}
+	attacker := &AirUnit{AircraftState: AircraftState{ID: "atk", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack", Strength: 2, AirCombat: 1, AntiShip: 0, TaskID: "atk", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01"}
+	capAircraft := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "F6F", Status: "cap", Strength: 3, AirCombat: 5, TaskID: "cap-TG-B", TaskKind: "cap"}, CarrierID: "b-cv-01"}
 	state.Aircraft = map[string]*AirUnit{attacker.ID: attacker, capAircraft.ID: capAircraft}
 	// CAP 按母舰坐标判定拦截范围，必须把母舰放到目标上空才会进入空战。
 	state.Units["b-cv-01"].Coord = "0608"
@@ -154,7 +154,7 @@ func TestAirCombatWinnerNotConfusedByReturn(t *testing.T) {
 // 飞机可以飞越岛屿：早期版本复用了舰队水面通行规则，飞往岛屿机场的编队永远到不了。
 func TestAircraftCanFlyOverIsland(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "probe", Faction: "B", CarrierID: "b-cv-01", Coord: "0208"}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "probe", Faction: "B", Coord: "0208"}, CarrierID: "b-cv-01"}
 	if !flightCanEnter(state, aircraft, "0304") {
 		t.Fatal("飞机应当能飞越岛屿（0304 是机场所在岛）")
 	}
@@ -175,10 +175,10 @@ func TestAirfieldLaunchReadyTaskAutomatically(t *testing.T) {
 		t.Fatalf("机场 CAP 命令应合法：%v", err)
 	}
 	ApplyGroundAirOrder(&state, order)
-	for step := 0; step < 4 && !airfieldAirborne(aircraft); step++ {
+	for step := 0; step < 4 && !airborne(aircraft); step++ {
 		AdvanceAirfields(&state)
 	}
-	if !airfieldAirborne(aircraft) {
+	if !airborne(aircraft) {
 		t.Fatalf("整备完成的机场编队应当自动起飞：%s", aircraft.Status)
 	}
 }

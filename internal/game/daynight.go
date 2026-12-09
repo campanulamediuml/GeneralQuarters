@@ -368,7 +368,7 @@ func groundAirborneUnits(state State) []*AirfieldAirUnit {
 	sort.Strings(ids)
 	out := make([]*AirfieldAirUnit, 0, len(ids))
 	for _, id := range ids {
-		if aircraft := state.GroundAir[id]; aircraft != nil && airfieldAirborne(aircraft) {
+		if aircraft := state.GroundAir[id]; aircraft != nil && airborne(aircraft) {
 			out = append(out, aircraft)
 		}
 	}
@@ -542,7 +542,7 @@ func parkAircraftForNight(state *State) []EngineEvent {
 	// 机场算子同样入夜收场：跑道晚上不开工，任务和循环都不留到第二天。
 	for _, id := range sortedGroundAirIDsAll(*state) {
 		aircraft := state.GroundAir[id]
-		if aircraft == nil || airfieldAirborne(aircraft) {
+		if aircraft == nil || airborne(aircraft) {
 			continue
 		}
 		// 水上飞机基地的水上飞机夜里照常值班：不撤任务、不回机库（规则书"夜间航空行动"）。

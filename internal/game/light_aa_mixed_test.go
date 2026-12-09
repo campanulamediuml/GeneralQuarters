@@ -22,7 +22,7 @@ func TestMixedStrikeHalvesLightAAHitChance(t *testing.T) {
 			planes := []*AirUnit{}
 			for j := 0; j < 20; j++ {
 				id := fmt.Sprintf("a%d", j)
-				state.Aircraft[id] = &AirUnit{ID: id, Faction: "A", Kind: kind, Strength: 4, Status: "attack", Coord: "0202"}
+				state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Kind: kind, Strength: 4, Status: "attack", Coord: "0202"}}
 				planes = append(planes, state.Aircraft[id])
 			}
 			report := &AirCombatReport{}
@@ -55,11 +55,11 @@ func TestMixedStrikeTorpedoDiceCancelOut(t *testing.T) {
 		Units:     map[string]*Unit{"bb": {ID: "bb", Faction: "B", Type: "BB", Coord: "0202", Card: ShipCard{LightAA: 10}}},
 	}
 	ship := state.Units["bb"]
-	base := lightAAHitChance(state, ship, &AirUnit{Kind: "dive_bomber"}, false)
-	if got := lightAAHitChance(state, ship, &AirUnit{Kind: "torpedo_bomber"}, true); got != base {
+	base := lightAAHitChance(state, ship, &AirUnit{AircraftState: AircraftState{Kind: "dive_bomber"}}, false)
+	if got := lightAAHitChance(state, ship, &AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber"}}, true); got != base {
 		t.Fatalf("混编鱼雷机命中率应等于基础值 %.1f%%，实际 %.1f%%", base, got)
 	}
-	if got := lightAAHitChance(state, ship, &AirUnit{Kind: "torpedo_bomber"}, false); got != base*2 {
+	if got := lightAAHitChance(state, ship, &AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber"}}, false); got != base*2 {
 		t.Fatalf("纯鱼雷机命中率应为 %.1f%%，实际 %.1f%%", base*2, got)
 	}
 }

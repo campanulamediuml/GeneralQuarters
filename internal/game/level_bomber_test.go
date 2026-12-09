@@ -32,9 +32,9 @@ func TestLevelBomberShipHitPenalty(t *testing.T) {
 	if ship == nil {
 		t.Fatal("找不到目标舰")
 	}
-	baseline := strikeHitChance(state, &AirUnit{Kind: "dive_bomber", Model: "SBD 无畏"}, ship, false, true)
-	level := strikeHitChance(state, &AirUnit{Kind: "level_bomber", Model: "B-25 米切尔"}, ship, false, true)
-	strategic := strikeHitChance(state, &AirUnit{Kind: "strategic_bomber", Model: "B-17 空中堡垒"}, ship, false, true)
+	baseline := strikeHitChance(state, &AirUnit{AircraftState: AircraftState{Kind: "dive_bomber", Model: "SBD 无畏"}}, ship, false, true)
+	level := strikeHitChance(state, &AirUnit{AircraftState: AircraftState{Kind: "level_bomber", Model: "B-25 米切尔"}}, ship, false, true)
+	strategic := strikeHitChance(state, &AirUnit{AircraftState: AircraftState{Kind: "strategic_bomber", Model: "B-17 空中堡垒"}}, ship, false, true)
 	wantLevel := baseline * levelBomberShipPenalty
 	if diff := level - wantLevel; diff > 0.001 || diff < -0.001 {
 		t.Fatalf("中型轰炸机对舰命中率应为 %.2f，实际 %.2f（基准 %.2f）", wantLevel, level, baseline)
@@ -66,10 +66,9 @@ func TestStrategicBomberIgnoresLightAA(t *testing.T) {
 		group := []*AirUnit{}
 		for i := 0; i < 4; i++ {
 			next++
-			unit := &AirUnit{
-				ID: fmt.Sprintf("t%d", next), Kind: kind, Model: model,
+			unit := &AirUnit{AircraftState: AircraftState{ID: fmt.Sprintf("t%d", next), Kind: kind, Model: model,
 				Status: "attack", Strength: 3,
-				Coord: ship.Coord, Faction: "B",
+				Coord: ship.Coord, Faction: "B"},
 			}
 			state.Aircraft[unit.ID] = unit
 			group = append(group, unit)
@@ -101,13 +100,13 @@ func TestStrategicBomberIgnoresLightAA(t *testing.T) {
 
 // 回归：一式陆攻是鱼雷机，不能被当成战略轰炸机把雷击命中率腰斩。
 func TestG4MIsNotStrategicBomber(t *testing.T) {
-	if isStrategicBomber(&AirUnit{Kind: "torpedo_bomber", Model: "G4M 一式陆攻"}) {
+	if isStrategicBomber(&AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber", Model: "G4M 一式陆攻"}}) {
 		t.Fatal("G4M 是鱼雷机，不应算战略轰炸机")
 	}
-	if !isStrategicBomber(&AirUnit{Kind: "strategic_bomber", Model: "B-17 空中堡垒"}) {
+	if !isStrategicBomber(&AirUnit{AircraftState: AircraftState{Kind: "strategic_bomber", Model: "B-17 空中堡垒"}}) {
 		t.Fatal("B-17 应被识别为战略轰炸机")
 	}
-	if !isStrategicBomber(&AirUnit{Kind: "", Model: "B-24 解放者"}) {
+	if !isStrategicBomber(&AirUnit{AircraftState: AircraftState{Kind: "", Model: "B-24 解放者"}}) {
 		t.Fatal("没有机种常量时应按型号关键字识别 B-24")
 	}
 }

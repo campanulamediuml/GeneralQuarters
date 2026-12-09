@@ -5,12 +5,12 @@ import "testing"
 // TestReconExposureChance 侦察机暴露：基础 30%，处于敌方 CAP 范围内 50%，美军对空雷达 +20%。
 func TestReconExposureChance(t *testing.T) {
 	state := sandboxState(t)
-	recon := &AirUnit{ID: "r", Faction: "A", Kind: "recon", Status: "recon", Coord: "0608"}
+	recon := &AirUnit{AircraftState: AircraftState{ID: "r", Faction: "A", Kind: "recon", Status: "recon", Coord: "0608"}}
 	if got := reconExposureChance(state, recon); got != 30 {
 		t.Fatalf("不在 CAP 范围内应为 30，实际 %.0f", got)
 	}
 	state.Units["b-cv-01"].Coord = "0608" // CAP 锚定母舰当前位置
-	state.Aircraft = map[string]*AirUnit{"cap-b": {ID: "cap-b", CarrierID: "b-cv-01", Faction: "B", Kind: "fighter", Status: "cap", PatrolCoord: "0608", TaskID: "cap-b"}}
+	state.Aircraft = map[string]*AirUnit{"cap-b": {AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Status: "cap", TaskID: "cap-b", PatrolCoord: "0608"}, CarrierID: "b-cv-01"}}
 	got := reconExposureChance(state, recon)
 	if got < 50 {
 		t.Fatalf("处于敌方 CAP 范围内应至少 50，实际 %.0f", got)
@@ -23,11 +23,12 @@ func TestReconInterceptedByCAP(t *testing.T) {
 	for seed := uint64(1); seed <= 40; seed++ {
 		state := sandboxState(t)
 		target := fleetMembers(&state, "TG-B")[0].Coord
-		recon := &AirUnit{ID: "r", CarrierID: "a2-cv-01", Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "recon", Strength: 1,
-			Coord: target, OriginCoord: "0602", TrackingFleetID: "TG-B", RemainingRange: 10, MaxRange: 16}
+		recon := &AirUnit{AircraftState: AircraftState{ID: "r", Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "recon", Strength: 1,
+			Coord: target, OriginCoord: "0602", TrackingFleetID: "TG-B", RemainingRange: 10, MaxRange: 16}, CarrierID: "a2-cv-01",
+		}
 		state.Aircraft = map[string]*AirUnit{
 			"r":     recon,
-			"cap-b": {ID: "cap-b", CarrierID: "b-cv-01", Faction: "B", Kind: "fighter", Status: "cap", PatrolCoord: target, TaskID: "cap-b"},
+			"cap-b": {AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Status: "cap", TaskID: "cap-b", PatrolCoord: target}, CarrierID: "b-cv-01"},
 		}
 		state.Units["b-cv-01"].Coord = target // CAP 锚定母舰当前位置
 		state.RNGState = seed
@@ -44,11 +45,11 @@ func TestReconInterceptedByCAP(t *testing.T) {
 // TestDogfightColumnsStackCAP 列式空战：CAP 多于攻击机时同列堆叠，所有 CAP 都能参战。
 func TestDogfightColumnsStackCAP(t *testing.T) {
 	state := sandboxState(t)
-	attacker := &AirUnit{ID: "bomb", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 1, TaskID: "t", TaskKind: "attack"}
+	attacker := &AirUnit{AircraftState: AircraftState{ID: "bomb", Faction: "A", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 1, TaskID: "t", TaskKind: "attack"}, CarrierID: "a2-cv-01"}
 	caps := []*AirUnit{
-		{ID: "cap1", Faction: "B", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5},
-		{ID: "cap2", Faction: "B", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5},
-		{ID: "cap3", Faction: "B", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5},
+		{AircraftState: AircraftState{ID: "cap1", Faction: "B", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5}},
+		{AircraftState: AircraftState{ID: "cap2", Faction: "B", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5}},
+		{AircraftState: AircraftState{ID: "cap3", Faction: "B", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5}},
 	}
 	state.Aircraft = map[string]*AirUnit{attacker.ID: attacker}
 	for _, cap := range caps {

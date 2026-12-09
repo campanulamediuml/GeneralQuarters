@@ -44,12 +44,11 @@ func reconOrganizationState(seed uint64) State {
 			SectorWidth: 60, ReconRadius: 8, Priority: item.lane, Lane: item.lane,
 		}
 		planeID := item.id + "-plane"
-		state.Aircraft[planeID] = &AirUnit{
-			ID: planeID, CarrierID: item.carrier, Faction: "A", Kind: "dive_bomber", Model: "SBD",
+		state.Aircraft[planeID] = &AirUnit{AircraftState: AircraftState{ID: planeID, Faction: "A", Kind: "dive_bomber", Model: "SBD",
 			Status: "recon", TaskID: item.id, TaskKind: "recon", TaskLane: item.lane,
 			Coord: "0404", OriginCoord: "0303", Heading: item.heading, SectorWidth: 60, ReconRadius: 8,
 			MaxRange: 16, RemainingRange: 12, Priority: item.lane,
-			OnCycle: true, CycleKind: "recon", CycleTaskID: item.id, CycleHeading: item.heading, CycleSector: 60,
+			OnCycle: true, CycleKind: "recon", CycleTaskID: item.id, CycleHeading: item.heading, CycleSector: 60}, CarrierID: item.carrier,
 		}
 	}
 	return state
@@ -220,7 +219,7 @@ func TestSplitReconLandingCreatesLocalTaskAndAcceptsAircraft(t *testing.T) {
 		t.Fatalf("应创建同方向的本地任务，实际 %s", state.ReconTasks[aircraft.TaskID].Heading)
 	}
 
-	newPlane := &AirUnit{ID: "new-plane", CarrierID: movedCarrier.ID, Faction: "A", Kind: "dive_bomber", Model: "SBD", Status: "hangar", BaseRange: 12}
+	newPlane := &AirUnit{AircraftState: AircraftState{ID: "new-plane", Faction: "A", Kind: "dive_bomber", Model: "SBD", Status: "hangar", BaseRange: 12}, CarrierID: movedCarrier.ID}
 	state.Aircraft[newPlane.ID] = newPlane
 	ApplyAirOrder(&state, Order{Type: "LAUNCH_RECON", AircraftIDs: []string{newPlane.ID}, TaskID: newTasks[0]})
 	if newPlane.TaskID != newTasks[0] || newPlane.Heading != state.ReconTasks[newTasks[0]].Heading {

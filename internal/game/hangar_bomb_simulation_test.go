@@ -16,9 +16,8 @@ func probeCarrierHangar(count, dc int, armed bool, seed uint64) (*State, *Unit) 
 	state.Units[carrier.ID] = carrier
 	for index := 0; index < count; index++ {
 		id := fmt.Sprintf("a%02d", index)
-		plane := &AirUnit{
-			ID: id, CarrierID: carrier.ID, Faction: "B", Model: "B5N2 九七舰攻",
-			Kind: "torpedo_bomber", Status: "hangar", Strength: 1,
+		plane := &AirUnit{AircraftState: AircraftState{ID: id, Faction: "B", Model: "B5N2 九七舰攻",
+			Kind: "torpedo_bomber", Status: "hangar", Strength: 1}, CarrierID: carrier.ID,
 		}
 		if armed {
 			plane.Loadout = LoadoutTorpedoTank

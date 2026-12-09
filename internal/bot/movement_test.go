@@ -14,7 +14,7 @@ func movementSnapshot(coord string) (*Snapshot, game.FleetGroup) {
 	fleet := game.FleetGroup{ID: "cv", FleetID: "F", Faction: "A", Coord: coord, Members: []game.Unit{carrier}}
 	snapshot.Fleets = []game.FleetGroup{fleet}
 	snapshot.Aviation.Carriers = []game.CarrierAirStatus{{UnitID: "cv", Aircraft: []game.AirUnit{
-		{ID: "sbd", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", BaseRange: 13, AntiShip: 4, AntiGround: 4},
+		{AircraftState: game.AircraftState{ID: "sbd", Faction: "A", Kind: "dive_bomber", BaseRange: 13, AntiShip: 4, AntiGround: 4}, CarrierID: "cv"},
 	}}}
 	return snapshot, fleet
 }

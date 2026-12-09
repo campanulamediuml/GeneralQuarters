@@ -5,7 +5,7 @@ import "testing"
 // 返航距离要按实际飞行路径算：绕开岛屿时比直线距离更远。
 func TestRTBDistanceUsesFlightPath(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "probe", Faction: "B", CarrierID: "b-cv-01", Coord: "0303"}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "probe", Faction: "B", Coord: "0303"}, CarrierID: "b-cv-01"}
 	// b-cv-01 在 0208。无论障碍如何，路径长度都不会小于直线距离。
 	path := rtbDistance(state, aircraft)
 	straight := Distance("0303", state.Units["b-cv-01"].Coord)
@@ -20,7 +20,7 @@ func TestRTBDistanceUsesFlightPath(t *testing.T) {
 // 剩余航程 == 返航距离时就应该判定为需要返航（规则书 618 行"小于或等于"）。
 func TestShouldRTBAtExactDistance(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "probe", Faction: "B", CarrierID: "b-cv-01", Coord: "0202"}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "probe", Faction: "B", Coord: "0202"}, CarrierID: "b-cv-01"}
 	need := rtbDistance(state, aircraft)
 	aircraft.SetRange(need + 1)
 	if shouldRTB(state, aircraft) {
@@ -39,7 +39,7 @@ func TestShouldRTBAtExactDistance(t *testing.T) {
 // 没有返航目的地的编队不做阈值判定。
 func TestShouldRTBSkipsWithoutDestination(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "orphan", Faction: "B", Coord: "0202", RemainingRange: 1}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "orphan", Faction: "B", Coord: "0202", RemainingRange: 1}}
 	if shouldRTB(state, aircraft) {
 		t.Fatal("没有母舰也没有起飞点时不应当判定返航")
 	}
@@ -63,10 +63,9 @@ func TestSearchHeadingsAreForwardAndTwoFlanks(t *testing.T) {
 // 接敌失败后编队会移动到相邻格，并且仍然没有接敌。
 func TestFailedEngageSearchesAndMoves(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{
-		ID: "search", Faction: "B", Model: "D3A", Kind: "dive_bomber", Status: "attack",
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "search", Faction: "B", Model: "D3A", Kind: "dive_bomber", Status: "attack",
 		Coord: "0404", OriginCoord: "0208", TargetCoord: "0404", Heading: "W",
-		RemainingRange: 12, MaxRange: 12,
+		RemainingRange: 12, MaxRange: 12},
 	}
 	state.Aircraft[aircraft.ID] = aircraft
 	before := aircraft.Coord
@@ -91,10 +90,9 @@ func TestFailedEngageSearchesAndMoves(t *testing.T) {
 // 搜索位移会消耗航程，且航程不足时不移动、直接返航。
 func TestSearchRespectsRTBThreshold(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{
-		ID: "search2", Faction: "B", CarrierID: "b-cv-01", Model: "D3A",
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "search2", Faction: "B", Model: "D3A",
 		Coord: "0404", OriginCoord: "0208", TargetCoord: "0404", Heading: "W",
-		RemainingRange: 1,
+		RemainingRange: 1}, CarrierID: "b-cv-01",
 	}
 	state.Aircraft[aircraft.ID] = aircraft
 	searchAfterFailedEngage(&state, aircraft, 2)
@@ -109,10 +107,9 @@ func TestSearchRespectsRTBThreshold(t *testing.T) {
 // 已经停在目标 hex 的编队：本回合不再推进，也不重复扣航程，只做接敌/搜索。
 func TestOnTargetFormationDoesNotDoubleConsume(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{
-		ID: "ontarget", Faction: "B", CarrierID: "b-cv-01", Model: "D3A", Kind: "dive_bomber",
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "ontarget", Faction: "B", Model: "D3A", Kind: "dive_bomber",
 		Status: "attack", TaskID: "task-x", Coord: "0404", OriginCoord: "0208", TargetCoord: "0404",
-		Heading: "W", RemainingRange: 8, MaxRange: 12,
+		Heading: "W", RemainingRange: 8, MaxRange: 12}, CarrierID: "b-cv-01",
 	}
 	state.Aircraft[aircraft.ID] = aircraft
 	before := aircraft.Range()
@@ -128,7 +125,7 @@ func TestOnTargetFormationDoesNotDoubleConsume(t *testing.T) {
 func TestEngagementTriedOncePerTurn(t *testing.T) {
 	state := sandboxState(t)
 	state.EngageTried = map[string]bool{}
-	aircraft := &AirUnit{ID: "e1", Faction: "B", TaskID: "task-e", Coord: "0404", TargetCoord: "0404", RemainingRange: 8}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "e1", Faction: "B", TaskID: "task-e", Coord: "0404", TargetCoord: "0404", RemainingRange: 8}}
 	state.Aircraft[aircraft.ID] = aircraft
 	if engagedThisTurn(&state, aircraft) {
 		t.Fatal("新回合不应标记为已判定")

@@ -75,7 +75,7 @@ func TestGroundCoverReturnLandsBeforeDark(t *testing.T) {
 		AdvanceGroundAir(&state)
 		allHome := true
 		for _, plane := range planes {
-			if airfieldAirborne(plane) {
+			if airborne(plane) {
 				allHome = false
 				break
 			}

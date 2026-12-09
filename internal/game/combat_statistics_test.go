@@ -48,14 +48,14 @@ func TestAirCombatChanceTableStatistics(t *testing.T) {
 	}
 	for _, c := range cases {
 		state := State{RNGState: uint64(1000 + c.diff)}
-		attacker := &AirUnit{ID: "a", Faction: "A", Kind: "fighter", AirCombat: 5}
-		target := &AirUnit{ID: "d", Faction: "B", Kind: "fighter", AirCombat: 5 - c.diff}
+		attacker := &AirUnit{AircraftState: AircraftState{ID: "a", Faction: "A", Kind: "fighter", AirCombat: 5}}
+		target := &AirUnit{AircraftState: AircraftState{ID: "d", Faction: "B", Kind: "fighter", AirCombat: 5 - c.diff}}
 		state.Aircraft = map[string]*AirUnit{"a": attacker, "d": target}
 		n := 4000
 		hit := 0
 		for i := 0; i < n; i++ {
-			state.Aircraft["d"] = &AirUnit{ID: "d", Faction: "B", Kind: "fighter", AirCombat: target.AirCombat}
-			state.Aircraft["a"] = &AirUnit{ID: "a", Faction: "A", Kind: "fighter", AirCombat: 5}
+			state.Aircraft["d"] = &AirUnit{AircraftState: AircraftState{ID: "d", Faction: "B", Kind: "fighter", AirCombat: target.AirCombat}}
+			state.Aircraft["a"] = &AirUnit{AircraftState: AircraftState{ID: "a", Faction: "A", Kind: "fighter", AirCombat: 5}}
 			report := &AirCombatReport{}
 			events := performAirAttack(&state, state.Aircraft["a"], []*AirUnit{state.Aircraft["d"]}, 0, nil, map[string]bool{}, report, true)
 			if len(events) > 0 {
@@ -107,7 +107,7 @@ func TestAAHitRateStatistics(t *testing.T) {
 func TestStrikeHitChanceModifiers(t *testing.T) {
 	state := State{Map: MapDefinition{}}
 	target := &Unit{ID: "t", Type: "BB", FleetID: "f", Coord: "0101", Card: ShipCard{SpeedClass: "normal", LightAA: 14}}
-	bomber := &AirUnit{ID: "b", Kind: "dive_bomber"}
+	bomber := &AirUnit{AircraftState: AircraftState{ID: "b", Kind: "dive_bomber"}}
 	// 25% - 轻防空(14/7=2 档 → -10) = 15
 	if got := strikeHitChance(state, bomber, target, false, true); math.Abs(got-15) > 0.01 {
 		t.Fatalf("轻防空两档应 -10%%：期望 15，实际 %.1f", got)

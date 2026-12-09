@@ -36,11 +36,12 @@ func TestAdvanceAviationSurvivesAircraftDestroyedDuringStrike(t *testing.T) {
 	state.Aircraft = map[string]*AirUnit{}
 	ids := []string{"strike-a", "strike-b", "strike-c", "strike-d"}
 	for _, id := range ids {
-		state.Aircraft[id] = &AirUnit{
-			ID: id, CarrierID: "a2-cv-01", Faction: "A", Model: "SB2C", Kind: "dive_bomber",
+		state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Model: "SB2C", Kind: "dive_bomber",
 			Status: "attack", TaskID: "strike-a", TaskKind: "attack",
-			Coord: "0608", TargetCoord: "0608", Engaged: true,
+			Coord: "0608", TargetCoord: "0608",
 			Strength: 1, AirCombat: 1, AntiShip: 4, MaxRange: 12, RemainingRange: 12,
+
+			Engaged: true}, CarrierID: "a2-cv-01",
 		}
 	}
 	state.Units["b-cv-01"].Coord = "0608"

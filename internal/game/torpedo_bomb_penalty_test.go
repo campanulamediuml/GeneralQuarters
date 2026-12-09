@@ -10,8 +10,8 @@ func TestTorpedoBomberBombShipPenalty(t *testing.T) {
 	if target == nil {
 		t.Fatal("找不到参照舰")
 	}
-	torpedoBomb := &AirUnit{Kind: "torpedo_bomber", Loadout: LoadoutBomb}
-	diveBomb := &AirUnit{Kind: "dive_bomber", Loadout: LoadoutBomb}
+	torpedoBomb := &AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber", Loadout: LoadoutBomb}}
+	diveBomb := &AirUnit{AircraftState: AircraftState{Kind: "dive_bomber", Loadout: LoadoutBomb}}
 	reference := strikeHitChance(state, diveBomb, target, false, true)
 	want := reference * torpedoBomberBombShipPenalty
 	if got := strikeHitChance(state, torpedoBomb, target, false, true); got != want {
@@ -20,7 +20,7 @@ func TestTorpedoBomberBombShipPenalty(t *testing.T) {
 	if got := strikeBaseDiceTier(state, torpedoBomb); got != DiceTierNormal {
 		t.Fatalf("鱼雷机挂炸弹不应附加骰子档位，实际%s", got)
 	}
-	withTorpedo := &AirUnit{Kind: "torpedo_bomber", Loadout: LoadoutTorpedo}
+	withTorpedo := &AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber", Loadout: LoadoutTorpedo}}
 	if got := strikeHitChance(state, withTorpedo, target, false, true); got != reference {
 		t.Fatalf("挂鱼雷不应吃0.8系数：基准 %.2f%%，实际 %.2f%%", reference, got)
 	}
@@ -28,8 +28,8 @@ func TestTorpedoBomberBombShipPenalty(t *testing.T) {
 
 func TestNightFleetStrikeUsesDiceTierTable(t *testing.T) {
 	state := State{}
-	dive := &AirUnit{Kind: "dive_bomber", Loadout: LoadoutBomb}
-	torpedoBomb := &AirUnit{Kind: "torpedo_bomber", Loadout: LoadoutBomb}
+	dive := &AirUnit{AircraftState: AircraftState{Kind: "dive_bomber", Loadout: LoadoutBomb}}
+	torpedoBomb := &AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber", Loadout: LoadoutBomb}}
 	if got := strikeBaseDiceTier(state, dive); got != DiceTierNormal {
 		t.Fatalf("白天普通对舰投弹应为普通档，实际%s", got)
 	}

@@ -96,8 +96,8 @@ type structMeta struct {
 }
 
 type structField struct {
-	index int
-	name  string
+	path []int
+	name string
 }
 
 type structKeyField struct {
@@ -125,17 +125,7 @@ func (cache diffCache) meta(t reflect.Type) *structMeta {
 // buildStructMeta 只在某个类型第一次出现时跑一次。
 func buildStructMeta(t reflect.Type) *structMeta {
 	meta := &structMeta{fields: make([]structField, 0, t.NumField())}
-	for index := 0; index < t.NumField(); index++ {
-		field := t.Field(index)
-		if field.PkgPath != "" {
-			continue // 未导出字段 encoding/json 也不会带出去
-		}
-		name, skip := structFieldJSONName(field)
-		if skip {
-			continue
-		}
-		meta.fields = append(meta.fields, structField{index: index, name: name})
-	}
+	appendStructFields(meta, t, nil)
 	for _, candidate := range patchKeyFields {
 		found, ok := t.FieldByNameFunc(func(name string) bool {
 			structField, ok := t.FieldByName(name)
@@ -147,6 +137,29 @@ func buildStructMeta(t reflect.Type) *structMeta {
 		meta.keys = append(meta.keys, structKeyField{path: found.Index, name: candidate})
 	}
 	return meta
+}
+
+func appendStructFields(meta *structMeta, t reflect.Type, prefix []int) {
+	for index := 0; index < t.NumField(); index++ {
+		field := t.Field(index)
+		if field.PkgPath != "" {
+			continue
+		}
+		path := append(append([]int{}, prefix...), index)
+		embedded := field.Type
+		if embedded.Kind() == reflect.Pointer {
+			embedded = embedded.Elem()
+		}
+		if field.Anonymous && field.Tag.Get("json") == "" && embedded.Kind() == reflect.Struct {
+			appendStructFields(meta, embedded, path)
+			continue
+		}
+		name, skip := structFieldJSONName(field)
+		if skip {
+			continue
+		}
+		meta.fields = append(meta.fields, structField{path: path, name: name})
+	}
 }
 
 // keyText 把主键字段转成字符串。事件的 id 是数字，不能只认 string：
@@ -243,7 +256,15 @@ func diffAny(cache diffCache, prev, next reflect.Value) any {
 		}
 		patch := map[string]any{}
 		for _, field := range meta.fields {
-			change := diffAny(cache, prev.Field(field.index), next.Field(field.index))
+			previous, previousOK := fieldByPath(prev, field.path)
+			current, currentOK := fieldByPath(next, field.path)
+			if !previousOK || !currentOK {
+				if previousOK != currentOK {
+					return next.Interface()
+				}
+				continue
+			}
+			change := diffAny(cache, previous, current)
 			if change != any(patchNone) {
 				patch[field.name] = change
 			}

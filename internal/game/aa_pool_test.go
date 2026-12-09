@@ -21,7 +21,7 @@ func TestLightAAPoolRollsShipValueNotPerAircraft(t *testing.T) {
 		planes := []*AirUnit{}
 		for j := 0; j < 5; j++ {
 			id := fmt.Sprintf("a%d", j)
-			state.Aircraft[id] = &AirUnit{ID: id, Faction: "A", Kind: "torpedo_bomber", Strength: 3, Status: "attack", Coord: "0202"}
+			state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Kind: "torpedo_bomber", Strength: 3, Status: "attack", Coord: "0202"}}
 			planes = append(planes, state.Aircraft[id])
 		}
 		report := &AirCombatReport{}
@@ -53,7 +53,7 @@ func TestHeavyAAPoolStopsWhenAircraftRemoved(t *testing.T) {
 		for j := 0; j < 3; j++ {
 			id := fmt.Sprintf("a%d", j)
 			// 强度 3：撤退 40% / 损伤 30% / 摧毁 30%，没有"无效果"，每命中一次必定出池。
-			state.Aircraft[id] = &AirUnit{ID: id, Faction: "A", Kind: "dive_bomber", Strength: 3, Status: "attack", Coord: "0202"}
+			state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Kind: "dive_bomber", Strength: 3, Status: "attack", Coord: "0202"}}
 			planes = append(planes, state.Aircraft[id])
 		}
 		report := &AirCombatReport{}

@@ -778,7 +778,7 @@ func aswAirPatrolAt(state State, faction, coord string) bool {
 		}
 	}
 	for _, aircraft := range state.GroundAir {
-		if aircraft.Faction != faction || aircraft.TaskKind != "asw" || !airfieldAirborne(aircraft) || !armed(aircraft.Loadout) {
+		if aircraft.Faction != faction || aircraft.TaskKind != "asw" || !airborne(aircraft) || !armed(aircraft.Loadout) {
 			continue
 		}
 		if Distance(aircraft.Coord, coord) <= 1 {

@@ -41,7 +41,7 @@ func TestElitePilotReconBonus(t *testing.T) {
 	state := sandboxState(t)
 	// 只用一艘驱逐舰做目标，避免发现率撞到 100 的上限。
 	members := []Unit{{ID: "target-dd", Faction: "A", Type: "DD", Coord: "0303"}}
-	origin := &AirUnit{ID: "mother", CarrierID: "b-ca-01", Faction: "B", Coord: "0303", SectorWidth: 60, OriginCoord: "0303"}
+	origin := &AirUnit{AircraftState: AircraftState{ID: "mother", Faction: "B", Coord: "0303", SectorWidth: 60, OriginCoord: "0303"}, CarrierID: "b-ca-01"}
 	state.Units["b-ca-01"].Coord = "0303"
 	state.Contacts = map[string]map[string]*FleetContact{}
 

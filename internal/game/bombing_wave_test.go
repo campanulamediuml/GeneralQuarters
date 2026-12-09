@@ -14,7 +14,7 @@ func TestBombingWaveOrderLevelDiveTorpedo(t *testing.T) {
 			Aircraft: map[string]*AirUnit{},
 		}
 		mk := func(id, kind, model string, loadout Loadout) *AirUnit {
-			state.Aircraft[id] = &AirUnit{ID: id, Faction: "A", Kind: kind, Model: model, Status: "attack", Coord: "0202", Strength: 3, AntiShip: 1, Loadout: loadout}
+			state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Kind: kind, Model: model, Status: "attack", Coord: "0202", Strength: 3, AntiShip: 1, Loadout: loadout}}
 			return state.Aircraft[id]
 		}
 		// 故意按 鱼雷 → 俯冲 → 水平 的顺序塞进去，验证结算顺序由挂载+机种决定。
@@ -75,23 +75,23 @@ func TestAirLoadoutFighterDoesNotBombShips(t *testing.T) {
 
 // 挂弹战斗机算炸弹机，不因为 kind=fighter 被排除出投弹名单。
 func TestStrikeBomberIncludesBombArmedFighter(t *testing.T) {
-	if !strikeBomber(&AirUnit{Kind: "fighter", Loadout: LoadoutBomb}) {
+	if !strikeBomber(&AirUnit{AircraftState: AircraftState{Kind: "fighter", Loadout: LoadoutBomb}}) {
 		t.Fatal("挂弹战斗机应算投弹机")
 	}
-	if strikeBomber(&AirUnit{Kind: "fighter", Loadout: LoadoutAirTank}) {
+	if strikeBomber(&AirUnit{AircraftState: AircraftState{Kind: "fighter", Loadout: LoadoutAirTank}}) {
 		t.Fatal("不挂弹的护航战斗机不该算投弹机")
 	}
-	if !strikeBomber(&AirUnit{Kind: "dive_bomber", Loadout: LoadoutBombTank}) {
+	if !strikeBomber(&AirUnit{AircraftState: AircraftState{Kind: "dive_bomber", Loadout: LoadoutBombTank}}) {
 		t.Fatal("俯冲轰炸机应算投弹机")
 	}
 }
 
 // 挂弹战斗机按攻击机整备；不挂弹的护航战斗机不算。
 func TestBombArmedFighterCanArmForAttack(t *testing.T) {
-	if !armedTaskMatches("attack", &AirUnit{Kind: "fighter", Loadout: LoadoutBomb}) {
+	if !armedTaskMatches("attack", &AirUnit{AircraftState: AircraftState{Kind: "fighter", Loadout: LoadoutBomb}}) {
 		t.Fatal("挂弹战斗机应能作为攻击机整备")
 	}
-	if armedTaskMatches("attack", &AirUnit{Kind: "fighter", Loadout: LoadoutAirTank}) {
+	if armedTaskMatches("attack", &AirUnit{AircraftState: AircraftState{Kind: "fighter", Loadout: LoadoutAirTank}}) {
 		t.Fatal("不挂弹的护航战斗机不该按攻击机整备")
 	}
 }

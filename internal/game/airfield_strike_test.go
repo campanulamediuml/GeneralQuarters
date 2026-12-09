@@ -140,7 +140,7 @@ func TestGroundStrafeUsesDamageTableWithoutRetreat(t *testing.T) {
 	} {
 		seen := map[string]bool{}
 		for seed := uint64(1); seed <= 500 && len(seen) < len(test.want); seed++ {
-			target := &AirfieldAirUnit{ID: "target", AirfieldID: "af", Model: "地面飞机", Status: "ready", Strength: test.strength, TaskID: "task", TaskKind: "attack", TaskLane: 1}
+			target := &AirfieldAirUnit{AircraftState: AircraftState{ID: "target", Model: "地面飞机", Status: "ready", Strength: test.strength, TaskID: "task", TaskKind: "attack", TaskLane: 1}, AirfieldID: "af"}
 			state := State{RNGState: seed, GroundAir: map[string]*AirfieldAirUnit{target.ID: target}}
 			airfield := &Airfield{ID: "af", Strength: 10, Coastal: 3}
 			outcome, events := applyGroundStrafeHit(&state, airfield, "F6F")

@@ -11,8 +11,9 @@ func TestRadarRevealsEnemyAirTask(t *testing.T) {
 			"cv-a": {ID: "cv-a", Faction: "A", Type: "CV", Coord: "0202", Card: ShipCard{AirRadar: true}},
 		},
 		Aircraft: map[string]*AirUnit{
-			"atk": {ID: "atk", Faction: "B", CarrierID: "cv-b", Kind: "dive_bomber", Model: "SBD", TaskID: "task-b",
-				TaskKind: "attack", Status: "attack", Coord: "0203", MaxRange: 10},
+			"atk": {AircraftState: AircraftState{ID: "atk", Faction: "B", Kind: "dive_bomber", Model: "SBD", TaskID: "task-b",
+				TaskKind: "attack", Status: "attack", Coord: "0203", MaxRange: 10}, CarrierID: "cv-b",
+			},
 		},
 		Map:       MapDefinition{Rows: 7, Cols: 9},
 		RNGState:  1,
@@ -37,6 +38,53 @@ func TestRadarRevealsEnemyAirTask(t *testing.T) {
 	}
 }
 
+func TestRadarRevealsAndTracksLandBasedAirTask(t *testing.T) {
+	state := State{
+		Turn:      3,
+		Doctrines: map[string]string{"A": "us", "B": "japan"},
+		Units: map[string]*Unit{
+			"cv-a": {ID: "cv-a", Faction: "A", Type: "CV", Coord: "0202", Card: ShipCard{AirRadar: true}},
+		},
+		Aircraft: map[string]*AirUnit{},
+		GroundAir: map[string]*AirfieldAirUnit{
+			"ground-a": {AircraftState: AircraftState{ID: "ground-a", Faction: "B", Kind: "dive_bomber", Model: "D3A", Picture: "misc/image/aircraft/d3a1.png", TaskID: "ground-strike", TaskKind: "attack", Status: "attack", Coord: "0203"}, AirfieldID: "af-b"},
+			"ground-b": {AircraftState: AircraftState{ID: "ground-b", Faction: "B", Kind: "dive_bomber", Model: "D3A", Picture: "misc/image/aircraft/d3a1.png", TaskID: "ground-strike", TaskKind: "attack", Status: "attack", Coord: "0203"}, AirfieldID: "af-b"},
+		},
+		Map:       MapDefinition{Rows: 7, Cols: 9},
+		RNGState:  1,
+		Airfields: map[string]*Airfield{},
+	}
+	found := false
+	for i := 0; i < 40 && !found; i++ {
+		resolveAirVisibility(&state)
+		found = len(VisibleEnemyAir(state, "A")) > 0
+	}
+	if !found {
+		t.Fatal("岸基空袭编队没有进入雷达判定")
+	}
+	contact := VisibleEnemyAir(state, "A")[0]
+	if contact.TaskID != "ground-strike" || contact.Coord != "0203" || contact.Count != 2 || contact.DetectedBy != "radar" {
+		t.Fatalf("岸基编队信息投影错误：%+v", contact)
+	}
+	if len(contact.Pictures) != 1 || contact.Pictures[0] != "misc/image/aircraft/d3a1.png" {
+		t.Fatalf("岸基编队图片没有进入敌机投影：%+v", contact)
+	}
+
+	state.GroundAir["ground-a"].Coord = "0709"
+	state.GroundAir["ground-b"].Coord = "0709"
+	refreshKnownAirContacts(&state)
+	contact = VisibleEnemyAir(state, "A")[0]
+	if contact.Coord != "0709" || contact.Count != 2 {
+		t.Fatalf("岸基编队离开雷达范围后应继续更新航迹：%+v", contact)
+	}
+	state.GroundAir["ground-a"].Status = "hangar"
+	state.GroundAir["ground-b"].Status = "hangar"
+	refreshKnownAirContacts(&state)
+	if len(VisibleEnemyAir(state, "A")) != 0 {
+		t.Fatal("岸基编队全部降落后应移除空中接触")
+	}
+}
+
 // 未被发现前不可见，被发现后即使离开雷达范围也保持可见。
 func TestAirContactPersistsAfterLeavingRadar(t *testing.T) {
 	state := State{
@@ -44,8 +92,8 @@ func TestAirContactPersistsAfterLeavingRadar(t *testing.T) {
 		Doctrines: map[string]string{"A": "us", "B": "japan"},
 		Units:     map[string]*Unit{},
 		Aircraft: map[string]*AirUnit{
-			"atk": {ID: "atk", Faction: "B", Kind: "dive_bomber", Model: "SBD", TaskID: "t", TaskKind: "attack",
-				Status: "attack", Coord: "0202", MaxRange: 10},
+			"atk": {AircraftState: AircraftState{ID: "atk", Faction: "B", Kind: "dive_bomber", Model: "SBD", TaskID: "t", TaskKind: "attack",
+				Status: "attack", Coord: "0202", MaxRange: 10}},
 		},
 		Map:       MapDefinition{Rows: 7, Cols: 9},
 		Airfields: map[string]*Airfield{},
@@ -71,8 +119,8 @@ func TestVisualContactRevealsAdjacentTask(t *testing.T) {
 		Doctrines: map[string]string{"A": "us", "B": "japan"},
 		Units:     map[string]*Unit{},
 		Aircraft: map[string]*AirUnit{
-			"a-cap": {ID: "a-cap", Faction: "A", Kind: "fighter", TaskID: "ta", TaskKind: "cap", Status: "cap", Coord: "0303", PatrolCoord: "0303"},
-			"b-atk": {ID: "b-atk", Faction: "B", Kind: "dive_bomber", TaskID: "tb", TaskKind: "attack", Status: "attack", Coord: "0304"},
+			"a-cap": {AircraftState: AircraftState{ID: "a-cap", Faction: "A", Kind: "fighter", TaskID: "ta", TaskKind: "cap", Status: "cap", Coord: "0303", PatrolCoord: "0303"}},
+			"b-atk": {AircraftState: AircraftState{ID: "b-atk", Faction: "B", Kind: "dive_bomber", TaskID: "tb", TaskKind: "attack", Status: "attack", Coord: "0304"}},
 		},
 		Map:       MapDefinition{Rows: 7, Cols: 9},
 		Airfields: map[string]*Airfield{},

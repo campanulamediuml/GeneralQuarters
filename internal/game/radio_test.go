@@ -5,7 +5,7 @@ import "testing"
 // 规则书 597–602 行：基础 100%，每 1hex 美军 -10%、日军 -20%，无轰炸机的编队距离惩罚翻倍。
 func TestAirborneRadioTasksGroundFormationUsesActualAircraft(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirfieldAirUnit{ID: "ground-radio-regression-aircraft", Faction: "A", Kind: "dive_bomber"}
+	aircraft := &AirfieldAirUnit{AircraftState: AircraftState{ID: "ground-radio-regression-aircraft", Faction: "A", Kind: "dive_bomber"}}
 	state.GroundAir[aircraft.ID] = aircraft
 	aircraft.TaskID = "ground-radio-regression"
 	aircraft.TaskKind = "attack"
@@ -50,8 +50,8 @@ func TestClearRadioOrderValidatesTaskOwnership(t *testing.T) {
 
 func TestRadioSuccessChanceByDistance(t *testing.T) {
 	state := sandboxState(t)
-	bombers := []*AirUnit{{ID: "x", Kind: "dive_bomber"}}
-	fighters := []*AirUnit{{ID: "y", Kind: "fighter"}}
+	bombers := []*AirUnit{{AircraftState: AircraftState{ID: "x", Kind: "dive_bomber"}}}
+	fighters := []*AirUnit{{AircraftState: AircraftState{ID: "y", Kind: "fighter"}}}
 	cases := []struct {
 		name     string
 		faction  string
@@ -77,13 +77,13 @@ func TestRadioSuccessChanceByDistance(t *testing.T) {
 // 日军距离惩罚翻倍（-20%/hex）。
 func TestJapanRadioPenaltyIsDouble(t *testing.T) {
 	state := sandboxState(t)
-	bombers := []*AirUnit{{ID: "b", Kind: "torpedo_bomber"}}
+	bombers := []*AirUnit{{AircraftState: AircraftState{ID: "b", Kind: "torpedo_bomber"}}}
 	chance, distance := radioSuccessChance(state, "B", "0205", bombers)
 	if distance != 2 || chance != 60 {
 		t.Fatalf("日军无线电衰减错误：%.0f%% 距离%d", chance, distance)
 	}
 	// 没有轰炸机时距离惩罚翻倍（-40%/hex），2hex 只剩 20%。
-	chance, _ = radioSuccessChance(state, "B", "0205", []*AirUnit{{ID: "f", Kind: "fighter"}})
+	chance, _ = radioSuccessChance(state, "B", "0205", []*AirUnit{{AircraftState: AircraftState{ID: "f", Kind: "fighter"}}})
 	if chance != 20 {
 		t.Fatalf("日军战斗机编队通信成功率错误：%.0f%%", chance)
 	}

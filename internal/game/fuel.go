@@ -93,7 +93,7 @@ func NewFuel(baseRange int, external bool) Fuel {
 // 规则书 69 行："航程降至 0 时，飞机还能依靠备用燃料飞行 4hex"，
 // 所以备用油不属于正常航程，单独用 ReserveLeft() 查询。
 // 主油耗尽后会开始动用备用油，此时 Range() 变负（规则书 71-76 行）。
-func (a *AirUnit) Range() int {
+func (a *AircraftState) Range() int {
 	if a == nil {
 		return 0
 	}
@@ -109,7 +109,7 @@ func (a *AirUnit) Range() int {
 }
 
 // ReserveLeft 返回还剩多少备用油（规则书 69 行）。
-func (a *AirUnit) ReserveLeft() int {
+func (a *AircraftState) ReserveLeft() int {
 	if a == nil || a.Fuel == (Fuel{}) {
 		return 0
 	}
@@ -117,7 +117,7 @@ func (a *AirUnit) ReserveLeft() int {
 }
 
 // SetRange 直接设定剩余航程，同步旧字段。
-func (a *AirUnit) SetRange(value int) {
+func (a *AircraftState) SetRange(value int) {
 	if a == nil {
 		return
 	}
@@ -126,7 +126,7 @@ func (a *AirUnit) SetRange(value int) {
 }
 
 // Spend 扣掉行程里程并同步旧字段，返回实际消耗。
-func (a *AirUnit) Spend(hexes int) int {
+func (a *AircraftState) Spend(hexes int) int {
 	if a == nil || hexes <= 0 {
 		return 0
 	}
@@ -143,62 +143,6 @@ func (a *AirUnit) Spend(hexes int) int {
 }
 
 // CanFly 判断剩余航程（不含备用油）是否还能飞满 hexes 格。
-func (a *AirUnit) CanFly(hexes int) bool {
-	return a != nil && a.Range() >= hexes
-}
-
-// —— 机场飞机的燃料账本：与舰载机共享 Fuel 结构，接口保持一致 ——
-
-// Range 返回机场飞机当前的剩余航程（不含备用油）。
-func (a *AirfieldAirUnit) Range() int {
-	if a == nil {
-		return 0
-	}
-	if a.Fuel == (Fuel{}) {
-		return a.RemainingRange
-	}
-	main := a.Fuel.Tank + a.Fuel.Internal
-	if main > 0 {
-		return main
-	}
-	return a.Fuel.Reserve
-}
-
-// ReserveLeft 返回还剩多少备用油。
-func (a *AirfieldAirUnit) ReserveLeft() int {
-	if a == nil || a.Fuel == (Fuel{}) {
-		return 0
-	}
-	return a.Fuel.Reserve
-}
-
-// SetRange 设定剩余航程，同步旧字段。
-func (a *AirfieldAirUnit) SetRange(value int) {
-	if a == nil {
-		return
-	}
-	a.Fuel = Fuel{Internal: value}
-	a.RemainingRange = value
-}
-
-// Spend 扣掉行程里程，返回实际消耗。
-func (a *AirfieldAirUnit) Spend(hexes int) int {
-	if a == nil || hexes <= 0 {
-		return 0
-	}
-	if a.Fuel == (Fuel{}) {
-		a.Fuel = Fuel{Internal: a.RemainingRange}
-	}
-	a.Fuel.Consume(hexes)
-	if a.Fuel == (Fuel{}) {
-		a.RemainingRange = 0
-	} else {
-		a.RemainingRange = a.Range()
-	}
-	return hexes
-}
-
-// CanFly 判断是否还能飞满 hexes 格。
-func (a *AirfieldAirUnit) CanFly(hexes int) bool {
+func (a *AircraftState) CanFly(hexes int) bool {
 	return a != nil && a.Range() >= hexes
 }

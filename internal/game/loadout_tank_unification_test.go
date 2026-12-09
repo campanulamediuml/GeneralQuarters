@@ -46,11 +46,11 @@ func TestTransferRangeBonusBelongsToTaskNotLoadout(t *testing.T) {
 func TestNormalizeLegacyTankLoadoutsPreservesFuel(t *testing.T) {
 	state := State{
 		Aircraft: map[string]*AirUnit{
-			"cap":      {Loadout: LoadoutAirTank, Fuel: Fuel{Tank: 2, Internal: 7, Reserve: 4}},
-			"transfer": {Loadout: LoadoutTransfer, Fuel: Fuel{Tank: 3, Internal: 19, Reserve: 4}},
+			"cap":      {AircraftState: AircraftState{Loadout: LoadoutAirTank, Fuel: Fuel{Tank: 2, Internal: 7, Reserve: 4}}},
+			"transfer": {AircraftState: AircraftState{Loadout: LoadoutTransfer, Fuel: Fuel{Tank: 3, Internal: 19, Reserve: 4}}},
 		},
 		GroundAir: map[string]*AirfieldAirUnit{
-			"recon": {Loadout: LoadoutReconTank, Fuel: Fuel{Tank: 4, Internal: 12, Reserve: 4}},
+			"recon": {AircraftState: AircraftState{Loadout: LoadoutReconTank, Fuel: Fuel{Tank: 4, Internal: 12, Reserve: 4}}},
 		},
 	}
 	NormalizeLoadouts(&state)
@@ -75,8 +75,8 @@ func TestNormalizeLegacyReserveAircraftBeforeMidwayEntry(t *testing.T) {
 			"cv": {ID: "cv", FleetID: "cv", Faction: "A", Type: "CV", Card: ShipCard{HangarCapacity: 10}},
 		},
 		ReserveAircraft: map[string]*AirUnit{
-			"fighter": {ID: "fighter", CarrierID: "cv", Faction: "A", Kind: "fighter", Model: "F4F-4 野猫", Status: "hangar", AntiGround: 1},
-			"bomber":  {ID: "bomber", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", Model: "SBD-3 无畏", Status: "hangar", AntiGround: 2, AntiShip: 2},
+			"fighter": {AircraftState: AircraftState{ID: "fighter", Faction: "A", Kind: "fighter", Model: "F4F-4 野猫", Status: "hangar", AntiGround: 1}, CarrierID: "cv"},
+			"bomber":  {AircraftState: AircraftState{ID: "bomber", Faction: "A", Kind: "dive_bomber", Model: "SBD-3 无畏", Status: "hangar", AntiGround: 2, AntiShip: 2}, CarrierID: "cv"},
 		},
 	}
 	NormalizeLoadouts(&state)

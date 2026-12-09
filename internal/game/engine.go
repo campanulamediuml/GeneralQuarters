@@ -407,11 +407,11 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		// 机型数值只由机型决定；飞行员熟练度不改数值，只决定触发后的七档移动量。
 		// 1942 年及以前日军机组的精锐加成也走熟练度（掷骰升一档），不再加到卡面上。
 		skill := elitePilotSkill(state, carrier.Faction, deployment.Skill)
-		state.Aircraft[deployment.ID] = &AirUnit{
-			ID: deployment.ID, DefinitionID: definition.ID, CarrierID: carrier.ID, Faction: carrier.Faction,
-			Name: definition.Name, Model: definition.Model, Kind: definition.Kind, Skill: skill, Picture: definition.Picture, PictureMode: definition.PictureMode, Status: "hangar", Strength: definition.Strength,
+		state.Aircraft[deployment.ID] = &AirUnit{AircraftState: AircraftState{ID: deployment.ID, DefinitionID: definition.ID, Faction: carrier.Faction,
+			Model: definition.Model, Kind: definition.Kind, Skill: skill, Picture: definition.Picture, PictureMode: definition.PictureMode, Status: "hangar", Strength: definition.Strength,
 			BaseRange: definition.Range, Loadout: initialLoadout,
-			MaxRange: fuel.Available(), Fuel: fuel, RemainingRange: fuel.Available(), AirCombat: definition.AirCombat, AntiShip: definition.AntiShip, AntiGround: definition.AntiGround, BombCapable: definition.BombCapable, Seaplane: definition.Seaplane, AirfieldOnly: definition.AirfieldOnly, TorpedoCapable: definition.TorpedoCapable, HighAltitudeBomber: definition.HighAltitudeBomber,
+			MaxRange: fuel.Available(), Fuel: fuel, RemainingRange: fuel.Available(), AirCombat: definition.AirCombat, AntiShip: definition.AntiShip, AntiGround: definition.AntiGround, BombCapable: definition.BombCapable, Seaplane: definition.Seaplane, AirfieldOnly: definition.AirfieldOnly, TorpedoCapable: definition.TorpedoCapable, HighAltitudeBomber: definition.HighAltitudeBomber}, CarrierID: carrier.ID,
+			Name: definition.Name,
 		}
 		carrier.Card.Aircraft++
 	}
@@ -506,15 +506,14 @@ func deployAirfields(state *State, scenario ScenarioDefinition, airDefinitions a
 			// 地面航空的熟练度写在 ID 里（af-b-yap-a6m5-rookie-1）：没有舰载部署那样的结构化条目。
 			// 1942 年及以前日军机组的精锐加成同样折进这一档，不动卡面数值。
 			groundSkill := elitePilotSkill(*state, airfield.Faction, pilotSkillFromID(aircraftID))
-			state.GroundAir[aircraftID] = &AirfieldAirUnit{
-				ID: aircraftID, DefinitionID: aircraftDef.ID, AirfieldID: airfield.ID, Faction: airfield.Faction,
+			state.GroundAir[aircraftID] = &AirfieldAirUnit{AircraftState: AircraftState{ID: aircraftID, DefinitionID: aircraftDef.ID, Faction: airfield.Faction,
 				Model: aircraftDef.Model, Kind: aircraftDef.Kind, Skill: groundSkill, Picture: aircraftDef.Picture, PictureMode: aircraftDef.PictureMode, Status: "hangar", Strength: aircraftDef.Strength,
 				BaseRange: aircraftDef.Range, Loadout: initialGroundLoadout,
 				MaxRange: fuel.Available(), RemainingRange: fuel.Available(),
 				AirCombat: aircraftDef.AirCombat, AntiShip: aircraftDef.AntiShip, AntiGround: aircraftDef.AntiGround, BombCapable: aircraftDef.BombCapable,
 				AirfieldOnly: aircraftDef.AirfieldOnly, Seaplane: aircraftDef.Seaplane, TorpedoCapable: aircraftDef.TorpedoCapable, HighAltitudeBomber: aircraftDef.HighAltitudeBomber,
 				// 侦察半径按"不含备用油"的航程折半：备用油只够回家，不能用来搜索（规则书 69 行）。
-				ReconRadiusLimit: max(1, fuel.Available()/2),
+				ReconRadiusLimit: max(1, fuel.Available()/2)}, AirfieldID: airfield.ID,
 			}
 		}
 	}
@@ -811,7 +810,7 @@ func boxCoords(gameMap MapDefinition, box DeployBox, carrier bool, airfieldCoord
 
 // groundAirView 把舰载侦察算子投影成机场算子形态，用于复用机场发现逻辑。
 func groundAirView(aircraft *AirUnit) *AirfieldAirUnit {
-	return &AirfieldAirUnit{ID: aircraft.ID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind, Heading: aircraft.Heading, SectorWidth: aircraft.SectorWidth, OriginCoord: aircraft.OriginCoord, BombCapable: aircraft.BombCapable, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber}
+	return &AirfieldAirUnit{AircraftState: AircraftState{ID: aircraft.ID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind, Heading: aircraft.Heading, SectorWidth: aircraft.SectorWidth, OriginCoord: aircraft.OriginCoord, BombCapable: aircraft.BombCapable, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber}}
 }
 
 func ValidateOrder(state State, faction string, order Order) error {

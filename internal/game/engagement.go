@@ -17,6 +17,28 @@ func engageChance(state State, faction, coord, target string, aircraft []*AirUni
 // 距离必须按"编队当前位置 ↔ 舰队当前所在"算，而不是"编队 ↔ 最后已知坐标"——
 // 否则舰队前脚刚挪到邻格，贴着旧坐标的编队也会被判 0%，只能对着空海面漂到没油。
 func engageChanceAgainstFleet(state State, faction, coord, fleetID, fleetCoord string, aircraft []*AirUnit) float64 {
+	members := make([]Aircraft, 0, len(aircraft))
+	for _, aircraft := range aircraft {
+		members = append(members, aircraft)
+	}
+	return engageChanceForFormation(state, faction, coord, fleetID, fleetCoord, members, func(source Aircraft) (int, bool) {
+		return carrierReturnDistance(state, source)
+	})
+}
+
+func carrierReturnDistance(state State, source Aircraft) (int, bool) {
+	aircraft, ok := source.(*AirUnit)
+	if !ok {
+		return 0, false
+	}
+	mother := state.Units[aircraft.CarrierID]
+	if mother == nil {
+		return 0, false
+	}
+	return Distance(aircraft.Coord, mother.Coord), true
+}
+
+func engageChanceForFormation(state State, faction, coord, fleetID, fleetCoord string, aircraft []Aircraft, returnDistance func(Aircraft) (int, bool)) float64 {
 	enemy := []Unit{}
 	for _, unit := range unitsAtFleet(state, fleetCoord) {
 		if unit.Faction != faction {
@@ -62,11 +84,11 @@ func engageChanceAgainstFleet(state State, faction, coord, fleetID, fleetCoord s
 	for _, aircraft := range aircraft {
 		// 日军攻击队剩余航程小于"距离返航目的地+2"时成功率 -50%：
 		// 这是"日军指挥官在油量紧张时更容易慌"的剧本规则，从 FactionRules 取。
-		penalty := rulesFor(state, aircraft.Faction).ShortRangeEngagePenalty
-		if penalty <= 0 {
+		penalty := rulesFor(state, aircraft.Core().Faction).ShortRangeEngagePenalty
+		if penalty <= 0 || returnDistance == nil {
 			continue
 		}
-		if mother := state.Units[aircraft.CarrierID]; mother != nil && aircraft.Range() < Distance(aircraft.Coord, mother.Coord)+2 {
+		if distance, ok := returnDistance(aircraft); ok && aircraft.Range() < distance+2 {
 			chance -= penalty
 			break
 		}
@@ -115,7 +137,8 @@ func unitsAtFleet(state State, coord string) []Unit {
 // engageFleetAt 找出攻击编队这次搜索真正面对的敌方舰队：
 // 优先用下达命令时认领的 TargetFleetID（它多半已经离开最后已知 hex），
 // 认领不到时退回"目标 hex 上的敌方舰队"。返回舰队 ID 和它当前所在 hex。
-func engageFleetAt(state State, aircraft *AirUnit) (string, string) {
+func engageFleetAt(state State, source Aircraft) (string, string) {
+	aircraft := source.Core()
 	candidates := []string{}
 	if aircraft.TargetFleetID != "" {
 		candidates = append(candidates, aircraft.TargetFleetID)
@@ -136,28 +159,33 @@ func engageFleetAt(state State, aircraft *AirUnit) (string, string) {
 // 成功则标记"已接敌、下一回合才能发起空袭"；失败则本回合不结算，按规则继续搜索。
 // 接敌成功即视为目视发现（规则书 606 行：接敌成功情报直接到 4），所以同时把目标
 // 改到舰队的真实位置——下一回合从这里空袭，而不是对着几回合前的旧坐标丢炸弹。
-func tryEngage(state *State, aircraft *AirUnit, coord string) []EngineEvent {
-	attacks := []*AirUnit{aircraft}
+func tryEngage(state *State, source Aircraft, coord string) []EngineEvent {
+	aircraft := source.Core()
+	attacks := []Aircraft{source}
 	if aircraft.TaskID != "" {
-		attacks = taskAircraft(*state, aircraft.TaskID)
+		attacks = aircraftTaskMembers(state, aircraft.TaskID)
 	}
 	if state.EngageTried == nil {
 		state.EngageTried = map[string]bool{}
 	}
 	state.EngageTried[aircraft.TaskID] = true
-	fleetID, fleetCoord := engageFleetAt(*state, aircraft)
-	chance := engageChanceAgainstFleet(*state, aircraft.Faction, coord, fleetID, fleetCoord, attacks)
+	fleetID, fleetCoord := engageFleetAt(*state, source)
+	chance := engageChanceForFormation(*state, aircraft.Faction, coord, fleetID, fleetCoord, attacks, func(member Aircraft) (int, bool) {
+		return carrierReturnDistance(*state, member)
+	})
 	roll := probabilityRoll(&state.RNGState)
 	if fleetID == "" {
 		// 目标情报已经失效、附近也没有敌舰：这种“0%”不是运气差，而是根本没人可打。
 		for _, attacker := range attacks {
-			attacker.OpportunityAttack = !attacker.Returning && !attacker.Bombed
+			core := attacker.Core()
+			core.OpportunityAttack = !core.Returning && !core.Bombed
 		}
 		return []EngineEvent{{Type: "attack_searching", Audience: aircraft.Faction, Text: fmt.Sprintf("%s在%s未发现敌军（最后已知位置已无目标），继续搜索", aircraft.Model, coord)}}
 	}
 	if roll > chance {
 		for _, attacker := range attacks {
-			attacker.OpportunityAttack = !attacker.Returning && !attacker.Bombed
+			core := attacker.Core()
+			core.OpportunityAttack = !core.Returning && !core.Bombed
 		}
 		// 不写真实距离：那是情报之外的信息，玩家不该从战报里推出敌舰确切位置。
 		return []EngineEvent{{Type: "attack_searching", Audience: aircraft.Faction, Text: fmt.Sprintf("%s在%s搜索接敌失败（成功率%.0f%%），继续搜索", aircraft.Model, coord, chance)}}
@@ -167,10 +195,11 @@ func tryEngage(state *State, aircraft *AirUnit, coord string) []EngineEvent {
 	// 接敌成功：情报直接 4 级（规则书 624 行），同样不进每回合 +1 的节奏。
 	raiseContactToMax(state, aircraft.Faction, fleetID, members)
 	for _, attacker := range attacks {
-		attacker.Engaged = true
-		attacker.OpportunityAttack = false
-		attacker.TargetFleetID = fleetID
-		attacker.TargetCoord = fleetCoord
+		core := attacker.Core()
+		core.Engaged = true
+		core.OpportunityAttack = false
+		core.TargetFleetID = fleetID
+		core.TargetCoord = fleetCoord
 	}
-	return []EngineEvent{{Type: "attack_engaged", Audience: aircraft.Faction, Text: fmt.Sprintf("%s编队在%s搜索并接敌成功（%.0f%%），敌方在%s，下回合进入目标上空发起空袭", formationLabel(attacks), coord, chance, fleetCoord)}}
+	return []EngineEvent{{Type: "attack_engaged", Audience: aircraft.Faction, Text: fmt.Sprintf("%s编队在%s搜索并接敌成功（%.0f%%），敌方在%s，下回合进入目标上空发起空袭", formationLabelFor(attacks), coord, chance, fleetCoord)}}
 }

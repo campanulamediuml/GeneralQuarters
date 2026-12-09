@@ -65,7 +65,7 @@ func TestDropTankOnlyLosesRemaining(t *testing.T) {
 
 // Range() 不含备用油；备用油单独查询。
 func TestAirUnitRangeExcludesReserve(t *testing.T) {
-	aircraft := &AirUnit{Fuel: Fuel{Tank: 3, Internal: 10, Reserve: 4}}
+	aircraft := &AirUnit{AircraftState: AircraftState{Fuel: Fuel{Tank: 3, Internal: 10, Reserve: 4}}}
 	if got := aircraft.Range(); got != 13 {
 		t.Fatalf("Range() 应为副油箱+机内=13，实际%d", got)
 	}
@@ -99,14 +99,14 @@ func TestLegacyRemainingRangeStaysInSync(t *testing.T) {
 		t.Fatalf("Spend 后不同步：%+v", aircraft)
 	}
 	// 只有旧字段（没迁移过的存档）
-	legacy := &AirUnit{RemainingRange: 7}
+	legacy := &AirUnit{AircraftState: AircraftState{RemainingRange: 7}}
 	if legacy.Range() != 7 {
 		t.Fatalf("老存档应当回退到旧字段：%d", legacy.Range())
 	}
 }
 
 func TestSpendExactlyExhaustsLegacyRange(t *testing.T) {
-	carrierPlane := &AirUnit{RemainingRange: 1}
+	carrierPlane := &AirUnit{AircraftState: AircraftState{RemainingRange: 1}}
 	carrierPlane.Spend(1)
 	if carrierPlane.Range() != 0 || carrierPlane.RemainingRange != 0 {
 		t.Fatalf("舰载机燃油耗尽后不应重新装回旧航程：%+v", carrierPlane)
@@ -116,7 +116,7 @@ func TestSpendExactlyExhaustsLegacyRange(t *testing.T) {
 		t.Fatalf("舰载机继续飞行应透支航程：%+v", carrierPlane)
 	}
 
-	groundPlane := &AirfieldAirUnit{RemainingRange: 1}
+	groundPlane := &AirfieldAirUnit{AircraftState: AircraftState{RemainingRange: 1}}
 	groundPlane.Spend(1)
 	if groundPlane.Range() != 0 || groundPlane.RemainingRange != 0 {
 		t.Fatalf("岸基飞机燃油耗尽后不应重新装回旧航程：%+v", groundPlane)

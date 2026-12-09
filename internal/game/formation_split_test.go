@@ -151,8 +151,8 @@ func TestCompletedStrikeRTBGroupsByCurrentCarrierFleet(t *testing.T) {
 				Aircraft: map[string]*AirUnit{},
 			}
 			for _, aircraft := range []*AirUnit{
-				{ID: "plane-a", CarrierID: carrierA.ID, Faction: "A", Status: "attack", TaskID: "strike-complete", TaskKind: "attack", Returning: true, OriginFleetID: "TF58.1"},
-				{ID: "plane-b", CarrierID: carrierB.ID, Faction: "A", Status: "attack", TaskID: "strike-complete", TaskKind: "attack", Returning: true, OriginFleetID: "TF58.1"},
+				{AircraftState: AircraftState{ID: "plane-a", Faction: "A", Status: "attack", TaskID: "strike-complete", TaskKind: "attack", Returning: true}, CarrierID: carrierA.ID, OriginFleetID: "TF58.1"},
+				{AircraftState: AircraftState{ID: "plane-b", Faction: "A", Status: "attack", TaskID: "strike-complete", TaskKind: "attack", Returning: true}, CarrierID: carrierB.ID, OriginFleetID: "TF58.1"},
 			} {
 				state.Aircraft[aircraft.ID] = aircraft
 			}

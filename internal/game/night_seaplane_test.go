@@ -319,7 +319,7 @@ func TestNightSeaplaneActuallyLaunchesForBothFactions(t *testing.T) {
 					AdvanceAirfields(&state)
 				}
 			}
-			if !airfieldAirborne(aircraft) || aircraft.Status != "recon" {
+			if !airborne(aircraft) || aircraft.Status != "recon" {
 				t.Fatalf("夜间水机没有实际升空：status=%s task=%s", aircraft.Status, aircraft.TaskID)
 			}
 		})
@@ -342,7 +342,7 @@ func TestNightSeaplaneCycleRestarts(t *testing.T) {
 	for range 3 {
 		AdvanceAirfields(&state)
 	}
-	if !airfieldAirborne(aircraft) || aircraft.Status != "recon" {
+	if !airborne(aircraft) || aircraft.Status != "recon" {
 		t.Fatalf("夜间水机循环没有再次升空：status=%s", aircraft.Status)
 	}
 }

@@ -26,9 +26,8 @@ func TestRadarRollsOncePerFormation(t *testing.T) {
 		}
 		for n := 0; n < 12; n++ {
 			id := fmt.Sprintf("a%02d", n)
-			state.Aircraft[id] = &AirUnit{
-				ID: id, Faction: "A", Kind: "fighter", Model: "F4F",
-				TaskID: "task-a", TaskKind: "cap", Status: "cap", Coord: "0510",
+			state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Kind: "fighter", Model: "F4F",
+				TaskID: "task-a", TaskKind: "cap", Status: "cap", Coord: "0510"},
 			}
 		}
 		resolveAirVisibility(&state)

@@ -12,10 +12,13 @@ func TestDepartureClearsStaleEngagement(t *testing.T) {
 	if carrier == nil {
 		t.Fatal("找不到翔鹤")
 	}
-	plane := &AirUnit{ID: "strike-1", CarrierID: carrier.ID, Faction: "B", Kind: "dive_bomber", Model: "D3A1",
+	plane := &AirUnit{AircraftState: AircraftState{ID: "strike-1", Faction: "B", Kind: "dive_bomber", Model: "D3A1",
 		Status: "attack_holding", Strength: 1, AirCombat: 1, AntiShip: 3,
 		TaskID: "strike-1", TaskKind: "attack", Coord: carrier.Coord, OriginCoord: carrier.Coord,
-		TargetCoord: "2533", Engaged: true, SearchTurns: 2, SearchHeading: "E"}
+		TargetCoord: "2533",
+
+		Engaged: true, SearchTurns: 2, SearchHeading: "E"}, CarrierID: carrier.ID,
+	}
 	plane.SetRange(20)
 	state.Aircraft = map[string]*AirUnit{plane.ID: plane}
 
@@ -33,7 +36,7 @@ func TestDepartureClearsStaleEngagement(t *testing.T) {
 
 // 换任务时必须把上一轮的接敌/搜索状态一起清掉（clearAirTask 是所有接单路径的共同入口）。
 func TestClearAirTaskDropsEngagement(t *testing.T) {
-	plane := &AirUnit{ID: "x", Status: "attack", Engaged: true, SearchTurns: 3, SearchHeading: "E", TargetCoord: "1234"}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "x", Status: "attack", TargetCoord: "1234", Engaged: true, SearchTurns: 3, SearchHeading: "E"}}
 	clearAirTask(plane)
 	if plane.Engaged || plane.SearchTurns != 0 || plane.SearchHeading != "" {
 		t.Fatalf("换任务后应清掉接敌与搜索状态：%+v", plane)

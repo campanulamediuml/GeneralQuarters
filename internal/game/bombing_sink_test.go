@@ -15,8 +15,8 @@ func TestBombingRoundLandsEveryBombEvenAfterSinking(t *testing.T) {
 			state.RNGState = uint64(7919*i+13)*2654435761 + 1
 			state.Units["bb"] = &Unit{ID: "bb", Faction: "B", Type: "BB", FleetID: "fleet-b", Coord: "0202", Name: "bb",
 				Strength: shipStrength, MaxStrength: 40, Card: ShipCard{SpeedClass: "normal", DamageControl: 1}}
-			attacker := &AirUnit{ID: "a1", Faction: "A", Kind: "dive_bomber", Model: "SBD", Status: "attack",
-				Coord: "0202", Strength: 4, AntiShip: 10, Loadout: LoadoutBomb}
+			attacker := &AirUnit{AircraftState: AircraftState{ID: "a1", Faction: "A", Kind: "dive_bomber", Model: "SBD", Status: "attack",
+				Coord: "0202", Strength: 4, AntiShip: 10, Loadout: LoadoutBomb}}
 			state.Aircraft["a1"] = attacker
 			report := &AirCombatReport{}
 			resolveBombingWave(state, []*AirUnit{attacker}, []Unit{*state.Units["bb"]}, false, false, report)

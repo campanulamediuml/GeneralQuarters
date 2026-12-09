@@ -10,8 +10,8 @@ func TestDeckSizedRecoveryKeepsTaskGroup(t *testing.T) {
 	carrier := state.Units["b-cv-01"]
 	carrier.Deck.Operation = ""
 	carrier.Deck.Length = 1
-	recon := &AirUnit{ID: "b-cv-04-dive_bomber-x1", CarrierID: carrier.ID, Faction: "B", DefinitionID: "recon", Kind: "recon", Model: "F6F-5P", Status: "recon", Strength: 1, TaskID: "b-cv-04-dive_bomber-x1", TaskKind: "recon", Heading: "E", SectorWidth: 60, ReconRadius: 3, OriginCoord: carrier.Coord, Coord: carrier.Coord, Returning: true, MaxRange: 16, RemainingRange: 6}
-	second := &AirUnit{ID: "air-b-11", CarrierID: carrier.ID, Faction: "B", DefinitionID: "recon", Kind: "recon", Model: "F6F-5P", Status: "recon", Strength: 1, TaskID: "b-cv-04-dive_bomber-x1", TaskKind: "recon", Heading: "E", SectorWidth: 60, ReconRadius: 3, OriginCoord: carrier.Coord, Coord: carrier.Coord, Returning: true, MaxRange: 16, RemainingRange: 6}
+	recon := &AirUnit{AircraftState: AircraftState{ID: "b-cv-04-dive_bomber-x1", Faction: "B", DefinitionID: "recon", Kind: "recon", Model: "F6F-5P", Status: "recon", Strength: 1, TaskID: "b-cv-04-dive_bomber-x1", TaskKind: "recon", Heading: "E", SectorWidth: 60, ReconRadius: 3, OriginCoord: carrier.Coord, Coord: carrier.Coord, Returning: true, MaxRange: 16, RemainingRange: 6}, CarrierID: carrier.ID}
+	second := &AirUnit{AircraftState: AircraftState{ID: "air-b-11", Faction: "B", DefinitionID: "recon", Kind: "recon", Model: "F6F-5P", Status: "recon", Strength: 1, TaskID: "b-cv-04-dive_bomber-x1", TaskKind: "recon", Heading: "E", SectorWidth: 60, ReconRadius: 3, OriginCoord: carrier.Coord, Coord: carrier.Coord, Returning: true, MaxRange: 16, RemainingRange: 6}, CarrierID: carrier.ID}
 	state.Aircraft = map[string]*AirUnit{recon.ID: recon, second.ID: second}
 	current := 0
 	for _, aircraft := range []*AirUnit{recon, second} {
@@ -35,7 +35,7 @@ func TestDeckSizedRecoveryKeepsTaskGroup(t *testing.T) {
 		t.Fatalf("甲板满不该把飞机送去机场：%+v", diverted)
 	}
 	second.CarrierID = carrier.ID
-	state.GroundAir[second.ID] = &AirfieldAirUnit{ID: second.ID, AirfieldID: "af-b-sentry", Faction: "B", Status: "recovery"}
+	state.GroundAir[second.ID] = &AirfieldAirUnit{AircraftState: AircraftState{ID: second.ID, Faction: "B", Status: "recovery"}, AirfieldID: "af-b-sentry"}
 	view := VisibleAviation(state, "B")
 	// 剩余侦察机应把任务组保留下来，并显示已着舰等待下降的算子。
 	if len(view.Tasks) != 1 || !strings.HasPrefix(view.Tasks[0].Name, "扇面侦察") {

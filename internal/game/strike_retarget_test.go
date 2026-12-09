@@ -9,8 +9,8 @@ func retargetFixture() State {
 		Contacts: map[string]map[string]*FleetContact{"A": {"B1": {FleetID: "B1", Faction: "B", Level: intelMaxLevel, Coord: "0204"}}},
 		Aircraft: map[string]*AirUnit{},
 	}
-	leader := &AirUnit{ID: "l", TaskID: "T1", TaskKind: "attack", Faction: "A", Status: "attack", Coord: "0602", TargetCoord: "0204"}
-	member := &AirUnit{ID: "m", TaskID: "T1", TaskKind: "attack", Faction: "A", Status: "attack", Coord: "0602", TargetCoord: "0204"}
+	leader := &AirUnit{AircraftState: AircraftState{ID: "l", TaskID: "T1", TaskKind: "attack", Faction: "A", Status: "attack", Coord: "0602", TargetCoord: "0204"}}
+	member := &AirUnit{AircraftState: AircraftState{ID: "m", TaskID: "T1", TaskKind: "attack", Faction: "A", Status: "attack", Coord: "0602", TargetCoord: "0204"}}
 	state.Aircraft["l"] = leader
 	state.Aircraft["m"] = member
 	return state

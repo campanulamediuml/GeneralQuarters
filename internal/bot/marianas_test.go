@@ -41,10 +41,10 @@ func addMarianasCarrierFleet(snapshot *Snapshot, fleetID, coord string, bombers,
 	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{ID: carrierID, FleetID: fleetID, Faction: faction, Coord: coord, Members: []game.Unit{carrier}, MoveKnots: 25})
 	status := game.CarrierAirStatus{UnitID: carrierID, Faction: faction, DeckLength: 8, DeckCapacity: 8}
 	for index := 0; index < bombers; index++ {
-		status.Aircraft = append(status.Aircraft, game.AirUnit{ID: fmt.Sprintf("%s-d-%02d", fleetID, index), CarrierID: carrierID, Faction: faction, Kind: "dive_bomber", Status: "hangar", BaseRange: 40, AntiShip: 4, AntiGround: 4})
+		status.Aircraft = append(status.Aircraft, game.AirUnit{AircraftState: game.AircraftState{ID: fmt.Sprintf("%s-d-%02d", fleetID, index), Faction: faction, Kind: "dive_bomber", Status: "hangar", BaseRange: 40, AntiShip: 4, AntiGround: 4}, CarrierID: carrierID})
 	}
 	for index := 0; index < fighters; index++ {
-		status.Aircraft = append(status.Aircraft, game.AirUnit{ID: fmt.Sprintf("%s-f-%02d", fleetID, index), CarrierID: carrierID, Faction: faction, Kind: "fighter", Status: "hangar", BaseRange: 26, BombCapable: true})
+		status.Aircraft = append(status.Aircraft, game.AirUnit{AircraftState: game.AircraftState{ID: fmt.Sprintf("%s-f-%02d", fleetID, index), Faction: faction, Kind: "fighter", Status: "hangar", BaseRange: 26, BombCapable: true}, CarrierID: carrierID})
 	}
 	snapshot.Aviation.Carriers = append(snapshot.Aviation.Carriers, status)
 	return status
@@ -245,7 +245,7 @@ func TestMarianasFourHeadwindCarriersLaunchThirtySix(t *testing.T) {
 			Elevators: []game.AircraftElevator{{ID: carrierID + "-e1", Capacity: 4, Status: "idle"}, {ID: carrierID + "-e2", Capacity: 4, Status: "idle"}, {ID: carrierID + "-e3", Capacity: 1, Status: "idle"}},
 		}
 		for aircraftIndex := 0; aircraftIndex < 9; aircraftIndex++ {
-			carrier.Aircraft = append(carrier.Aircraft, game.AirUnit{ID: fmt.Sprintf("%s-d-%d", carrierID, aircraftIndex), CarrierID: carrierID, Faction: "B", Kind: "dive_bomber", Status: "ready", BaseRange: 40, AntiShip: 4, AntiGround: 4})
+			carrier.Aircraft = append(carrier.Aircraft, game.AirUnit{AircraftState: game.AircraftState{ID: fmt.Sprintf("%s-d-%d", carrierID, aircraftIndex), Faction: "B", Kind: "dive_bomber", Status: "ready", BaseRange: 40, AntiShip: 4, AntiGround: 4}, CarrierID: carrierID})
 		}
 		snapshot.Aviation.Carriers = append(snapshot.Aviation.Carriers, carrier)
 	}
@@ -303,8 +303,8 @@ func TestMarianasMaintainsCAPAndArmsStrikeFighters(t *testing.T) {
 	addMarianasCarrierFleet(snapshot, "TG2", "1850", 12, 4)
 	snapshot.Fleets[0].Members = append(snapshot.Fleets[0].Members, game.Unit{ID: "tg2-scout", Type: "CA", FleetID: "TG2", Faction: "B", Coord: "1850"})
 	snapshot.Aviation.Carriers = append(snapshot.Aviation.Carriers, game.CarrierAirStatus{UnitID: "tg2-scout", Aircraft: []game.AirUnit{
-		{ID: "tg2-e13a-1", CarrierID: "tg2-scout", Faction: "B", Kind: "recon", Status: "hangar", BaseRange: 16, Seaplane: true},
-		{ID: "tg2-e13a-2", CarrierID: "tg2-scout", Faction: "B", Kind: "recon", Status: "hangar", BaseRange: 16, Seaplane: true},
+		{AircraftState: game.AircraftState{ID: "tg2-e13a-1", Faction: "B", Kind: "recon", Status: "hangar", BaseRange: 16, Seaplane: true}, CarrierID: "tg2-scout"},
+		{AircraftState: game.AircraftState{ID: "tg2-e13a-2", Faction: "B", Kind: "recon", Status: "hangar", BaseRange: 16, Seaplane: true}, CarrierID: "tg2-scout"},
 	}})
 	addCarrierContact(snapshot, "TF58.1", "1858")
 	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
@@ -356,18 +356,18 @@ func TestMarianasReadyStrikeDoesNotRearmDuringAssignment(t *testing.T) {
 
 func TestBotStrikeLoadoutUsesAvailableWeapons(t *testing.T) {
 	options := []game.LoadoutOption{{ID: game.LoadoutTank}, {ID: game.LoadoutTorpedoTank}, {ID: game.LoadoutBombTank}}
-	torpedo := game.AirUnit{Kind: "torpedo_bomber", TorpedoCapable: true, LoadoutOptions: options, BaseRange: 20}
+	torpedo := game.AirUnit{AircraftState: game.AircraftState{Kind: "torpedo_bomber", TorpedoCapable: true, BaseRange: 20}, LoadoutOptions: options}
 	if loadout, ok := botStrikeLoadout(torpedo, game.StrikeTargetShip); !ok || loadout != game.LoadoutTorpedoTank {
 		t.Fatalf("鱼雷机对舰应从实际选项选择鱼雷：%s", loadout)
 	}
 	if loadout, ok := botStrikeLoadout(torpedo, game.StrikeTargetAir); !ok || loadout != game.LoadoutBombTank {
 		t.Fatalf("鱼雷机对地应换炸弹：%s", loadout)
 	}
-	level := game.AirUnit{Kind: "level_bomber", TorpedoCapable: true, LoadoutOptions: options, BaseRange: 20}
+	level := game.AirUnit{AircraftState: game.AircraftState{Kind: "level_bomber", TorpedoCapable: true, BaseRange: 20}, LoadoutOptions: options}
 	if loadout, ok := botStrikeLoadout(level, game.StrikeTargetShip); !ok || loadout != game.LoadoutBombTank {
 		t.Fatalf("水平轰炸机即使有鱼雷选项也应默认挂炸弹：%s", loadout)
 	}
-	unarmed := game.AirUnit{Kind: "level_bomber", LoadoutOptions: []game.LoadoutOption{{ID: game.LoadoutTank}}, BaseRange: 20}
+	unarmed := game.AirUnit{AircraftState: game.AircraftState{Kind: "level_bomber", BaseRange: 20}, LoadoutOptions: []game.LoadoutOption{{ID: game.LoadoutTank}}}
 	if _, ok := botStrikeLoadout(unarmed, game.StrikeTargetShip); ok || rangeAllows(unarmed, 1, game.StrikeTargetShip) {
 		t.Fatal("只有副油箱的攻击机不应被当作可出击攻击算子")
 	}
@@ -377,7 +377,7 @@ func TestMarianasRetargetToBeachRearmsTorpedoBomber(t *testing.T) {
 	strategy := marianasStrategy(t)
 	snapshot := marianasSnapshot()
 	carrier := addMarianasCarrierFleet(snapshot, "TG2", "1850", 3, 0)
-	torpedo := game.AirUnit{ID: "TG2-t-00", CarrierID: carrier.UnitID, Faction: "B", Kind: "torpedo_bomber", Status: "deck", TaskID: "strike-existing", BaseRange: 40, AntiShip: 4, AntiGround: 2, TorpedoCapable: true, Loadout: game.LoadoutTorpedoTank, TargetCoord: "1858", TargetFleetID: "TF58.1"}
+	torpedo := game.AirUnit{AircraftState: game.AircraftState{ID: "TG2-t-00", Faction: "B", Kind: "torpedo_bomber", Status: "deck", TaskID: "strike-existing", BaseRange: 40, AntiShip: 4, AntiGround: 2, TorpedoCapable: true, Loadout: game.LoadoutTorpedoTank, TargetCoord: "1858", TargetFleetID: "TF58.1"}, CarrierID: carrier.UnitID}
 	carrier.Aircraft = append(carrier.Aircraft, torpedo)
 	snapshot.Aviation.Carriers[0] = carrier
 	snapshot.Aviation.Tasks = []game.AirTask{{ID: "strike-existing", FleetID: "TG2", Kind: "attack", TargetCoord: "1858", Aircraft: []game.AirUnit{torpedo}}}
@@ -410,12 +410,12 @@ func TestMarianasSeaplaneReconContinuesAtNight(t *testing.T) {
 	snapshot.Airfields = []game.Airfield{{ID: "seaplane", Faction: "B", Coord: "2663", Type: game.AirfieldSeaplane, Runways: 3}}
 	snapshot.GroundAir = []game.AirfieldAirStatus{{UnitID: "seaplane", Faction: "B", Coord: "2663", Type: game.AirfieldSeaplane, Runways: 3}}
 	snapshot.GroundAircraft = []game.AirUnit{
-		{ID: "h8k", CarrierID: "seaplane", Faction: "B", Kind: "recon", Status: "hangar", Seaplane: true, BaseRange: 49},
-		{ID: "g4m", CarrierID: "seaplane", Faction: "B", Kind: "level_bomber", Status: "hangar", BaseRange: 40},
+		{AircraftState: game.AircraftState{ID: "h8k", Faction: "B", Kind: "recon", Status: "hangar", Seaplane: true, BaseRange: 49}, CarrierID: "seaplane"},
+		{AircraftState: game.AircraftState{ID: "g4m", Faction: "B", Kind: "level_bomber", Status: "hangar", BaseRange: 40}, CarrierID: "seaplane"},
 	}
 	unit := game.Unit{ID: "ship-scout", Type: "CA", FleetID: "TG2", Faction: "B", Coord: "1850"}
 	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{ID: unit.ID, FleetID: "TG2", Faction: "B", Coord: "1850", Members: []game.Unit{unit}})
-	snapshot.Aviation.Carriers = append(snapshot.Aviation.Carriers, game.CarrierAirStatus{UnitID: unit.ID, Aircraft: []game.AirUnit{{ID: "ship-e13a", CarrierID: unit.ID, Faction: "B", Kind: "recon", Status: "hangar", Seaplane: true, BaseRange: 14}}})
+	snapshot.Aviation.Carriers = append(snapshot.Aviation.Carriers, game.CarrierAirStatus{UnitID: unit.ID, Aircraft: []game.AirUnit{{AircraftState: game.AircraftState{ID: "ship-e13a", Faction: "B", Kind: "recon", Status: "hangar", Seaplane: true, BaseRange: 14}, CarrierID: unit.ID}}})
 	orders := strategy.planRecon(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, map[string]bool{})
 	if len(orders) != 1 || len(orders[0].AircraftIDs) != 1 || orders[0].AircraftIDs[0] != "h8k" {
 		t.Fatalf("夜间应继续水上飞机侦察：%+v", orders)
@@ -452,7 +452,7 @@ func TestMarianasReconUsesTwoAttackAircraftPerSector(t *testing.T) {
 	addMarianasCarrierFleet(snapshot, "TG2", "1850", 4, 0)
 	for index := 0; index < 12; index++ {
 		id := fmt.Sprintf("recon-%02d", index)
-		snapshot.Aviation.Tasks = append(snapshot.Aviation.Tasks, game.AirTask{ID: id, FleetID: id, Kind: "recon", Aircraft: []game.AirUnit{{ID: id, Kind: "recon"}}})
+		snapshot.Aviation.Tasks = append(snapshot.Aviation.Tasks, game.AirTask{ID: id, FleetID: id, Kind: "recon", Aircraft: []game.AirUnit{{AircraftState: game.AircraftState{ID: id, Kind: "recon"}}}})
 	}
 	orders := strategy.planRecon(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, map[string]bool{})
 	if len(orders) != 2 {

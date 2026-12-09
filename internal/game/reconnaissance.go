@@ -755,7 +755,7 @@ func fleetTrackedByOther(state *State, aircraft *AirUnit, fleetID string) bool {
 	}
 	// 岸基巡逻机也会跟踪：同一支舰队已经被机场侦察锁定时，舰载侦察不重复锁定。
 	for _, other := range state.GroundAir {
-		if other.Faction == aircraft.Faction && other.TrackingFleetID == fleetID && airfieldAirborne(other) {
+		if other.Faction == aircraft.Faction && other.TrackingFleetID == fleetID && airborne(other) {
 			return true
 		}
 	}
@@ -1039,7 +1039,7 @@ func handoffReconTracking(state *State, recon *AirUnit, fleetID string) []Engine
 	groundSameTask := make([]*AirfieldAirUnit, 0)
 	for _, id := range sortedGroundAirIDsAll(*state) {
 		other := state.GroundAir[id]
-		if other == nil || other.Faction != recon.Faction || other.Status != "recon" || other.Returning || other.TrackingFleetID != "" || !airfieldAirborne(other) {
+		if other == nil || other.Faction != recon.Faction || other.Status != "recon" || other.Returning || other.TrackingFleetID != "" || !airborne(other) {
 			continue
 		}
 		groundIdle = append(groundIdle, other)

@@ -132,7 +132,7 @@ func EstimateGroundStrike(state State, members []*AirfieldAirUnit, airfield *Air
 			continue
 		}
 		prep := 0
-		if !airfieldAirborne(member) {
+		if !airborne(member) {
 			// 机场算子落地即在机库，出击要一轮甲板准备/滑跑。
 			prep = 1
 		}

@@ -28,7 +28,7 @@ func TestTorpedoLoadoutZeroesAntiGround(t *testing.T) {
 		}
 	}
 	// 视图也要跟着变：玩家看到的对地值不能还是原值。
-	unit := AirUnit{Model: "九七舰攻", Loadout: LoadoutTorpedo, AntiShip: 5, AntiGround: 4}
+	unit := AirUnit{AircraftState: AircraftState{Model: "九七舰攻", Loadout: LoadoutTorpedo, AntiShip: 5, AntiGround: 4}}
 	view := withLoadoutAttack(unit)
 	if view.AntiGround != 0 || view.AntiShip != 5 {
 		t.Fatalf("视图对地应为 0、对舰保持 5：%+v", view)
@@ -56,7 +56,7 @@ func TestTorpedoLoadoutZeroesAntiGround(t *testing.T) {
 		if got := EffectiveAntiShip("torpedo_bomber", test.loadout, 5); got != test.want {
 			t.Fatalf("%s 对舰值应为 %d，实际 %d", test.loadout.Label(), test.want, got)
 		}
-		if got := withLoadoutAttackGround(AirfieldAirUnit{Loadout: test.loadout, AntiShip: 5}).AntiShip; got != test.want {
+		if got := withLoadoutAttackGround(AirfieldAirUnit{AircraftState: AircraftState{Loadout: test.loadout, AntiShip: 5}}).AntiShip; got != test.want {
 			t.Fatalf("机场视图 %s 对舰值应为 %d，实际 %d", test.loadout.Label(), test.want, got)
 		}
 	}
@@ -64,8 +64,8 @@ func TestTorpedoLoadoutZeroesAntiGround(t *testing.T) {
 
 // 熟练度只移动命中档位，挂鱼雷时对地仍然是 0，不会因精锐机组而恢复攻击。
 func TestPilotSkillCannotRestoreTorpedoGroundAttack(t *testing.T) {
-	unit := AirUnit{Model: "九七舰攻", Skill: PilotAce, AirCombat: 6, AntiShip: 5,
-		AntiGround: 4, Loadout: LoadoutTorpedo}
+	unit := AirUnit{AircraftState: AircraftState{Model: "九七舰攻", Skill: PilotAce, AirCombat: 6, AntiShip: 5,
+		AntiGround: 4, Loadout: LoadoutTorpedo}}
 	if view := withLoadoutAttack(unit); view.AntiGround != 0 {
 		t.Fatalf("精锐挂鱼雷时对地仍应为 0，实际 %d", view.AntiGround)
 	}
@@ -84,8 +84,8 @@ func TestZeroAttackValueSkipsPilotTrigger(t *testing.T) {
 	for _, loadout := range []Loadout{LoadoutNone, LoadoutReconTank, LoadoutAirTank, LoadoutTransfer, LoadoutDepthCharge} {
 		state := sandboxState(t)
 		target := firstEnemyShip(&state, "B")
-		attacker := &AirUnit{ID: "zero-ship", Faction: "A", Kind: "dive_bomber", Status: "attack", Skill: PilotAce,
-			AntiShip: 5, AntiGround: 4, Loadout: loadout}
+		attacker := &AirUnit{AircraftState: AircraftState{ID: "zero-ship", Faction: "A", Kind: "dive_bomber", Status: "attack", Skill: PilotAce,
+			AntiShip: 5, AntiGround: 4, Loadout: loadout}}
 		state.Aircraft[attacker.ID] = attacker
 		report := &AirCombatReport{}
 		resolveBombingOn(&state, attacker, target, false, true, report)
@@ -96,9 +96,10 @@ func TestZeroAttackValueSkipsPilotTrigger(t *testing.T) {
 		groundState := sandboxState(t)
 		airfield := groundState.Airfields["af-b-sentry"]
 		groundState.Aircraft = map[string]*AirUnit{
-			"zero-ground": {ID: "zero-ground", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C",
+			"zero-ground": {AircraftState: AircraftState{ID: "zero-ground", Faction: "A", Kind: "dive_bomber", Model: "SB2C",
 				Status: "attack", Skill: PilotAce, Strength: 2, AntiGround: 4, TaskID: "ground-task", TaskKind: "attack", Loadout: loadout,
-				Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12},
+				Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01",
+			},
 		}
 		resolveGroundStrike(&groundState, "ground-task", airfield.Coord)
 		groundReport := groundState.AirCombats[len(groundState.AirCombats)-1]
@@ -114,10 +115,11 @@ func TestTorpedoPlaneCannotBombAirfield(t *testing.T) {
 	airfield := state.Airfields["af-b-sentry"]
 	before := airfield.Strength
 	state.Aircraft = map[string]*AirUnit{
-		"torp-1": {ID: "torp-1", CarrierID: "a2-cv-01", Faction: "A", Kind: "torpedo_bomber", Model: "B5N2",
+		"torp-1": {AircraftState: AircraftState{ID: "torp-1", Faction: "A", Kind: "torpedo_bomber", Model: "B5N2",
 			Status: "attack", Strength: 2, AirCombat: 1, AntiGround: 4, AntiShip: 5,
 			TaskID: "ground-task", TaskKind: "attack", Loadout: LoadoutTorpedo,
-			Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12},
+			Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01",
+		},
 	}
 	state.RNGState = 7
 	events := resolveGroundStrike(&state, "ground-task", airfield.Coord)
@@ -143,10 +145,11 @@ func TestTorpedoPlaneCannotBombAirfield(t *testing.T) {
 		airfield := state.Airfields["af-b-sentry"]
 		before := airfield.Strength
 		state.Aircraft = map[string]*AirUnit{
-			"bomb-1": {ID: "bomb-1", CarrierID: "a2-cv-01", Faction: "A", Kind: "torpedo_bomber", Model: "B5N2",
+			"bomb-1": {AircraftState: AircraftState{ID: "bomb-1", Faction: "A", Kind: "torpedo_bomber", Model: "B5N2",
 				Status: "attack", Strength: 2, AirCombat: 1, AntiGround: 4, AntiShip: 5,
 				TaskID: "ground-task", TaskKind: "attack", Loadout: LoadoutBombTank,
-				Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12},
+				Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01",
+			},
 		}
 		state.RNGState = seed
 		resolveGroundStrike(&state, "ground-task", airfield.Coord)

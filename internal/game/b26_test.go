@@ -61,9 +61,8 @@ func containsLoadout(options []Loadout, want Loadout) bool {
 
 // B-26 挂炸弹时按高空轰炸机结算；挂鱼雷时按鱼雷机结算，不再享受高空特性。
 func TestB26BombAndTorpedoModes(t *testing.T) {
-	b26 := &AirUnit{
-		ID: "b26", Kind: "medium_bomber", Model: "B-26 劫掠者",
-		TorpedoCapable: true, HighAltitudeBomber: true, Loadout: LoadoutBombTank,
+	b26 := &AirUnit{AircraftState: AircraftState{ID: "b26", Kind: "medium_bomber", Model: "B-26 劫掠者",
+		TorpedoCapable: true, HighAltitudeBomber: true, Loadout: LoadoutBombTank},
 	}
 	if !isHighAltitudeBomber(b26) {
 		t.Fatal("B-26 挂炸弹时应按高空轰炸机结算")
@@ -87,15 +86,15 @@ func TestB26HighAltitudeShipPenalty(t *testing.T) {
 	if ship == nil {
 		t.Fatal("找不到目标舰")
 	}
-	b17 := &AirUnit{Kind: "strategic_bomber", Model: "B-17 空中堡垒", Loadout: LoadoutBombTank}
-	b26Bomb := &AirUnit{Kind: "medium_bomber", Model: "B-26 劫掠者", TorpedoCapable: true, HighAltitudeBomber: true, Loadout: LoadoutBombTank}
-	b26Torpedo := &AirUnit{Kind: "medium_bomber", Model: "B-26 劫掠者", TorpedoCapable: true, HighAltitudeBomber: true, Loadout: LoadoutTorpedoTank}
+	b17 := &AirUnit{AircraftState: AircraftState{Kind: "strategic_bomber", Model: "B-17 空中堡垒", Loadout: LoadoutBombTank}}
+	b26Bomb := &AirUnit{AircraftState: AircraftState{Kind: "medium_bomber", Model: "B-26 劫掠者", TorpedoCapable: true, HighAltitudeBomber: true, Loadout: LoadoutBombTank}}
+	b26Torpedo := &AirUnit{AircraftState: AircraftState{Kind: "medium_bomber", Model: "B-26 劫掠者", TorpedoCapable: true, HighAltitudeBomber: true, Loadout: LoadoutTorpedoTank}}
 	bombChance := strikeHitChance(state, b26Bomb, ship, false, true)
 	if bombChance != strikeHitChance(state, b17, ship, false, true) {
 		t.Fatalf("B-26 挂炸弹应与 B-17 同样吃高空惩罚：%.2f vs %.2f", bombChance, strikeHitChance(state, b17, ship, false, true))
 	}
 	torpedoChance := strikeHitChance(state, b26Torpedo, ship, false, true)
-	diveChance := strikeHitChance(state, &AirUnit{Kind: "dive_bomber", Model: "SBD 无畏"}, ship, false, true)
+	diveChance := strikeHitChance(state, &AirUnit{AircraftState: AircraftState{Kind: "dive_bomber", Model: "SBD 无畏"}}, ship, false, true)
 	if torpedoChance != diveChance {
 		t.Fatalf("B-26 挂鱼雷应按普通鱼雷机/轰炸机命中率结算：%.2f vs 基准 %.2f", torpedoChance, diveChance)
 	}
@@ -117,10 +116,9 @@ func TestB26BombIgnoresLightAATorpedoDoesNot(t *testing.T) {
 		planes := []*AirUnit{}
 		for i := 0; i < 4; i++ {
 			next++
-			plane := &AirUnit{
-				ID: "b26-" + string(rune('a'+next)), Kind: "medium_bomber", Model: "B-26 劫掠者",
+			plane := &AirUnit{AircraftState: AircraftState{ID: "b26-" + string(rune('a'+next)), Kind: "medium_bomber", Model: "B-26 劫掠者",
 				TorpedoCapable: true, HighAltitudeBomber: true, Loadout: loadout,
-				Status: "attack", Strength: 2, Coord: ship.Coord, Faction: "B",
+				Status: "attack", Strength: 2, Coord: ship.Coord, Faction: "B"},
 			}
 			state.Aircraft[plane.ID] = plane
 			planes = append(planes, plane)

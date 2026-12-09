@@ -767,6 +767,26 @@ func formationLabel(members []*AirUnit) string {
 		}
 		counts[aircraft.Model]++
 	}
+	return formatFormationLabel(counts, order)
+}
+
+func formationLabelFor(members []Aircraft) string {
+	counts := map[string]int{}
+	order := []string{}
+	for _, source := range members {
+		aircraft := source.Core()
+		if aircraft == nil {
+			continue
+		}
+		if _, seen := counts[aircraft.Model]; !seen {
+			order = append(order, aircraft.Model)
+		}
+		counts[aircraft.Model]++
+	}
+	return formatFormationLabel(counts, order)
+}
+
+func formatFormationLabel(counts map[string]int, order []string) string {
 	if len(order) == 0 {
 		return "编队"
 	}
@@ -1109,12 +1129,16 @@ func taskAircraft(state State, taskID string) []*AirUnit {
 	return members
 }
 
-func airborne(aircraft *AirUnit) bool {
-	switch aircraft.Status {
+func airborne(aircraft Aircraft) bool {
+	core := aircraft.Core()
+	if core == nil {
+		return false
+	}
+	switch core.Status {
 	case "cap", "asw", "recon", "attack_holding", "attack", "cover", "transfer":
 		return true
 	case "recovery":
-		return aircraft.Returning
+		return core.Returning
 	}
 	return false
 }
@@ -2702,8 +2726,7 @@ func landAtAirfield(state *State, aircraft *AirUnit, airfield *Airfield) []Engin
 	if !(aircraft.Seaplane && NormalizeAirfieldType(airfield.Type) == AirfieldSeaplane) && RunwaysAvailable(airfield.Strength, airfield.Runways) == 0 {
 		damaged = probabilityRoll(&state.RNGState) < 60
 	}
-	state.GroundAir[aircraft.ID] = &AirfieldAirUnit{
-		ID: aircraft.ID, DefinitionID: aircraft.DefinitionID, AirfieldID: airfield.ID, Faction: aircraft.Faction,
+	state.GroundAir[aircraft.ID] = &AirfieldAirUnit{AircraftState: AircraftState{ID: aircraft.ID, DefinitionID: aircraft.DefinitionID, Faction: aircraft.Faction,
 		Model: aircraft.Model, Kind: aircraft.Kind, Skill: aircraft.Skill, Picture: aircraft.Picture, PictureMode: aircraft.PictureMode, Status: "recovery", Strength: aircraft.Strength,
 		// 基础航程和挂载必须跟着算子一起转成机场侧的数据：
 		// 以前只抄了 MaxRange，改用机场那套"按挂载重建航程"时 base 是 0，
@@ -2712,7 +2735,7 @@ func landAtAirfield(state *State, aircraft *AirUnit, airfield *Airfield) []Engin
 		MaxRange: aircraft.MaxRange, RemainingRange: aircraft.MaxRange,
 		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround, BombCapable: aircraft.BombCapable,
 		Seaplane: aircraft.Seaplane, AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber,
-		Coord: airfield.Coord, Damaged: damaged, ReconRadiusLimit: max(1, aircraft.MaxRange/2),
+		Coord: airfield.Coord, Damaged: damaged, ReconRadiusLimit: max(1, aircraft.MaxRange/2)}, AirfieldID: airfield.ID,
 	}
 	delete(state.Aircraft, aircraft.ID)
 	// 夜间着陆机场：每个算子额外 20% 摔毁（规则书 535 行）。

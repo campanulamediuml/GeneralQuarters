@@ -117,8 +117,8 @@ func TestShellHitKeepsReadyAircraft(t *testing.T) {
 	build := func() (*State, *Unit) {
 		carrier := &Unit{ID: "cv", FleetID: "cv", Name: "航母", Type: "CV", Faction: "A", Strength: 5, MaxStrength: 5, Card: ShipCard{DamageControl: 10, HangarCapacity: 2, Aircraft: 2}}
 		state := &State{RNGState: 7, Units: map[string]*Unit{"cv": carrier}, Aircraft: map[string]*AirUnit{
-			"cv-f1": {ID: "cv-f1", CarrierID: "cv", Armed: true, Status: "hangar"},
-			"cv-f2": {ID: "cv-f2", CarrierID: "cv", Armed: true, Status: "deck"},
+			"cv-f1": {AircraftState: AircraftState{ID: "cv-f1", Status: "hangar"}, CarrierID: "cv", Armed: true},
+			"cv-f2": {AircraftState: AircraftState{ID: "cv-f2", Status: "deck"}, CarrierID: "cv", Armed: true},
 		}}
 		return state, carrier
 	}
@@ -158,12 +158,12 @@ func TestBombAircraftGroupsSplitEffects(t *testing.T) {
 		carrier := &Unit{ID: "cv", FleetID: "cv", Name: "航母", Type: "CV", Faction: "A", Strength: 6, MaxStrength: 6, Card: ShipCard{DamageControl: 0, HangarCapacity: 4, Aircraft: 4}}
 		aircraft := map[string]*AirUnit{}
 		if withHangar {
-			aircraft["hangar-1"] = &AirUnit{ID: "hangar-1", CarrierID: "cv", Armed: true, Status: "hangar", Model: "SBD"}
-			aircraft["hangar-2"] = &AirUnit{ID: "hangar-2", CarrierID: "cv", Armed: true, Status: "service", Model: "SBD"}
+			aircraft["hangar-1"] = &AirUnit{AircraftState: AircraftState{ID: "hangar-1", Status: "hangar", Model: "SBD"}, CarrierID: "cv", Armed: true}
+			aircraft["hangar-2"] = &AirUnit{AircraftState: AircraftState{ID: "hangar-2", Status: "service", Model: "SBD"}, CarrierID: "cv", Armed: true}
 		}
 		if withDeck {
-			aircraft["deck-1"] = &AirUnit{ID: "deck-1", CarrierID: "cv", Armed: true, Status: "deck", Model: "F4F"}
-			aircraft["deck-2"] = &AirUnit{ID: "deck-2", CarrierID: "cv", Armed: true, Status: "ready", Model: "F4F"}
+			aircraft["deck-1"] = &AirUnit{AircraftState: AircraftState{ID: "deck-1", Status: "deck", Model: "F4F"}, CarrierID: "cv", Armed: true}
+			aircraft["deck-2"] = &AirUnit{AircraftState: AircraftState{ID: "deck-2", Status: "ready", Model: "F4F"}, CarrierID: "cv", Armed: true}
 		}
 		return &State{RNGState: 11, Units: map[string]*Unit{"cv": carrier}, Aircraft: aircraft}, carrier
 	}

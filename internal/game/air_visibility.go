@@ -55,7 +55,8 @@ func markAirContact(state *State, observer, taskID, how string) bool {
 }
 
 // revealAirTask 把编队的当前信息写进观察者的联系人。
-func revealAirTask(state *State, observer string, aircraft *AirUnit, how string) {
+func revealAirTask(state *State, observer string, source Aircraft, how string) {
+	aircraft := source.Core()
 	if aircraft == nil || aircraft.Faction == observer || observer == "" {
 		return
 	}
@@ -64,19 +65,20 @@ func revealAirTask(state *State, observer string, aircraft *AirUnit, how string)
 	models := map[string]bool{}
 	pictures := map[string]bool{}
 	count := 0
-	for _, member := range state.Aircraft {
-		if member.Faction != aircraft.Faction || member.TaskID != aircraft.TaskID || member.TaskID == "" {
-			continue
+	forEachTaskAircraft(state, aircraft.TaskID, func(source Aircraft) {
+		member := source.Core()
+		if member.Faction != aircraft.Faction || member.TaskID == "" {
+			return
 		}
 		if member.Status != "cap" && member.Status != "recon" && member.Status != "attack" && member.Status != "attack_holding" {
-			continue
+			return
 		}
 		models[member.Model] = true
 		if member.Picture != "" {
 			pictures[member.Picture] = true
 		}
 		count++
-	}
+	})
 	if count == 0 {
 		return
 	}
@@ -95,7 +97,7 @@ func revealAirTask(state *State, observer string, aircraft *AirUnit, how string)
 	contact.Count = count
 	contact.Faction = aircraft.Faction
 	contact.Kind = aircraft.TaskKind
-	contact.Coord = taskCoordOf(aircraft)
+	contact.Coord = taskCoordOf(source)
 	contact.Heading = aircraft.Heading
 	contact.TargetCoord = aircraft.TargetCoord
 	contact.Turn = state.Turn
@@ -104,7 +106,8 @@ func revealAirTask(state *State, observer string, aircraft *AirUnit, how string)
 }
 
 // taskCoordOf 返回算子当前所在空域：空中用 Coord，CAP 用巡逻/前出点。
-func taskCoordOf(aircraft *AirUnit) string {
+func taskCoordOf(source Aircraft) string {
+	aircraft := source.Core()
 	if aircraft == nil {
 		return ""
 	}
@@ -115,7 +118,8 @@ func taskCoordOf(aircraft *AirUnit) string {
 }
 
 // visibleAirTaskFaction 判断 observer 能否看到这一支编队。
-func visibleAirTaskFaction(state State, observer string, aircraft *AirUnit) bool {
+func visibleAirTaskFaction(state State, observer string, source Aircraft) bool {
+	aircraft := source.Core()
 	if aircraft == nil || observer == "" || aircraft.Faction == observer {
 		return false
 	}
@@ -127,11 +131,12 @@ func visibleAirTaskFaction(state State, observer string, aircraft *AirUnit) bool
 
 // detectAirTaskByRadar 让 observer 的舰船与机场雷达对敌方编队做一次发现判定。
 // 雷达设备判定沿用 radarDetectionChance 的距离表（规则书 707–722 行）。
-func detectAirTaskByRadar(state *State, observer string, aircraft *AirUnit) []EngineEvent {
+func detectAirTaskByRadar(state *State, observer string, source Aircraft) []EngineEvent {
+	aircraft := source.Core()
 	if aircraft == nil || aircraft.Faction == observer {
 		return nil
 	}
-	coord := taskCoordOf(aircraft)
+	coord := taskCoordOf(source)
 	if coord == "" {
 		return nil
 	}
@@ -148,8 +153,8 @@ func detectAirTaskByRadar(state *State, observer string, aircraft *AirUnit) []En
 			chance = applyWeatherToDetection(chance, weatherAt(state.Map, coord))
 		}
 		if probabilityRoll(&state.RNGState) <= chance {
-			before := visibleAirTaskFaction(*state, observer, aircraft)
-			revealAirTask(state, observer, aircraft, "radar")
+			before := visibleAirTaskFaction(*state, observer, source)
+			revealAirTask(state, observer, source, "radar")
 			if !before {
 				return []EngineEvent{{Type: "air_contact", Audience: observer, Text: fmt.Sprintf("%s雷达发现敌方飞行编队：%s", ship.Name, coord)}}
 			}
@@ -171,8 +176,8 @@ func detectAirTaskByRadar(state *State, observer string, aircraft *AirUnit) []En
 			continue
 		}
 		if probabilityRoll(&state.RNGState) <= chance {
-			before := visibleAirTaskFaction(*state, observer, aircraft)
-			revealAirTask(state, observer, aircraft, "radar")
+			before := visibleAirTaskFaction(*state, observer, source)
+			revealAirTask(state, observer, source, "radar")
 			if !before {
 				return []EngineEvent{{Type: "air_contact", Audience: observer, Text: fmt.Sprintf("%s雷达发现敌方飞行编队：%s", airfield.Name, coord)}}
 			}
@@ -201,16 +206,17 @@ func refreshKnownAirContacts(state *State) {
 	for observer, contacts := range state.AirContacts {
 		for taskID, contact := range contacts {
 			contact.Count = 0
-			var leader *AirUnit
-			for _, member := range state.Aircraft {
-				if member.Faction != contact.Faction || member.TaskID != taskID || !airborne(member) {
-					continue
+			var leader Aircraft
+			forEachTaskAircraft(state, taskID, func(source Aircraft) {
+				member := source.Core()
+				if member.Faction != contact.Faction || !airborne(source) {
+					return
 				}
 				contact.Count++
 				if leader == nil {
-					leader = member
+					leader = source
 				}
-			}
+			})
 			if leader == nil || contact.Count == 0 {
 				// 编队已经降落：从可见列表里移除。
 				delete(contacts, taskID)
@@ -244,11 +250,10 @@ func resolveAirVisibility(state *State) []EngineEvent {
 	// 在同一距离上会连开 20 次，5 hex 处 5% 的日军主力舰雷达被放大到 64%，
 	// 看起来就是"隔着几百海里照样抓得死死的"。
 	radarChecked := map[string]bool{}
-	ids := sortedAirUnitIDs(*state)
-	for _, id := range ids {
-		aircraft := state.Aircraft[id]
-		if aircraft == nil || !airborne(aircraft) || aircraft.TaskID == "" {
-			continue
+	forEachAircraft(state, func(source Aircraft) {
+		aircraft := source.Core()
+		if !airborne(source) || aircraft.TaskID == "" {
+			return
 		}
 		// 编队只派第一架（ID 最小、顺序稳定）做雷达代表，其余成员只参与侦察/目视判定。
 		lead := !radarChecked[aircraft.TaskID]
@@ -258,8 +263,8 @@ func resolveAirVisibility(state *State) []EngineEvent {
 				continue
 			}
 			// 已经跟踪上的编队不再重掷：航迹由 refreshKnownAirContacts 每回合刷新。
-			if lead && !visibleAirTaskFaction(*state, observer, aircraft) {
-				events = append(events, detectAirTaskByRadar(state, observer, aircraft)...)
+			if lead && !visibleAirTaskFaction(*state, observer, source) {
+				events = append(events, detectAirTaskByRadar(state, observer, source)...)
 			}
 			// 侦察扇面盖住也算发现：侦察机的本职就是搜索空域。
 			covered := coverage[observer]
@@ -267,23 +272,23 @@ func resolveAirVisibility(state *State) []EngineEvent {
 				covered = reconCoveredCells(*state, observer)
 				coverage[observer] = covered
 			}
-			if covered[taskCoordOf(aircraft)] {
-				before := visibleAirTaskFaction(*state, observer, aircraft)
-				revealAirTask(state, observer, aircraft, "recon")
+			if covered[taskCoordOf(source)] {
+				before := visibleAirTaskFaction(*state, observer, source)
+				revealAirTask(state, observer, source, "recon")
 				if !before {
-					events = append(events, EngineEvent{Type: "air_contact", Audience: observer, Text: "侦察机发现敌方飞行编队：" + taskCoordOf(aircraft)})
+					events = append(events, EngineEvent{Type: "air_contact", Audience: observer, Text: "侦察机发现敌方飞行编队：" + taskCoordOf(source)})
 				}
 			}
 			// 目视接触：双方编队同格或相邻。
-			if visualContact(*state, observer, aircraft) {
-				before := visibleAirTaskFaction(*state, observer, aircraft)
-				revealAirTask(state, observer, aircraft, "visual")
+			if visualContact(*state, observer, source) {
+				before := visibleAirTaskFaction(*state, observer, source)
+				revealAirTask(state, observer, source, "visual")
 				if !before {
-					events = append(events, EngineEvent{Type: "air_contact", Audience: observer, Text: "目视发现敌方飞行编队：" + taskCoordOf(aircraft)})
+					events = append(events, EngineEvent{Type: "air_contact", Audience: observer, Text: "目视发现敌方飞行编队：" + taskCoordOf(source)})
 				}
 			}
 		}
-	}
+	})
 	return events
 }
 
@@ -295,14 +300,15 @@ func resolveAirVisibility(state *State) []EngineEvent {
 // 还找不到是谁看见的。判断要跟规则一致：只有航向扇面内、飞过的距离圈以内才算。
 func reconCoveredCells(state State, observer string) map[string]bool {
 	covered := map[string]bool{}
-	for _, aircraft := range state.Aircraft {
+	forEachAircraft(&state, func(source Aircraft) {
+		aircraft := source.Core()
 		if aircraft.Faction != observer || aircraft.Status != "recon" {
-			continue
+			return
 		}
 		origin := aircraft.OriginCoord
 		current := aircraft.Coord
 		if origin == "" || current == "" {
-			continue
+			return
 		}
 		// 这一回合正在判定的那一圈（含向前一格），和 UI 上高亮的搜索带是同一块。
 		for _, cell := range ReconScannedRingHexes(state.Map, origin, current, aircraft.Heading, aircraft.SectorWidth, aircraft.ReconRadius) {
@@ -318,29 +324,27 @@ func reconCoveredCells(state State, observer string) map[string]bool {
 				covered[cell] = true
 			}
 		}
-	}
+	})
 	return covered
 }
 
 // visualContact 判断 observer 的某支编队是否与目标编队同格或相邻。
-func visualContact(state State, observer string, aircraft *AirUnit) bool {
-	target := taskCoordOf(aircraft)
+func visualContact(state State, observer string, source Aircraft) bool {
+	target := taskCoordOf(source)
 	if target == "" {
 		return false
 	}
-	for _, other := range state.Aircraft {
-		if other.Faction != observer || !airborne(other) {
-			continue
+	found := false
+	forEachAircraft(&state, func(other Aircraft) {
+		if found || other.Core().Faction != observer || !airborne(other) {
+			return
 		}
 		coord := taskCoordOf(other)
-		if coord == "" {
-			continue
+		if coord != "" && Distance(coord, target) <= 1 {
+			found = true
 		}
-		if Distance(coord, target) <= 1 {
-			return true
-		}
-	}
-	return false
+	})
+	return found
 }
 
 // VisibleEnemyAir 返回 observer 已发现的敌方飞行编队。

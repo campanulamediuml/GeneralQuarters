@@ -22,9 +22,10 @@ func TestSunkCarrierAircraftFlyToSameFleetCarrierFirst(t *testing.T) {
 		}
 	}
 
-	plane := &AirUnit{ID: "cap-orphan", CarrierID: origin.ID, Faction: "B", Kind: "fighter", Model: "A6M2",
+	plane := &AirUnit{AircraftState: AircraftState{ID: "cap-orphan", Faction: "B", Kind: "fighter", Model: "A6M2",
 		Status: "cap", Strength: 2, AirCombat: 5, TaskID: "cap-orphan", TaskKind: "cap",
-		Coord: origin.Coord, OriginCoord: origin.Coord, RemainingRange: 20, MaxRange: 20}
+		Coord: origin.Coord, OriginCoord: origin.Coord, RemainingRange: 20, MaxRange: 20}, CarrierID: origin.ID,
+	}
 	state.Aircraft = map[string]*AirUnit{plane.ID: plane}
 	sinkUnit(&state, origin)
 	AdvanceAviation(&state)
@@ -80,9 +81,10 @@ func TestSunkCarrierAircraftFlyToAirfieldBeforeLanding(t *testing.T) {
 		}
 	}
 	origin.Coord = "0101"
-	plane := &AirUnit{ID: "cap-airfield", CarrierID: origin.ID, Faction: "B", Kind: "fighter", Model: "A6M2",
+	plane := &AirUnit{AircraftState: AircraftState{ID: "cap-airfield", Faction: "B", Kind: "fighter", Model: "A6M2",
 		Status: "cap", Strength: 2, AirCombat: 5, TaskID: "cap-airfield", TaskKind: "cap",
-		Coord: origin.Coord, OriginCoord: origin.Coord, RemainingRange: 30, MaxRange: 30}
+		Coord: origin.Coord, OriginCoord: origin.Coord, RemainingRange: 30, MaxRange: 30}, CarrierID: origin.ID,
+	}
 	state.Aircraft = map[string]*AirUnit{plane.ID: plane}
 	sinkUnit(&state, origin)
 	AdvanceAviation(&state)
@@ -117,9 +119,8 @@ func TestCarrierlessAircraftWithExhaustedLegacyFuelIsLost(t *testing.T) {
 			delete(state.Airfields, id)
 		}
 	}
-	plane := &AirUnit{
-		ID: "legacy-orphan", CarrierID: "sunk-carrier", Faction: "B", Kind: "fighter", Model: "A6M2",
-		Status: "recovery", Returning: true, Strength: 1, Coord: "0101", RemainingRange: 1,
+	plane := &AirUnit{AircraftState: AircraftState{ID: "legacy-orphan", Faction: "B", Kind: "fighter", Model: "A6M2",
+		Status: "recovery", Returning: true, Strength: 1, Coord: "0101", RemainingRange: 1}, CarrierID: "sunk-carrier",
 	}
 	state.Aircraft = map[string]*AirUnit{plane.ID: plane}
 	snapshotAircraftRoster(&state)

@@ -96,7 +96,7 @@ func TestThreeRunwaysLaunch36AircraftPerTurn(t *testing.T) {
 	state := State{Airfields: map[string]*Airfield{"af": airfield}, GroundAir: map[string]*AirfieldAirUnit{}}
 	for index := 0; index < 37; index++ {
 		id := fmt.Sprintf("f4f-%02d", index+1)
-		state.GroundAir[id] = &AirfieldAirUnit{ID: id, AirfieldID: airfield.ID, Faction: "A", Model: "F4F", Kind: "fighter", Status: "ready", TaskID: "cap", TaskKind: "cap"}
+		state.GroundAir[id] = &AirfieldAirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Model: "F4F", Kind: "fighter", Status: "ready", TaskID: "cap", TaskKind: "cap"}, AirfieldID: airfield.ID}
 	}
 
 	AdvanceAirfields(&state)
@@ -124,11 +124,11 @@ func TestRunwaysHaveIndependentLaunchAndRecoveryDirections(t *testing.T) {
 	state := State{Airfields: map[string]*Airfield{"af": airfield}, GroundAir: map[string]*AirfieldAirUnit{}}
 	for index := 0; index < 24; index++ {
 		id := fmt.Sprintf("cap-%02d", index+1)
-		state.GroundAir[id] = &AirfieldAirUnit{ID: id, AirfieldID: airfield.ID, Faction: "A", Model: "F4F", Kind: "fighter", Status: "ready", TaskID: "cap", TaskKind: "cap", MaxRange: 30, RemainingRange: 30}
+		state.GroundAir[id] = &AirfieldAirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Model: "F4F", Kind: "fighter", Status: "ready", TaskID: "cap", TaskKind: "cap", MaxRange: 30, RemainingRange: 30}, AirfieldID: airfield.ID}
 	}
 	for index := 0; index < 13; index++ {
 		id := fmt.Sprintf("recon-%02d", index+1)
-		state.GroundAir[id] = &AirfieldAirUnit{ID: id, AirfieldID: airfield.ID, Faction: "A", Model: "SOC", Kind: "recon", Status: "recon", TaskID: "recon", TaskKind: "recon", Coord: airfield.Coord, OriginCoord: airfield.Coord, Returning: true, MaxRange: 30, RemainingRange: 30}
+		state.GroundAir[id] = &AirfieldAirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Model: "SOC", Kind: "recon", Status: "recon", TaskID: "recon", TaskKind: "recon", Coord: airfield.Coord, OriginCoord: airfield.Coord, Returning: true, MaxRange: 30, RemainingRange: 30}, AirfieldID: airfield.ID}
 	}
 
 	AdvanceAirfields(&state)
@@ -158,7 +158,7 @@ func TestImmediateGroundLaunchConsumesRunwayAllowance(t *testing.T) {
 	airfield := &Airfield{ID: "af", Faction: "A", Name: "三跑道机场", Coord: "0101", Type: AirfieldLarge, Runways: 3, Strength: 15, MaxStrength: 15, HangarCapacity: AirfieldHangarUnlimited, OpsRemaining: 1}
 	state := State{Airfields: map[string]*Airfield{"af": airfield}, GroundAir: map[string]*AirfieldAirUnit{}}
 	for _, id := range []string{"f4f-1", "f4f-2"} {
-		state.GroundAir[id] = &AirfieldAirUnit{ID: id, AirfieldID: airfield.ID, Faction: "A", Model: "F4F", Kind: "fighter", Status: "ready"}
+		state.GroundAir[id] = &AirfieldAirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Model: "F4F", Kind: "fighter", Status: "ready"}, AirfieldID: airfield.ID}
 	}
 
 	for _, id := range []string{"f4f-1", "f4f-2"} {
@@ -218,9 +218,10 @@ func TestGroundStrikeDamageAirfield(t *testing.T) {
 	beforeGround := len(sortedGroundAirIDs(state, airfield.ID))
 	attackers := map[string]*AirUnit{}
 	for index, id := range []string{"atk-1", "atk-2", "atk-3"} {
-		attackers[id] = &AirUnit{ID: id, CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+		attackers[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
 			Strength: 2, AirCombat: 1, AntiShip: 4, AntiGround: 4, TaskID: "ground-task", TaskKind: "attack", Loadout: LoadoutBombTank,
-			Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}
+			Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01",
+		}
 		_ = index
 	}
 	state.Aircraft = attackers
@@ -262,10 +263,10 @@ func TestAirfieldLossesDestroyOnlyGroundedAircraft(t *testing.T) {
 	airborneStatuses := []string{"cap", "asw", "cover", "recon", "attack_holding", "attack", "transfer"}
 	groundStatuses := []string{"hangar", "service", "deck", "ready", "recovery"}
 	for _, status := range airborneStatuses {
-		state.GroundAir["air-"+status] = &AirfieldAirUnit{ID: "air-" + status, AirfieldID: airfield.ID, Status: status}
+		state.GroundAir["air-"+status] = &AirfieldAirUnit{AircraftState: AircraftState{ID: "air-" + status, Status: status}, AirfieldID: airfield.ID}
 	}
 	for _, status := range groundStatuses {
-		state.GroundAir["ground-"+status] = &AirfieldAirUnit{ID: "ground-" + status, AirfieldID: airfield.ID, Status: status}
+		state.GroundAir["ground-"+status] = &AirfieldAirUnit{AircraftState: AircraftState{ID: "ground-" + status, Status: status}, AirfieldID: airfield.ID}
 	}
 	if destroyed := destroyGroundAircraft(&state, airfield, len(state.GroundAir)); destroyed != len(groundStatuses) {
 		t.Fatalf("应摧毁全部%d个地面算子，实际%d", len(groundStatuses), destroyed)
@@ -286,8 +287,9 @@ func TestAirfieldLossesDestroyOnlyGroundedAircraft(t *testing.T) {
 func TestAttackRoutesToAirfield(t *testing.T) {
 	state := sandboxState(t)
 	airfield := state.Airfields["af-b-sentry"]
-	aircraft := &AirUnit{ID: "route-1", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
-		Strength: 2, AntiGround: 4, TaskID: "route-task", TaskKind: "attack", Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "route-1", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+		Strength: 2, AntiGround: 4, TaskID: "route-task", TaskKind: "attack", Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01",
+	}
 	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 	state.RNGState = 7
 	if strikeAirfieldAt(state, "A", airfield.Coord) == nil {
@@ -302,9 +304,12 @@ func TestAttackRoutesToAirfield(t *testing.T) {
 func TestLostFleetTargetSearchesInsteadOfSwitchingToAirfield(t *testing.T) {
 	state := sandboxState(t)
 	airfield := state.Airfields["af-b-sentry"]
-	aircraft := &AirUnit{ID: "route-stale", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "route-stale", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
 		Strength: 2, AntiGround: 4, TaskID: "route-stale", TaskKind: "attack", Coord: airfield.Coord, TargetCoord: airfield.Coord,
-		TargetFleetID: "destroyed-fleet", Engaged: true, Loadout: LoadoutBombTank, RemainingRange: 20, MaxRange: 24}
+		TargetFleetID: "destroyed-fleet", Loadout: LoadoutBombTank, RemainingRange: 20, MaxRange: 24,
+
+		Engaged: true}, CarrierID: "a2-cv-01",
+	}
 	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 	state.RNGState = 7
 

@@ -41,7 +41,7 @@ func TestAirfieldPrepNeedsNoElevator(t *testing.T) {
 	if phases[1] != "taxiing" {
 		t.Fatalf("第 2 回合应是滑行至跑道，实际 %q", phases[1])
 	}
-	if !airfieldAirborne(plane) {
+	if !airborne(plane) {
 		t.Fatalf("岸基算子应在 2 回合内升空，实际状态 %s 阶段 %q", plane.Status, phaseOf())
 	}
 	for _, phase := range phases {
@@ -54,10 +54,10 @@ func TestAirfieldPrepNeedsNoElevator(t *testing.T) {
 func TestAirfieldStrikeInterruptsThenResumesGroundTasks(t *testing.T) {
 	airfield := &Airfield{ID: "af", Faction: "A", Name: "测试机场", Runways: 3, Strength: 15, MaxStrength: 15}
 	planes := map[string]*AirfieldAirUnit{
-		"service": {ID: "service", AirfieldID: "af", Faction: "A", Model: "SBD", Status: "service", TaskID: "strike", TaskKind: "attack", Loadout: LoadoutBombTank},
-		"deck":    {ID: "deck", AirfieldID: "af", Faction: "A", Model: "SBD", Status: "deck", TaskID: "strike", TaskKind: "attack", Loadout: LoadoutBombTank},
-		"ready":   {ID: "ready", AirfieldID: "af", Faction: "A", Model: "SBD", Status: "ready", TaskID: "strike", TaskKind: "attack", Loadout: LoadoutBombTank},
-		"damaged": {ID: "damaged", AirfieldID: "af", Faction: "A", Model: "SBD", Status: "hangar", Loadout: LoadoutBombTank, Damaged: true},
+		"service": {AircraftState: AircraftState{ID: "service", Faction: "A", Model: "SBD", Status: "service", TaskID: "strike", TaskKind: "attack", Loadout: LoadoutBombTank}, AirfieldID: "af"},
+		"deck":    {AircraftState: AircraftState{ID: "deck", Faction: "A", Model: "SBD", Status: "deck", TaskID: "strike", TaskKind: "attack", Loadout: LoadoutBombTank}, AirfieldID: "af"},
+		"ready":   {AircraftState: AircraftState{ID: "ready", Faction: "A", Model: "SBD", Status: "ready", TaskID: "strike", TaskKind: "attack", Loadout: LoadoutBombTank}, AirfieldID: "af"},
+		"damaged": {AircraftState: AircraftState{ID: "damaged", Faction: "A", Model: "SBD", Status: "hangar", Loadout: LoadoutBombTank, Damaged: true}, AirfieldID: "af"},
 	}
 	state := State{Airfields: map[string]*Airfield{airfield.ID: airfield}, GroundAir: planes}
 	for _, id := range []string{"service", "deck", "ready"} {

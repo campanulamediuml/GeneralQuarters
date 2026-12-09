@@ -8,7 +8,7 @@ func TestEnemyAirContactCarriesPictures(t *testing.T) {
 	state := State{
 		Turn: 3,
 		Aircraft: map[string]*AirUnit{
-			"b-strike": {ID: "b-strike", Faction: "B", TaskID: "task-1", TaskKind: "attack", Status: "attack", Model: "B5N2 九七舰攻", Kind: "torpedo_bomber", Picture: "misc/image/aircraft/b5n2.png", Coord: "0606"},
+			"b-strike": {AircraftState: AircraftState{ID: "b-strike", Faction: "B", TaskID: "task-1", TaskKind: "attack", Status: "attack", Model: "B5N2 九七舰攻", Kind: "torpedo_bomber", Picture: "misc/image/aircraft/b5n2.png", Coord: "0606"}},
 		},
 	}
 	revealAirTask(&state, "A", state.Aircraft["b-strike"], "radar")

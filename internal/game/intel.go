@@ -225,7 +225,7 @@ func reconTrackingFleet(state State, observer, fleetID string) bool {
 		}
 	}
 	for _, aircraft := range state.GroundAir {
-		if aircraft.Faction == observer && aircraft.TrackingFleetID == fleetID && airfieldAirborne(aircraft) {
+		if aircraft.Faction == observer && aircraft.TrackingFleetID == fleetID && airborne(aircraft) {
 			return true
 		}
 	}
@@ -246,7 +246,7 @@ func reconTrackingFleetAtTarget(state State, observer, fleetID string) bool {
 		}
 	}
 	for _, aircraft := range state.GroundAir {
-		if aircraft != nil && aircraft.Faction == observer && aircraft.Status == "recon" && !aircraft.Returning && aircraft.TrackingFleetID == fleetID && aircraft.Coord == coord && airfieldAirborne(aircraft) {
+		if aircraft != nil && aircraft.Faction == observer && aircraft.Status == "recon" && !aircraft.Returning && aircraft.TrackingFleetID == fleetID && aircraft.Coord == coord && airborne(aircraft) {
 			return true
 		}
 	}

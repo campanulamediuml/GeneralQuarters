@@ -24,7 +24,7 @@ func TestLightCarrierMergesFleetLightAA(t *testing.T) {
 		},
 	}
 	cve := state.Units["cve"]
-	value := lightAAValue(state, &AirUnit{Kind: "dive_bomber"}, cve)
+	value := lightAAValue(state, &AirUnit{AircraftState: AircraftState{Kind: "dive_bomber"}}, cve)
 	if value != 11 {
 		t.Fatalf("轻航母轻防空应为 3+8=11，实际 %.1f", value)
 	}
@@ -63,8 +63,8 @@ func TestAircraftRepairChanceUsesDoctrine(t *testing.T) {
 func TestStrategicBomberHalvesStrikeChance(t *testing.T) {
 	state := State{Map: MapDefinition{}}
 	target := &Unit{ID: "t", Type: "BB", FleetID: "f", Coord: "0101", Card: ShipCard{SpeedClass: "normal"}}
-	bomber := &AirUnit{ID: "b", Kind: "strategic_bomber", Model: "B-17"}
-	dive := &AirUnit{ID: "d", Kind: "dive_bomber", Model: "SBD"}
+	bomber := &AirUnit{AircraftState: AircraftState{ID: "b", Kind: "strategic_bomber", Model: "B-17"}}
+	dive := &AirUnit{AircraftState: AircraftState{ID: "d", Kind: "dive_bomber", Model: "SBD"}}
 	normal := strikeHitChance(state, dive, target, false, true)
 	halved := strikeHitChance(state, bomber, target, false, true)
 	if halved != normal/2 {
@@ -83,9 +83,9 @@ func TestGroundAttackBonusPerAircraftInOps(t *testing.T) {
 	airfield := &Airfield{ID: "f1", Coord: "0101", LightAA: 0}
 	base := groundHitChance(state, airfield, &AirfieldAirUnit{AirfieldID: "f1"}, false)
 	state.GroundAir = map[string]*AirfieldAirUnit{
-		"g1": {ID: "g1", AirfieldID: "f1", Status: "deck"},
-		"g2": {ID: "g2", AirfieldID: "f1", Status: "ready"},
-		"g3": {ID: "g3", AirfieldID: "f1", Status: "hangar"},
+		"g1": {AircraftState: AircraftState{ID: "g1", Status: "deck"}, AirfieldID: "f1"},
+		"g2": {AircraftState: AircraftState{ID: "g2", Status: "ready"}, AirfieldID: "f1"},
+		"g3": {AircraftState: AircraftState{ID: "g3", Status: "hangar"}, AirfieldID: "f1"},
 	}
 	withOps := groundHitChance(state, airfield, &AirfieldAirUnit{AirfieldID: "f1"}, false)
 	if withOps-base != 2 {
@@ -101,7 +101,7 @@ func TestDisperseStrikeSpreadAcrossShips(t *testing.T) {
 		"dd": {ID: "dd", Type: "DD", Coord: "0101"},
 	}, RNGState: 12345}
 	ships := []Unit{*state.Units["cv"], *state.Units["bb"], *state.Units["dd"]}
-	concentrated := &AirUnit{ID: "a1", Kind: "dive_bomber"}
+	concentrated := &AirUnit{AircraftState: AircraftState{ID: "a1", Kind: "dive_bomber"}}
 	hits := map[string]int{}
 	for i := 0; i < 600; i++ {
 		if target := selectStrikeShip(&state, concentrated, ships); target != nil {
@@ -111,7 +111,7 @@ func TestDisperseStrikeSpreadAcrossShips(t *testing.T) {
 	if hits["cv"] < 450 {
 		t.Fatalf("集中攻击应几乎全部扑向航母，实际 %v", hits)
 	}
-	dispersed := &AirUnit{ID: "a2", Kind: "dive_bomber", Disperse: true}
+	dispersed := &AirUnit{AircraftState: AircraftState{ID: "a2", Kind: "dive_bomber", Disperse: true}}
 	spread := map[string]int{}
 	for i := 0; i < 600; i++ {
 		if target := selectStrikeShip(&state, dispersed, ships); target != nil {

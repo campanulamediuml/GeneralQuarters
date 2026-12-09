@@ -48,8 +48,10 @@ func TestNightDoesNotForceLoiteringAircraftHome(t *testing.T) {
 	if carrier == nil {
 		t.Fatal("找不到美军航母")
 	}
-	capUnit := &AirUnit{ID: "cap-night", CarrierID: carrier.ID, Faction: "A", Model: "F4F", Kind: "fighter",
-		Status: "cap", Coord: carrier.Coord, PatrolCoord: carrier.Coord, TaskID: "cap-night-task", TaskKind: "cap"}
+	capUnit := &AirUnit{AircraftState: AircraftState{ID: "cap-night", Faction: "A", Model: "F4F", Kind: "fighter",
+		Status: "cap", Coord: carrier.Coord, TaskID: "cap-night-task", TaskKind: "cap",
+		PatrolCoord: carrier.Coord}, CarrierID: carrier.ID,
+	}
 	capUnit.SetRange(9)
 	state.Aircraft["cap-night"] = capUnit
 

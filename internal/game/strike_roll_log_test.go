@@ -5,9 +5,8 @@ import "testing"
 func TestStrikeRollLogRecordsEachAttempt(t *testing.T) {
 	disablePilotTrigger(t)
 	state := sandboxState(t)
-	attacker := &AirUnit{
-		ID: "log-tbf", Faction: "A", Model: "TBF", Kind: "torpedo_bomber", Skill: PilotRookie,
-		Status: "attack", TaskID: "strike-log", AntiShip: 3, Loadout: LoadoutTorpedoTank,
+	attacker := &AirUnit{AircraftState: AircraftState{ID: "log-tbf", Faction: "A", Model: "TBF", Kind: "torpedo_bomber", Skill: PilotRookie,
+		Status: "attack", TaskID: "strike-log", AntiShip: 3, Loadout: LoadoutTorpedoTank},
 	}
 	state.Aircraft = map[string]*AirUnit{attacker.ID: attacker}
 	target := state.Units["b-cv-01"]
@@ -65,9 +64,8 @@ func TestStrikeRollLogRecordsTriggeredPilotTier(t *testing.T) {
 	pilotTriggerRate = 100
 	t.Cleanup(func() { pilotTriggerRate = previous })
 	state := sandboxState(t)
-	attacker := &AirUnit{
-		ID: "log-ace", Faction: "A", Model: "SBD", Kind: "dive_bomber", Skill: PilotAce,
-		Status: "attack", TaskID: "strike-log-ace", AntiShip: 3, Loadout: LoadoutBombTank,
+	attacker := &AirUnit{AircraftState: AircraftState{ID: "log-ace", Faction: "A", Model: "SBD", Kind: "dive_bomber", Skill: PilotAce,
+		Status: "attack", TaskID: "strike-log-ace", AntiShip: 3, Loadout: LoadoutBombTank},
 	}
 	state.Aircraft = map[string]*AirUnit{attacker.ID: attacker}
 	target := state.Units["b-cv-01"]

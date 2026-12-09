@@ -469,84 +469,8 @@ const runwaySortiesPerTurn = 12
 // AirfieldAirUnit 是机场上的飞机算子，状态与舰载机保持同一套命名：
 // hangar（机库整备）→ service（整备中）→ deck（滑行到跑道）→ ready（可起飞）→ cap/recon/attack_holding/attack → recovery。
 type AirfieldAirUnit struct {
-	ID           string `json:"id"`
-	DefinitionID string `json:"definition_id"`
-	AirfieldID   string `json:"airfield_id"`
-	Faction      string `json:"faction"`
-	Model        string `json:"model"`
-	Kind         string `json:"kind"`
-	// Skill 是飞行员熟练度，和舰载机同一套定义；机场算子的熟练度写在 ID 里（…-rookie-…）。
-	Skill string `json:"skill"`
-	// Picture 与 AirUnit.Picture 同源，来自 units/*.json 的 aircraft[].picture，
-	// 机场算子落舰/上舰转场时一起带走，前后端都用同一份配置换图。
-	Picture     string `json:"picture"`
-	PictureMode string `json:"picture_mode"`
-	Status      string `json:"status"`
-	Strength    int    `json:"strength"`
-	MaxRange    int    `json:"max_range"`
-	// Fuel 是燃料账本；RemainingRange 是兼容投影，读写走 Range()/Spend()。
-	Fuel           Fuel `json:"fuel"`
-	RemainingRange int  `json:"remaining_range"`
-	AirCombat      int  `json:"air_combat"`
-	AntiShip       int  `json:"anti_ship"`
-	AntiGround     int  `json:"anti_ground"`
-	BombCapable    bool `json:"bomb_capable"`
-	// AirfieldOnly：陆基机型，只能在机场起降（陆攻等）。
-	AirfieldOnly bool `json:"airfield_only"`
-	// TorpedoCapable：该机型有鱼雷挂架，挂鱼雷出击时按鱼雷机结算。
-	TorpedoCapable bool `json:"torpedo_capable"`
-	// HighAltitudeBomber：挂炸弹攻击舰船时按高空轰炸结算。
-	HighAltitudeBomber bool `json:"high_altitude_bomber"`
-	// Seaplane：带浮筒或飞行艇，只能从水上飞机基地起降。
-	Seaplane bool   `json:"seaplane"`
-	TaskID   string `json:"task_id"`
-	TaskKind string `json:"task_kind"`
-	Priority int    `json:"priority"`
-	// TaskLane 见 AirUnit.TaskLane：机场编队同样按栏位组队，飞走就空出栏位。
-	TaskLane    int    `json:"task_lane"`
-	Coord       string `json:"coord"`
-	OriginCoord string `json:"origin_coord"`
-	TargetCoord string `json:"target_coord"`
-	// TargetFleetID 是打击编队认领的敌方舰队：目标 hex 打空之后靠它去追最新情报位置。
-	TargetFleetID string `json:"target_fleet_id"`
-	// CoverUnitID 是空中掩护跟随的友军单位：目标 hex 里有己方舰队时自动认领，
-	// 之后每回合把掩护点更新到该舰队当前位置，而不是钉在起飞时的 hex。
-	CoverUnitID      string `json:"cover_unit_id"`
-	Heading          string `json:"heading"`
-	SectorWidth      int    `json:"sector_width"`
-	ReconRadius      int    `json:"recon_radius"`
-	ReconDistance    int    `json:"recon_distance"`
-	ReconRadiusLimit int    `json:"recon_radius_limit"`
-	Returning        bool   `json:"returning"`
-	// OpportunityAttack 表示接敌失败后仍带着未使用挂载返航，可在实际经过的 hex 对遭遇目标发动一次攻击。
-	OpportunityAttack bool   `json:"opportunity_attack"`
-	TrackingFleetID   string `json:"tracking_fleet_id"`
-	Damaged           bool   `json:"damaged"`
-	Maintenance       int    `json:"maintenance"`
-	// —— 任务循环（规则书 188–191 行）——
-	// 机场算子与舰载机共用同一套循环语义：CAP、空中掩护、侦察降落后自动重新整备、
-	// 按原参数再次出动，直到机场失守、跑道被打光、机型不再适合或玩家取消。
-	// 落地（landGroundAircraft）会清空 TaskID/TaskKind，所以参数必须在落地前抄进 Cycle*。
-	OnCycle      bool   `json:"on_cycle"`
-	CycleKind    string `json:"cycle_kind"`
-	CycleTaskID  string `json:"cycle_task_id"`
-	CycleHeading string `json:"cycle_heading"`
-	CycleSector  int    `json:"cycle_sector"`
-	CycleTarget  string `json:"cycle_target"`
-	CycleOptOut  bool   `json:"cycle_opt_out"`
-	// NightWarned 只用于"入夜前回不来"的提示去重：打击编队不再被服务器强制掉头，
-	// 但必须提醒一次，别让玩家以为没事。
-	NightWarned bool `json:"night_warned"`
-	// Disperse：false=集中攻击（权重表），true=分散攻击（均匀随机）（规则书 624–631 行）。
-	Disperse bool `json:"disperse"`
-	// 挂载与燃料：与舰载机同一套规则（规则书 43–63 行）
-	BaseRange     int     `json:"base_range"`
-	Loadout       Loadout `json:"loadout"`
-	TankDropped   bool    `json:"tank_dropped"`
-	Bombed        bool    `json:"bombed"`
-	LoadoutManual bool    `json:"loadout_manual"`
-	// Unloading 区分"正在卸载"与原本就空载的普通整备。
-	Unloading bool `json:"unloading"`
+	AircraftState
+	AirfieldID string `json:"airfield_id"`
 }
 
 // AirfieldAirStatus 是前端航空面板用的机场整备状态。
@@ -750,50 +674,9 @@ type FleetGroup struct {
 }
 
 type AirUnit struct {
-	ID           string `json:"id"`
-	DefinitionID string `json:"definition_id"`
-	CarrierID    string `json:"carrier_id"`
-	Faction      string `json:"faction"`
-	Name         string `json:"name"`
-	Model        string `json:"model"`
-	Kind         string `json:"kind"`
-	// Skill 是飞行员熟练度（rookie/regular/veteran/ace，缺省按普通）；它只决定触发后的七档移动量，
-	// 不改对空/对舰数值，部署时精锐机组规则已经折进这一档。
-	Skill string `json:"skill"`
-	// Picture/PictureMode 由 aircraft[].picture/picture_mode 注入；老存档缺图时前端回退到内置剪影。
-	Picture     string `json:"picture"`
-	PictureMode string `json:"picture_mode"`
-	Status      string `json:"status"`
-	Strength    int    `json:"strength"`
-	MaxRange    int    `json:"max_range"`
-	// BaseRange 是机种的基础航程（不含副油箱与转场加成）；挂载变化时用它换算新的 MaxRange。
-	BaseRange int `json:"base_range"`
-	// Fuel 是燃料账本（副油箱 / 机内 / 备用），是航程的唯一真相来源。
-	Fuel Fuel `json:"fuel"`
-	// Loadout 是当前武器挂载，决定航程加成与攻击值（规则书 43–63 行）。
-	Loadout Loadout `json:"loadout"`
-	// TankDropped 表示副油箱已抛弃：Tank 里程归零，剩余航程随之下降（规则书 48 行）。
-	TankDropped bool `json:"tank_dropped"`
-	// Bombed 表示已投弹：剩余航程获得 20% 轻载加成（规则书 83 行）。
-	Bombed bool `json:"bombed"`
-	// LoadoutManual 表示玩家在机库里手动选过挂载：分配任务时不再用默认值覆盖。
-	LoadoutManual bool `json:"loadout_manual"`
-	// Unloading 区分"正在卸载"与原本就空载的普通整备/提升。
-	Unloading bool `json:"unloading"`
-	// RemainingRange 是 Fuel 的兼容投影：所有读写都应走 Range()/SetRange()，
-	// 保留字段只是为了让旧存档和老代码在迁移期仍能工作。
-	RemainingRange int  `json:"remaining_range"`
-	AirCombat      int  `json:"air_combat"`
-	AntiShip       int  `json:"anti_ship"`
-	AntiGround     int  `json:"anti_ground"`
-	BombCapable    bool `json:"bomb_capable"`
-	Seaplane       bool `json:"seaplane"`
-	// AirfieldOnly：陆基机型（陆攻、P-40、B-25 这类），只能在机场起降，
-	// 前端据此不再显示"舰载机"的蓝色航程框。
-	AirfieldOnly bool `json:"airfield_only"`
-	// TorpedoCapable / HighAltitudeBomber 从机种定义带过来，决定挂载表与攻击结算。
-	TorpedoCapable     bool `json:"torpedo_capable"`
-	HighAltitudeBomber bool `json:"high_altitude_bomber"`
+	AircraftState
+	CarrierID string `json:"carrier_id"`
+	Name      string `json:"name"`
 	// LoadoutOptions 是给界面用的挂载选项：服务端按"机型能力 ∩ 当前补给点"算好下发，
 	// 前端只渲染，不再自己复制机种规则。只由视图层填，引擎判定走 SupplyOfAircraft。
 	LoadoutOptions []LoadoutOption `json:"loadout_options,omitempty"`
@@ -805,82 +688,23 @@ type AirUnit struct {
 	// LandingWait 表示算子刚抵达舰队上空；下一次返航推进才分配母舰、判着舰风险并实际降落。
 	LandingWait bool   `json:"landing_wait"`
 	ElevatorID  string `json:"elevator_id"`
-	Priority    int    `json:"priority"`
-	TaskID      string `json:"task_id"`
-	TaskKind    string `json:"task_kind"`
-	// TaskLane 是编队在航空面板里占的栏位（1 起；0 = 老存档没记过）。
-	// 栏位只表示"正在组队的位置"：编队全部升空之后栏位就空出来，
-	// 下一支新编队重新拿到 I，编号不会随着列表里挂着的已出发编队往后漂。
-	TaskLane    int    `json:"task_lane"`
-	OriginCoord string `json:"origin_coord"`
 	// OriginCarrierID 记录本次出击的母舰；备降改绑 CarrierID 后仍能识别异舰着舰。
 	OriginCarrierID string `json:"origin_carrier_id,omitempty"`
 	// OriginFleetID 在母舰沉没后保留原舰队身份，备降时优先选择该舰队的其他航母。
 	OriginFleetID string `json:"origin_fleet_id,omitempty"`
-	Coord         string `json:"coord"`
-	TargetCoord   string `json:"target_coord"`
-	// TargetFleetID 是打击编队认领的敌方舰队：目标 hex 打空之后靠它去追最新情报位置。
-	TargetFleetID string `json:"target_fleet_id"`
-	// CoverUnitID 是空中掩护跟随的友军单位：目标 hex 里有己方舰队时自动认领，
-	// 之后每回合把掩护点更新到该舰队当前位置，而不是钉在起飞时的 hex。
-	CoverUnitID string `json:"cover_unit_id"`
 	// CannotLand 表示转场/备降的算子到了目标位置却降不下去（舰队机库已满），
 	// 只能挂在天上等玩家改转场目标。
 	CannotLand bool `json:"cannot_land"`
 	// DivertAirfield 是"母舰沉没或甲板彻底报废"之后选定的备降机场：
 	// 算子自己一格一格飞过去，到了才降落，不做瞬移。
 	DivertAirfield string `json:"divert_airfield"`
-	// Disperse：false=集中攻击（按权重表），true=分散攻击（均匀随机选船）（规则书 624–631 行）。
-	Disperse         bool   `json:"disperse"`
-	Heading          string `json:"heading"`
-	SectorWidth      int    `json:"sector_width"`
-	ReconRadius      int    `json:"recon_radius"`
-	ReconDistance    int    `json:"recon_distance"`
-	ReconRadiusLimit int    `json:"recon_radius_limit"`
-	Returning        bool   `json:"returning"`
-	// OpportunityAttack 表示接敌失败后仍带着未使用挂载返航，可在实际经过的 hex 对遭遇目标发动一次攻击。
-	OpportunityAttack bool   `json:"opportunity_attack"`
-	TrackingFleetID   string `json:"tracking_fleet_id"`
-	Confusion         bool   `json:"confusion"`
-	Damaged           bool   `json:"damaged"`
-	Maintenance       int    `json:"maintenance"`
+	Confusion      bool   `json:"confusion"`
 	// ServiceTurns 记录机库加油整备已经消耗的回合数（规则书 240–244 行：整备、提升、起飞各 1 回合）。
 	ServiceTurns int `json:"service_turns"`
-	// Engaged 表示本编队已成功接敌，下一回合可以进入目标上空发起空袭（规则书 609 行）
-	Engaged bool `json:"engaged"`
-	// SearchHeading 是打击编队搜索接敌时的当前航向：接敌失败后沿这个方向继续
-	// 前出（正前 50%、左斜前 25%、右斜前 25%），每回合朝选中的方向漂一格，
-	// 不做“折回旧坐标”的往返，搜索区才是逐渐外扩的扇形。
-	SearchHeading string `json:"search_heading"`
-	// SearchTurns 记录打击编队在目标空域连续搜索却没能接敌的回合数：
-	// 到上限就放弃返航，避免对着过期情报一直兜圈、把油烧到临近销毁。
-	SearchTurns int `json:"search_turns"`
-	// WarnedIntercept 表示途中被敌方雷达截获，后续空袭命中的 DCT 临时 +1（规则书 408 行）
-	WarnedIntercept bool `json:"warned_intercept"`
-	// NightWarned 是"这波天黑前回不来"的提示去重标记：打击编队不再被强制掉头（玩家自己决定），
-	// 但服务器仍然提醒一次。
-	NightWarned bool `json:"night_warned"`
-	// OnCycle 是任务循环开关（规则书 188 行：CAP、反潜、侦察任务自动循环；
-	// 空中掩护按同一套循环处理）。降落后自动重新整备、按原参数再次升空，
-	// 直到航程不足、母舰不可用、损伤未修复或玩家取消（规则书 190、191 行）。
 	// PatrolCoord 是 CAP 的巡逻空域（默认为母舰格）；ForwardCoord 是雷达引导前出的接敌点。
 	// 掩护范围 = 巡逻点/前出点及其周围 1 hex（共 7 格），不对外绘制范围。
-	OnCycle      bool   `json:"on_cycle"`
-	PatrolCoord  string `json:"patrol_coord"`
 	ForwardCoord string `json:"forward_coord"`
-	// —— 任务循环参数 ——
-	// 降落时 LandAircraft 会调用 clearAirTask 清空任务参数，循环必须在落地前把这些值存下来，
-	// 否则"再飞一次"只能飞回一个空任务（航向/扇面/掩护点全丢）。
-	CycleKind    string `json:"cycle_kind"`
-	CycleTaskID  string `json:"cycle_task_id"`
-	CycleHeading string `json:"cycle_heading"`
-	CycleSector  int    `json:"cycle_sector"`
-
-	CycleTarget string `json:"cycle_target"`
-	CyclePatrol string `json:"cycle_patrol"`
-	// CycleOptOut 表示玩家手动关掉了这台算子的自动循环（规则书 191 行）：
-	// 落地之后不会自己恢复，直到重新编任务或玩家再点一次。
-	CycleOptOut bool `json:"cycle_opt_out"`
+	CyclePatrol  string `json:"cycle_patrol"`
 	// InterceptedThisTurn 只用于界面提示"这架 CAP 本回合已经打过"，
 	// 不再限制参战次数：CAP 一直在目标上空，直到被击中或弹药耗尽才退出。
 	InterceptedThisTurn bool `json:"intercepted_this_turn"`

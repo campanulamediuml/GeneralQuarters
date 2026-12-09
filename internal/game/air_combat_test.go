@@ -27,10 +27,10 @@ func TestStrikeAllowsEscortFighters(t *testing.T) {
 func TestAirStrikeResolvesCAPAndReturns(t *testing.T) {
 	state := sandboxState(t)
 	state.Aircraft = map[string]*AirUnit{
-		"strike-a": {ID: "strike-a", CarrierID: "a2-cv-01", Faction: "A", Model: "SB2C", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12},
-		"strike-b": {ID: "strike-b", CarrierID: "a2-cv-01", Faction: "A", Model: "SB2C", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12},
-		"escort-a": {ID: "escort-a", CarrierID: "a2-cv-01", Faction: "A", Model: "F6F", Kind: "fighter", Status: "attack", Strength: 2, AirCombat: 5, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 13, MaxRange: 13},
-		"cap-b":    {ID: "cap-b", CarrierID: "b-cv-01", Faction: "B", Model: "A6M", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", Coord: "0608", RemainingRange: 13, MaxRange: 13},
+		"strike-a": {AircraftState: AircraftState{ID: "strike-a", Faction: "A", Model: "SB2C", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12}, CarrierID: "a2-cv-01"},
+		"strike-b": {AircraftState: AircraftState{ID: "strike-b", Faction: "A", Model: "SB2C", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12}, CarrierID: "a2-cv-01"},
+		"escort-a": {AircraftState: AircraftState{ID: "escort-a", Faction: "A", Model: "F6F", Kind: "fighter", Status: "attack", Strength: 2, AirCombat: 5, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 13, MaxRange: 13}, CarrierID: "a2-cv-01"},
+		"cap-b":    {AircraftState: AircraftState{ID: "cap-b", Faction: "B", Model: "A6M", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", Coord: "0608", RemainingRange: 13, MaxRange: 13}, CarrierID: "b-cv-01"},
 	}
 	// 目标舰队必须和 CAP 母舰同格，否则 CAP 不会进入拦截范围
 	state.Units["b-cv-01"].Coord = "0608"
@@ -67,7 +67,7 @@ func TestAirStrikeResolvesCAPAndReturns(t *testing.T) {
 func TestAirStrikeWithoutCAPSkipsDogfightReport(t *testing.T) {
 	state := sandboxState(t)
 	state.Aircraft = map[string]*AirUnit{
-		"strike-a": {ID: "strike-a", CarrierID: "a2-cv-01", Faction: "A", Model: "TBF", Kind: "torpedo_bomber", Status: "attack", Strength: 2, AirCombat: 1, AntiShip: 5, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12},
+		"strike-a": {AircraftState: AircraftState{ID: "strike-a", Faction: "A", Model: "TBF", Kind: "torpedo_bomber", Status: "attack", Strength: 2, AirCombat: 1, AntiShip: 5, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12}, CarrierID: "a2-cv-01"},
 	}
 	state.RNGState = 7
 	resolveAirStrike(&state, "strike-a", "0608")
@@ -82,7 +82,7 @@ func TestAirStrikeWithoutCAPSkipsDogfightReport(t *testing.T) {
 
 func TestAttackReturnLandsAndClearsConfusion(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "strike-a", CarrierID: "a2-cv-01", Faction: "A", Model: "SB2C", Kind: "dive_bomber", Status: "attack", Strength: 2, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 6, MaxRange: 12, Returning: true, Confusion: true}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "strike-a", Faction: "A", Model: "SB2C", Kind: "dive_bomber", Status: "attack", Strength: 2, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 6, MaxRange: 12, Returning: true}, CarrierID: "a2-cv-01", Confusion: true}
 	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 	carrier := state.Units[aircraft.CarrierID]
 	carrier.Deck.Operation = ""
@@ -142,7 +142,7 @@ func TestStrikeWeightsAndHitModifiers(t *testing.T) {
 		}
 	}
 	state := sandboxState(t)
-	attacker := &AirUnit{Kind: "dive_bomber"}
+	attacker := &AirUnit{AircraftState: AircraftState{Kind: "dive_bomber"}}
 	target := state.Units["b-cv-01"]
 	// 基础 25 + 无CAP 5 + 混合编队 10 − 轻防空每 7 点扣 5；航速正常不修正。
 	// 这里按角色卡现算，避免以后调整防空数值时把测试改成"改期望"。
@@ -164,14 +164,14 @@ func TestStrikeWeightsAndHitModifiers(t *testing.T) {
 func TestLightAAModifiers(t *testing.T) {
 	state := sandboxState(t)
 	target := state.Units["a2-cv-01"]
-	torpedo := &AirUnit{Kind: "torpedo_bomber"}
+	torpedo := &AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber"}}
 	// 美国航母额外并入同格最高友舰轻防空；0602 还有三条航母，轻防空与目标相同。
 	wantTorpedo := target.Card.LightAA*2 + carrierLightAABoost(state, target)
 	if got := lightAAValue(state, torpedo, target); got != wantTorpedo {
 		t.Fatalf("鱼雷机与美国航母轻防空修正=%v，期望%v", got, wantTorpedo)
 	}
 	// 复合编队缩的是命中率，不是骰子数（规则书 712 行：最终结算值×0.5）。
-	dive := &AirUnit{Kind: "dive_bomber"}
+	dive := &AirUnit{AircraftState: AircraftState{Kind: "dive_bomber"}}
 	wantDive := target.Card.LightAA + carrierLightAABoost(state, target)
 	if got := lightAAValue(state, dive, target); got != wantDive {
 		t.Fatalf("俯冲轰炸机轻防空点数=%v，期望%v", got, wantDive)
@@ -216,7 +216,7 @@ func TestAircraftHitTableProducesAllOutcomes(t *testing.T) {
 			expected["无效果"] = false
 		}
 		for seed := uint64(1); seed <= 2000; seed++ {
-			aircraft := &AirUnit{ID: "target", Model: "F6F", Strength: strength}
+			aircraft := &AirUnit{AircraftState: AircraftState{ID: "target", Model: "F6F", Strength: strength}}
 			state := State{Aircraft: map[string]*AirUnit{aircraft.ID: aircraft}, RNGState: seed}
 			outcome, _ := applyAircraftHit(&state, aircraft)
 			if _, ok := expected[outcome]; ok {
@@ -235,8 +235,8 @@ func TestStrikeCAPGroupsUseDistanceAndPrivacy(t *testing.T) {
 	state := sandboxState(t)
 	state.Units["b-cv-01"].Coord = "0608"
 	state.Units["b2-bb-01"].Coord = "0607"
-	state.Aircraft["cap-near"] = &AirUnit{ID: "cap-near", CarrierID: "b-cv-01", Faction: "B", Status: "cap", TaskID: "cap-near"}
-	state.Aircraft["cap-far"] = &AirUnit{ID: "cap-far", CarrierID: "b2-bb-01", Faction: "B", Status: "cap", TaskID: "cap-far"}
+	state.Aircraft["cap-near"] = &AirUnit{AircraftState: AircraftState{ID: "cap-near", Faction: "B", Status: "cap", TaskID: "cap-near"}, CarrierID: "b-cv-01"}
+	state.Aircraft["cap-far"] = &AirUnit{AircraftState: AircraftState{ID: "cap-far", Faction: "B", Status: "cap", TaskID: "cap-far"}, CarrierID: "b2-bb-01"}
 	groups := strikeCAPGroups(state, "B", "0608")
 	if len(groups) != 2 || groups[0][0].ID != "cap-near" || groups[1][0].ID != "cap-far" {
 		t.Fatalf("CAP增援顺序错误：%+v", groups)

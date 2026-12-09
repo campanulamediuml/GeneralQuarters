@@ -11,7 +11,7 @@ func TestEscortCarrierSupplyBlocksTorpedo(t *testing.T) {
 			"cv":  {ID: "cv", Faction: "A", Type: "CV", Name: "企业", Card: ShipCard{HangarCapacity: 12}},
 		},
 		Aircraft: map[string]*AirUnit{
-			"tbf": {ID: "tbf", CarrierID: "cve", Faction: "A", Kind: "torpedo_bomber", Model: "TBF 复仇者", Status: "hangar", BaseRange: 9, MaxRange: 9, AntiShip: 5, AntiGround: 2},
+			"tbf": {AircraftState: AircraftState{ID: "tbf", Faction: "A", Kind: "torpedo_bomber", Model: "TBF 复仇者", Status: "hangar", BaseRange: 9, MaxRange: 9, AntiShip: 5, AntiGround: 2}, CarrierID: "cve"},
 		},
 	}
 	tbf := state.Aircraft["tbf"]
@@ -67,7 +67,7 @@ func TestAirfieldSupplyBlocksTorpedo(t *testing.T) {
 			"af": {ID: "af", Faction: "B", Name: "莱城机场", Supply: Supply{Blocked: []Weapon{WeaponTorpedo}}},
 		},
 		GroundAir: map[string]*AirfieldAirUnit{
-			"g4m": {ID: "g4m", AirfieldID: "af", Faction: "B", Kind: "torpedo_bomber", Model: "G4M 一式陆攻", Status: "hangar", AntiShip: 5, AntiGround: 2, BombCapable: true, BaseRange: 12, MaxRange: 12},
+			"g4m": {AircraftState: AircraftState{ID: "g4m", Faction: "B", Kind: "torpedo_bomber", Model: "G4M 一式陆攻", Status: "hangar", AntiShip: 5, AntiGround: 2, BombCapable: true, BaseRange: 12, MaxRange: 12}, AirfieldID: "af"},
 		},
 	}
 	order := Order{Type: "SET_LOADOUT", AircraftIDs: []string{"g4m"}, Loadout: string(LoadoutTorpedoTank)}
@@ -86,7 +86,7 @@ func TestAirfieldSupplyBlocksTorpedo(t *testing.T) {
 // 视图要把"能挂什么 + 当前挂的是什么"都算好下发：前端只渲染，
 // 不再维护机种规则和 id→中文名映射表。
 func TestWithLoadoutViewSendsOptionsAndLabel(t *testing.T) {
-	aircraft := AirUnit{Kind: "torpedo_bomber", AntiShip: 5, AntiGround: 2, BombCapable: true, Loadout: LoadoutBombTank}
+	aircraft := AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber", AntiShip: 5, AntiGround: 2, BombCapable: true, Loadout: LoadoutBombTank}}
 	view := withLoadoutView(aircraft, Supply{Blocked: []Weapon{WeaponTorpedo}})
 	if view.LoadoutLabel != "炸弹（副油箱）" {
 		t.Fatalf("当前挂载中文名应由服务端给，实际 %q", view.LoadoutLabel)

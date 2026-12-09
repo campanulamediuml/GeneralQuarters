@@ -173,7 +173,7 @@ func TestSeaplaneDivertWithoutRunwaysAvoidsHardLanding(t *testing.T) {
 	base := state.Airfields["af-a-vila"]
 	base.Strength = 0
 	state.RNGState = 1
-	aircraft := &AirUnit{ID: "diverted-pby", Faction: "A", Model: "PBY", Kind: "recon", Seaplane: true, MaxRange: 40}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "diverted-pby", Faction: "A", Model: "PBY", Kind: "recon", Seaplane: true, MaxRange: 40}}
 	if events := landAtAirfield(&state, aircraft, base); len(events) != 0 {
 		t.Fatalf("白天水机备降不应产生事故：%+v", events)
 	}

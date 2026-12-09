@@ -3,8 +3,8 @@ package game
 import "testing"
 
 func runWithdrawalCombat(seed uint64, escorted, withdrawal bool) (State, AirCombatReport) {
-	bomber := &AirUnit{ID: "bomber", Faction: "A", Kind: "dive_bomber", Model: "SBD", Status: "attack", TaskID: "strike", AirCombat: 0, Strength: 4}
-	cap := &AirUnit{ID: "cap", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap", TaskID: "cap", AirCombat: 10, Strength: 4}
+	bomber := &AirUnit{AircraftState: AircraftState{ID: "bomber", Faction: "A", Kind: "dive_bomber", Model: "SBD", Status: "attack", TaskID: "strike", AirCombat: 0, Strength: 4}}
+	cap := &AirUnit{AircraftState: AircraftState{ID: "cap", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap", TaskID: "cap", AirCombat: 10, Strength: 4}}
 	attackers := []*AirUnit{bomber}
 	state := State{
 		RNGState:  seed,
@@ -13,7 +13,7 @@ func runWithdrawalCombat(seed uint64, escorted, withdrawal bool) (State, AirComb
 		Aircraft:  map[string]*AirUnit{"bomber": bomber, "cap": cap},
 	}
 	if escorted {
-		escort := &AirUnit{ID: "escort", Faction: "A", Kind: "fighter", Model: "F4F", Status: "attack", TaskID: "strike", AirCombat: 0, Strength: 4}
+		escort := &AirUnit{AircraftState: AircraftState{ID: "escort", Faction: "A", Kind: "fighter", Model: "F4F", Status: "attack", TaskID: "strike", AirCombat: 0, Strength: 4}}
 		attackers = append(attackers, escort)
 		state.Aircraft[escort.ID] = escort
 	}

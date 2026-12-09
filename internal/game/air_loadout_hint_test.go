@@ -6,10 +6,10 @@ import "testing"
 // 只回一条"挂载不适合这个任务"的提示——不自动换弹，也不拦命令。
 func TestDragArmedPlaneIntoMismatchedStrikeKeepsLoadoutAndHints(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{
-		ID: "tb-hit", CarrierID: "b-cv-01", Faction: "B", Model: "B5N2", Kind: "torpedo_bomber",
-		Status: "ready", ServiceTurns: 1, Armed: true,
-		Loadout: LoadoutTorpedo, AntiGround: 2, AntiShip: 4, BaseRange: 10, MaxRange: 10, RemainingRange: 10,
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "tb-hit", Faction: "B", Model: "B5N2", Kind: "torpedo_bomber",
+		Status:  "ready",
+		Loadout: LoadoutTorpedo, AntiGround: 2, AntiShip: 4, BaseRange: 10, MaxRange: 10, RemainingRange: 10}, CarrierID: "b-cv-01",
+		ServiceTurns: 1, Armed: true,
 	}
 	state.Aircraft[aircraft.ID] = aircraft
 	// 0304 是 af-a-lighthouse（美方机场），对 B 阵营就是对地目标。
@@ -34,9 +34,8 @@ func TestDragArmedPlaneIntoMismatchedStrikeKeepsLoadoutAndHints(t *testing.T) {
 // 空载飞机拖进任务栏：按任务自动配弹，并重新走整备流程。
 func TestDragEmptyPlaneIntoStrikeAutoArms(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{
-		ID: "tb-empty", CarrierID: "b-cv-01", Faction: "B", Model: "B5N2", Kind: "torpedo_bomber",
-		Status: "hangar", Loadout: LoadoutNone, AntiGround: 2, AntiShip: 4, BombCapable: true, BaseRange: 10, MaxRange: 10,
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "tb-empty", Faction: "B", Model: "B5N2", Kind: "torpedo_bomber",
+		Status: "hangar", Loadout: LoadoutNone, AntiGround: 2, AntiShip: 4, BombCapable: true, BaseRange: 10, MaxRange: 10}, CarrierID: "b-cv-01",
 	}
 	state.Aircraft[aircraft.ID] = aircraft
 	events := configureAirTask(&state, []*AirUnit{aircraft}, Order{Type: "LAUNCH_STRIKE", AircraftID: aircraft.ID, Coord: "0304"})
@@ -59,10 +58,10 @@ func TestDragEmptyPlaneIntoStrikeAutoArms(t *testing.T) {
 // 转场会自动卸弹换副油箱，这件事也要说一声，但不当作错配拦着。
 func TestTransferAutoTankIsReported(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{
-		ID: "tb-transfer", CarrierID: "b-cv-01", Faction: "B", Model: "B5N2", Kind: "torpedo_bomber",
-		Status: "ready", ServiceTurns: 1, Armed: true,
-		Loadout: LoadoutTorpedo, AntiGround: 2, AntiShip: 4, BaseRange: 10, MaxRange: 10, RemainingRange: 10,
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "tb-transfer", Faction: "B", Model: "B5N2", Kind: "torpedo_bomber",
+		Status:  "ready",
+		Loadout: LoadoutTorpedo, AntiGround: 2, AntiShip: 4, BaseRange: 10, MaxRange: 10, RemainingRange: 10}, CarrierID: "b-cv-01",
+		ServiceTurns: 1, Armed: true,
 	}
 	state.Aircraft[aircraft.ID] = aircraft
 	events := configureAirTask(&state, []*AirUnit{aircraft}, Order{Type: "LAUNCH_TRANSFER", AircraftID: aircraft.ID, Coord: "0304"})

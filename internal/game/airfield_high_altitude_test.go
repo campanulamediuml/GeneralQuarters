@@ -9,14 +9,14 @@ func TestHighAltitudeClassification(t *testing.T) {
 		aircraft *AirUnit
 		want     bool
 	}{
-		{"B-17 挂炸弹", &AirUnit{Kind: "strategic_bomber", Model: "B-17 空中堡垒", Loadout: LoadoutBomb}, true},
-		{"B-17 挂副油箱炸弹", &AirUnit{Kind: "strategic_bomber", Model: "B-17 空中堡垒", Loadout: LoadoutBombTank}, true},
-		{"B-25 挂炸弹", &AirUnit{Kind: "level_bomber", Model: "B-25 米切尔", Loadout: LoadoutBomb}, true},
-		{"B-26 挂炸弹", &AirUnit{Kind: "medium_bomber", Model: "B-26 劫掠者", Loadout: LoadoutBombTank}, true},
-		{"B-26 挂鱼雷", &AirUnit{Kind: "medium_bomber", Model: "B-26 劫掠者", Loadout: LoadoutTorpedo}, false},
-		{"一式陆攻挂鱼雷", &AirUnit{Kind: "torpedo_bomber", Model: "G4M 一式陆攻", Loadout: LoadoutTorpedoTank}, false},
-		{"挂弹战斗机", &AirUnit{Kind: "fighter", Model: "F4F 野猫", Loadout: LoadoutBomb}, false},
-		{"俯冲轰炸机", &AirUnit{Kind: "dive_bomber", Model: "SBD 无畏", Loadout: LoadoutBomb}, false},
+		{"B-17 挂炸弹", &AirUnit{AircraftState: AircraftState{Kind: "strategic_bomber", Model: "B-17 空中堡垒", Loadout: LoadoutBomb}}, true},
+		{"B-17 挂副油箱炸弹", &AirUnit{AircraftState: AircraftState{Kind: "strategic_bomber", Model: "B-17 空中堡垒", Loadout: LoadoutBombTank}}, true},
+		{"B-25 挂炸弹", &AirUnit{AircraftState: AircraftState{Kind: "level_bomber", Model: "B-25 米切尔", Loadout: LoadoutBomb}}, true},
+		{"B-26 挂炸弹", &AirUnit{AircraftState: AircraftState{Kind: "medium_bomber", Model: "B-26 劫掠者", Loadout: LoadoutBombTank}}, true},
+		{"B-26 挂鱼雷", &AirUnit{AircraftState: AircraftState{Kind: "medium_bomber", Model: "B-26 劫掠者", Loadout: LoadoutTorpedo}}, false},
+		{"一式陆攻挂鱼雷", &AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber", Model: "G4M 一式陆攻", Loadout: LoadoutTorpedoTank}}, false},
+		{"挂弹战斗机", &AirUnit{AircraftState: AircraftState{Kind: "fighter", Model: "F4F 野猫", Loadout: LoadoutBomb}}, false},
+		{"俯冲轰炸机", &AirUnit{AircraftState: AircraftState{Kind: "dive_bomber", Model: "SBD 无畏", Loadout: LoadoutBomb}}, false},
 	}
 	for _, test := range cases {
 		if got := ignoresLightAA(test.aircraft); got != test.want {
@@ -51,11 +51,11 @@ func airfieldStrikeFixture(t *testing.T, lightAA float64, attackers ...*AirUnit)
 }
 
 func highAltitudeStrikePlane(id, kind, model string, antiGround int) *AirUnit {
-	return &AirUnit{ID: id, Kind: kind, Model: model, AntiGround: antiGround, Loadout: LoadoutBomb}
+	return &AirUnit{AircraftState: AircraftState{ID: id, Kind: kind, Model: model, AntiGround: antiGround, Loadout: LoadoutBomb}}
 }
 
 func diveStrikePlane(id string) *AirUnit {
-	return &AirUnit{ID: id, Kind: "dive_bomber", Model: "SBD 无畏", AntiGround: 2, Loadout: LoadoutBomb}
+	return &AirUnit{AircraftState: AircraftState{ID: id, Kind: "dive_bomber", Model: "SBD 无畏", AntiGround: 2, Loadout: LoadoutBomb}}
 }
 
 // 战略轰炸机和中型轰炸机在高空投弹，机场的 25mm 轻防空够不着：
@@ -121,11 +121,10 @@ func TestProjectedGroundBomberIgnoresAirfieldLightAA(t *testing.T) {
 	state, airfield := airfieldStrikeFixture(t, 100)
 	// 把三架 B-17 放进机场地面算子，再按真实流程投影成空中算子。
 	for index, id := range []string{"gb-1", "gb-2", "gb-3"} {
-		state.GroundAir[id] = &AirfieldAirUnit{
-			ID: id, AirfieldID: "af-a-lighthouse", Faction: "A", Kind: "strategic_bomber",
+		state.GroundAir[id] = &AirfieldAirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Kind: "strategic_bomber",
 			Model: "B-17 空中堡垒", Status: "attack", TaskID: "ground-task", TaskKind: "attack",
 			Coord: airfield.Coord, TargetCoord: airfield.Coord, AntiGround: 2, Loadout: LoadoutBomb,
-			Strength: 2, BaseRange: 37, MaxRange: 37, RemainingRange: 20,
+			Strength: 2, BaseRange: 37, MaxRange: 37, RemainingRange: 20}, AirfieldID: "af-a-lighthouse",
 		}
 		_ = index
 	}

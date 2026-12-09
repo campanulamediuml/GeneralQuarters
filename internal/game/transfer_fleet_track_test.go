@@ -21,11 +21,10 @@ func transferFleetFixture() State {
 		Card: ShipCard{HangarCapacity: 10, DeckCapacity: 4}, Deck: &FlightDeck{},
 	}
 	for _, id := range []string{"p1", "p2"} {
-		state.GroundAir[id] = &AirfieldAirUnit{
-			ID: id, DefinitionID: "fighter", AirfieldID: "home", Faction: "A",
+		state.GroundAir[id] = &AirfieldAirUnit{AircraftState: AircraftState{ID: id, DefinitionID: "fighter", Faction: "A",
 			Model: "F4F 野猫", Kind: "fighter", Status: "transfer", TaskID: "t1", TaskKind: "transfer",
 			Coord: "0101", OriginCoord: "0101", TargetCoord: "0103", TargetFleetID: "TF1",
-			BaseRange: 20, MaxRange: 20, RemainingRange: 20,
+			BaseRange: 20, MaxRange: 20, RemainingRange: 20}, AirfieldID: "home",
 		}
 	}
 	return state
@@ -139,11 +138,10 @@ func carrierTransferFixture() (State, *AirUnit) {
 		Card: ShipCard{HangarCapacity: 24, Aircraft: 10}, Deck: &FlightDeck{Length: 8}}
 	state.Units["cv2"] = &Unit{ID: "cv2", Name: "约克城", Faction: "A", Type: "CV", Coord: "0105", FleetID: "TF17",
 		Card: ShipCard{HangarCapacity: 24, Aircraft: 10}, Deck: &FlightDeck{Length: 8}}
-	plane := &AirUnit{
-		ID: "p", Faction: "A", Model: "F4F 野猫", Kind: "fighter", CarrierID: "cv1",
+	plane := &AirUnit{AircraftState: AircraftState{ID: "p", Faction: "A", Model: "F4F 野猫", Kind: "fighter",
 		Status: "transfer", TaskID: "t1", TaskKind: "transfer",
 		Coord: "0102", TargetCoord: "0105", TargetFleetID: "TF17",
-		Fuel: Fuel{Internal: 20}, RemainingRange: 20,
+		Fuel: Fuel{Internal: 20}, RemainingRange: 20}, CarrierID: "cv1",
 	}
 	state.Aircraft["p"] = plane
 	return state, plane

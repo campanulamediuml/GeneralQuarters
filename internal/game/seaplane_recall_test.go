@@ -11,8 +11,8 @@ func TestSeaplaneReconRecalledWithTwoTurnMargin(t *testing.T) {
 		state := State{Turn: 16, DayHours: 12, TurnsPerDay: 72}
 		carrier := &Unit{ID: "ca", Faction: "B", Coord: "2432"}
 		state.Units = map[string]*Unit{"ca": carrier}
-		plane := &AirUnit{ID: "e13a", Faction: "B", Model: "E13A 零式水侦", Kind: "recon", Status: "recon",
-			Seaplane: true, CarrierID: "ca", Coord: coord, TaskID: "recon", TaskKind: "recon"}
+		plane := &AirUnit{AircraftState: AircraftState{ID: "e13a", Faction: "B", Model: "E13A 零式水侦", Kind: "recon", Status: "recon",
+			Seaplane: true, Coord: coord, TaskID: "recon", TaskKind: "recon"}, CarrierID: "ca"}
 		plane.SetRange(9)
 		state.Aircraft = map[string]*AirUnit{"e13a": plane}
 		if got := turnsUntilNight(state); got != 8 {

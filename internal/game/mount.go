@@ -652,7 +652,7 @@ func validateLoadoutOrder(state State, faction string, order Order) error {
 			if ground.Faction != faction {
 				return fmt.Errorf("航空算子不存在或不属于当前玩家")
 			}
-			if airfieldAirborne(ground) {
+			if airborne(ground) {
 				return fmt.Errorf("已经升空的算子不能更换挂载")
 			}
 			supply := SupplyOfGroundAircraft(state, ground)
@@ -700,7 +700,7 @@ func ApplyLoadoutOrder(state *State, order Order) []EngineEvent {
 	count := 0
 	for _, id := range airOrderIDs(order) {
 		if ground := state.GroundAir[id]; ground != nil {
-			if airfieldAirborne(ground) {
+			if airborne(ground) {
 				continue
 			}
 			armGroundAircraft(ground, loadout)
@@ -817,7 +817,7 @@ func LoadoutOptionsView(kind string, seaplane bool, antiGround, antiShip int, bo
 // applyGroundLoadout 按任务给机场飞机换上默认挂载。
 // 与舰载机一致：玩家手动选过（LoadoutManual）就不再覆盖。
 func applyGroundLoadout(state State, aircraft *AirfieldAirUnit) {
-	if aircraft == nil || airfieldAirborne(aircraft) {
+	if aircraft == nil || airborne(aircraft) {
 		return
 	}
 	// 与舰载机一致：转场把武器全部卸下来，手动挂载不能留到转场任务里。

@@ -13,9 +13,10 @@ func TestAviationViewExposesNightSafety(t *testing.T) {
 
 	makeRecon := func(id string, coord string, radius, distance int) *AirUnit {
 		// 水上侦察机速度 1 hex/回合，返航时间才拉得开差距。
-		plane := &AirUnit{ID: id, CarrierID: carrier.ID, Faction: "B", Kind: "recon", Model: "E13A", Seaplane: true,
+		plane := &AirUnit{AircraftState: AircraftState{ID: id, Faction: "B", Kind: "recon", Model: "E13A", Seaplane: true,
 			Status: "recon", Strength: 1, Heading: "E", SectorWidth: 60, ReconRadius: radius, ReconDistance: distance,
-			Coord: coord, OriginCoord: carrier.Coord, OnCycle: true, CycleKind: "recon", TaskID: id, TaskKind: "recon"}
+			Coord: coord, OriginCoord: carrier.Coord, OnCycle: true, CycleKind: "recon", TaskID: id, TaskKind: "recon"}, CarrierID: carrier.ID,
+		}
 		plane.SetRange(20)
 		return plane
 	}

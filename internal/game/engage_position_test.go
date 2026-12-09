@@ -7,9 +7,10 @@ import "testing"
 func TestEngageUsesFleetRealPosition(t *testing.T) {
 	state := sandboxState(t)
 	fleetID := FleetKey(state.Units["b2-bb-01"])
-	aircraft := &AirUnit{ID: "strike-x", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C",
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "strike-x", Faction: "A", Kind: "dive_bomber", Model: "SB2C",
 		Status: "attack", Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "strike-x", TaskKind: "attack",
-		Coord: "0608", OriginCoord: "0608", TargetCoord: "0505", TargetFleetID: fleetID, RemainingRange: 10, MaxRange: 12}
+		Coord: "0608", OriginCoord: "0608", TargetCoord: "0505", TargetFleetID: fleetID, RemainingRange: 10, MaxRange: 12}, CarrierID: "a2-cv-01",
+	}
 	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 	state.RNGState = 5
 	tryEngage(&state, aircraft, "0608")
@@ -22,11 +23,26 @@ func TestEngageUsesFleetRealPosition(t *testing.T) {
 }
 
 // TestEngageFailsOnEmptySea 没有情报目标、旧坐标上也没有舰队时，不能盲打空海域。
+func TestGroundAircraftUsesSharedEngagement(t *testing.T) {
+	state := sandboxState(t)
+	aircraft := &AirfieldAirUnit{AirfieldID: "af-a-lighthouse", AircraftState: AircraftState{ID: "ground-strike", Faction: "A", Kind: "dive_bomber", Model: "SBD",
+		Status: "attack", Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "ground-strike", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 10, MaxRange: 12}}
+	state.Aircraft = map[string]*AirUnit{}
+	state.GroundAir = map[string]*AirfieldAirUnit{aircraft.ID: aircraft}
+	state.RNGState = 5
+
+	tryEngage(&state, aircraft, "0608")
+	if !aircraft.Engaged || aircraft.TargetFleetID == "" {
+		t.Fatalf("岸基飞机应直接使用公共接敌流程：%+v", aircraft)
+	}
+}
+
 func TestEngageFailsOnEmptySea(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "strike-y", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C",
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "strike-y", Faction: "A", Kind: "dive_bomber", Model: "SB2C",
 		Status: "attack", Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "strike-y", TaskKind: "attack",
-		Coord: "0909", OriginCoord: "0909", TargetCoord: "0909", RemainingRange: 10, MaxRange: 12}
+		Coord: "0909", OriginCoord: "0909", TargetCoord: "0909", RemainingRange: 10, MaxRange: 12}, CarrierID: "a2-cv-01",
+	}
 	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 	state.RNGState = 5
 	tryEngage(&state, aircraft, "0909")

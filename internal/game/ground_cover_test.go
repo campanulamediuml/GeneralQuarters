@@ -85,9 +85,8 @@ func TestGroundCAPJoinsFleetDefense(t *testing.T) {
 		}
 		plane.TargetCoord = plane.Coord
 		plane.OriginCoord = "1611"
-		attacker := &AirUnit{
-			ID: "atk-1", Faction: "B", Kind: "dive_bomber", Model: "D3A1 九九舰爆",
-			Status: "attack", Strength: 1, Coord: sea, TaskID: "atk-task",
+		attacker := &AirUnit{AircraftState: AircraftState{ID: "atk-1", Faction: "B", Kind: "dive_bomber", Model: "D3A1 九九舰爆",
+			Status: "attack", Strength: 1, Coord: sea, TaskID: "atk-task"},
 		}
 		state.Aircraft[attacker.ID] = attacker
 		return state, sea

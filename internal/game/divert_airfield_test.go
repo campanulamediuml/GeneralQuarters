@@ -9,9 +9,9 @@ func TestDivertAirfieldMatchesTakeoffMode(t *testing.T) {
 		"land":     {ID: "land", Faction: "A", Type: AirfieldLarge, Coord: "1611"},
 		"seaplane": {ID: "seaplane", Faction: "A", Type: AirfieldSeaplane, Coord: "4613"},
 	}}
-	floatplane := &AirUnit{ID: "soc", Faction: "A", Kind: "recon", Seaplane: true}
-	landplane := &AirUnit{ID: "b17", Faction: "A", Kind: "heavy_bomber"}
-	fighter := &AirUnit{ID: "p40", Faction: "A", Kind: "fighter"}
+	floatplane := &AirUnit{AircraftState: AircraftState{ID: "soc", Faction: "A", Kind: "recon", Seaplane: true}}
+	landplane := &AirUnit{AircraftState: AircraftState{ID: "b17", Faction: "A", Kind: "heavy_bomber"}}
+	fighter := &AirUnit{AircraftState: AircraftState{ID: "p40", Faction: "A", Kind: "fighter"}}
 
 	if airfieldCanAccept(&state, state.Airfields["land"], floatplane) {
 		t.Fatal("水上飞机不该在陆地机场备降")

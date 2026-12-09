@@ -101,7 +101,7 @@ func TestHeadwindLaunchCapacityAcrossThreeCarriers(t *testing.T) {
 		carrier.Deck.Operation = ""
 		for index := 0; index < 9; index++ {
 			id := fmt.Sprintf("%s-strike-%d", carrierID, index+1)
-			state.Aircraft[id] = &AirUnit{ID: id, CarrierID: carrierID, Faction: "A", Model: "SBD", Kind: "dive_bomber", Status: "service", ServiceTurns: 1, TaskID: "strike-27", TaskKind: "attack", TargetCoord: "0202"}
+			state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Model: "SBD", Kind: "dive_bomber", Status: "service", TaskID: "strike-27", TaskKind: "attack", TargetCoord: "0202"}, CarrierID: carrierID, ServiceTurns: 1}
 		}
 	}
 	RefreshDeckLengths(&state)

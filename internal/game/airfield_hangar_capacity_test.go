@@ -18,9 +18,9 @@ func TestAirfieldTransferRejectsFullHangar(t *testing.T) {
 	}
 	state.Airfields["src"] = &Airfield{ID: "src", Faction: "A", Name: "源机场", Coord: "0101", Type: AirfieldLarge, Runways: 2, Strength: 10, MaxStrength: 10, HangarCapacity: 6}
 	state.Airfields["dst"] = &Airfield{ID: "dst", Faction: "A", Name: "目标机场", Coord: "0103", Type: AirfieldLarge, Runways: 2, Strength: 10, MaxStrength: 10, HangarCapacity: 2}
-	state.GroundAir["a1"] = &AirfieldAirUnit{ID: "a1", DefinitionID: "fighter", AirfieldID: "src", Faction: "A", Model: "F4F 野猫", Kind: "fighter", Status: "hangar", BaseRange: 20, MaxRange: 20}
-	state.GroundAir["d1"] = &AirfieldAirUnit{ID: "d1", DefinitionID: "fighter", AirfieldID: "dst", Faction: "A", Model: "F4F 野猫", Kind: "fighter", Status: "hangar", BaseRange: 20, MaxRange: 20}
-	state.GroundAir["d2"] = &AirfieldAirUnit{ID: "d2", DefinitionID: "fighter", AirfieldID: "dst", Faction: "A", Model: "F4F 野猫", Kind: "fighter", Status: "hangar", BaseRange: 20, MaxRange: 20}
+	state.GroundAir["a1"] = &AirfieldAirUnit{AircraftState: AircraftState{ID: "a1", DefinitionID: "fighter", Faction: "A", Model: "F4F 野猫", Kind: "fighter", Status: "hangar", BaseRange: 20, MaxRange: 20}, AirfieldID: "src"}
+	state.GroundAir["d1"] = &AirfieldAirUnit{AircraftState: AircraftState{ID: "d1", DefinitionID: "fighter", Faction: "A", Model: "F4F 野猫", Kind: "fighter", Status: "hangar", BaseRange: 20, MaxRange: 20}, AirfieldID: "dst"}
+	state.GroundAir["d2"] = &AirfieldAirUnit{AircraftState: AircraftState{ID: "d2", DefinitionID: "fighter", Faction: "A", Model: "F4F 野猫", Kind: "fighter", Status: "hangar", BaseRange: 20, MaxRange: 20}, AirfieldID: "dst"}
 
 	order := Order{Type: "LAUNCH_TRANSFER", AircraftIDs: []string{"a1"}, Coord: "0103"}
 	err := ValidateGroundAirOrder(state, order)
@@ -58,8 +58,8 @@ func TestDivertSkipsFullAirfield(t *testing.T) {
 	}
 	state.Airfields["full"] = &Airfield{ID: "full", Faction: "A", Name: "满机场", Coord: "0102", Type: AirfieldLarge, Runways: 1, Strength: 5, MaxStrength: 5, HangarCapacity: 1}
 	state.Airfields["open"] = &Airfield{ID: "open", Faction: "A", Name: "空机场", Coord: "0104", Type: AirfieldLarge, Runways: 1, Strength: 5, MaxStrength: 5, HangarCapacity: 6}
-	state.GroundAir["x1"] = &AirfieldAirUnit{ID: "x1", AirfieldID: "full", Faction: "A", Status: "hangar"}
-	plane := &AirUnit{ID: "p1", Faction: "A", Model: "F4F 野猫", Kind: "fighter", Coord: "0101"}
+	state.GroundAir["x1"] = &AirfieldAirUnit{AircraftState: AircraftState{ID: "x1", Faction: "A", Status: "hangar"}, AirfieldID: "full"}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "p1", Faction: "A", Model: "F4F 野猫", Kind: "fighter", Coord: "0101"}}
 
 	if airfieldCanAccept(&state, state.Airfields["full"], plane) {
 		t.Fatal("停机位已满的机场不该被选作备降点")
@@ -81,7 +81,7 @@ func TestCarrierLandingBlockedWhenHangarFull(t *testing.T) {
 	state.Aircraft = map[string]*AirUnit{}
 	for i := 0; i < 4; i++ {
 		id := fmt.Sprintf("parked-%d", i)
-		state.Aircraft[id] = &AirUnit{ID: id, CarrierID: carrier.ID, Faction: "A", Status: "hangar"}
+		state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Status: "hangar"}, CarrierID: carrier.ID}
 	}
 
 	if reason := landingBlockReason(state, carrier); !strings.Contains(reason, "机库已满") {

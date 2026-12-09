@@ -41,7 +41,7 @@ func factionHangarHit(card ShipCard, faction string, doctrines map[string]string
 	state.Units[carrier.ID] = carrier
 	for index := 0; index < aircraft; index++ {
 		id := fmt.Sprintf("a%02d", index)
-		plane := &AirUnit{ID: id, CarrierID: carrier.ID, Faction: faction, Model: "B5N2", Kind: "torpedo_bomber", Status: "hangar", Strength: 1}
+		plane := &AirUnit{AircraftState: AircraftState{ID: id, Faction: faction, Model: "B5N2", Kind: "torpedo_bomber", Status: "hangar", Strength: 1}, CarrierID: carrier.ID}
 		if armed {
 			plane.Loadout = LoadoutTorpedoTank
 			plane.LoadoutManual = true

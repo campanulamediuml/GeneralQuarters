@@ -3,20 +3,18 @@ package game
 import "testing"
 
 func reconReliefTestPlane(id, taskID, coord string) *AirUnit {
-	aircraft := &AirUnit{
-		ID: id, Faction: "A", Kind: "recon", Model: id, Status: "recon", Strength: 1,
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Kind: "recon", Model: id, Status: "recon", Strength: 1,
 		TaskID: taskID, TaskKind: "recon", Coord: coord, OriginCoord: coord,
-		Heading: "E", SectorWidth: 60, ReconRadius: 12, BaseRange: 40, MaxRange: 40,
+		Heading: "E", SectorWidth: 60, ReconRadius: 12, BaseRange: 40, MaxRange: 40},
 	}
 	aircraft.SetRange(40)
 	return aircraft
 }
 
 func reconReliefTestGroundPlane(id, taskID, coord string) *AirfieldAirUnit {
-	aircraft := &AirfieldAirUnit{
-		ID: id, Faction: "A", Kind: "recon", Model: id, Status: "recon", Strength: 1,
+	aircraft := &AirfieldAirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Kind: "recon", Model: id, Status: "recon", Strength: 1,
 		TaskID: taskID, TaskKind: "recon", Coord: coord, OriginCoord: coord,
-		Heading: "E", SectorWidth: 60, ReconRadius: 12, MaxRange: 40,
+		Heading: "E", SectorWidth: 60, ReconRadius: 12, MaxRange: 40},
 	}
 	aircraft.SetRange(40)
 	return aircraft
@@ -107,7 +105,7 @@ func TestCAPInterceptHandsOffWithoutRemoteRefresh(t *testing.T) {
 	relief := reconReliefTestPlane("relief", "task-a", start)
 	relief.CarrierID = "a2-cv-01"
 	relief.SetRange(100)
-	cap := &AirUnit{ID: "cap-b", CarrierID: "b-cv-01", Faction: "B", Kind: "fighter", Status: "cap", PatrolCoord: target, TaskID: "cap-b"}
+	cap := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Status: "cap", TaskID: "cap-b", PatrolCoord: target}, CarrierID: "b-cv-01"}
 	state.Units["b-cv-01"].Coord = target
 	contact := &FleetContact{FleetID: fleetID, Faction: "B", Level: 4, Coord: target, DisplayCoord: target, Count: len(members)}
 	state.Contacts["A"] = map[string]*FleetContact{fleetID: contact}

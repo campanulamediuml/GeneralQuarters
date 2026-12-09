@@ -14,7 +14,7 @@ func TestGunneryWeightsAndModifiers(t *testing.T) {
 	target := &Unit{ID: "b", FleetID: "b", Type: "CA", Faction: "B", Coord: "0101"}
 	EnsureDamage(target).Fire = "burning"
 	state := State{Map: MapDefinition{Cells: []MapCell{{Coord: "0101", Weather: "rain"}}}, Units: map[string]*Unit{"a": attacker, "b": target}, Aircraft: map[string]*AirUnit{
-		"scout": {ID: "scout", CarrierID: "a", Seaplane: true, Status: "recon"},
+		"scout": {AircraftState: AircraftState{ID: "scout", Seaplane: true, Status: "recon"}, CarrierID: "a"},
 	}}
 	// BB(行0) 打 CA(行3)：目标在下方，不触发"以小博大"惩罚。
 	// 25 + 10(雷达) + 10(水机) + 10(燃烧) - 5(降雨) = 50。
@@ -108,8 +108,8 @@ func TestDryTorpedoTubesCannotFire(t *testing.T) {
 func TestSinkingCarrierRemovesAircraft(t *testing.T) {
 	carrier := &Unit{ID: "cv", FleetID: "cv", Name: "航母", Type: "CV", Faction: "A", Strength: 1, MaxStrength: 5, Card: ShipCard{DamageControl: 6}}
 	state := State{RNGState: 42, Units: map[string]*Unit{"cv": carrier}, Aircraft: map[string]*AirUnit{
-		"air-1": {ID: "air-1", CarrierID: "cv"},
-		"air-2": {ID: "air-2", CarrierID: "cv"},
+		"air-1": {AircraftState: AircraftState{ID: "air-1"}, CarrierID: "cv"},
+		"air-2": {AircraftState: AircraftState{ID: "air-2"}, CarrierID: "cv"},
 	}}
 	applyTorpedoHit(&state, Hit{TargetID: "cv", Cause: HitTorpedo})
 	if state.Units["cv"] != nil || len(state.Aircraft) != 0 {

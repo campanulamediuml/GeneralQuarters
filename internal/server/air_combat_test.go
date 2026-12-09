@@ -41,9 +41,9 @@ func TestAirCombatResolutionThroughREST(t *testing.T) {
 		t.Fatal(err)
 	}
 	room.State.Aircraft = map[string]*game.AirUnit{
-		"strike-a": {ID: "strike-a", CarrierID: "a2-cv-01", Faction: "A", Model: "SB2C", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12, Engaged: true},
-		"escort-a": {ID: "escort-a", CarrierID: "a2-cv-01", Faction: "A", Model: "F6F", Kind: "fighter", Status: "attack", Strength: 2, AirCombat: 5, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 13, MaxRange: 13, Engaged: true},
-		"cap-b":    {ID: "cap-b", CarrierID: "b-cv-01", Faction: "B", Model: "A6M", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", Coord: "0608", RemainingRange: 13, MaxRange: 13},
+		"strike-a": {AircraftState: game.AircraftState{ID: "strike-a", Faction: "A", Model: "SB2C", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12, Engaged: true}, CarrierID: "a2-cv-01"},
+		"escort-a": {AircraftState: game.AircraftState{ID: "escort-a", Faction: "A", Model: "F6F", Kind: "fighter", Status: "attack", Strength: 2, AirCombat: 5, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 13, MaxRange: 13, Engaged: true}, CarrierID: "a2-cv-01"},
+		"cap-b":    {AircraftState: game.AircraftState{ID: "cap-b", Faction: "B", Model: "A6M", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", Coord: "0608", RemainingRange: 13, MaxRange: 13}, CarrierID: "b-cv-01"},
 	}
 	room.State.Units["b-cv-01"].Coord = "0608"
 	room.State.RNGState = 42

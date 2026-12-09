@@ -46,8 +46,9 @@ func TestServiceWaitsForWholeTransferGroup(t *testing.T) {
 	second := Order{Type: "RETURN_TO_HANGAR", AircraftIDs: []string{"b-cv-01-dive_bomber-x1"}}
 	_ = second
 	// 手动补一个同组、刚进整备的成员
-	late := &AirUnit{ID: "late-x", CarrierID: "b-cv-01", Faction: "B", Kind: "dive_bomber", Model: "SBD",
-		Status: "service", TaskID: taskID, TaskKind: "transfer", Strength: 2, ServiceTurns: 0}
+	late := &AirUnit{AircraftState: AircraftState{ID: "late-x", Faction: "B", Kind: "dive_bomber", Model: "SBD",
+		Status: "service", TaskID: taskID, TaskKind: "transfer", Strength: 2}, CarrierID: "b-cv-01",
+		ServiceTurns: 0}
 	state.Aircraft[late.ID] = late
 	AdvanceAviation(&state)
 	AdvanceAviation(&state)

@@ -11,7 +11,7 @@ func TestApplyStrikeFleetUsesDisplayCoord(t *testing.T) {
 	state := sandboxState(t)
 	contact := &FleetContact{FleetID: "TG-B", Faction: "B", Level: 3, Coord: "0506", DisplayCoord: "0505", Count: 6}
 	state.Contacts["A"] = map[string]*FleetContact{"TG-B": contact}
-	aircraft := &AirUnit{ID: "strike-lead", Faction: "A", TaskKind: "attack", TargetCoord: "0606", TargetFleetID: ""}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "strike-lead", Faction: "A", TaskKind: "attack", TargetCoord: "0606", TargetFleetID: ""}}
 	applyStrikeFleet(state, aircraft, "A", "TG-B")
 	if aircraft.TargetFleetID != "TG-B" {
 		t.Fatalf("没有认领指定舰队：%q", aircraft.TargetFleetID)

@@ -58,8 +58,8 @@ func TestStrikeWeatherOnlyPunishesStrategicBombersUnderCloud(t *testing.T) {
 func TestGroundAttackWeatherModifiers(t *testing.T) {
 	state := buildStrikeState()
 	airfield := &Airfield{ID: "af", Coord: "0202", Faction: "B", Strength: 10, Runways: 1}
-	medium := &AirfieldAirUnit{ID: "g1", AirfieldID: "af", Faction: "A", Kind: "level_bomber", Model: "B-25"}
-	strategic := &AirfieldAirUnit{ID: "g2", AirfieldID: "af", Faction: "A", Kind: "strategic_bomber", Model: "B-17"}
+	medium := &AirfieldAirUnit{AircraftState: AircraftState{ID: "g1", Faction: "A", Kind: "level_bomber", Model: "B-25"}, AirfieldID: "af"}
+	strategic := &AirfieldAirUnit{AircraftState: AircraftState{ID: "g2", Faction: "A", Kind: "strategic_bomber", Model: "B-17"}, AirfieldID: "af"}
 
 	if got := groundHitChance(*state, airfield, medium, true); got != 20 {
 		t.Fatalf("晴天对地基础应 20%%，实际 %.1f", got)
@@ -78,7 +78,7 @@ func TestGroundAttackWeatherModifiers(t *testing.T) {
 		t.Fatalf("多云战略轰炸机对地应 15%%，实际 %.1f", got)
 	}
 	// 机型号也能识别：没写 kind 的老存档同样吃这条修正。
-	byModel := &AirfieldAirUnit{ID: "g3", AirfieldID: "af", Faction: "A", Model: "B-24"}
+	byModel := &AirfieldAirUnit{AircraftState: AircraftState{ID: "g3", Faction: "A", Model: "B-24"}, AirfieldID: "af"}
 	if got := groundHitChance(*state, airfield, byModel, true); got != 15 {
 		t.Fatalf("按机型号识别的战略轰炸机应 15%%，实际 %.1f", got)
 	}

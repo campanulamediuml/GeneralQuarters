@@ -10,10 +10,12 @@ func TestFarReconRecalledByDistance(t *testing.T) {
 	carrier := &Unit{ID: "cv", Faction: "B", Name: "翔鹤", Coord: "1030"}
 	state.Units = map[string]*Unit{"cv": carrier}
 	// 水侦速度 1 hex/回合，扇面半径 6：走完扇面还要再飞 6 hex 回来 = 13 回合（含着舰余量）。
-	far := &AirUnit{ID: "far", CarrierID: "cv", Faction: "B", Model: "E13A", Kind: "recon", Status: "recon", Seaplane: true,
-		Coord: "1036", Heading: "E", SectorWidth: 60, ReconRadius: 6, OnCycle: true, CycleKind: "recon", TaskID: "r1", TaskKind: "recon"}
-	near := &AirUnit{ID: "near", CarrierID: "cv", Faction: "B", Model: "A6M2", Kind: "fighter", Status: "cap",
-		Coord: "1030", OnCycle: true, CycleKind: "cap", TaskID: "c1", TaskKind: "cap"}
+	far := &AirUnit{AircraftState: AircraftState{ID: "far", Faction: "B", Model: "E13A", Kind: "recon", Status: "recon", Seaplane: true,
+		Coord: "1036", Heading: "E", SectorWidth: 60, ReconRadius: 6, OnCycle: true, CycleKind: "recon", TaskID: "r1", TaskKind: "recon"}, CarrierID: "cv",
+	}
+	near := &AirUnit{AircraftState: AircraftState{ID: "near", Faction: "B", Model: "A6M2", Kind: "fighter", Status: "cap",
+		Coord: "1030", OnCycle: true, CycleKind: "cap", TaskID: "c1", TaskKind: "cap"}, CarrierID: "cv",
+	}
 	state.Aircraft = map[string]*AirUnit{"far": far, "near": near}
 	// 第 52 回合 = 17:00，距 19:40 还有 8 回合：6 hex 外的水侦刚好够回去，该立刻掉头。
 	state.Turn = 52
@@ -44,8 +46,9 @@ func TestRecallFiresAtLastChance(t *testing.T) {
 	state.Units = map[string]*Unit{"cv": {ID: "cv", Faction: "B", Coord: "1030"}}
 	// 已经扫完扇面、正在往回飞的水侦，在母舰 6 hex 外：6 回合航程 + 1 着舰余量 = 7 回合，
 	// 而距天黑只剩 8 回合——正好是"现在必须掉头"的那一回合。
-	tight := &AirUnit{ID: "tight", CarrierID: "cv", Faction: "B", Model: "E13A", Kind: "recon", Status: "recon", Seaplane: true,
-		Coord: "1036", Heading: "E", SectorWidth: 60, ReconRadius: 6, ReconDistance: 6, OnCycle: true, CycleKind: "recon", TaskID: "r2", TaskKind: "recon"}
+	tight := &AirUnit{AircraftState: AircraftState{ID: "tight", Faction: "B", Model: "E13A", Kind: "recon", Status: "recon", Seaplane: true,
+		Coord: "1036", Heading: "E", SectorWidth: 60, ReconRadius: 6, ReconDistance: 6, OnCycle: true, CycleKind: "recon", TaskID: "r2", TaskKind: "recon"}, CarrierID: "cv",
+	}
 	state.Aircraft = map[string]*AirUnit{"tight": tight}
 	events := recallLoopingAircraftBeforeNight(&state)
 	if !tight.Returning {
@@ -67,8 +70,9 @@ func TestDoomedAircraftWarning(t *testing.T) {
 	state := State{Turn: 55, DayHours: 0, TurnsPerDay: 72}
 	state.Timeline = &Timeline{TurnMinutes: 20, ServiceStart: "04:00", LaunchStart: "05:20", RecoverBy: "19:40"}
 	state.Units = map[string]*Unit{"cv": &Unit{ID: "cv", Faction: "B", Coord: "1030"}}
-	doomed := &AirUnit{ID: "far", CarrierID: "cv", Faction: "B", Model: "E13A", Kind: "recon", Status: "recon",
-		Coord: "1055", OnCycle: true, CycleKind: "recon", TaskID: "r1", TaskKind: "recon"}
+	doomed := &AirUnit{AircraftState: AircraftState{ID: "far", Faction: "B", Model: "E13A", Kind: "recon", Status: "recon",
+		Coord: "1055", OnCycle: true, CycleKind: "recon", TaskID: "r1", TaskKind: "recon"}, CarrierID: "cv",
+	}
 	state.Aircraft = map[string]*AirUnit{"far": doomed}
 	events := recallLoopingAircraftBeforeNight(&state)
 	warned := false

@@ -6,8 +6,9 @@ import "testing"
 // 备降同阵营可用甲板；没有甲板时转场到最近的可用机场，从舰载机列表移入机场地面算子。
 func TestCarrierlessAircraftDivertToAirfield(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "orphan-recon", CarrierID: "gone-carrier", Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "recon",
-		Strength: 1, TaskID: "orphan-recon", TaskKind: "recon", OriginCoord: "0602", Coord: "0602", RemainingRange: 8, MaxRange: 16, Heading: "E", SectorWidth: 60}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "orphan-recon", Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "recon",
+		Strength: 1, TaskID: "orphan-recon", TaskKind: "recon", OriginCoord: "0602", Coord: "0602", RemainingRange: 8, MaxRange: 16, Heading: "E", SectorWidth: 60}, CarrierID: "gone-carrier",
+	}
 	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 	// 机场在 2 hex 外，一回合 2 格即可抵达；推进两回合以保证稳定降落。
 	events := AdvanceAviation(&state)
@@ -61,9 +62,10 @@ func TestAirfieldStrikeInterruptsServicing(t *testing.T) {
 		}
 		attackers := map[string]*AirUnit{}
 		for _, id := range []string{"atk-1", "atk-2", "atk-3", "atk-4"} {
-			attackers[id] = &AirUnit{ID: id, CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+			attackers[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
 				Strength: 2, AirCombat: 1, AntiGround: 4, TaskID: "ground-task", TaskKind: "attack", Loadout: LoadoutBombTank,
-				Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}
+				Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01",
+			}
 		}
 		state.Aircraft = attackers
 		state.RNGState = seed

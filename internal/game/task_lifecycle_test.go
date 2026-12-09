@@ -50,11 +50,11 @@ func TestTaskPhaseReportsLoweringAsRecovering(t *testing.T) {
 	}}}
 	state := State{Units: map[string]*Unit{"cv-1": carrier}}
 
-	descending := &AirUnit{ID: "cap-1", CarrierID: "cv-1", Faction: "A", Status: "elevator", ElevatorID: "el-1", TaskKind: "cap"}
+	descending := &AirUnit{AircraftState: AircraftState{ID: "cap-1", Faction: "A", Status: "elevator", TaskKind: "cap"}, CarrierID: "cv-1", ElevatorID: "el-1"}
 	if got := taskPhase(state, []*AirUnit{descending}); got != "recovering" {
 		t.Fatalf("下降中的算子应报回收阶段，实际 %q", got)
 	}
-	lifting := &AirUnit{ID: "cap-2", CarrierID: "cv-1", Faction: "A", Status: "elevator", ElevatorID: "el-2", TaskKind: "cap"}
+	lifting := &AirUnit{AircraftState: AircraftState{ID: "cap-2", Faction: "A", Status: "elevator", TaskKind: "cap"}, CarrierID: "cv-1", ElevatorID: "el-2"}
 	if got := taskPhase(state, []*AirUnit{lifting}); got != "lifting" {
 		t.Fatalf("提升中的算子仍应报提升阶段，实际 %q", got)
 	}

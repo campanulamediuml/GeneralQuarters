@@ -239,9 +239,9 @@ func TestDogfightDropsTank(t *testing.T) {
 }
 
 func TestBombFighterJettisonsBombAndTankWhenIntercepted(t *testing.T) {
-	fighter := &AirUnit{ID: "fighter-bomb", Faction: "A", Kind: "fighter", Model: "F6F", Status: "attack", Strength: 3, AirCombat: 5,
-		Loadout: LoadoutBombTank, Fuel: Fuel{Tank: 3, Internal: 10, Reserve: 4}, RemainingRange: 17}
-	cap := &AirUnit{ID: "cap", Faction: "B", Kind: "fighter", Model: "A6M5", Status: "cap", Strength: 2, AirCombat: 3}
+	fighter := &AirUnit{AircraftState: AircraftState{ID: "fighter-bomb", Faction: "A", Kind: "fighter", Model: "F6F", Status: "attack", Strength: 3, AirCombat: 5,
+		Loadout: LoadoutBombTank, Fuel: Fuel{Tank: 3, Internal: 10, Reserve: 4}, RemainingRange: 17}}
+	cap := &AirUnit{AircraftState: AircraftState{ID: "cap", Faction: "B", Kind: "fighter", Model: "A6M5", Status: "cap", Strength: 2, AirCombat: 3}}
 	state := State{RNGState: 9, Aircraft: map[string]*AirUnit{fighter.ID: fighter, cap.ID: cap}}
 	report := &AirCombatReport{Bombers: []AirHitDetail{{Attacker: fighter.ID, Model: fighter.Model}}}
 	events := resolveDogfight(&state, []*AirUnit{fighter}, []*AirUnit{cap}, report)
@@ -265,8 +265,8 @@ func TestBombFighterJettisonsBombAndTankWhenIntercepted(t *testing.T) {
 }
 
 func TestBombFighterKeepsBombWithoutInterception(t *testing.T) {
-	fighter := &AirUnit{ID: "fighter-bomb", Faction: "A", Kind: "fighter", Model: "F6F", Status: "attack", Strength: 3,
-		Loadout: LoadoutBombTank, Fuel: Fuel{Tank: 3, Internal: 10, Reserve: 4}, RemainingRange: 17}
+	fighter := &AirUnit{AircraftState: AircraftState{ID: "fighter-bomb", Faction: "A", Kind: "fighter", Model: "F6F", Status: "attack", Strength: 3,
+		Loadout: LoadoutBombTank, Fuel: Fuel{Tank: 3, Internal: 10, Reserve: 4}, RemainingRange: 17}}
 	state := State{Aircraft: map[string]*AirUnit{fighter.ID: fighter}}
 	resolveDogfight(&state, []*AirUnit{fighter}, nil, &AirCombatReport{})
 	if fighter.Loadout != LoadoutBombTank {
@@ -284,7 +284,7 @@ func TestDogfightKeepsBombsWhenEscorted(t *testing.T) {
 	if !bomber.Loadout.CarriesWeapon() {
 		t.Fatalf("俯冲轰炸机攻击挂载应带弹：%s", bomber.Loadout)
 	}
-	escort := &AirUnit{ID: "escort-x", Faction: bomber.Faction, Kind: "fighter", Model: "F6F", Status: "attack", AirCombat: 5, Strength: 3}
+	escort := &AirUnit{AircraftState: AircraftState{ID: "escort-x", Faction: bomber.Faction, Kind: "fighter", Model: "F6F", Status: "attack", AirCombat: 5, Strength: 3}}
 	state.Aircraft[escort.ID] = escort
 	resolveDogfight(&state, []*AirUnit{bomber, escort}, nil, &AirCombatReport{})
 	if !bomber.Loadout.CarriesWeapon() {
@@ -297,7 +297,7 @@ func TestDogfightKeepsBombsWhenEscorted(t *testing.T) {
 
 // 投弹后剩余航程 +20%（规则书 83 行），且不重复叠加。
 func TestBombingGivesLightLoadBonus(t *testing.T) {
-	aircraft := &AirUnit{Loadout: LoadoutBombTank, Fuel: Fuel{Internal: 10}}
+	aircraft := &AirUnit{AircraftState: AircraftState{Loadout: LoadoutBombTank, Fuel: Fuel{Internal: 10}}}
 	before := aircraft.Range()
 	markBombed(aircraft)
 	if got := aircraft.Range(); got != 12 {
@@ -332,12 +332,14 @@ func TestHeavyBombAddsGroundAttackValue(t *testing.T) {
 		t.Fatal("靶场缺少 af-b-sentry")
 	}
 	state.Aircraft = map[string]*AirUnit{
-		"heavy": &AirUnit{ID: "heavy", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+		"heavy": &AirUnit{AircraftState: AircraftState{ID: "heavy", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
 			Strength: 2, AirCombat: 1, AntiShip: 4, AntiGround: 4, Loadout: LoadoutBomb, TaskID: "heavy-task", TaskKind: "attack",
-			Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12},
-		"tank": &AirUnit{ID: "tank", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+			Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01",
+		},
+		"tank": &AirUnit{AircraftState: AircraftState{ID: "tank", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
 			Strength: 2, AirCombat: 1, AntiShip: 4, AntiGround: 4, Loadout: LoadoutBombTank, TaskID: "heavy-task", TaskKind: "attack",
-			Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12},
+			Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01",
+		},
 	}
 	disablePilotTrigger(t) // 这条测的是重型炸弹加成，DC 的 ±1 会打乱投弹次数
 	state.RNGState = 20241116

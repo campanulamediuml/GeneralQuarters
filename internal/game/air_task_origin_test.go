@@ -46,9 +46,10 @@ func TestAirTaskReportsLaunchOrigin(t *testing.T) {
 	if carrier == nil {
 		t.Fatal("找不到美军航母")
 	}
-	plane := &AirUnit{ID: "transfer-origin", CarrierID: carrier.ID, Faction: "A", Model: "SBD", Kind: "dive_bomber",
+	plane := &AirUnit{AircraftState: AircraftState{ID: "transfer-origin", Faction: "A", Model: "SBD", Kind: "dive_bomber",
 		Status: "transfer", Coord: carrier.Coord, OriginCoord: carrier.Coord, TargetCoord: "1611",
-		TaskID: "transfer-origin-task", TaskKind: "transfer"}
+		TaskID: "transfer-origin-task", TaskKind: "transfer"}, CarrierID: carrier.ID,
+	}
 	state.Aircraft[plane.ID] = plane
 
 	for _, task := range VisibleAviation(state, "A").Tasks {

@@ -51,12 +51,11 @@ func TestSupplyStrikeHitRemovesOneEnemySupplyWithoutFriendlyDamage(t *testing.T)
 		state.ShoreSupplies = map[string]int{}
 		state.ShoreSupplies["A|"+airfield.Coord] = 4
 		state.ShoreSupplies["B|"+airfield.Coord] = 2
-		plane := &AirUnit{
-			ID: "supply-bomber", Faction: "A", Model: "SBD", Kind: "dive_bomber", Skill: PilotRegular,
+		plane := &AirUnit{AircraftState: AircraftState{ID: "supply-bomber", Faction: "A", Model: "SBD", Kind: "dive_bomber", Skill: PilotRegular,
 			Status: "attack", Strength: 2, AntiGround: 1, TaskID: "supply-strike", TaskKind: "attack",
-			Loadout: LoadoutBombTank, Coord: airfield.Coord, TargetCoord: airfield.Coord, MaxRange: 12, RemainingRange: 12,
+			Loadout: LoadoutBombTank, Coord: airfield.Coord, TargetCoord: airfield.Coord, MaxRange: 12, RemainingRange: 12},
 		}
-		cap := &AirUnit{ID: "friendly-cap", Faction: "A", Model: "F4F", Kind: "fighter", Status: "cap", Strength: 2, TaskID: "friendly-cap", TaskKind: "cap", Coord: airfield.Coord}
+		cap := &AirUnit{AircraftState: AircraftState{ID: "friendly-cap", Faction: "A", Model: "F4F", Kind: "fighter", Status: "cap", Strength: 2, TaskID: "friendly-cap", TaskKind: "cap", Coord: airfield.Coord}}
 		state.Aircraft = map[string]*AirUnit{plane.ID: plane, cap.ID: cap}
 		strength, coastal := airfield.Strength, airfield.Coastal
 		groundBefore := len(sortedGroundAirIDs(state, airfield.ID))
@@ -111,10 +110,9 @@ func TestSupplyStrikeExcessHitsDoNotDamageOwnAirfield(t *testing.T) {
 		state.RNGState = seed
 		airfield := state.Airfields["af-a-lighthouse"]
 		state.ShoreSupplies = map[string]int{"B|" + airfield.Coord: 1}
-		plane := &AirUnit{
-			ID: "supply-bomber", Faction: "A", Model: "SBD", Kind: "dive_bomber", Skill: PilotRegular,
+		plane := &AirUnit{AircraftState: AircraftState{ID: "supply-bomber", Faction: "A", Model: "SBD", Kind: "dive_bomber", Skill: PilotRegular,
 			Status: "attack", Strength: 2, AntiGround: 30, TaskID: "supply-strike", TaskKind: "attack",
-			Loadout: LoadoutBombTank, Coord: airfield.Coord, TargetCoord: airfield.Coord, MaxRange: 12, RemainingRange: 12,
+			Loadout: LoadoutBombTank, Coord: airfield.Coord, TargetCoord: airfield.Coord, MaxRange: 12, RemainingRange: 12},
 		}
 		state.Aircraft = map[string]*AirUnit{plane.ID: plane}
 		strength, coastal := airfield.Strength, airfield.Coastal
@@ -178,14 +176,14 @@ func TestSelectedAirfieldDoesNotAutoTargetSameHexFleet(t *testing.T) {
 			"same-hex-fleet": {FleetID: "same-hex-fleet", Faction: "B", Level: 4, Coord: airfield.Coord},
 		}
 
-		plane := &AirUnit{ID: "carrier-strike", Faction: "A", TaskID: "carrier-strike", TaskKind: "attack"}
+		plane := &AirUnit{AircraftState: AircraftState{ID: "carrier-strike", Faction: "A", TaskID: "carrier-strike", TaskKind: "attack"}}
 		setStrikeTarget(&state, plane, "A", airfield.Coord)
 		retargetStrikeToContact(&state, plane, []*AirUnit{plane})
 		if plane.TargetFleetID != "" {
 			t.Fatalf("点选机场%s后不应自动改打同格舰队：%+v", airfield.Name, plane)
 		}
 
-		ground := &AirfieldAirUnit{ID: "ground-strike", Faction: "A", TaskID: "ground-strike", TaskKind: "attack"}
+		ground := &AirfieldAirUnit{AircraftState: AircraftState{ID: "ground-strike", Faction: "A", TaskID: "ground-strike", TaskKind: "attack"}}
 		setGroundStrikeTarget(&state, ground, "A", airfield.Coord)
 		retargetGroundStrikeToContact(&state, ground, []*AirfieldAirUnit{ground})
 		if ground.TargetFleetID != "" {

@@ -47,9 +47,9 @@ func TestDayNightStaticWithoutCycle(t *testing.T) {
 func TestLoopingAircraftRecallBeforeNight(t *testing.T) {
 	state := State{Turn: 22, DayHours: 12, TurnsPerDay: 72}
 	state.Aircraft = map[string]*AirUnit{
-		"cap":  {ID: "cap", Faction: "A", Model: "F6F", Status: "cap", OnCycle: true, CycleKind: "cap", TaskID: "t1", TaskKind: "cap"},
-		"hold": {ID: "hold", Faction: "A", Model: "F6F", Status: "cap", OnCycle: false, TaskID: "t2", TaskKind: "cap"},
-		"reco": {ID: "reco", Faction: "A", Model: "F6F", Status: "recon", TaskID: "t3", TaskKind: "recon"},
+		"cap":  {AircraftState: AircraftState{ID: "cap", Faction: "A", Model: "F6F", Status: "cap", OnCycle: true, CycleKind: "cap", TaskID: "t1", TaskKind: "cap"}},
+		"hold": {AircraftState: AircraftState{ID: "hold", Faction: "A", Model: "F6F", Status: "cap", OnCycle: false, TaskID: "t2", TaskKind: "cap"}},
+		"reco": {AircraftState: AircraftState{ID: "reco", Faction: "A", Model: "F6F", Status: "recon", TaskID: "t3", TaskKind: "recon"}},
 	}
 	events := recallLoopingAircraftBeforeNight(&state)
 	if !state.Aircraft["cap"].Returning || !state.Aircraft["reco"].Returning {
@@ -82,7 +82,7 @@ func TestNightRecallIncludesExtraLandingTurn(t *testing.T) {
 		state := State{Turn: turn, DayHours: 12, TurnsPerDay: 72}
 		carrier := &Unit{ID: "cv", Faction: "A", Coord: "0505"}
 		state.Units = map[string]*Unit{"cv": carrier}
-		plane := &AirUnit{ID: "cap", CarrierID: "cv", Faction: "A", Model: "F4F", Status: "cap", Coord: carrier.Coord, PatrolCoord: carrier.Coord, TaskID: "cap", TaskKind: "cap"}
+		plane := &AirUnit{AircraftState: AircraftState{ID: "cap", Faction: "A", Model: "F4F", Status: "cap", Coord: carrier.Coord, TaskID: "cap", TaskKind: "cap", PatrolCoord: carrier.Coord}, CarrierID: "cv"}
 		state.Aircraft = map[string]*AirUnit{"cap": plane}
 		return state, plane
 	}
@@ -116,10 +116,10 @@ func TestNightfallKeepsAircraftFlying(t *testing.T) {
 	state.Units = map[string]*Unit{"cv": carrier}
 	state.Aircraft = map[string]*AirUnit{
 		// 就在母舰上空：落地要过夜间 70% 判定，但不会被入夜直接删掉。
-		"homebound": {ID: "homebound", CarrierID: "cv", Faction: "A", Model: "SBD", Status: "attack", Coord: "0505", MaxRange: 10, RemainingRange: 5},
+		"homebound": {AircraftState: AircraftState{ID: "homebound", Faction: "A", Model: "SBD", Status: "attack", Coord: "0505", MaxRange: 10, RemainingRange: 5}, CarrierID: "cv"},
 		// 十几格外：继续飞，燃油与落地判定照常结算。
-		"far":  {ID: "far", CarrierID: "cv", Faction: "A", Model: "SBD", Status: "attack", Coord: "0808", MaxRange: 10, RemainingRange: 5},
-		"deck": {ID: "deck", CarrierID: "cv", Faction: "A", Model: "F4F", Status: "hangar"},
+		"far":  {AircraftState: AircraftState{ID: "far", Faction: "A", Model: "SBD", Status: "attack", Coord: "0808", MaxRange: 10, RemainingRange: 5}, CarrierID: "cv"},
+		"deck": {AircraftState: AircraftState{ID: "deck", Faction: "A", Model: "F4F", Status: "hangar"}, CarrierID: "cv"},
 	}
 	events := UpdateDayNight(&state)
 	if !state.Night {
@@ -142,14 +142,14 @@ func TestNightLandingRiskAppliesToAirfields(t *testing.T) {
 	state := State{Turn: 1, Night: true, RNGState: 5}
 	airfield := &Airfield{ID: "af", Faction: "A", Type: AirfieldLarge, Coord: "0505", Runways: 3, Strength: 15}
 	state.Airfields = map[string]*Airfield{"af": airfield}
-	state.GroundAir = map[string]*AirfieldAirUnit{"b17": {
-		ID: "b17", AirfieldID: "af", Faction: "A", Model: "B-17 空中堡垒", Kind: "heavy_bomber",
-		Status: "attack", Coord: "0505", MaxRange: 37, RemainingRange: 20,
+	state.GroundAir = map[string]*AirfieldAirUnit{"b17": {AircraftState: AircraftState{ID: "b17", Faction: "A", Model: "B-17 空中堡垒", Kind: "heavy_bomber",
+		Status: "attack", Coord: "0505", MaxRange: 37, RemainingRange: 20}, AirfieldID: "af",
 	}}
 	crashes := 0
 	for attempt := 0; attempt < 200; attempt++ {
-		plane := &AirfieldAirUnit{ID: "p", AirfieldID: "af", Faction: "A", Model: "B-17 空中堡垒", Kind: "heavy_bomber",
-			Status: "attack", Coord: "0505", MaxRange: 37, RemainingRange: 20}
+		plane := &AirfieldAirUnit{AircraftState: AircraftState{ID: "p", Faction: "A", Model: "B-17 空中堡垒", Kind: "heavy_bomber",
+			Status: "attack", Coord: "0505", MaxRange: 37, RemainingRange: 20}, AirfieldID: "af",
+		}
 		state.GroundAir["p"] = plane
 		events := landGroundAircraft(&state, plane, airfield)
 		if state.GroundAir["p"] == nil {

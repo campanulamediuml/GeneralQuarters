@@ -8,9 +8,9 @@ func TestEstimateCarrierStrikeLandsWithQueue(t *testing.T) {
 	state := State{Turn: 1, DayHours: 12, TurnsPerDay: 72}
 	home := &Unit{ID: "cv1", Coord: "1010", Deck: &FlightDeck{Length: 2, Elevators: []*AircraftElevator{{ID: "e1", Capacity: 1, Status: "idle"}}}}
 	members := []*AirUnit{
-		{ID: "a1", CarrierID: "cv1", Status: "attack", Coord: "1010", TargetCoord: "1014"},
-		{ID: "a2", CarrierID: "cv1", Status: "attack", Coord: "1010", TargetCoord: "1014"},
-		{ID: "a3", CarrierID: "cv1", Status: "attack", Coord: "1010", TargetCoord: "1014"},
+		{AircraftState: AircraftState{ID: "a1", Status: "attack", Coord: "1010", TargetCoord: "1014"}, CarrierID: "cv1"},
+		{AircraftState: AircraftState{ID: "a2", Status: "attack", Coord: "1010", TargetCoord: "1014"}, CarrierID: "cv1"},
+		{AircraftState: AircraftState{ID: "a3", Status: "attack", Coord: "1010", TargetCoord: "1014"}, CarrierID: "cv1"},
 	}
 	toTarget, toLanded := EstimateCarrierStrike(state, members, home)
 	// 2 回合飞到目标 + 1 回合接敌空袭。
@@ -28,8 +28,8 @@ func TestEstimateCarrierStrikeCountsPrep(t *testing.T) {
 	state := State{Turn: 1, DayHours: 12, TurnsPerDay: 72}
 	home := &Unit{ID: "cv1", Coord: "1010", Deck: &FlightDeck{Length: 12, Elevators: []*AircraftElevator{{ID: "e1", Capacity: 4, Status: "idle"}}}}
 	members := []*AirUnit{
-		{ID: "a1", CarrierID: "cv1", Status: "service", ServiceTurns: 0, Coord: "1010", TargetCoord: "1012"},
-		{ID: "a2", CarrierID: "cv1", Status: "hangar", Coord: "1010", TargetCoord: "1012"},
+		{AircraftState: AircraftState{ID: "a1", Status: "service", Coord: "1010", TargetCoord: "1012"}, CarrierID: "cv1", ServiceTurns: 0},
+		{AircraftState: AircraftState{ID: "a2", Status: "hangar", Coord: "1010", TargetCoord: "1012"}, CarrierID: "cv1"},
 	}
 	toTarget, toLanded := EstimateCarrierStrike(state, members, home)
 	// service 剩 1 回合整备 + 1 回合提升 = 2，再飞 1 回合 + 接敌 1 = 4；机库那架同样 2+1+1。
@@ -49,9 +49,9 @@ func TestEstimateGroundStrikeQueuesByRunways(t *testing.T) {
 		t.Fatalf("可用跑道应为 2，实际 %d", got)
 	}
 	members := []*AirfieldAirUnit{
-		{ID: "g1", AirfieldID: "af1", Status: "attack", Coord: "1010", TargetCoord: "1014"},
-		{ID: "g2", AirfieldID: "af1", Status: "attack", Coord: "1010", TargetCoord: "1014"},
-		{ID: "g3", AirfieldID: "af1", Status: "attack", Coord: "1010", TargetCoord: "1014"},
+		{AircraftState: AircraftState{ID: "g1", Status: "attack", Coord: "1010", TargetCoord: "1014"}, AirfieldID: "af1"},
+		{AircraftState: AircraftState{ID: "g2", Status: "attack", Coord: "1010", TargetCoord: "1014"}, AirfieldID: "af1"},
+		{AircraftState: AircraftState{ID: "g3", Status: "attack", Coord: "1010", TargetCoord: "1014"}, AirfieldID: "af1"},
 	}
 	toTarget, toLanded := EstimateGroundStrike(state, members, airfield)
 	if toTarget != 3 {

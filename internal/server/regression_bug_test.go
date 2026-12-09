@@ -63,7 +63,7 @@ func TestRoomActorDrainsAcceptedMessagesOnShutdown(t *testing.T) {
 
 func TestCloneRoomPreservesRuntimeOnlyState(t *testing.T) {
 	original := store.Room{State: game.State{
-		AircraftRoster: map[string]game.AirUnit{"air-a": {ID: "air-a"}},
+		AircraftRoster: map[string]game.AirUnit{"air-a": {AircraftState: game.AircraftState{ID: "air-a"}}},
 		DeferredSink:   true,
 		PendingSinks:   []*game.Unit{{ID: "ship-a"}},
 	}}

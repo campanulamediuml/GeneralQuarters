@@ -5,9 +5,10 @@ import "testing"
 // TestReconConsumesFuelWhileSearching 回归：侦察机在扇面搜索时每移动一格都要扣航程。
 func TestReconConsumesFuelWhileSearching(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "a2-cv-04-dive_bomber-x1", CarrierID: "a2-cv-01", Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "recon",
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "a2-cv-04-dive_bomber-x1", Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "recon",
 		Strength: 1, TaskID: "a2-cv-04-dive_bomber-x1", TaskKind: "recon", Heading: "E", SectorWidth: 60, ReconRadius: 4,
-		OriginCoord: "0602", Coord: "0602", RemainingRange: 10, MaxRange: 16}
+		OriginCoord: "0602", Coord: "0602", RemainingRange: 10, MaxRange: 16}, CarrierID: "a2-cv-01",
+	}
 	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 	state.Units["a2-cv-01"].Deck.Operation = ""
 	before := aircraft.Range()
@@ -21,7 +22,7 @@ func TestReconConsumesFuelWhileSearching(t *testing.T) {
 // 早期版本复用了舰队的水面通行规则，导致飞往机场（岛屿 hex）的编队永远到不了目标。
 func TestFlightPathCrossesIsland(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "probe", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Coord: "0608"}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "probe", Faction: "A", Kind: "dive_bomber", Coord: "0608"}, CarrierID: "a2-cv-01"}
 	// 0607 是岛屿，但飞机可以直接穿过它飞往 0606
 	next := nextFlightCoord(state, aircraft, "0606")
 	if next != "0607" {
@@ -39,7 +40,7 @@ func TestFlightPathCrossesIsland(t *testing.T) {
 // 飞往岛屿上的机场时，BFS 必须能找到路径（否则对地空袭根本出发不了）。
 func TestFlightReachesAirfieldOnIsland(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "bomb", CarrierID: "b-cv-01", Faction: "B", Kind: "dive_bomber", Coord: "0208"}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "bomb", Faction: "B", Kind: "dive_bomber", Coord: "0208"}, CarrierID: "b-cv-01"}
 	// 0304 是 A 方机场（岛屿），B 方编队必须能规划出航线
 	next := nextFlightCoord(state, aircraft, "0304")
 	if next == "" {
@@ -68,7 +69,7 @@ func TestRadarDetectionChanceTable(t *testing.T) {
 // TestEngagementChance 接敌率：同 hex 基础 200%（上限 100），相邻 1 hex 基础 100% 乘天气系数。
 func TestEngagementChance(t *testing.T) {
 	state := sandboxState(t)
-	attacker := &AirUnit{ID: "a", Faction: "A", CarrierID: "a2-cv-01", Coord: "0608"}
+	attacker := &AirUnit{AircraftState: AircraftState{ID: "a", Faction: "A", Coord: "0608"}, CarrierID: "a2-cv-01"}
 	same := engageChance(state, "A", "0608", "0608", []*AirUnit{attacker})
 	if same < 100 {
 		t.Fatalf("同 hex 接敌率应封顶 100，实际 %.0f", same)
@@ -86,8 +87,9 @@ func TestEngagementChance(t *testing.T) {
 func TestAttackRequiresEngagementBeforeStrike(t *testing.T) {
 	state := sandboxState(t)
 	// 目标 hex 上放一支 B 舰队
-	aircraft := &AirUnit{ID: "sb", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
-		Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "sb", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 10, MaxRange: 12}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "sb", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+		Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "sb", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 10, MaxRange: 12}, CarrierID: "a2-cv-01",
+	}
 	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 	state.RNGState = 3
 	advanceAttack(&state, aircraft)

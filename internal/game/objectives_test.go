@@ -156,7 +156,7 @@ func TestSettleOutcomeOnlyOnce(t *testing.T) {
 func TestFactionWithoutShipsIsEliminatedEvenWithHangarAircraft(t *testing.T) {
 	state := objectiveState()
 	delete(state.Units, "b1")
-	state.Aircraft["orphan"] = &AirUnit{ID: "orphan", Faction: "B", Status: "hangar", Kind: "fighter", Model: "A6M"}
+	state.Aircraft["orphan"] = &AirUnit{AircraftState: AircraftState{ID: "orphan", Faction: "B", Status: "hangar", Kind: "fighter", Model: "A6M"}}
 	if factionHasUnits(state, "B") {
 		t.Fatal("只剩机库飞机不应算存活")
 	}
@@ -165,7 +165,7 @@ func TestFactionWithoutShipsIsEliminatedEvenWithHangarAircraft(t *testing.T) {
 		t.Fatalf("B 方舰船全灭应判 A 方获胜：%+v", outcome)
 	}
 	// 机场上的地面飞机仍算战力。
-	state.GroundAir["g"] = &AirfieldAirUnit{ID: "g", Faction: "B", Status: "hangar"}
+	state.GroundAir["g"] = &AirfieldAirUnit{AircraftState: AircraftState{ID: "g", Faction: "B", Status: "hangar"}}
 	if !factionHasUnits(state, "B") {
 		t.Fatal("机场地面飞机应算战力")
 	}

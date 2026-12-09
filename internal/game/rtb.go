@@ -65,31 +65,32 @@ func airfieldRtbDistance(state State, aircraft *AirfieldAirUnit) int {
 	if airfield == nil || aircraft.Coord == "" || aircraft.Coord == airfield.Coord {
 		return 0
 	}
-	if steps, ok := groundFlightPathLength(state, aircraft, aircraft.Coord, airfield.Coord); ok {
+	if steps, ok := flightPathLength(state, aircraft, aircraft.Coord, airfield.Coord); ok {
 		return steps
 	}
 	return Distance(aircraft.Coord, airfield.Coord)
 }
 
-// shouldRTB 判断编队是否已经应该停止当前任务、转向返航。
-// 触发条件：剩余航程不足以覆盖返航所需距离（规则书 618 行）。
-func shouldRTB(state State, aircraft *AirUnit) bool {
-	if aircraft == nil || aircraft.Returning {
-		return false
-	}
-	return aircraft.Range() <= rtbDistance(state, aircraft)
+func (a *AirUnit) ReturnDistance(state State) int {
+	return rtbDistance(state, a)
 }
 
-// shouldGroundRTB 是机场飞机版本。
-func shouldGroundRTB(state State, aircraft *AirfieldAirUnit) bool {
-	if aircraft == nil || aircraft.Returning {
+func (a *AirfieldAirUnit) ReturnDistance(state State) int {
+	return airfieldRtbDistance(state, a)
+}
+
+// shouldRTB 判断编队是否已经应该停止当前任务、转向返航。
+// 触发条件：剩余航程不足以覆盖返航所需距离（规则书 618 行）。
+func shouldRTB(state State, aircraft Aircraft) bool {
+	core := aircraft.Core()
+	if core == nil || core.Returning {
 		return false
 	}
-	return aircraft.Range() <= airfieldRtbDistance(state, aircraft)
+	return aircraft.Range() <= aircraft.ReturnDistance(state)
 }
 
 // flightPathLength 用 BFS 求两个 hex 之间的实际飞行步数（考虑岛屿与暗礁）。
-func flightPathLength(state State, aircraft *AirUnit, from, to string) (int, bool) {
+func flightPathLength(state State, aircraft Aircraft, from, to string) (int, bool) {
 	if from == to {
 		return 0, true
 	}
@@ -113,34 +114,6 @@ func flightPathLength(state State, aircraft *AirUnit, from, to string) (int, boo
 				return current.steps + 1, true
 			}
 			visited[neighbor] = true
-			queue = append(queue, node{coord: neighbor, steps: current.steps + 1})
-		}
-	}
-	return 0, false
-}
-
-// groundFlightPathLength 是机场飞机版本的路径长度。
-func groundFlightPathLength(state State, aircraft *AirfieldAirUnit, from, to string) (int, bool) {
-	if from == to {
-		return 0, true
-	}
-	visited := map[string]bool{from: true}
-	type node struct {
-		coord string
-		steps int
-	}
-	queue := []node{{coord: from}}
-	for len(queue) > 0 {
-		current := queue[0]
-		queue = queue[1:]
-		for _, neighbor := range Neighbors(current.coord) {
-			if visited[neighbor] || !inBounds(state.Map, neighbor) {
-				continue
-			}
-			visited[neighbor] = true
-			if neighbor == to {
-				return current.steps + 1, true
-			}
 			queue = append(queue, node{coord: neighbor, steps: current.steps + 1})
 		}
 	}

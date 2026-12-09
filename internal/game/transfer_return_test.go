@@ -11,10 +11,9 @@ func TestReturningGroundTransferFliesHome(t *testing.T) {
 	}
 	state.Airfields["home"] = &Airfield{ID: "home", Faction: "A", Name: "母基地", Coord: "0101", Type: AirfieldSeaplane, Runways: 4, Strength: 20, MaxStrength: 20, HangarCapacity: AirfieldHangarUnlimited}
 	state.Airfields["dest"] = &Airfield{ID: "dest", Faction: "A", Name: "目标基地", Coord: "0109", Type: AirfieldSeaplane, Runways: 4, Strength: 20, MaxStrength: 20, HangarCapacity: AirfieldHangarUnlimited}
-	state.GroundAir["p1"] = &AirfieldAirUnit{
-		ID: "p1", DefinitionID: "pby", AirfieldID: "home", Faction: "A", Model: "PBY 卡特里娜",
+	state.GroundAir["p1"] = &AirfieldAirUnit{AircraftState: AircraftState{ID: "p1", DefinitionID: "pby", Faction: "A", Model: "PBY 卡特里娜",
 		Kind: "recon", Seaplane: true, AirfieldOnly: true, Status: "transfer", TaskID: "t1", TaskKind: "transfer", Returning: true,
-		Coord: "0105", OriginCoord: "0101", BaseRange: 40, MaxRange: 40, RemainingRange: 40,
+		Coord: "0105", OriginCoord: "0101", BaseRange: 40, MaxRange: 40, RemainingRange: 40}, AirfieldID: "home",
 	}
 	aircraft := state.GroundAir["p1"]
 	before := Distance(aircraft.Coord, "0101")

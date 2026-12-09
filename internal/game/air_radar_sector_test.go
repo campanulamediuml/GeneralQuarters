@@ -10,10 +10,9 @@ func TestReconAirCoverageRespectsSector(t *testing.T) {
 	state := State{
 		Map: gameMap,
 		Aircraft: map[string]*AirUnit{
-			"recon": {
-				ID: "recon", Faction: "A", Kind: "recon", Model: "SBD", Status: "recon",
+			"recon": {AircraftState: AircraftState{ID: "recon", Faction: "A", Kind: "recon", Model: "SBD", Status: "recon",
 				OriginCoord: "1010", Coord: "1016", Heading: "E", SectorWidth: 60,
-				ReconRadius: 8, ReconDistance: 6,
+				ReconRadius: 8, ReconDistance: 6},
 			},
 		},
 	}

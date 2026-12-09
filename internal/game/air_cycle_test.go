@@ -18,9 +18,12 @@ func TestCAPCycleRelaunchesAfterLanding(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["b-cv-01"]
 	state.Units["b-cv-02"].Coord = carrier.Coord
-	cap := &AirUnit{ID: "cap-cycle", CarrierID: carrier.ID, Faction: "B", Kind: "fighter", Model: "A6M2",
+	cap := &AirUnit{AircraftState: AircraftState{ID: "cap-cycle", Faction: "B", Kind: "fighter", Model: "A6M2",
 		Status: "cap", Strength: 2, AirCombat: 5, TaskID: "cap-TG-B", TaskKind: "cap",
-		Coord: carrier.Coord, PatrolCoord: carrier.Coord, Returning: true, OnCycle: true, CycleTaskID: "cap-TG-B"}
+		Coord: carrier.Coord, Returning: true, OnCycle: true, CycleTaskID: "cap-TG-B",
+
+		PatrolCoord: carrier.Coord}, CarrierID: carrier.ID,
+	}
 	cap.SetRange(3)
 	state.Aircraft = map[string]*AirUnit{cap.ID: cap}
 	if !advanceUntilStatus(&state, cap.ID, "service", 6) {
@@ -61,9 +64,12 @@ func TestSmallFirePausesCAPCycleInsteadOfEndingIt(t *testing.T) {
 func TestCycleOptOutSurvivesLanding(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["b-cv-01"]
-	cap := &AirUnit{ID: "cap-stop", CarrierID: carrier.ID, Faction: "B", Kind: "fighter", Model: "A6M2",
+	cap := &AirUnit{AircraftState: AircraftState{ID: "cap-stop", Faction: "B", Kind: "fighter", Model: "A6M2",
 		Status: "cap", Strength: 2, AirCombat: 5, TaskID: "cap-TG-B", TaskKind: "cap",
-		Coord: carrier.Coord, PatrolCoord: carrier.Coord, Returning: true, OnCycle: true}
+		Coord: carrier.Coord, Returning: true, OnCycle: true,
+
+		PatrolCoord: carrier.Coord}, CarrierID: carrier.ID,
+	}
 	cap.SetRange(3)
 	state.Aircraft = map[string]*AirUnit{cap.ID: cap}
 	order := Order{Type: "SET_AIR_CYCLE", AircraftID: cap.ID}
@@ -89,10 +95,11 @@ func TestCycleOptOutSurvivesLanding(t *testing.T) {
 func TestReconCycleKeepsSearchParams(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["b-cv-04"]
-	recon := &AirUnit{ID: "recon-cycle", CarrierID: carrier.ID, Faction: "B", Kind: "dive_bomber", Model: "D3A1",
+	recon := &AirUnit{AircraftState: AircraftState{ID: "recon-cycle", Faction: "B", Kind: "dive_bomber", Model: "D3A1",
 		Status: "recon", Strength: 1, TaskID: "recon-cycle", TaskKind: "recon",
 		Heading: "W", SectorWidth: 60, ReconRadius: 5, Coord: carrier.Coord, OriginCoord: carrier.Coord,
-		Returning: true, OnCycle: true, BaseRange: 18, MaxRange: 23}
+		Returning: true, OnCycle: true, BaseRange: 18, MaxRange: 23}, CarrierID: carrier.ID,
+	}
 	recon.SetRange(3)
 	state.Aircraft = map[string]*AirUnit{recon.ID: recon}
 	if !advanceUntilStatus(&state, recon.ID, "service", 8) {
@@ -115,9 +122,10 @@ func TestCoverCycleFollowsProtectedFleet(t *testing.T) {
 	escort.FleetID = "TG-B-ESCORT"
 	escort.FleetName = "护卫队"
 	escort.Coord = "0206"
-	cover := &AirUnit{ID: "cover-cycle", CarrierID: carrier.ID, Faction: "B", Kind: "fighter", Model: "A6M2",
+	cover := &AirUnit{AircraftState: AircraftState{ID: "cover-cycle", Faction: "B", Kind: "fighter", Model: "A6M2",
 		Status: "cover", Strength: 2, AirCombat: 5, TaskID: "cover-cycle", TaskKind: "cover",
-		TargetCoord: "0202", Coord: carrier.Coord, Returning: true, OnCycle: true}
+		TargetCoord: "0202", Coord: carrier.Coord, Returning: true, OnCycle: true}, CarrierID: carrier.ID,
+	}
 	cover.SetRange(3)
 	state.Aircraft = map[string]*AirUnit{cover.ID: cover}
 	if !advanceUntilStatus(&state, cover.ID, "service", 8) {
@@ -135,9 +143,10 @@ func TestCoverCycleFollowsProtectedFleet(t *testing.T) {
 func TestCycleEndsWhenCarrierLost(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["b-cv-01"]
-	cap := &AirUnit{ID: "cap-lost", CarrierID: carrier.ID, Faction: "B", Kind: "fighter", Model: "A6M2",
+	cap := &AirUnit{AircraftState: AircraftState{ID: "cap-lost", Faction: "B", Kind: "fighter", Model: "A6M2",
 		Status: "hangar", Strength: 2, AirCombat: 5, TaskID: "cap-TG-B", TaskKind: "cap",
-		Coord: carrier.Coord, OnCycle: true, CycleKind: "cap"}
+		Coord: carrier.Coord, OnCycle: true, CycleKind: "cap"}, CarrierID: carrier.ID,
+	}
 	state.Aircraft = map[string]*AirUnit{cap.ID: cap}
 	delete(state.Units, carrier.ID)
 	events := AdvanceAviation(&state)

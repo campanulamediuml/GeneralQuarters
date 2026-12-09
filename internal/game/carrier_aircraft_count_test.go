@@ -30,8 +30,9 @@ func TestNightLandingCrashKeepsHangarCount(t *testing.T) {
 	state.Turn = 60
 	state.Night = true
 	carrier := firstFactionUnit(&state, "A", func(unit *Unit) bool { return IsCarrier(unit) })
-	plane := &AirUnit{ID: "night-crash", CarrierID: carrier.ID, Faction: "A", Model: "SBD", Kind: "dive_bomber",
-		Status: "attack", Coord: carrier.Coord, Returning: true, TaskID: "strike", TaskKind: "attack"}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "night-crash", Faction: "A", Model: "SBD", Kind: "dive_bomber",
+		Status: "attack", Coord: carrier.Coord, Returning: true, TaskID: "strike", TaskKind: "attack"}, CarrierID: carrier.ID,
+	}
 	plane.SetRange(12)
 	state.Aircraft[plane.ID] = plane
 	before := carrier.Card.Aircraft

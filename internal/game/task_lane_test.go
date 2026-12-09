@@ -126,7 +126,7 @@ func groundTaskCandidates(state *State, airfieldID string, want int) []string {
 	ids := []string{}
 	for _, id := range sortedGroundAirIDsByFaction(*state, "A") {
 		aircraft := state.GroundAir[id]
-		if aircraft.AirfieldID != airfieldID || airfieldAirborne(aircraft) {
+		if aircraft.AirfieldID != airfieldID || airborne(aircraft) {
 			continue
 		}
 		ids = append(ids, id)

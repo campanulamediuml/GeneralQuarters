@@ -42,7 +42,7 @@ func TestVisibleAviationNightMargin(t *testing.T) {
 		t.Fatalf("找不到距天黑只剩 1 回合的时刻")
 	}
 	state.Units["cv"] = &Unit{ID: "cv", FleetID: "cv", Faction: "A", Type: "CV", Coord: "0101", Card: ShipCard{HangarCapacity: 20, DeckCapacity: 6}}
-	state.Aircraft["strike"] = &AirUnit{ID: "strike", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", Model: "SBD", Status: "attack", TaskID: "strike-task", TaskKind: "attack", Coord: "0110", TargetCoord: "0110", RemainingRange: 20, MaxRange: 20}
+	state.Aircraft["strike"] = &AirUnit{AircraftState: AircraftState{ID: "strike", Faction: "A", Kind: "dive_bomber", Model: "SBD", Status: "attack", TaskID: "strike-task", TaskKind: "attack", Coord: "0110", TargetCoord: "0110", RemainingRange: 20, MaxRange: 20}, CarrierID: "cv"}
 	view := VisibleAviation(state, "A")
 	for _, task := range view.Tasks {
 		if task.ID != "strike-task" {

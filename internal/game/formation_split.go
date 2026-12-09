@@ -89,7 +89,7 @@ func splitGroundReturningMembers(state *State) []EngineEvent {
 	returning := map[string][]*AirfieldAirUnit{}
 	for _, id := range sortedGroundAirIDsAll(*state) {
 		aircraft := state.GroundAir[id]
-		if aircraft == nil || aircraft.TaskID == "" || aircraft.TaskKind != "attack" || !aircraft.Returning || !airfieldAirborne(aircraft) {
+		if aircraft == nil || aircraft.TaskID == "" || aircraft.TaskKind != "attack" || !aircraft.Returning || !airborne(aircraft) {
 			continue
 		}
 		returning[aircraft.TaskID] = append(returning[aircraft.TaskID], aircraft)

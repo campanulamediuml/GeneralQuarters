@@ -7,7 +7,7 @@ import "testing"
 // 面板上写着 12 hex、实际只能扫 10 hex。
 func TestReconRadiusUsesActualLoadout(t *testing.T) {
 	// 基础航程 12 的水机：侦察挂载 16（12×1.3），半径 8，往返正好 16。
-	aircraft := AirUnit{Kind: "recon", Seaplane: true, MaxRange: 16, BaseRange: 12}
+	aircraft := AirUnit{AircraftState: AircraftState{Kind: "recon", Seaplane: true, MaxRange: 16, BaseRange: 12}}
 	if got, want := ReconRadiusLimit(aircraft), 8; got != want {
 		t.Fatalf("水机侦察半径应为侦察挂载航程的一半：got %d want %d", got, want)
 	}

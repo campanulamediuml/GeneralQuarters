@@ -26,7 +26,7 @@ func TestGroundAircraftTransfersToAnotherAirfield(t *testing.T) {
 			if aircraft == nil {
 				t.Fatalf("第%d回合：%s 在转场途中消失了", turn, id)
 			}
-			if airfieldAirborne(aircraft) {
+			if airborne(aircraft) {
 				sawAirborne = true
 			}
 			if aircraft.AirfieldID != "af-a-cairns" || aircraft.Coord != "3707" {

@@ -236,8 +236,9 @@ func TestAirfieldSortieBudget(t *testing.T) {
 	state := sandboxState(t)
 	airfield := state.Airfields["af-a-lighthouse"]
 	// 跑道上的算子要起飞才占名额：预算为负（机场刚被打断作业）时必须留在跑道待命。
-	plane := &AirfieldAirUnit{ID: "fuel-1", AirfieldID: airfield.ID, Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "ready",
-		TaskID: "af-recon", TaskKind: "recon", Heading: "E", SectorWidth: 60, ReconRadius: 4, MaxRange: 16, RemainingRange: 16}
+	plane := &AirfieldAirUnit{AircraftState: AircraftState{ID: "fuel-1", Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "ready",
+		TaskID: "af-recon", TaskKind: "recon", Heading: "E", SectorWidth: 60, ReconRadius: 4, MaxRange: 16, RemainingRange: 16}, AirfieldID: airfield.ID,
+	}
 	state.GroundAir = map[string]*AirfieldAirUnit{"fuel-1": plane}
 	airfield.OpsRemaining = -1
 	events := AdvanceAirfields(&state)
@@ -272,8 +273,9 @@ func TestNightLandingOnCarrierIsRisky(t *testing.T) {
 	for seed := uint64(1); seed <= 40; seed++ {
 		state := sandboxState(t)
 		state.Night = true
-		aircraft := &AirUnit{ID: "night-land", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "cap",
-			Strength: 2, RemainingRange: 6, MaxRange: 12, Returning: true, Coord: "0602"}
+		aircraft := &AirUnit{AircraftState: AircraftState{ID: "night-land", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "cap",
+			Strength: 2, RemainingRange: 6, MaxRange: 12, Returning: true, Coord: "0602"}, CarrierID: "a2-cv-01",
+		}
 		state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 		state.Units["a2-cv-01"].Deck.Operation = ""
 		state.RNGState = seed
@@ -295,8 +297,9 @@ func TestNightLandingOnCarrierIsRisky(t *testing.T) {
 func TestDayLandingOnCarrierIsSafe(t *testing.T) {
 	for seed := uint64(1); seed <= 20; seed++ {
 		state := sandboxState(t)
-		aircraft := &AirUnit{ID: "day-land", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "cap",
-			Strength: 2, RemainingRange: 6, MaxRange: 12, Returning: true, Coord: "0602"}
+		aircraft := &AirUnit{AircraftState: AircraftState{ID: "day-land", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "cap",
+			Strength: 2, RemainingRange: 6, MaxRange: 12, Returning: true, Coord: "0602"}, CarrierID: "a2-cv-01",
+		}
 		state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 		state.Units["a2-cv-01"].Deck.Operation = ""
 		state.RNGState = seed

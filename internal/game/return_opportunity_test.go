@@ -9,11 +9,10 @@ func prepareCarrierReturnOpportunity(t *testing.T) (State, *AirUnit, *Unit, stri
 	t.Helper()
 	state := sandboxState(t)
 	carrier := state.Units["a2-cv-01"]
-	aircraft := &AirUnit{
-		ID: "return-strike", CarrierID: carrier.ID, Faction: "A", Model: "SBD", Kind: "dive_bomber",
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "return-strike", Faction: "A", Model: "SBD", Kind: "dive_bomber",
 		Status: "attack", Strength: 2, AntiShip: 4, AntiGround: 2, TaskID: "return-strike", TaskKind: "attack",
 		Coord: "0608", OriginCoord: carrier.Coord, Returning: true, OpportunityAttack: true,
-		Loadout: LoadoutBomb, RemainingRange: 20, MaxRange: 20,
+		Loadout: LoadoutBomb, RemainingRange: 20, MaxRange: 20}, CarrierID: carrier.ID,
 	}
 	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 	enemy := state.Units["b2-bb-01"]
@@ -80,18 +79,17 @@ func TestGroundStrikeAttacksFleetPassedDuringReturn(t *testing.T) {
 	delete(state.Aircraft, carrierPlane.ID)
 	home := &Airfield{ID: "return-home", Faction: "A", Type: "small", Coord: "0202", Strength: 3, MaxStrength: 3, Runways: 1}
 	state.Airfields[home.ID] = home
-	probe := &AirUnit{ID: "ground-path", Faction: "A", Coord: carrierPlane.Coord}
+	probe := &AirUnit{AircraftState: AircraftState{ID: "ground-path", Faction: "A", Coord: carrierPlane.Coord}}
 	encounter = nextFlightCoord(state, probe, home.Coord)
 	for _, unit := range state.Units {
 		if FleetKey(unit) == FleetKey(state.Units["b2-bb-01"]) {
 			unit.Coord = encounter
 		}
 	}
-	aircraft := &AirfieldAirUnit{
-		ID: "ground-return-strike", AirfieldID: home.ID, Faction: "A", Model: "SBD", Kind: "dive_bomber",
+	aircraft := &AirfieldAirUnit{AircraftState: AircraftState{ID: "ground-return-strike", Faction: "A", Model: "SBD", Kind: "dive_bomber",
 		Status: "attack", Strength: 2, AntiShip: 4, AntiGround: 2, TaskID: "ground-return-strike", TaskKind: "attack",
 		Coord: carrierPlane.Coord, OriginCoord: home.Coord, Returning: true, OpportunityAttack: true,
-		Loadout: LoadoutBomb, RemainingRange: 20, MaxRange: 20,
+		Loadout: LoadoutBomb, RemainingRange: 20, MaxRange: 20}, AirfieldID: home.ID,
 	}
 	state.GroundAir = map[string]*AirfieldAirUnit{aircraft.ID: aircraft}
 	events := advanceGroundAirReturn(&state, aircraft)

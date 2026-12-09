@@ -34,7 +34,7 @@ func TestStrikeBomberSearchesCurrentAndThreeForwardHexes(t *testing.T) {
 		t.Run(test.coord, func(t *testing.T) {
 			state := strikeReconState()
 			addStrikeReconTarget(&state, test.coord, "A")
-			aircraft := &AirUnit{ID: "bomber", Faction: "B", Model: "D3A", Kind: "dive_bomber", Status: "attack", Coord: "0404", OriginCoord: "0404", TargetCoord: "0404", Heading: "E"}
+			aircraft := &AirUnit{AircraftState: AircraftState{ID: "bomber", Faction: "B", Model: "D3A", Kind: "dive_bomber", Status: "attack", Coord: "0404", OriginCoord: "0404", TargetCoord: "0404", Heading: "E"}}
 			state.Aircraft[aircraft.ID] = aircraft
 
 			searchStrikeAircraft(&state, aircraft)
@@ -52,7 +52,7 @@ func TestStrikeBomberSearchesCurrentAndThreeForwardHexes(t *testing.T) {
 func TestStrikeFighterDoesNotSearch(t *testing.T) {
 	state := strikeReconState()
 	addStrikeReconTarget(&state, "0404", "A")
-	fighter := &AirUnit{ID: "fighter", Faction: "B", Kind: "fighter", Status: "attack", Coord: "0404", OriginCoord: "0404", Heading: "E"}
+	fighter := &AirUnit{AircraftState: AircraftState{ID: "fighter", Faction: "B", Kind: "fighter", Status: "attack", Coord: "0404", OriginCoord: "0404", Heading: "E"}}
 	if events := searchStrikeAircraft(&state, fighter); len(events) != 0 {
 		t.Fatalf("护航战斗机不应触发轰炸机搜索：%+v", events)
 	}
@@ -67,9 +67,9 @@ func TestEveryCarrierBomberSearchesWhenReturning(t *testing.T) {
 		addStrikeReconTarget(&state, "0404", "A")
 		state.Units["cv"] = &Unit{ID: "cv", Faction: "B", FleetID: "home", Type: "CV", Coord: "0101", Strength: 4, MaxStrength: 4}
 		for _, aircraft := range []*AirUnit{
-			{ID: "bomber-1", Faction: "B", Model: "D3A 1", Kind: "dive_bomber"},
-			{ID: "bomber-2", Faction: "B", Model: "D3A 2", Kind: "dive_bomber"},
-			{ID: "escort", Faction: "B", Model: "A6M", Kind: "fighter"},
+			{AircraftState: AircraftState{ID: "bomber-1", Faction: "B", Model: "D3A 1", Kind: "dive_bomber"}},
+			{AircraftState: AircraftState{ID: "bomber-2", Faction: "B", Model: "D3A 2", Kind: "dive_bomber"}},
+			{AircraftState: AircraftState{ID: "escort", Faction: "B", Model: "A6M", Kind: "fighter"}},
 		} {
 			aircraft.CarrierID = "cv"
 			aircraft.Status = "attack"
@@ -109,9 +109,8 @@ func TestEveryGroundBomberSearches(t *testing.T) {
 	state := strikeReconState()
 	addStrikeReconTarget(&state, "0404", "B")
 	for _, id := range []string{"ground-1", "ground-2"} {
-		state.GroundAir[id] = &AirfieldAirUnit{
-			ID: id, Faction: "A", Model: "B-25", Kind: "level_bomber", Status: "attack", TaskID: "ground-strike", TaskKind: "attack",
-			Coord: "0404", OriginCoord: "0404", Heading: "E", MaxRange: 100, RemainingRange: 100,
+		state.GroundAir[id] = &AirfieldAirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Model: "B-25", Kind: "level_bomber", Status: "attack", TaskID: "ground-strike", TaskKind: "attack",
+			Coord: "0404", OriginCoord: "0404", Heading: "E", MaxRange: 100, RemainingRange: 100},
 		}
 	}
 	events := AdvanceGroundAir(&state)

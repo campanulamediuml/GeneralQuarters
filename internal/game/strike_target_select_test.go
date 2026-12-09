@@ -6,7 +6,7 @@ import "testing"
 // 否则挂载判断仍会把目标当成机场。
 func TestStrikeTargetKindPrefersExplicitFleet(t *testing.T) {
 	state := State{Airfields: map[string]*Airfield{"af": {ID: "af", Coord: "1611", Faction: "A"}}}
-	plane := &AirUnit{ID: "p", Kind: "torpedo_bomber", Faction: "B", TargetCoord: "1611", TargetFleetID: "TF44"}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "p", Kind: "torpedo_bomber", Faction: "B", TargetCoord: "1611", TargetFleetID: "TF44"}}
 	if got := strikeTargetKind(state, plane); got != StrikeTargetShip {
 		t.Fatalf("显式指定舰队时目标类型应为对舰，实际 %s", got)
 	}
@@ -16,11 +16,10 @@ func TestStrikeTargetKindPrefersExplicitFleet(t *testing.T) {
 // 服务端只提示"这个机队有些挂载不适合这个任务"。
 func TestRetargetToAirfieldKeepsLoadoutAndWarns(t *testing.T) {
 	state := sandboxState(t)
-	plane := &AirUnit{
-		ID: "tb-1", CarrierID: "b-cv-01", Faction: "B", Model: "B5N2", Kind: "torpedo_bomber",
+	plane := &AirUnit{AircraftState: AircraftState{ID: "tb-1", Faction: "B", Model: "B5N2", Kind: "torpedo_bomber",
 		TaskID: "task-tb", TaskKind: "attack", Status: "deck",
 		Loadout: LoadoutTorpedo, AntiGround: 2, AntiShip: 4,
-		BaseRange: 10, MaxRange: 10, RemainingRange: 10, TargetCoord: "0202",
+		BaseRange: 10, MaxRange: 10, RemainingRange: 10, TargetCoord: "0202"}, CarrierID: "b-cv-01",
 	}
 	state.Aircraft[plane.ID] = plane
 	// af-a-lighthouse 是美方机场（0304），对 B 阵营就是敌方机场 → 目标类型改成对地。
@@ -42,11 +41,10 @@ func TestRetargetToAirfieldKeepsLoadoutAndWarns(t *testing.T) {
 // 挂载本来就对得上时不该弹这条提示：炸弹打机场是正常配置。
 func TestRetargetMatchingLoadoutDoesNotWarn(t *testing.T) {
 	state := sandboxState(t)
-	plane := &AirUnit{
-		ID: "db-1", CarrierID: "b-cv-01", Faction: "B", Model: "D3A", Kind: "dive_bomber",
+	plane := &AirUnit{AircraftState: AircraftState{ID: "db-1", Faction: "B", Model: "D3A", Kind: "dive_bomber",
 		TaskID: "task-db", TaskKind: "attack", Status: "deck",
 		Loadout: LoadoutBomb, AntiGround: 4, AntiShip: 2,
-		BaseRange: 10, MaxRange: 10, RemainingRange: 10, TargetCoord: "0202",
+		BaseRange: 10, MaxRange: 10, RemainingRange: 10, TargetCoord: "0202"}, CarrierID: "b-cv-01",
 	}
 	state.Aircraft[plane.ID] = plane
 	events := ApplyAirOrder(&state, Order{Type: "SET_STRIKE_TARGET", AircraftID: plane.ID, TaskID: plane.TaskID, Coord: "0304"})

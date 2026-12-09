@@ -185,16 +185,17 @@ func interceptAirTask(state *State, faction, coord string, members []*AirUnit) [
 // nextFlightCoord 返回飞行编队下一格：先用 BFS 判断目标是否可达。
 // 可达时优先直飞（距离更近的邻格），不可达（被岛屿/暗礁隔断）时才走绕行路径，
 // 避免"岛背面绕路"时反而远离目标。
-func nextFlightCoord(state State, aircraft *AirUnit, target string) string {
+func nextFlightCoord(state State, source Aircraft, target string) string {
+	aircraft := source.Core()
 	if aircraft.Coord == target {
 		return ""
 	}
 	if target == "" {
 		return ""
 	}
-	path := flightPathStep(state, aircraft, target)
+	path := flightPathStep(state, source, target)
 	next := nextCoordToward(state.Map, aircraft.Coord, target)
-	if next != "" && flightCanEnter(state, aircraft, next) && Distance(next, target) < Distance(aircraft.Coord, target) {
+	if next != "" && flightCanEnter(state, source, next) && Distance(next, target) < Distance(aircraft.Coord, target) {
 		// 直飞只会更近；若 BFS 已判定要走更远的绕行（岛背面的道），以 BFS 为准，避免来回横跳
 		if path == "" || Distance(next, target) <= Distance(path, target) {
 			return next
@@ -209,12 +210,13 @@ func nextFlightCoord(state State, aircraft *AirUnit, target string) string {
 // 飞机在空中，不受舰队的水面通行限制：岛屿、浅滩都能飞越；
 // 只有地图边界限制飞行（暗礁是从海面识别的水下障碍，对空袭没有意义）。
 // 之前直接复用舰队规则，导致飞往机场（岛屿 hex）的攻击编队永远到不了目标。
-func flightCanEnter(state State, aircraft *AirUnit, coord string) bool {
+func flightCanEnter(state State, aircraft Aircraft, coord string) bool {
 	return inBounds(state.Map, coord)
 }
 
 // flightPathStep 用 BFS 在可通行格上找从当前位置到 target 的下一格；找不到返回空字符串。
-func flightPathStep(state State, aircraft *AirUnit, target string) string {
+func flightPathStep(state State, source Aircraft, target string) string {
+	aircraft := source.Core()
 	type node struct {
 		coord string
 		prev  string
@@ -237,7 +239,7 @@ func flightPathStep(state State, aircraft *AirUnit, target string) string {
 			}
 		}
 		for _, neighbor := range Neighbors(current.coord) {
-			if visited[neighbor] || !flightCanEnter(state, aircraft, neighbor) {
+			if visited[neighbor] || !flightCanEnter(state, source, neighbor) {
 				continue
 			}
 			visited[neighbor] = true

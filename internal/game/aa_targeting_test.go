@@ -6,10 +6,12 @@ import "testing"
 // 护航战斗机不是免疫的。之前 resolveHeavyAA 只收到轰炸机列表，护航机怎么都挨不到打。
 func TestHeavyAAHitsEscortFighters(t *testing.T) {
 	state := sandboxState(t)
-	fighter := &AirUnit{ID: "escort-1", CarrierID: "a2-cv-01", Faction: "A", Kind: "fighter", Model: "F6F", Status: "attack",
-		Strength: 2, AirCombat: 6, TaskID: "strike-1", TaskKind: "attack", Coord: "0304"}
-	bomber := &AirUnit{ID: "bomber-1", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
-		Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "strike-1", TaskKind: "attack", Coord: "0304"}
+	fighter := &AirUnit{AircraftState: AircraftState{ID: "escort-1", Faction: "A", Kind: "fighter", Model: "F6F", Status: "attack",
+		Strength: 2, AirCombat: 6, TaskID: "strike-1", TaskKind: "attack", Coord: "0304"}, CarrierID: "a2-cv-01",
+	}
+	bomber := &AirUnit{AircraftState: AircraftState{ID: "bomber-1", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+		Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "strike-1", TaskKind: "attack", Coord: "0304"}, CarrierID: "a2-cv-01",
+	}
 	state.Aircraft = map[string]*AirUnit{fighter.ID: fighter, bomber.ID: bomber}
 
 	escortHits := 0

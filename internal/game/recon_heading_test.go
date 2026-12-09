@@ -41,7 +41,7 @@ func ParseRowCol(t *testing.T, coord string) (int, int) {
 // TestHangarRefillKeepsFuelLedger 校验机库补油不会把副油箱并进机内油：
 // 副油箱里程和备用油都必须保留，否则抛弃副油箱和备用油透支判定都失效。
 func TestHangarRefillKeepsFuelLedger(t *testing.T) {
-	aircraft := &AirUnit{BaseRange: 14, MaxRange: 18, Loadout: LoadoutBombTank}
+	aircraft := &AirUnit{AircraftState: AircraftState{BaseRange: 14, MaxRange: 18, Loadout: LoadoutBombTank}}
 	aircraft.SetRange(18) // 模拟旧逻辑留下的扁平账本
 	refillFuelForLoadout(aircraft)
 	if aircraft.Fuel.Tank != 4 || aircraft.Fuel.Internal != 14 || aircraft.Fuel.Reserve != ReserveRange {

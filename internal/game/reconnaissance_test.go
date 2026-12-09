@@ -41,8 +41,8 @@ func TestWideSectorHalvesFinalChance(t *testing.T) {
 		{ID: "b2", FleetID: "target", Faction: "B", Type: "DD", Coord: "0104"},
 	}
 	for _, seaplane := range []bool{false, true} {
-		narrow := &AirUnit{OriginCoord: "0101", SectorWidth: 60, Faction: "A", Seaplane: seaplane}
-		wide := &AirUnit{OriginCoord: "0101", SectorWidth: 120, Faction: "A", Seaplane: seaplane}
+		narrow := &AirUnit{AircraftState: AircraftState{OriginCoord: "0101", SectorWidth: 60, Faction: "A", Seaplane: seaplane}}
+		wide := &AirUnit{AircraftState: AircraftState{OriginCoord: "0101", SectorWidth: 120, Faction: "A", Seaplane: seaplane}}
 		narrowChance := reconDetectionChance(state, narrow, members)
 		wideChance := reconDetectionChance(state, wide, members)
 		if math.Abs(wideChance-narrowChance/2) > 0.001 {
@@ -53,7 +53,7 @@ func TestWideSectorHalvesFinalChance(t *testing.T) {
 
 func TestReconDetectionChanceModifiers(t *testing.T) {
 	state := State{Map: MapDefinition{Rows: 3, Cols: 5, Cells: []MapCell{{Coord: "0104", Weather: "rain"}}}}
-	aircraft := &AirUnit{OriginCoord: "0101", SectorWidth: 60, Faction: "A"}
+	aircraft := &AirUnit{AircraftState: AircraftState{OriginCoord: "0101", SectorWidth: 60, Faction: "A"}}
 	members := []Unit{
 		{ID: "b1", FleetID: "target", Faction: "B", Type: "BB", Coord: "0104"},
 		{ID: "b2", FleetID: "target", Faction: "B", Type: "BB", Coord: "0104"},
@@ -90,7 +90,7 @@ func TestReconWeatherFactorIsMultiplicative(t *testing.T) {
 			cells = append(cells, MapCell{Coord: "0104", Weather: tc.weather})
 		}
 		state := State{Map: MapDefinition{Rows: 3, Cols: 5, Cells: cells}}
-		aircraft := &AirUnit{OriginCoord: "0101", SectorWidth: 60, Faction: "A"}
+		aircraft := &AirUnit{AircraftState: AircraftState{OriginCoord: "0101", SectorWidth: 60, Faction: "A"}}
 		members := []Unit{
 			{ID: "b1", FleetID: "target", Faction: "B", Type: "BB", Coord: "0104"},
 			{ID: "b2", FleetID: "target", Faction: "B", Type: "DD", Coord: "0104"},

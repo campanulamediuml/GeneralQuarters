@@ -70,8 +70,8 @@ func TestStrikeUsesMaximumNormalLoadedRange(t *testing.T) {
 		{ID: "enemy", FleetID: "E", Faction: "B", Coord: "0115", ContactLevel: 3, ContactCapitals: []string{"carrier"}},
 	}
 	aircraft := []game.AirUnit{
-		{ID: "d1", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4},
-		{ID: "d2", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4},
+		{AircraftState: game.AircraftState{ID: "d1", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4}, CarrierID: "cv"},
+		{AircraftState: game.AircraftState{ID: "d2", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4}, CarrierID: "cv"},
 	}
 	snapshot.Aviation.Carriers = []game.CarrierAirStatus{{UnitID: "cv", Aircraft: aircraft}}
 	orders := strategy.planStrikes(snapshot, map[string]bool{})
@@ -112,9 +112,9 @@ func TestGroundCAPGroupsByAirfieldAndSkipsDestroyedRunways(t *testing.T) {
 		{UnitID: "af-2", Faction: "A", Runways: 0},
 	}
 	snapshot.GroundAircraft = []game.AirUnit{
-		{ID: "p40-1", CarrierID: "af-1", DefinitionID: "p40", Faction: "A", Kind: "fighter", Status: "hangar"},
-		{ID: "p40-2", CarrierID: "af-1", DefinitionID: "p40", Faction: "A", Kind: "fighter", Status: "hangar"},
-		{ID: "p40-3", CarrierID: "af-2", DefinitionID: "p40", Faction: "A", Kind: "fighter", Status: "hangar"},
+		{AircraftState: game.AircraftState{ID: "p40-1", DefinitionID: "p40", Faction: "A", Kind: "fighter", Status: "hangar"}, CarrierID: "af-1"},
+		{AircraftState: game.AircraftState{ID: "p40-2", DefinitionID: "p40", Faction: "A", Kind: "fighter", Status: "hangar"}, CarrierID: "af-1"},
+		{AircraftState: game.AircraftState{ID: "p40-3", DefinitionID: "p40", Faction: "A", Kind: "fighter", Status: "hangar"}, CarrierID: "af-2"},
 	}
 	orders := strategy.planCAP(snapshot, map[string]bool{})
 	if len(orders) != 2 || orders[0].Type != "LAUNCH_CAP" {
@@ -133,7 +133,7 @@ func TestCarrierCAPSkipsBlockedDeck(t *testing.T) {
 	snapshot.Fleets = []game.FleetGroup{{ID: "cv", FleetID: "F", Faction: "A", Members: []game.Unit{carrier}}}
 	snapshot.Aviation.Carriers = []game.CarrierAirStatus{{
 		UnitID: "cv", BlockedReason: "飞行甲板已被摧毁",
-		Aircraft: []game.AirUnit{{ID: "f1", CarrierID: "cv", Faction: "A", Kind: "fighter", Status: "hangar"}},
+		Aircraft: []game.AirUnit{{AircraftState: game.AircraftState{ID: "f1", Faction: "A", Kind: "fighter", Status: "hangar"}, CarrierID: "cv"}},
 	}}
 	if orders := strategy.planCAP(snapshot, map[string]bool{}); len(orders) != 0 {
 		t.Fatalf("甲板摧毁后不应反复提交CAP：%+v", orders)
@@ -147,8 +147,8 @@ func TestFirstCarrierReconUsesFleetSeaplane(t *testing.T) {
 	ca := game.Unit{ID: "ca", Type: "CA", FleetID: "F", Faction: "A", Coord: "1010"}
 	snapshot.Fleets = []game.FleetGroup{{ID: "cv", FleetID: "F", Faction: "A", Coord: "1010", Members: []game.Unit{cv, ca}}}
 	snapshot.Aviation.Carriers = []game.CarrierAirStatus{
-		{UnitID: "cv", Aircraft: []game.AirUnit{{ID: "sbd", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 13, Coord: "1010"}}},
-		{UnitID: "ca", Aircraft: []game.AirUnit{{ID: "soc", CarrierID: "ca", Faction: "A", Kind: "recon", Status: "hangar", BaseRange: 9, Coord: "1010", Seaplane: true}}},
+		{UnitID: "cv", Aircraft: []game.AirUnit{{AircraftState: game.AircraftState{ID: "sbd", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 13, Coord: "1010"}, CarrierID: "cv"}}},
+		{UnitID: "ca", Aircraft: []game.AirUnit{{AircraftState: game.AircraftState{ID: "soc", Faction: "A", Kind: "recon", Status: "hangar", BaseRange: 9, Coord: "1010", Seaplane: true}, CarrierID: "ca"}}},
 	}
 	orders := strategy.planRecon(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, map[string]bool{})
 	if len(orders) == 0 || len(orders[0].AircraftIDs) != 1 || orders[0].AircraftIDs[0] != "soc" {
@@ -163,9 +163,9 @@ func TestReconFillsTwoSourceLanesWithoutAutomaticCycle(t *testing.T) {
 	ca := game.Unit{ID: "ca", Type: "CA", FleetID: "F", Faction: "A", Coord: "1010"}
 	snapshot.Fleets = []game.FleetGroup{{ID: "cv", FleetID: "F", Faction: "A", Coord: "1010", Members: []game.Unit{cv, ca}}}
 	snapshot.Aviation.Carriers = []game.CarrierAirStatus{{UnitID: "ca", Aircraft: []game.AirUnit{
-		{ID: "soc-1", CarrierID: "ca", Faction: "A", Kind: "recon", Status: "hangar", BaseRange: 9, Coord: "1010", Seaplane: true},
-		{ID: "soc-2", CarrierID: "ca", Faction: "A", Kind: "recon", Status: "hangar", BaseRange: 9, Coord: "1010", Seaplane: true},
-		{ID: "soc-3", CarrierID: "ca", Faction: "A", Kind: "recon", Status: "hangar", BaseRange: 9, Coord: "1010", Seaplane: true},
+		{AircraftState: game.AircraftState{ID: "soc-1", Faction: "A", Kind: "recon", Status: "hangar", BaseRange: 9, Coord: "1010", Seaplane: true}, CarrierID: "ca"},
+		{AircraftState: game.AircraftState{ID: "soc-2", Faction: "A", Kind: "recon", Status: "hangar", BaseRange: 9, Coord: "1010", Seaplane: true}, CarrierID: "ca"},
+		{AircraftState: game.AircraftState{ID: "soc-3", Faction: "A", Kind: "recon", Status: "hangar", BaseRange: 9, Coord: "1010", Seaplane: true}, CarrierID: "ca"},
 	}}}
 	orders := strategy.planRecon(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, map[string]bool{})
 	if len(orders) != 2 {
@@ -185,8 +185,8 @@ func TestStrikeAttacksPublicAirfieldWithoutFleetContact(t *testing.T) {
 	snapshot.Fleets = []game.FleetGroup{{ID: "cv", FleetID: "F", Faction: "A", Coord: "1010", Members: []game.Unit{carrier}}}
 	snapshot.Airfields = []game.Airfield{{ID: "enemy-af", Faction: "B", Coord: "1015", Type: game.AirfieldLarge, Runways: 3, Strength: 10}}
 	snapshot.Aviation.Carriers = []game.CarrierAirStatus{{UnitID: "cv", Aircraft: []game.AirUnit{
-		{ID: "d1", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4},
-		{ID: "d2", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4},
+		{AircraftState: game.AircraftState{ID: "d1", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4}, CarrierID: "cv"},
+		{AircraftState: game.AircraftState{ID: "d2", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4}, CarrierID: "cv"},
 	}}}
 	orders := strategy.planStrikes(snapshot, map[string]bool{})
 	if len(orders) != 1 || orders[0].Coord != "1015" || orders[0].TargetFleetID != "" {
@@ -204,8 +204,8 @@ func TestAirborneStrikeDoesNotBlockNextWave(t *testing.T) {
 	}
 	snapshot.Aviation.Tasks = []game.AirTask{{ID: "wave-1", FleetID: "F", Kind: "attack", AirborneCount: 8}}
 	snapshot.Aviation.Carriers = []game.CarrierAirStatus{{UnitID: "cv", Aircraft: []game.AirUnit{
-		{ID: "d1", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4},
-		{ID: "d2", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4},
+		{AircraftState: game.AircraftState{ID: "d1", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4}, CarrierID: "cv"},
+		{AircraftState: game.AircraftState{ID: "d2", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4}, CarrierID: "cv"},
 	}}}
 	orders := strategy.planStrikes(snapshot, map[string]bool{})
 	if len(orders) != 1 || orders[0].Type != "LAUNCH_STRIKE" || orders[0].TaskID == "wave-1" {
@@ -224,9 +224,8 @@ func TestGroundAirfieldsLaunchIndependentStrikes(t *testing.T) {
 	}
 	for _, airfieldID := range []string{"af-1", "af-2"} {
 		for index := 0; index < 2; index++ {
-			snapshot.GroundAircraft = append(snapshot.GroundAircraft, game.AirUnit{
-				ID: airfieldID + "-b" + string(rune('1'+index)), CarrierID: airfieldID, Faction: "A", Kind: "medium_bomber",
-				Status: "hangar", Coord: "", BaseRange: 40, AntiShip: 3, AntiGround: 4,
+			snapshot.GroundAircraft = append(snapshot.GroundAircraft, game.AirUnit{AircraftState: game.AircraftState{ID: airfieldID + "-b" + string(rune('1'+index)), Faction: "A", Kind: "medium_bomber",
+				Status: "hangar", Coord: "", BaseRange: 40, AntiShip: 3, AntiGround: 4}, CarrierID: airfieldID,
 			})
 		}
 	}
@@ -243,8 +242,8 @@ func TestStrikeDoesNotFixateOnSeaplaneBase(t *testing.T) {
 	snapshot.Fleets = []game.FleetGroup{{ID: "cv", FleetID: "F", Faction: "A", Coord: "1010", Members: []game.Unit{carrier}}}
 	snapshot.Airfields = []game.Airfield{{ID: "enemy-af", Faction: "B", Coord: "1015", Type: game.AirfieldSeaplane, Runways: 4, Strength: 20}}
 	snapshot.Aviation.Carriers = []game.CarrierAirStatus{{UnitID: "cv", Aircraft: []game.AirUnit{
-		{ID: "d1", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4},
-		{ID: "d2", CarrierID: "cv", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4},
+		{AircraftState: game.AircraftState{ID: "d1", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4}, CarrierID: "cv"},
+		{AircraftState: game.AircraftState{ID: "d2", Faction: "A", Kind: "dive_bomber", Status: "hangar", BaseRange: 37, AntiShip: 4, AntiGround: 4}, CarrierID: "cv"},
 	}}}
 	if orders := strategy.planStrikes(snapshot, map[string]bool{}); len(orders) != 0 {
 		t.Fatalf("舰载主力不应反复消耗在低价值水上飞机基地：%+v", orders)

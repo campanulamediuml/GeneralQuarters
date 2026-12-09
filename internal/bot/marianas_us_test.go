@@ -53,7 +53,7 @@ func TestMarianasUSReconUsesCVESquadronsAndTF52Seaplanes(t *testing.T) {
 	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{ID: unit.ID, FleetID: "TF52", Faction: "A", Coord: "2957", Members: []game.Unit{unit}})
 	carrier := game.CarrierAirStatus{UnitID: unit.ID, Faction: "A"}
 	for index := 0; index < 4; index++ {
-		carrier.Aircraft = append(carrier.Aircraft, game.AirUnit{ID: fmt.Sprintf("tf52-soc-%d", index), CarrierID: unit.ID, Faction: "A", Kind: "recon", Status: "hangar", BaseRange: 8, Seaplane: true})
+		carrier.Aircraft = append(carrier.Aircraft, game.AirUnit{AircraftState: game.AircraftState{ID: fmt.Sprintf("tf52-soc-%d", index), Faction: "A", Kind: "recon", Status: "hangar", BaseRange: 8, Seaplane: true}, CarrierID: unit.ID})
 	}
 	snapshot.Aviation.Carriers = append(snapshot.Aviation.Carriers, carrier)
 	orders := strategy.planRecon(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, map[string]bool{})
@@ -249,7 +249,7 @@ func TestMarianasUSAirborneStrikeRetargetsFleetWithoutRecallingReturning(t *test
 	}
 	snapshot := marianasUSSnapshot()
 	addMarianasCarrierFleet(snapshot, "TF58.1", "1453", 0, 0)
-	aircraft := game.AirUnit{ID: "strike-db", Faction: "A", Kind: "dive_bomber", Status: "attack", Coord: "1453", OriginCoord: "1453", RemainingRange: 18, TargetCoord: "0552", TaskID: "strike"}
+	aircraft := game.AirUnit{AircraftState: game.AircraftState{ID: "strike-db", Faction: "A", Kind: "dive_bomber", Status: "attack", Coord: "1453", OriginCoord: "1453", RemainingRange: 18, TargetCoord: "0552", TaskID: "strike"}}
 	snapshot.Aviation.Tasks = []game.AirTask{{ID: "strike", FleetID: "TF58.1", Kind: "attack", AirborneCount: 1, CurrentCoord: "1453", TargetCoord: "0552", Aircraft: []game.AirUnit{aircraft}}}
 	addCarrierContact(snapshot, "JP-CV", "1457")
 	orders := strategy.planAirborneRetargets(snapshot)
@@ -274,7 +274,7 @@ func TestMarianasUSWaitingStrikeRetargetsWithoutNewAircraft(t *testing.T) {
 	}
 	snapshot := marianasUSSnapshot()
 	carrier := addMarianasCarrierFleet(snapshot, "TF58.1", "1453", 0, 0)
-	aircraft := game.AirUnit{ID: "waiting-db", CarrierID: carrier.UnitID, Faction: "A", Kind: "dive_bomber", Status: "ready", TaskID: "strike", BaseRange: 18, AntiShip: 3, AntiGround: 1, BombCapable: true, Loadout: game.LoadoutBombTank, TargetCoord: "0552"}
+	aircraft := game.AirUnit{AircraftState: game.AircraftState{ID: "waiting-db", Faction: "A", Kind: "dive_bomber", Status: "ready", TaskID: "strike", BaseRange: 18, AntiShip: 3, AntiGround: 1, BombCapable: true, Loadout: game.LoadoutBombTank, TargetCoord: "0552"}, CarrierID: carrier.UnitID}
 	carrier.Aircraft = []game.AirUnit{aircraft}
 	snapshot.Aviation.Carriers[0] = carrier
 	snapshot.Aviation.Tasks = []game.AirTask{{ID: "strike", FleetID: "TF58.1", Kind: "attack", TargetCoord: "0552", Aircraft: []game.AirUnit{aircraft}}}
@@ -304,7 +304,7 @@ func TestMarianasUSBeachSupportKeepsChosenPosition(t *testing.T) {
 
 func TestMarianasStrikeRangeKeepsManeuverMargin(t *testing.T) {
 	strategy := marianasStrategy(t)
-	aircraft := game.AirUnit{Kind: "dive_bomber", BaseRange: 18, BombCapable: true, LoadoutOptions: []game.LoadoutOption{{ID: game.LoadoutBombTank}}}
+	aircraft := game.AirUnit{AircraftState: game.AircraftState{Kind: "dive_bomber", BaseRange: 18, BombCapable: true}, LoadoutOptions: []game.LoadoutOption{{ID: game.LoadoutBombTank}}}
 	loadout, _ := botStrikeLoadout(aircraft, game.StrikeTargetShip)
 	radius := game.SortieRangeForTask(aircraft.BaseRange, loadout, "attack") / 2
 	if !strategy.strikeRangeAllows(aircraft, radius-2, game.StrikeTargetShip) || strategy.strikeRangeAllows(aircraft, radius-1, game.StrikeTargetShip) {

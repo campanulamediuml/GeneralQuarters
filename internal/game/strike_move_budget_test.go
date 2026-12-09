@@ -34,10 +34,11 @@ func TestFailedEngageSearchDoesNotExceedTwoHexes(t *testing.T) {
 		t.Fatal("找不到两格的水域航线")
 	}
 
-	plane := &AirUnit{ID: "budget-strike", CarrierID: carrier.ID, Faction: "B", Kind: "dive_bomber", Model: "D3A1",
+	plane := &AirUnit{AircraftState: AircraftState{ID: "budget-strike", Faction: "B", Kind: "dive_bomber", Model: "D3A1",
 		Status: "attack", Strength: 1, AirCombat: 1, AntiShip: 3,
 		TaskID: "budget-strike", TaskKind: "attack",
-		Coord: start, OriginCoord: start, TargetCoord: target}
+		Coord: start, OriginCoord: start, TargetCoord: target}, CarrierID: carrier.ID,
+	}
 	plane.SetRange(20)
 	state.Aircraft = map[string]*AirUnit{plane.ID: plane}
 	state.Contacts = nil

@@ -13,7 +13,7 @@ func TestNightRejectsAirOrders(t *testing.T) {
 		// 珊瑚海时间线；Turn 1 = 00:00，整备窗口没开 = 夜间。
 		Timeline: &Timeline{TurnMinutes: 20, ServiceStart: "04:00", LaunchStart: "05:20", RecoverBy: "19:40"},
 		Aircraft: map[string]*AirUnit{
-			"a1": {ID: "a1", Faction: "A", Kind: "fighter", Status: "hangar", CarrierID: "cv"},
+			"a1": {AircraftState: AircraftState{ID: "a1", Faction: "A", Kind: "fighter", Status: "hangar"}, CarrierID: "cv"},
 		},
 		Units: map[string]*Unit{"cv": {ID: "cv", Faction: "A", Type: "CV", Coord: "1010", Card: ShipCard{AirRadar: true}}},
 	}
@@ -36,11 +36,11 @@ func TestNightRejectsAirOrders(t *testing.T) {
 func TestNightParkingClearsTasksAndCycles(t *testing.T) {
 	state := State{
 		Aircraft: map[string]*AirUnit{
-			"deck": {ID: "deck", Faction: "A", Status: "deck", TaskID: "cap-1", TaskKind: "cap",
-				OnCycle: true, CycleKind: "cap", CycleTaskID: "cap-1", PatrolCoord: "1010"},
-			"hangar": {ID: "hangar", Faction: "A", Status: "hangar", TaskID: "recon-1", TaskKind: "recon",
-				OnCycle: true, CycleKind: "recon", CycleTaskID: "recon-1", Heading: "E", SectorWidth: 60},
-			"airborne": {ID: "airborne", Faction: "A", Status: "cap", TaskID: "cap-2", TaskKind: "cap", OnCycle: true},
+			"deck": {AircraftState: AircraftState{ID: "deck", Faction: "A", Status: "deck", TaskID: "cap-1", TaskKind: "cap",
+				OnCycle: true, CycleKind: "cap", CycleTaskID: "cap-1", PatrolCoord: "1010"}},
+			"hangar": {AircraftState: AircraftState{ID: "hangar", Faction: "A", Status: "hangar", TaskID: "recon-1", TaskKind: "recon",
+				OnCycle: true, CycleKind: "recon", CycleTaskID: "recon-1", Heading: "E", SectorWidth: 60}},
+			"airborne": {AircraftState: AircraftState{ID: "airborne", Faction: "A", Status: "cap", TaskID: "cap-2", TaskKind: "cap", OnCycle: true}},
 		},
 	}
 	events := parkAircraftForNight(&state)

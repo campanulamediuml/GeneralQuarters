@@ -11,7 +11,7 @@ func carrierLandingDoctrineState(faction string) (State, *Unit, *Unit) {
 
 func TestAmericanRecoveryUsesAnyAvailableCarrierInFleet(t *testing.T) {
 	state, original, alternate := carrierLandingDoctrineState("A")
-	plane := &AirUnit{ID: "us-cap", CarrierID: original.ID, OriginCarrierID: original.ID, Faction: "A", Model: "F4F", Status: "recovery", Coord: original.Coord, Returning: true}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "us-cap", Faction: "A", Model: "F4F", Status: "recovery", Coord: original.Coord, Returning: true}, CarrierID: original.ID, OriginCarrierID: original.ID}
 	state.Aircraft[plane.ID] = plane
 	if host := landingCarrier(&state, plane, original); host != alternate {
 		t.Fatalf("美军应能在原母舰可降时选择空位更多的同舰队航母：%+v", host)
@@ -23,7 +23,7 @@ func TestAmericanRecoveryNeverUsesSeaplaneCruiser(t *testing.T) {
 	cruiser := &Unit{ID: "ca-1", FleetID: "fleet", Faction: "A", Type: "CA", Name: "重巡", Coord: original.Coord, Card: ShipCard{HangarCapacity: 100}, Deck: &FlightDeck{Length: 100}}
 	state.Units[cruiser.ID] = cruiser
 	original.Deck.Operation = "launch"
-	plane := &AirUnit{ID: "us-sbd", CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID, Faction: "A", Model: "SBD", Kind: "dive_bomber", Status: "recovery", Coord: original.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "us-sbd", Faction: "A", Model: "SBD", Kind: "dive_bomber", Status: "recovery", Coord: original.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
 	state.Aircraft[plane.ID] = plane
 
 	if CanLandAircraft(state, cruiser) {
@@ -40,7 +40,7 @@ func TestAmericanRecoveryNeverUsesSeaplaneCruiser(t *testing.T) {
 
 func TestJapaneseRecoveryStillPrefersOriginalCarrier(t *testing.T) {
 	state, original, alternate := carrierLandingDoctrineState("B")
-	plane := &AirUnit{ID: "jp-cap", CarrierID: original.ID, OriginCarrierID: original.ID, Faction: "B", Model: "A6M2", Status: "recovery", Coord: original.Coord, Returning: true}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-cap", Faction: "B", Model: "A6M2", Status: "recovery", Coord: original.Coord, Returning: true}, CarrierID: original.ID, OriginCarrierID: original.ID}
 	state.Aircraft[plane.ID] = plane
 	if host := landingCarrier(&state, plane, original); host != original {
 		t.Fatalf("日军原母舰可降时不应改降僚舰：got=%v want=%v", host, original)
@@ -51,7 +51,7 @@ func TestJapaneseRecoveryStillPrefersOriginalCarrier(t *testing.T) {
 func TestJapaneseDamagedAircraftCrashesOnAlternateCarrier(t *testing.T) {
 	state, original, alternate := carrierLandingDoctrineState("B")
 	original.Deck.Operation = "launch"
-	plane := &AirUnit{ID: "jp-damaged", CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID, Faction: "B", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 5}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-damaged", Faction: "B", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
 	state.Aircraft[plane.ID] = plane
 
 	events := advanceAircraftReturn(&state, plane)
@@ -68,7 +68,7 @@ func TestJapaneseDamagedAircraftCrashesOnAlternateCarrier(t *testing.T) {
 
 func TestJapaneseDamagedAircraftCanLandOnOriginalCarrier(t *testing.T) {
 	state, original, _ := carrierLandingDoctrineState("B")
-	plane := &AirUnit{ID: "jp-home", CarrierID: original.ID, OriginCarrierID: original.ID, Faction: "B", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 5}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-home", Faction: "B", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginCarrierID: original.ID}
 	state.Aircraft[plane.ID] = plane
 
 	advanceAircraftReturn(&state, plane)
@@ -79,7 +79,7 @@ func TestJapaneseDamagedAircraftCanLandOnOriginalCarrier(t *testing.T) {
 
 func TestJapaneseDamagedLegacyReturnKeepsOriginBeforeDiversion(t *testing.T) {
 	state, original, _ := carrierLandingDoctrineState("B")
-	plane := &AirUnit{ID: "jp-legacy", CarrierID: original.ID, OriginFleetID: original.FleetID, Faction: "B", Model: "B5N2", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 5}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-legacy", Faction: "B", Model: "B5N2", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginFleetID: original.FleetID}
 	state.Aircraft[plane.ID] = plane
 	delete(state.Units, original.ID)
 
@@ -92,7 +92,7 @@ func TestJapaneseDamagedLegacyReturnKeepsOriginBeforeDiversion(t *testing.T) {
 func TestJapaneseUndamagedAircraftCanUseAlternateCarrier(t *testing.T) {
 	state, original, alternate := carrierLandingDoctrineState("B")
 	original.Deck.Operation = "launch"
-	plane := &AirUnit{ID: "jp-undamaged", CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID, Faction: "B", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-undamaged", Faction: "B", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
 	state.Aircraft[plane.ID] = plane
 
 	advanceAircraftReturn(&state, plane)
@@ -103,7 +103,7 @@ func TestJapaneseUndamagedAircraftCanUseAlternateCarrier(t *testing.T) {
 
 func TestLaunchRecordsSortieCarrier(t *testing.T) {
 	state, original, _ := carrierLandingDoctrineState("B")
-	plane := &AirUnit{ID: "jp-launch", CarrierID: original.ID, Faction: "B", Model: "A6M2", Status: "ready", TaskID: "cap", TaskKind: "cap"}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-launch", Faction: "B", Model: "A6M2", Status: "ready", TaskID: "cap", TaskKind: "cap"}, CarrierID: original.ID}
 	state.Aircraft[plane.ID] = plane
 	launchAirTask(&state, []*AirUnit{plane})
 	if plane.OriginCarrierID != original.ID || plane.OriginFleetID != original.FleetID {

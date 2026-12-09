@@ -138,7 +138,7 @@ func groundTaskMembers(state State, taskID string) []*AirfieldAirUnit {
 		if aircraft == nil || aircraft.TaskID != taskID {
 			continue
 		}
-		if airfieldAirborne(aircraft) {
+		if airborne(aircraft) {
 			members = append(members, aircraft)
 		}
 	}
@@ -343,7 +343,7 @@ func ApplyRadioOrder(state *State, faction string, order Order) []EngineEvent {
 }
 
 func airUnitFromGround(aircraft *AirfieldAirUnit) *AirUnit {
-	return &AirUnit{ID: aircraft.ID, Faction: aircraft.Faction, Kind: aircraft.Kind, Returning: aircraft.Returning, Status: aircraft.Status}
+	return &AirUnit{AircraftState: AircraftState{ID: aircraft.ID, Faction: aircraft.Faction, Kind: aircraft.Kind, Returning: aircraft.Returning, Status: aircraft.Status}}
 }
 
 // recallCarrierAircraft 让编队返航，并取消自动循环（主动回收的飞机会取消循环任务，规则书 190 行）。
@@ -461,7 +461,7 @@ func AirborneRadioTasks(state State, faction string) []RadioTaskStatus {
 	}
 	for _, id := range sortedGroundAirIDsAll(state) {
 		aircraft := state.GroundAir[id]
-		if aircraft == nil || aircraft.Faction != faction || aircraft.TaskID == "" || !airfieldAirborne(aircraft) {
+		if aircraft == nil || aircraft.Faction != faction || aircraft.TaskID == "" || !airborne(aircraft) {
 			continue
 		}
 		taskIDs[aircraft.TaskID] = true

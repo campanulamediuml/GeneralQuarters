@@ -1,0 +1,116 @@
+package game
+
+// AircraftState 是舰载机与岸基飞机共有的任务、燃料、挂载和战斗状态。
+// 匿名字段让两类飞机保留现有字段访问与平铺 JSON，同时共用同一套算法。
+type AircraftState struct {
+	ID                 string  `json:"id"`
+	DefinitionID       string  `json:"definition_id"`
+	Faction            string  `json:"faction"`
+	Model              string  `json:"model"`
+	Kind               string  `json:"kind"`
+	Skill              string  `json:"skill"`
+	Picture            string  `json:"picture"`
+	PictureMode        string  `json:"picture_mode"`
+	Status             string  `json:"status"`
+	Strength           int     `json:"strength"`
+	MaxRange           int     `json:"max_range"`
+	BaseRange          int     `json:"base_range"`
+	Fuel               Fuel    `json:"fuel"`
+	Loadout            Loadout `json:"loadout"`
+	TankDropped        bool    `json:"tank_dropped"`
+	Bombed             bool    `json:"bombed"`
+	LoadoutManual      bool    `json:"loadout_manual"`
+	Unloading          bool    `json:"unloading"`
+	RemainingRange     int     `json:"remaining_range"`
+	AirCombat          int     `json:"air_combat"`
+	AntiShip           int     `json:"anti_ship"`
+	AntiGround         int     `json:"anti_ground"`
+	BombCapable        bool    `json:"bomb_capable"`
+	AirfieldOnly       bool    `json:"airfield_only"`
+	TorpedoCapable     bool    `json:"torpedo_capable"`
+	HighAltitudeBomber bool    `json:"high_altitude_bomber"`
+	Seaplane           bool    `json:"seaplane"`
+	TaskID             string  `json:"task_id"`
+	TaskKind           string  `json:"task_kind"`
+	Priority           int     `json:"priority"`
+	TaskLane           int     `json:"task_lane"`
+	Coord              string  `json:"coord"`
+	OriginCoord        string  `json:"origin_coord"`
+	TargetCoord        string  `json:"target_coord"`
+	TargetFleetID      string  `json:"target_fleet_id"`
+	CoverUnitID        string  `json:"cover_unit_id"`
+	PatrolCoord        string  `json:"patrol_coord"`
+	Heading            string  `json:"heading"`
+	SectorWidth        int     `json:"sector_width"`
+	ReconRadius        int     `json:"recon_radius"`
+	ReconDistance      int     `json:"recon_distance"`
+	ReconRadiusLimit   int     `json:"recon_radius_limit"`
+	Returning          bool    `json:"returning"`
+	Engaged            bool    `json:"engaged"`
+	SearchHeading      string  `json:"search_heading"`
+	SearchTurns        int     `json:"search_turns"`
+	WarnedIntercept    bool    `json:"warned_intercept"`
+	OpportunityAttack  bool    `json:"opportunity_attack"`
+	TrackingFleetID    string  `json:"tracking_fleet_id"`
+	Damaged            bool    `json:"damaged"`
+	Maintenance        int     `json:"maintenance"`
+	OnCycle            bool    `json:"on_cycle"`
+	CycleKind          string  `json:"cycle_kind"`
+	CycleTaskID        string  `json:"cycle_task_id"`
+	CycleHeading       string  `json:"cycle_heading"`
+	CycleSector        int     `json:"cycle_sector"`
+	CycleTarget        string  `json:"cycle_target"`
+	CycleOptOut        bool    `json:"cycle_opt_out"`
+	NightWarned        bool    `json:"night_warned"`
+	Disperse           bool    `json:"disperse"`
+}
+
+// Aircraft 让任务、接敌和可见性算法同时接受舰载机与岸基飞机。
+type Aircraft interface {
+	Core() *AircraftState
+	Range() int
+	ReturnDistance(State) int
+}
+
+func (a *AirUnit) Core() *AircraftState {
+	if a == nil {
+		return nil
+	}
+	return &a.AircraftState
+}
+
+func (a *AirfieldAirUnit) Core() *AircraftState {
+	if a == nil {
+		return nil
+	}
+	return &a.AircraftState
+}
+
+func aircraftTaskMembers(state *State, taskID string) []Aircraft {
+	members := []Aircraft{}
+	forEachTaskAircraft(state, taskID, func(aircraft Aircraft) {
+		members = append(members, aircraft)
+	})
+	return members
+}
+
+func forEachTaskAircraft(state *State, taskID string, visit func(Aircraft)) {
+	forEachAircraft(state, func(aircraft Aircraft) {
+		if aircraft.Core().TaskID == taskID {
+			visit(aircraft)
+		}
+	})
+}
+
+func forEachAircraft(state *State, visit func(Aircraft)) {
+	for _, id := range sortedAirUnitIDs(*state) {
+		if aircraft := state.Aircraft[id]; aircraft != nil {
+			visit(aircraft)
+		}
+	}
+	for _, id := range sortedGroundAirIDsAll(*state) {
+		if aircraft := state.GroundAir[id]; aircraft != nil {
+			visit(aircraft)
+		}
+	}
+}

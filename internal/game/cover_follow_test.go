@@ -11,7 +11,7 @@ func TestCoverFollowsGuardedFleet(t *testing.T) {
 			"guarded": {ID: "guarded", Faction: "B", Type: "CA", Coord: "1111"},
 		},
 		Aircraft: map[string]*AirUnit{
-			"cover": {ID: "cover", Faction: "B", CarrierID: "cv", Kind: "fighter", Status: "cover", Coord: "1111", TargetCoord: "1010", CoverUnitID: "guarded"},
+			"cover": {AircraftState: AircraftState{ID: "cover", Faction: "B", Kind: "fighter", Status: "cover", Coord: "1111", TargetCoord: "1010", CoverUnitID: "guarded"}, CarrierID: "cv"},
 		},
 	}
 	cover := state.Aircraft["cover"]

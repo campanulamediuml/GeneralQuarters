@@ -5,8 +5,10 @@ import "testing"
 // TestCAPProtectsSevenHexesAroundPatrol 规则：CAP 掩护自己所在 hex 及周围 1 hex（共 7 格），判定按巡逻点。
 func TestCAPProtectsSevenHexesAroundPatrol(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{ID: "cap-1", CarrierID: "b-cv-01", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
-		Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", PatrolCoord: "0608", RemainingRange: 10, MaxRange: 13}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "cap-1", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
+		Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", RemainingRange: 10, MaxRange: 13,
+		PatrolCoord: "0608"}, CarrierID: "b-cv-01",
+	}
 	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
 	state.Units["b-cv-01"].Coord = "0608" // CAP 现在锚定母舰当前位置
 	// 巡逻点及周围 1 hex 内的攻击编队会被拦截
@@ -30,10 +32,13 @@ func TestCAPProtectsSevenHexesAroundPatrol(t *testing.T) {
 // TestRadarContactForwardsCAP 雷达截获成功时 CAP 自动前出最多 2 hex 拦截，并记录前出点。
 func TestRadarContactForwardsCAP(t *testing.T) {
 	state := sandboxState(t)
-	attacker := &AirUnit{ID: "atk", CarrierID: "a2-cv-01", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
-		Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "atk", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 10, MaxRange: 12}
-	cap := &AirUnit{ID: "cap-b", CarrierID: "b-cv-01", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
-		Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", PatrolCoord: "0608", RemainingRange: 12, MaxRange: 13}
+	attacker := &AirUnit{AircraftState: AircraftState{ID: "atk", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+		Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "atk", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 10, MaxRange: 12}, CarrierID: "a2-cv-01",
+	}
+	cap := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
+		Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", RemainingRange: 12, MaxRange: 13,
+		PatrolCoord: "0608"}, CarrierID: "b-cv-01",
+	}
 	state.Aircraft = map[string]*AirUnit{attacker.ID: attacker, cap.ID: cap}
 	state.Units["b-cv-01"].Coord = "0608"
 	state.RNGState = 1
@@ -58,8 +63,10 @@ func TestRadarContactForwardsCAP(t *testing.T) {
 // TestCAPReturnsToPatrol 前出拦截后 CAP 自动返回巡逻点。
 func TestCAPReturnsToPatrol(t *testing.T) {
 	state := sandboxState(t)
-	cap := &AirUnit{ID: "cap-b", CarrierID: "b-cv-01", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
-		Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", PatrolCoord: "0608", ForwardCoord: "0609", RemainingRange: 12, MaxRange: 13}
+	cap := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
+		Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", RemainingRange: 12, MaxRange: 13,
+		PatrolCoord: "0608"}, CarrierID: "b-cv-01",
+		ForwardCoord: "0609"}
 	state.Aircraft = map[string]*AirUnit{cap.ID: cap}
 	state.Units["b-cv-01"].Coord = "0608"
 	AdvanceAviation(&state)
@@ -71,8 +78,9 @@ func TestCAPReturnsToPatrol(t *testing.T) {
 // TestCAPMissionCycleRestarts CAP 降落后自动重新整备（任务循环）。
 func TestCAPMissionCycleRestarts(t *testing.T) {
 	state := sandboxState(t)
-	cap := &AirUnit{ID: "cap-b", CarrierID: "b-cv-01", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
-		Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", Coord: "0208", Returning: true, RemainingRange: 3, MaxRange: 13}
+	cap := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
+		Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", Coord: "0208", Returning: true, RemainingRange: 3, MaxRange: 13}, CarrierID: "b-cv-01",
+	}
 	state.Aircraft = map[string]*AirUnit{cap.ID: cap}
 	carrier := state.Units["b-cv-01"]
 	carrier.Deck.Operation = ""
