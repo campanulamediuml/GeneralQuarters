@@ -87,18 +87,19 @@ func TestMarianasTransportConfiguration(t *testing.T) {
 	if state.UnloadInterval != 6 || unloadIntervalFor(state) != 6 {
 		t.Fatalf("马里亚纳卸载间隔为 %d，期望 6", state.UnloadInterval)
 	}
-	transports := 0
+	transports, cargo := 0, 0
 	for _, unit := range state.Units {
 		if unit.Type != "TRS" {
 			continue
 		}
 		transports++
+		cargo += unit.Card.Cargo
 		if unit.Strength != 2 || unit.MaxStrength != 2 || unit.Card.DamageControl != 0 || unit.Card.HeavyAA != 1 || unit.Card.LightAA != 4 {
 			t.Errorf("%s 属性为生命 %d/%d、损管 %d、防空 %.1f/%.1f", unit.Name, unit.Strength, unit.MaxStrength, unit.Card.DamageControl, unit.Card.HeavyAA, unit.Card.LightAA)
 		}
 	}
-	if transports != 36 {
-		t.Fatalf("马里亚纳运输船数量为 %d，期望 36", transports)
+	if transports != 24 || cargo != 144 {
+		t.Fatalf("马里亚纳运输船 %d 艘共 %d 点货物，期望 24 艘 144 点", transports, cargo)
 	}
 }
 

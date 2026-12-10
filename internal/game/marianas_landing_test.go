@@ -2,7 +2,7 @@ package game
 
 import "testing"
 
-// TestMarianasLandingGroups 校验马里亚纳新加的三个登陆运输队：每队 12 艘慢速运输船 + 12 艘驱逐舰，
+// TestMarianasLandingGroups 校验马里亚纳新加的三个登陆运输队：每队 8 艘慢速运输船 + 12 艘驱逐舰，
 // 以及塞班/天宁/关岛各 40 点的投送目标；并且真的能在关岛卸到 40 点。
 func TestMarianasLandingGroups(t *testing.T) {
 	scenario, gameMap, catalog, err := LoadScenario("../../content", "_marianas")
@@ -38,13 +38,13 @@ func TestMarianasLandingGroups(t *testing.T) {
 		t.Fatalf("运输队数量=%d，期望 3", len(groups))
 	}
 	for id, group := range groups {
-		if group.trs != 12 || group.dd != 12 {
-			t.Fatalf("%s 编成 %d 运输 + %d 驱逐，期望 12+12", id, group.trs, group.dd)
+		if group.trs != 8 || group.dd != 12 {
+			t.Fatalf("%s 编成 %d 运输 + %d 驱逐，期望 8+12", id, group.trs, group.dd)
 		}
-		// 运输船单舰现实航速约 14 节（5,5,6 交替），24 艘的运输队是大型编队，再 -2 节 = 12 节。
+		// 运输船单舰现实航速约 14 节（5,5,6 交替），20 艘的运输队是大型编队，再 -2 节 = 12 节。
 		leader := state.Units[firstUnitOfFleet(state, id)]
 		if knots := FleetCycleKnots(state, leader); knots != 12 {
-			t.Fatalf("%s 航速 %d 节，24 艘的运输队应为 14-2=12 节", id, knots)
+			t.Fatalf("%s 航速 %d 节，20 艘的运输队应为 14-2=12 节", id, knots)
 		}
 	}
 
@@ -267,7 +267,7 @@ func TestMarianasLandingGroups(t *testing.T) {
 		}
 	}
 
-	// 把关岛目标队放到关岛机场格，按六回合间隔卸货。
+	// 把关岛目标队放到关岛机场格，按六回合间隔卸货：8 艘一轮卸 8 点，第五轮到 40 点。
 	const fleet = "TRN1"
 	for _, unit := range state.Units {
 		if unit.FleetID == fleet {
@@ -277,7 +277,7 @@ func TestMarianasLandingGroups(t *testing.T) {
 	if state.FleetSessions == nil {
 		state.FleetSessions = map[string]int{}
 	}
-	for sessions := 1; sessions <= 24; sessions++ {
+	for sessions := 1; sessions <= 30; sessions++ {
 		state.FleetSessions[fleet] = sessions
 		resolveUnloading(&state)
 	}

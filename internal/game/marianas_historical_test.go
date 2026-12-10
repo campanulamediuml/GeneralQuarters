@@ -69,7 +69,7 @@ func TestMarianasHistoricalOrderOfBattle(t *testing.T) {
 	}
 	expectedFleets := map[string]int{
 		"TF58.1": 23, "TF58.2": 20, "TF58.3": 22, "TF58.4": 21, "TF58.7": 24,
-		"TF52": 31, "CVE1": 10, "CVE2": 11, "TRN1": 34, "TRN2": 33, "TRN3": 33,
+		"TF52": 31, "CVE1": 10, "CVE2": 11, "TRN1": 30, "TRN2": 29, "TRN3": 29,
 		"TG3": 13, "TG2": 13, "TG4": 8, "TG5": 15,
 	}
 	if !reflect.DeepEqual(fleetCounts, expectedFleets) {
@@ -83,7 +83,7 @@ func TestMarianasHistoricalOrderOfBattle(t *testing.T) {
 	if !reflect.DeepEqual(japaneseTypes, expectedJapaneseTypes) {
 		t.Fatalf("日军舰种统计错误：%+v", japaneseTypes)
 	}
-	expectedSupportTypes := map[string]int{"BB": 7, "CA": 1, "CL": 2, "CVE": 9, "DD": 69, "TRS": 36}
+	expectedSupportTypes := map[string]int{"BB": 7, "CA": 1, "CL": 2, "CVE": 9, "DD": 69, "TRS": 24}
 	if !reflect.DeepEqual(supportTypes, expectedSupportTypes) || supportEscorts != 28 {
 		t.Fatalf("登陆支援舰种统计错误：%+v，护航驱逐舰 %d", supportTypes, supportEscorts)
 	}

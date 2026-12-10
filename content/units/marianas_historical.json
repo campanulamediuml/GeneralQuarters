@@ -1,6 +1,6 @@
 {
  "id": "marianas_historical",
- "version": 1,
+ "version": 2,
  "units": [
   {
    "id": "us-cv-01",
@@ -7997,44 +7997,6 @@
    }
   },
   {
-   "id": "us-trs-25",
-   "faction": "A",
-   "type": "TRS",
-   "name": "大型运输船25",
-   "strength": 2,
-   "picture": "misc/image/ship/library/CMN_MS1-3_ship.png",
-   "card": {
-    "class": "运输船",
-    "picture": "",
-    "nation": "",
-    "gunnery": 0,
-    "damage_control": 0,
-    "main_gun_count": 0,
-    "main_gun_caliber": 0,
-    "heavy_aa": 1.0,
-    "light_aa": 4.0,
-    "surface_radar": false,
-    "air_radar": false,
-    "speed_class": "very_slow",
-    "torpedo_salvos": 0,
-    "aircraft": 0,
-    "hangar_capacity": 0,
-    "deck_capacity": 0,
-    "elevator_count": 0,
-    "depth_charges": 0,
-    "cargo": 6,
-    "armored_carrier": false,
-    "hangar_advantage": 0,
-    "historical_loss": "",
-    "fire_control_radar": false,
-    "move_cycle": [
-     5,
-     5,
-     6
-    ]
-   }
-  },
-  {
    "id": "us-dd-116",
    "faction": "A",
    "type": "DD",
@@ -8067,44 +8029,6 @@
     "fire_control_radar": true,
     "move_cycle": [
      2
-    ]
-   }
-  },
-  {
-   "id": "us-trs-26",
-   "faction": "A",
-   "type": "TRS",
-   "name": "大型运输船26",
-   "strength": 2,
-   "picture": "misc/image/ship/library/CMN_MS1-3_ship.png",
-   "card": {
-    "class": "运输船",
-    "picture": "",
-    "nation": "",
-    "gunnery": 0,
-    "damage_control": 0,
-    "main_gun_count": 0,
-    "main_gun_caliber": 0,
-    "heavy_aa": 1.0,
-    "light_aa": 4.0,
-    "surface_radar": false,
-    "air_radar": false,
-    "speed_class": "very_slow",
-    "torpedo_salvos": 0,
-    "aircraft": 0,
-    "hangar_capacity": 0,
-    "deck_capacity": 0,
-    "elevator_count": 0,
-    "depth_charges": 0,
-    "cargo": 6,
-    "armored_carrier": false,
-    "hangar_advantage": 0,
-    "historical_loss": "",
-    "fire_control_radar": false,
-    "move_cycle": [
-     5,
-     5,
-     6
     ]
    }
   },
@@ -8145,44 +8069,6 @@
    }
   },
   {
-   "id": "us-trs-27",
-   "faction": "A",
-   "type": "TRS",
-   "name": "大型运输船27",
-   "strength": 2,
-   "picture": "misc/image/ship/library/CMN_MS1-3_ship.png",
-   "card": {
-    "class": "运输船",
-    "picture": "",
-    "nation": "",
-    "gunnery": 0,
-    "damage_control": 0,
-    "main_gun_count": 0,
-    "main_gun_caliber": 0,
-    "heavy_aa": 1.0,
-    "light_aa": 4.0,
-    "surface_radar": false,
-    "air_radar": false,
-    "speed_class": "very_slow",
-    "torpedo_salvos": 0,
-    "aircraft": 0,
-    "hangar_capacity": 0,
-    "deck_capacity": 0,
-    "elevator_count": 0,
-    "depth_charges": 0,
-    "cargo": 6,
-    "armored_carrier": false,
-    "hangar_advantage": 0,
-    "historical_loss": "",
-    "fire_control_radar": false,
-    "move_cycle": [
-     5,
-     5,
-     6
-    ]
-   }
-  },
-  {
    "id": "us-dd-118",
    "faction": "A",
    "type": "DD",
@@ -8215,44 +8101,6 @@
     "fire_control_radar": true,
     "move_cycle": [
      2
-    ]
-   }
-  },
-  {
-   "id": "us-trs-28",
-   "faction": "A",
-   "type": "TRS",
-   "name": "大型运输船28",
-   "strength": 2,
-   "picture": "misc/image/ship/library/CMN_MS1-3_ship.png",
-   "card": {
-    "class": "运输船",
-    "picture": "",
-    "nation": "",
-    "gunnery": 0,
-    "damage_control": 0,
-    "main_gun_count": 0,
-    "main_gun_caliber": 0,
-    "heavy_aa": 1.0,
-    "light_aa": 4.0,
-    "surface_radar": false,
-    "air_radar": false,
-    "speed_class": "very_slow",
-    "torpedo_salvos": 0,
-    "aircraft": 0,
-    "hangar_capacity": 0,
-    "deck_capacity": 0,
-    "elevator_count": 0,
-    "depth_charges": 0,
-    "cargo": 6,
-    "armored_carrier": false,
-    "hangar_advantage": 0,
-    "historical_loss": "",
-    "fire_control_radar": false,
-    "move_cycle": [
-     5,
-     5,
-     6
     ]
    }
   },
@@ -8293,44 +8141,6 @@
    }
   },
   {
-   "id": "us-trs-29",
-   "faction": "A",
-   "type": "TRS",
-   "name": "大型运输船29",
-   "strength": 2,
-   "picture": "misc/image/ship/library/CMN_MS1-3_ship.png",
-   "card": {
-    "class": "运输船",
-    "picture": "",
-    "nation": "",
-    "gunnery": 0,
-    "damage_control": 0,
-    "main_gun_count": 0,
-    "main_gun_caliber": 0,
-    "heavy_aa": 1.0,
-    "light_aa": 4.0,
-    "surface_radar": false,
-    "air_radar": false,
-    "speed_class": "very_slow",
-    "torpedo_salvos": 0,
-    "aircraft": 0,
-    "hangar_capacity": 0,
-    "deck_capacity": 0,
-    "elevator_count": 0,
-    "depth_charges": 0,
-    "cargo": 6,
-    "armored_carrier": false,
-    "hangar_advantage": 0,
-    "historical_loss": "",
-    "fire_control_radar": false,
-    "move_cycle": [
-     5,
-     5,
-     6
-    ]
-   }
-  },
-  {
    "id": "us-dd-120",
    "faction": "A",
    "type": "DD",
@@ -8363,44 +8173,6 @@
     "fire_control_radar": true,
     "move_cycle": [
      2
-    ]
-   }
-  },
-  {
-   "id": "us-trs-30",
-   "faction": "A",
-   "type": "TRS",
-   "name": "大型运输船30",
-   "strength": 2,
-   "picture": "misc/image/ship/library/CMN_MS1-3_ship.png",
-   "card": {
-    "class": "运输船",
-    "picture": "",
-    "nation": "",
-    "gunnery": 0,
-    "damage_control": 0,
-    "main_gun_count": 0,
-    "main_gun_caliber": 0,
-    "heavy_aa": 1.0,
-    "light_aa": 4.0,
-    "surface_radar": false,
-    "air_radar": false,
-    "speed_class": "very_slow",
-    "torpedo_salvos": 0,
-    "aircraft": 0,
-    "hangar_capacity": 0,
-    "deck_capacity": 0,
-    "elevator_count": 0,
-    "depth_charges": 0,
-    "cargo": 6,
-    "armored_carrier": false,
-    "hangar_advantage": 0,
-    "historical_loss": "",
-    "fire_control_radar": false,
-    "move_cycle": [
-     5,
-     5,
-     6
     ]
    }
   },
@@ -8441,44 +8213,6 @@
    }
   },
   {
-   "id": "us-trs-31",
-   "faction": "A",
-   "type": "TRS",
-   "name": "大型运输船31",
-   "strength": 2,
-   "picture": "misc/image/ship/library/CMN_MS1-3_ship.png",
-   "card": {
-    "class": "运输船",
-    "picture": "",
-    "nation": "",
-    "gunnery": 0,
-    "damage_control": 0,
-    "main_gun_count": 0,
-    "main_gun_caliber": 0,
-    "heavy_aa": 1.0,
-    "light_aa": 4.0,
-    "surface_radar": false,
-    "air_radar": false,
-    "speed_class": "very_slow",
-    "torpedo_salvos": 0,
-    "aircraft": 0,
-    "hangar_capacity": 0,
-    "deck_capacity": 0,
-    "elevator_count": 0,
-    "depth_charges": 0,
-    "cargo": 6,
-    "armored_carrier": false,
-    "hangar_advantage": 0,
-    "historical_loss": "",
-    "fire_control_radar": false,
-    "move_cycle": [
-     5,
-     5,
-     6
-    ]
-   }
-  },
-  {
    "id": "us-dd-122",
    "faction": "A",
    "type": "DD",
@@ -8511,44 +8245,6 @@
     "fire_control_radar": true,
     "move_cycle": [
      2
-    ]
-   }
-  },
-  {
-   "id": "us-trs-32",
-   "faction": "A",
-   "type": "TRS",
-   "name": "大型运输船32",
-   "strength": 2,
-   "picture": "misc/image/ship/library/CMN_MS1-3_ship.png",
-   "card": {
-    "class": "运输船",
-    "picture": "",
-    "nation": "",
-    "gunnery": 0,
-    "damage_control": 0,
-    "main_gun_count": 0,
-    "main_gun_caliber": 0,
-    "heavy_aa": 1.0,
-    "light_aa": 4.0,
-    "surface_radar": false,
-    "air_radar": false,
-    "speed_class": "very_slow",
-    "torpedo_salvos": 0,
-    "aircraft": 0,
-    "hangar_capacity": 0,
-    "deck_capacity": 0,
-    "elevator_count": 0,
-    "depth_charges": 0,
-    "cargo": 6,
-    "armored_carrier": false,
-    "hangar_advantage": 0,
-    "historical_loss": "",
-    "fire_control_radar": false,
-    "move_cycle": [
-     5,
-     5,
-     6
     ]
    }
   },
@@ -8589,44 +8285,6 @@
    }
   },
   {
-   "id": "us-trs-33",
-   "faction": "A",
-   "type": "TRS",
-   "name": "大型运输船33",
-   "strength": 2,
-   "picture": "misc/image/ship/library/CMN_MS1-3_ship.png",
-   "card": {
-    "class": "运输船",
-    "picture": "",
-    "nation": "",
-    "gunnery": 0,
-    "damage_control": 0,
-    "main_gun_count": 0,
-    "main_gun_caliber": 0,
-    "heavy_aa": 1.0,
-    "light_aa": 4.0,
-    "surface_radar": false,
-    "air_radar": false,
-    "speed_class": "very_slow",
-    "torpedo_salvos": 0,
-    "aircraft": 0,
-    "hangar_capacity": 0,
-    "deck_capacity": 0,
-    "elevator_count": 0,
-    "depth_charges": 0,
-    "cargo": 6,
-    "armored_carrier": false,
-    "hangar_advantage": 0,
-    "historical_loss": "",
-    "fire_control_radar": false,
-    "move_cycle": [
-     5,
-     5,
-     6
-    ]
-   }
-  },
-  {
    "id": "us-dd-124",
    "faction": "A",
    "type": "DD",
@@ -8659,44 +8317,6 @@
     "fire_control_radar": true,
     "move_cycle": [
      2
-    ]
-   }
-  },
-  {
-   "id": "us-trs-34",
-   "faction": "A",
-   "type": "TRS",
-   "name": "大型运输船34",
-   "strength": 2,
-   "picture": "misc/image/ship/library/CMN_MS1-3_ship.png",
-   "card": {
-    "class": "运输船",
-    "picture": "",
-    "nation": "",
-    "gunnery": 0,
-    "damage_control": 0,
-    "main_gun_count": 0,
-    "main_gun_caliber": 0,
-    "heavy_aa": 1.0,
-    "light_aa": 4.0,
-    "surface_radar": false,
-    "air_radar": false,
-    "speed_class": "very_slow",
-    "torpedo_salvos": 0,
-    "aircraft": 0,
-    "hangar_capacity": 0,
-    "deck_capacity": 0,
-    "elevator_count": 0,
-    "depth_charges": 0,
-    "cargo": 6,
-    "armored_carrier": false,
-    "hangar_advantage": 0,
-    "historical_loss": "",
-    "fire_control_radar": false,
-    "move_cycle": [
-     5,
-     5,
-     6
     ]
    }
   },
@@ -8737,44 +8357,6 @@
    }
   },
   {
-   "id": "us-trs-35",
-   "faction": "A",
-   "type": "TRS",
-   "name": "大型运输船35",
-   "strength": 2,
-   "picture": "misc/image/ship/library/CMN_MS1-3_ship.png",
-   "card": {
-    "class": "运输船",
-    "picture": "",
-    "nation": "",
-    "gunnery": 0,
-    "damage_control": 0,
-    "main_gun_count": 0,
-    "main_gun_caliber": 0,
-    "heavy_aa": 1.0,
-    "light_aa": 4.0,
-    "surface_radar": false,
-    "air_radar": false,
-    "speed_class": "very_slow",
-    "torpedo_salvos": 0,
-    "aircraft": 0,
-    "hangar_capacity": 0,
-    "deck_capacity": 0,
-    "elevator_count": 0,
-    "depth_charges": 0,
-    "cargo": 6,
-    "armored_carrier": false,
-    "hangar_advantage": 0,
-    "historical_loss": "",
-    "fire_control_radar": false,
-    "move_cycle": [
-     5,
-     5,
-     6
-    ]
-   }
-  },
-  {
    "id": "us-dd-126",
    "faction": "A",
    "type": "DD",
@@ -8807,44 +8389,6 @@
     "fire_control_radar": true,
     "move_cycle": [
      2
-    ]
-   }
-  },
-  {
-   "id": "us-trs-36",
-   "faction": "A",
-   "type": "TRS",
-   "name": "大型运输船36",
-   "strength": 2,
-   "picture": "misc/image/ship/library/CMN_MS1-3_ship.png",
-   "card": {
-    "class": "运输船",
-    "picture": "",
-    "nation": "",
-    "gunnery": 0,
-    "damage_control": 0,
-    "main_gun_count": 0,
-    "main_gun_caliber": 0,
-    "heavy_aa": 1.0,
-    "light_aa": 4.0,
-    "surface_radar": false,
-    "air_radar": false,
-    "speed_class": "very_slow",
-    "torpedo_salvos": 0,
-    "aircraft": 0,
-    "hangar_capacity": 0,
-    "deck_capacity": 0,
-    "elevator_count": 0,
-    "depth_charges": 0,
-    "cargo": 6,
-    "armored_carrier": false,
-    "hangar_advantage": 0,
-    "historical_loss": "",
-    "fire_control_radar": false,
-    "move_cycle": [
-     5,
-     5,
-     6
     ]
    }
   },

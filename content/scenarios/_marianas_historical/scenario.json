@@ -1,6 +1,6 @@
 {
  "id": "_marianas_historical",
- "version": 2,
+ "version": 3,
  "name": "马里亚纳 · 1944年6月（历史编成）",
  "map": "_marianas",
  "units": "marianas_historical",
@@ -1465,8 +1465,8 @@
    "id": "us-trs-09",
    "faction": "A",
    "name": "大型运输船09",
-   "fleet_id": "TRN1",
-   "fleet_name": "第1登陆运输队",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
    "ship": "us-trs-09"
   },
   {
@@ -1481,8 +1481,8 @@
    "id": "us-trs-10",
    "faction": "A",
    "name": "大型运输船10",
-   "fleet_id": "TRN1",
-   "fleet_name": "第1登陆运输队",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
    "ship": "us-trs-10"
   },
   {
@@ -1497,8 +1497,8 @@
    "id": "us-trs-11",
    "faction": "A",
    "name": "大型运输船11",
-   "fleet_id": "TRN1",
-   "fleet_name": "第1登陆运输队",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
    "ship": "us-trs-11"
   },
   {
@@ -1513,8 +1513,8 @@
    "id": "us-trs-12",
    "faction": "A",
    "name": "大型运输船12",
-   "fleet_id": "TRN1",
-   "fleet_name": "第1登陆运输队",
+   "fleet_id": "TRN2",
+   "fleet_name": "第2登陆运输队",
    "ship": "us-trs-12"
   },
   {
@@ -1593,8 +1593,8 @@
    "id": "us-trs-17",
    "faction": "A",
    "name": "大型运输船17",
-   "fleet_id": "TRN2",
-   "fleet_name": "第2登陆运输队",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
    "ship": "us-trs-17"
   },
   {
@@ -1609,8 +1609,8 @@
    "id": "us-trs-18",
    "faction": "A",
    "name": "大型运输船18",
-   "fleet_id": "TRN2",
-   "fleet_name": "第2登陆运输队",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
    "ship": "us-trs-18"
   },
   {
@@ -1625,8 +1625,8 @@
    "id": "us-trs-19",
    "faction": "A",
    "name": "大型运输船19",
-   "fleet_id": "TRN2",
-   "fleet_name": "第2登陆运输队",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
    "ship": "us-trs-19"
   },
   {
@@ -1641,8 +1641,8 @@
    "id": "us-trs-20",
    "faction": "A",
    "name": "大型运输船20",
-   "fleet_id": "TRN2",
-   "fleet_name": "第2登陆运输队",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
    "ship": "us-trs-20"
   },
   {
@@ -1657,8 +1657,8 @@
    "id": "us-trs-21",
    "faction": "A",
    "name": "大型运输船21",
-   "fleet_id": "TRN2",
-   "fleet_name": "第2登陆运输队",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
    "ship": "us-trs-21"
   },
   {
@@ -1673,8 +1673,8 @@
    "id": "us-trs-22",
    "faction": "A",
    "name": "大型运输船22",
-   "fleet_id": "TRN2",
-   "fleet_name": "第2登陆运输队",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
    "ship": "us-trs-22"
   },
   {
@@ -1689,8 +1689,8 @@
    "id": "us-trs-23",
    "faction": "A",
    "name": "大型运输船23",
-   "fleet_id": "TRN2",
-   "fleet_name": "第2登陆运输队",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
    "ship": "us-trs-23"
   },
   {
@@ -1705,8 +1705,8 @@
    "id": "us-trs-24",
    "faction": "A",
    "name": "大型运输船24",
-   "fleet_id": "TRN2",
-   "fleet_name": "第2登陆运输队",
+   "fleet_id": "TRN3",
+   "fleet_name": "第3登陆运输队",
    "ship": "us-trs-24"
   },
   {
@@ -1718,28 +1718,12 @@
    "ship": "us-dd-115"
   },
   {
-   "id": "us-trs-25",
-   "faction": "A",
-   "name": "大型运输船25",
-   "fleet_id": "TRN3",
-   "fleet_name": "第3登陆运输队",
-   "ship": "us-trs-25"
-  },
-  {
    "id": "us-dd-116",
    "faction": "A",
    "name": "运输队护航舰25",
    "fleet_id": "TRN3",
    "fleet_name": "第3登陆运输队",
    "ship": "us-dd-116"
-  },
-  {
-   "id": "us-trs-26",
-   "faction": "A",
-   "name": "大型运输船26",
-   "fleet_id": "TRN3",
-   "fleet_name": "第3登陆运输队",
-   "ship": "us-trs-26"
   },
   {
    "id": "us-dd-117",
@@ -1750,28 +1734,12 @@
    "ship": "us-dd-117"
   },
   {
-   "id": "us-trs-27",
-   "faction": "A",
-   "name": "大型运输船27",
-   "fleet_id": "TRN3",
-   "fleet_name": "第3登陆运输队",
-   "ship": "us-trs-27"
-  },
-  {
    "id": "us-dd-118",
    "faction": "A",
    "name": "运输队护航舰27",
    "fleet_id": "TRN3",
    "fleet_name": "第3登陆运输队",
    "ship": "us-dd-118"
-  },
-  {
-   "id": "us-trs-28",
-   "faction": "A",
-   "name": "大型运输船28",
-   "fleet_id": "TRN3",
-   "fleet_name": "第3登陆运输队",
-   "ship": "us-trs-28"
   },
   {
    "id": "us-dd-119",
@@ -1782,28 +1750,12 @@
    "ship": "us-dd-119"
   },
   {
-   "id": "us-trs-29",
-   "faction": "A",
-   "name": "大型运输船29",
-   "fleet_id": "TRN3",
-   "fleet_name": "第3登陆运输队",
-   "ship": "us-trs-29"
-  },
-  {
    "id": "us-dd-120",
    "faction": "A",
    "name": "运输队护航舰29",
    "fleet_id": "TRN3",
    "fleet_name": "第3登陆运输队",
    "ship": "us-dd-120"
-  },
-  {
-   "id": "us-trs-30",
-   "faction": "A",
-   "name": "大型运输船30",
-   "fleet_id": "TRN3",
-   "fleet_name": "第3登陆运输队",
-   "ship": "us-trs-30"
   },
   {
    "id": "us-dd-121",
@@ -1814,28 +1766,12 @@
    "ship": "us-dd-121"
   },
   {
-   "id": "us-trs-31",
-   "faction": "A",
-   "name": "大型运输船31",
-   "fleet_id": "TRN3",
-   "fleet_name": "第3登陆运输队",
-   "ship": "us-trs-31"
-  },
-  {
    "id": "us-dd-122",
    "faction": "A",
    "name": "运输队护航舰31",
    "fleet_id": "TRN3",
    "fleet_name": "第3登陆运输队",
    "ship": "us-dd-122"
-  },
-  {
-   "id": "us-trs-32",
-   "faction": "A",
-   "name": "大型运输船32",
-   "fleet_id": "TRN3",
-   "fleet_name": "第3登陆运输队",
-   "ship": "us-trs-32"
   },
   {
    "id": "us-dd-123",
@@ -1846,28 +1782,12 @@
    "ship": "us-dd-123"
   },
   {
-   "id": "us-trs-33",
-   "faction": "A",
-   "name": "大型运输船33",
-   "fleet_id": "TRN3",
-   "fleet_name": "第3登陆运输队",
-   "ship": "us-trs-33"
-  },
-  {
    "id": "us-dd-124",
    "faction": "A",
    "name": "运输队护航舰33",
    "fleet_id": "TRN3",
    "fleet_name": "第3登陆运输队",
    "ship": "us-dd-124"
-  },
-  {
-   "id": "us-trs-34",
-   "faction": "A",
-   "name": "大型运输船34",
-   "fleet_id": "TRN3",
-   "fleet_name": "第3登陆运输队",
-   "ship": "us-trs-34"
   },
   {
    "id": "us-dd-125",
@@ -1878,28 +1798,12 @@
    "ship": "us-dd-125"
   },
   {
-   "id": "us-trs-35",
-   "faction": "A",
-   "name": "大型运输船35",
-   "fleet_id": "TRN3",
-   "fleet_name": "第3登陆运输队",
-   "ship": "us-trs-35"
-  },
-  {
    "id": "us-dd-126",
    "faction": "A",
    "name": "运输队护航舰35",
    "fleet_id": "TRN3",
    "fleet_name": "第3登陆运输队",
    "ship": "us-dd-126"
-  },
-  {
-   "id": "us-trs-36",
-   "faction": "A",
-   "name": "大型运输船36",
-   "fleet_id": "TRN3",
-   "fleet_name": "第3登陆运输队",
-   "ship": "us-trs-36"
   },
   {
    "id": "us-dd-127",
