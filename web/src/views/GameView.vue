@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { adoptPushedView, api, attachRoomSocket, handleRoomSocketMessage, onPushedState } from '../api'
-import type { AirCombatReport, AirTask, GameView, Order, ReconHeading, StrikeTarget, Unit } from '../types'
+import type { AirCombatReport, AirTask, GameView, Order, ReconHeading, StrikePreview, StrikeTarget, Unit } from '../types'
 import { contactCapitalsLabel, contactIntelLabel, contactSizeLabel, groupFleets, type FleetGroup } from '../fleet'
 import HexPanel from '../components/HexPanel.vue'
 import { airfieldContactStatus } from '../airfields'
@@ -29,8 +29,13 @@ const selectedAirTaskID = ref('')
 const strikeTargetTaskID = ref('')
 // 地图上点开的编队牌：打击/转场编队离场后从整编栏撤走，详情和操作都在这里。
 const mapAirTaskID = ref('')
-// 打击编队的预计时间弹窗：点完目标自动弹，卡片上的"！返航时间在夜间"标记也能把它重新打开。
+// 打击编队的预计时间弹窗：目标还没下发时是"确认/取消"，卡片上的"！返航时间在夜间"标记重新打开的是只读查看。
 const strikeEtaTaskID = ref('')
+// 选目标的确认弹窗：点地图只向服务端要一份只读预估（api.strikePreview），
+// 点"确认"才下发选目标命令；"取消"什么都不发，编队保持原状（准备打击的仍是准备打击）。
+// radio：编队已经在空中，确认后走无线电改目标（RETARGET_AIR），结算时才判定成败。
+type StrikeTargetDraft = { taskID: string; coord: string; targetFleetID: string; radio: boolean; staged: boolean; preview: StrikePreview }
+const strikeTargetDraft = ref<StrikeTargetDraft | null>(null)
 const menuCoord = ref('')
 const fleetChoiceCoord = ref('')
 const inspectedAirfieldID = ref('')
@@ -270,7 +275,7 @@ const mapAirTaskPhase = computed(() => {
 const mapAirTaskTarget = computed(() => {
   const task = mapAirTask.value
   if (!task) return ''
-  if (!task.target_coord) return '未设置'
+  if (!task.target_coord) return task.staged ? '未选目标 · 准备打击' : '未设置'
   return airTaskTargetLabel(task, strikeTargets.value)
 })
 // 起飞位置：任务卡上要能回答"这队飞机是从哪儿起飞的"。
@@ -364,6 +369,11 @@ function onErrorKeydown(event: KeyboardEvent) {
   }
   if (surrenderConfirmOpen.value) {
     surrenderConfirmOpen.value = false
+    return
+  }
+  // 选目标的确认弹窗按 Esc 等于取消：什么都不下发。
+  if (strikeEtaOpen.value) {
+    dismissStrikeEta()
     return
   }
   // 得分明细也是弹窗，Esc 一样能关，和报错弹窗保持同一套手感。
@@ -696,19 +706,62 @@ async function retaskMapAirTask() {
 }
 
 // 空中的编队改目标要走无线电（RETARGET_AIR），会消耗该编队本回合的通信机会。
+// 打击编队不在这里直接下发：先向服务端要一份只读预估，弹窗点"确认"才发命令（见 confirmStrikeTarget）。
 async function setStrikeTarget(coord: string, targetFleetID = '') {
-  if (!strikeTargetTaskID.value) return
-  const task = state.value?.aviation.tasks.find((item) => item.id === strikeTargetTaskID.value)
-    ?? state.value?.ground_tasks?.find((item) => item.id === strikeTargetTaskID.value)
-  // 只有空中攻击编队改目标要走无线电；空中掩护/转场用普通命令直接改目标。
-  const airborne = Boolean(task && task.airborne_count > 0 && task.kind === 'attack')
-  // target_fleet_id 只在点名某支舰队时带：点机场就只给坐标，让服务端按对地攻击打。
-  await airCommand(airborne ? 'RETARGET_AIR' : 'SET_STRIKE_TARGET', [strikeTargetTaskID.value], { coord, task_id: strikeTargetTaskID.value, target_fleet_id: targetFleetID || undefined })
-  if (!error.value) {
-    // 点完目标先给玩家一张时间表：几点打到、几点全部落回来、会不会摸黑着舰。
-    // 这比在编队牌上挂一行红字有用——起飞前就能决定要不要换目标或者干脆不打。
-    if (task?.kind === 'attack') openStrikeEta(task.id)
+  const taskID = strikeTargetTaskID.value
+  if (!taskID) return
+  const task = state.value?.aviation.tasks.find((item) => item.id === taskID)
+    ?? state.value?.ground_tasks?.find((item) => item.id === taskID)
+  if (task?.kind === 'attack') {
+    await previewStrikeTarget(task, coord, targetFleetID)
+    return
+  }
+  await airCommand('SET_STRIKE_TARGET', [taskID], { coord, task_id: taskID, target_fleet_id: targetFleetID || undefined })
+  if (!error.value) cancelStrikeTarget()
+}
+
+// 点完目标只拿预估，不动编队。预估被拒（没有情报、目标不在地图内）时和命令失败一样弹窗报错，停在选目标状态。
+async function previewStrikeTarget(task: AirTask, coord: string, targetFleetID: string) {
+  if (!state.value || actionBusy.value || locked.value) return
+  actionBusy.value = true
+  try {
+    const preview = await api.strikePreview(props.roomID, { task_id: task.id, coord, target_fleet_id: targetFleetID || undefined })
+    error.value = ''
+    strikeTargetDraft.value = { taskID: task.id, coord: preview.coord, targetFleetID, radio: task.airborne_count > 0, staged: Boolean(task.staged), preview }
+    // 选目标的地图提示先收起，弹窗盖在上面；取消后回到原来的面板。
     cancelStrikeTarget()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '预估出击时间失败'
+  } finally {
+    actionBusy.value = false
+  }
+}
+
+function dismissStrikeEta() {
+  strikeTargetDraft.value = null
+  strikeEtaTaskID.value = ''
+}
+
+// 弹窗点"确认"：到这里才真正下发选目标命令。
+async function confirmStrikeTarget() {
+  const draft = strikeTargetDraft.value
+  if (!draft) {
+    dismissStrikeEta()
+    return
+  }
+  if (!state.value || actionBusy.value || locked.value) return
+  actionBusy.value = true
+  strikeTargetDraft.value = null
+  try {
+    const targetFleetID = draft.targetFleetID || undefined
+    await sendCommand(draft.radio
+      ? { type: 'RETARGET_AIR', task_id: draft.taskID, coord: draft.coord, target_fleet_id: targetFleetID }
+      : { type: 'SET_STRIKE_TARGET', aircraft_id: draft.taskID, aircraft_ids: [draft.taskID], task_id: draft.taskID, coord: draft.coord, target_fleet_id: targetFleetID })
+    error.value = ''
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '设置打击目标失败'
+  } finally {
+    actionBusy.value = false
   }
 }
 
@@ -791,7 +844,7 @@ const hexAirfields = computed(() => {
 const hexAirTasks = computed(() => hexAirTasksFor(hexCoord.value))
 // 目标模式里不列空中编队：这一栏回答的是"打谁"，不是这一格里有什么。
 const hexPanelTasks = computed(() => (hexPanelMode.value === 'target' ? [] : hexAirTasks.value))
-const hexPanelHint = computed(() => (hexPanelMode.value === 'target' ? strikeTargetSelection.value.verb + ' · 点一项即设为目标' : ''))
+const hexPanelHint = computed(() => (hexPanelMode.value === 'target' ? strikeTargetSelection.value.verb + ' · 点一项先看预计时间，确认后才生效' : ''))
 
 function selectHexFleet(fleetID: string) {
   const coord = hexCoord.value
@@ -1020,23 +1073,45 @@ async function setEngagement(setting: 'aggressive' | 'advantage' | 'avoid') {
 }
 
 // —— 攻击编队的预计时间（弹窗）——
+// 两种来源：strikeTargetDraft 是"目标还没下发"的确认弹窗（时间来自 strike_preview）；
+// strikeEtaTaskID 是下发之后从任务卡、地图编队牌上的"！返航时间在夜间"重新打开的只读查看。
 const strikeEtaTask = computed(() => {
-  const id = strikeEtaTaskID.value
+  const id = strikeTargetDraft.value?.taskID || strikeEtaTaskID.value
   if (!id) return null
   return (state.value?.aviation.tasks || []).find((task) => task.id === id)
     ?? (state.value?.ground_tasks || []).find((task) => task.id === id)
     ?? null
 })
+const strikeEtaTimes = computed(() => {
+  const draft = strikeTargetDraft.value
+  if (draft) return { target: draft.preview.eta_target, landed: draft.preview.eta_landed, landsAtNight: draft.preview.lands_at_night, nightSafe: draft.preview.night_safe }
+  const task = strikeEtaTask.value
+  return { target: task?.eta_target || '', landed: task?.eta_landed || '', landsAtNight: Boolean(task?.lands_at_night), nightSafe: task?.night_safe !== false }
+})
 // 有预计时刻、或者这波注定摸黑，才值得弹：没有昼夜时间线的剧本里时间字段是空串。
 const strikeEtaOpen = computed(() => {
-  const task = strikeEtaTask.value
-  return Boolean(task && (task.eta_target || task.eta_landed || task.lands_at_night || task.night_safe === false))
+  if (strikeTargetDraft.value) return true
+  const times = strikeEtaTimes.value
+  return Boolean(strikeEtaTask.value && (times.target || times.landed || times.landsAtNight || !times.nightSafe))
 })
 const strikeEtaNightNote = computed(() => {
-  const task = strikeEtaTask.value
-  if (!task) return ''
-  const landed = task.eta_landed ? `预计 ${task.eta_landed} 落舰，` : ''
+  const times = strikeEtaTimes.value
+  if (!times.landsAtNight && times.nightSafe) return ''
+  const landed = times.landed ? `预计 ${times.landed} 落舰，` : ''
   return `！返航时间在夜间（${landed}夜间着舰按摔毁判定结算：航母 70%、机场 20%）`
+})
+const strikeEtaConfirmLabel = computed(() => {
+  const draft = strikeTargetDraft.value
+  if (!draft) return ''
+  if (draft.radio) return '无线电改目标'
+  return draft.staged ? '确认出击' : '确认更换目标'
+})
+const strikeEtaDraftNote = computed(() => {
+  const draft = strikeTargetDraft.value
+  if (!draft) return ''
+  if (draft.radio) return '无线电改目标在回合结算时判定，可能失败；取消不占用这次通信机会。'
+  if (draft.staged) return '确认后编队才进入提升、放飞流程；取消不改变任何安排。'
+  return '确认后编队改打这个目标；取消保持原目标。'
 })
 function openStrikeEta(taskID: string) {
   if (!taskID) return
@@ -1591,16 +1666,22 @@ onUnmounted(() => {
       </section>
     </div>
 
-    <!-- 打击编队的时间表：点完目标就弹，出发前先看清"几点打到、几点落回来、会不会摸黑"。 -->
-    <div v-if="strikeEtaOpen" class="fleet-dialog strike-eta-dialog" @click.self="strikeEtaTaskID = ''">
+    <!-- 打击编队的时间表：选定目标是"确认/取消"——确认才下发命令；下发之后再打开是只读查看。 -->
+    <div v-if="strikeEtaOpen" class="fleet-dialog strike-eta-dialog" @click.self="dismissStrikeEta">
       <section class="fleet-modal strike-eta-modal" role="dialog" aria-modal="true" aria-label="打击编队预计时间">
-        <header><div><span class="section-kicker">AIR STRIKE · TIMELINE</span><h2>{{ strikeEtaTask?.name }}</h2></div><button aria-label="关闭" @click="strikeEtaTaskID = ''">×</button></header>
-        <dl v-if="strikeEtaTask?.eta_target || strikeEtaTask?.eta_landed" class="strike-eta-rows">
-          <div><dt>抵达目标预计</dt><dd>{{ strikeEtaTask?.eta_target || '——' }}</dd></div>
-          <div><dt>完全降落预计</dt><dd>{{ strikeEtaTask?.eta_landed || '——' }}</dd></div>
+        <header><div><span class="section-kicker">AIR STRIKE · TIMELINE</span><h2>{{ strikeEtaTask?.name || '打击编队' }}</h2></div><button aria-label="关闭" @click="dismissStrikeEta">×</button></header>
+        <dl v-if="strikeEtaTimes.target || strikeEtaTimes.landed" class="strike-eta-rows">
+          <div v-if="strikeTargetDraft"><dt>打击目标</dt><dd>{{ strikeTargetDraft.preview.coord }}</dd></div>
+          <div><dt>抵达目标预计</dt><dd>{{ strikeEtaTimes.target || '——' }}</dd></div>
+          <div><dt>完全降落预计</dt><dd>{{ strikeEtaTimes.landed || '——' }}</dd></div>
         </dl>
-        <p v-if="strikeEtaTask && (strikeEtaTask.lands_at_night || strikeEtaTask.night_safe === false)" class="strike-eta-night" role="alert">{{ strikeEtaNightNote }}</p>
-        <footer class="error-modal-actions"><button class="apply-button" @click="strikeEtaTaskID = ''">确认</button></footer>
+        <p v-if="strikeEtaNightNote" class="strike-eta-night" role="alert">{{ strikeEtaNightNote }}</p>
+        <p v-if="strikeTargetDraft" class="strike-eta-note">{{ strikeEtaDraftNote }}</p>
+        <footer v-if="strikeTargetDraft" class="error-modal-actions">
+          <button class="reset-button" :disabled="actionBusy" @click="dismissStrikeEta">取消</button>
+          <button class="apply-button" :disabled="actionBusy" @click="confirmStrikeTarget">{{ actionBusy ? '正在提交…' : strikeEtaConfirmLabel }}</button>
+        </footer>
+        <footer v-else class="error-modal-actions"><button class="apply-button" @click="dismissStrikeEta">知道了</button></footer>
       </section>
     </div>
   </main>

@@ -1,4 +1,4 @@
-import type { GameView, Order, ReplayInfo, RoomResponse, SpectatorView } from './types'
+import type { GameView, Order, ReplayInfo, RoomResponse, SpectatorView, StrikePreview, StrikePreviewRequest } from './types'
 import { applyViewPatch, type ViewPatch } from './patch'
 import { messageFor } from './display'
 
@@ -73,7 +73,7 @@ export function handleRoomSocketMessage(raw: string): boolean {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const roomRPC = ['/state', '/events', '/commands', '/ready'].some((suffix) => path.endsWith(suffix))
+  const roomRPC = ['/state', '/events', '/commands', '/ready', '/strike_preview'].some((suffix) => path.endsWith(suffix))
   if (roomSocket?.readyState === WebSocket.OPEN && path.startsWith('/api/v1/rooms/') && roomRPC) {
     const id = String(++rpcSequence)
     return new Promise<T>((resolve, reject) => {
@@ -129,6 +129,14 @@ export const api = {
     return request<{ accepted: boolean }>('/api/v1/rooms/' + roomID + '/commands', {
       method: 'POST',
       body: JSON.stringify({ ...order, command_id: commandID(), base_turn: turn }),
+    })
+  },
+  // 选目标之前的只读预估：服务端按"如果现在去打这个目标"算一份时间表，不改任何状态。
+  // 弹窗点"确认"才下发命令，点"取消"什么都不用撤。
+  strikePreview(roomID: string, body: StrikePreviewRequest) {
+    return request<StrikePreview>('/api/v1/rooms/' + roomID + '/strike_preview', {
+      method: 'POST',
+      body: JSON.stringify(body),
     })
   },
   // ready 只回一条回执：状态走推送，不为改一个标记拉一份全量。

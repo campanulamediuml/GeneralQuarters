@@ -2774,6 +2774,10 @@ func GroundAviationView(state State, faction string) AviationView {
 					toTarget, toLanded := EstimateGroundStrike(state, members, home)
 					fillStrikeETA(state, &task, toTarget, toLanded)
 				}
+			} else if task.AirborneCount == 0 {
+				// 准备打击：还没选目标。算子照常整备，但留在机库/跑道，不起飞。
+				task.Staged = true
+				task.Name = "准备打击 · " + leader.Model
 			}
 		} else if leader.TaskKind == "cap" {
 			// CAP 是"指定空域"：位置必须用飞机的实际坐标（它可能正飞往某支舰队上空），

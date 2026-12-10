@@ -250,7 +250,7 @@ Content-Type: application/json
 | `LAUNCH_CAP` | `aircraft_ids` | 战斗机执行 CAP；机场 CAP 只守本机场，远程掩护使用 `LAUNCH_COVER` |
 | `LAUNCH_COVER` | `aircraft_ids, coord?` | 战斗机掩护指定 hex；留空时为本机场上空 |
 | `LAUNCH_RECON` | `aircraft_ids, heading, sector_width, task_id?, lane?` | 新建扇面侦察；允许同舰队多母舰混编；加入已有组时继承其参数 |
-| `LAUNCH_STRIKE` | `aircraft_ids, coord?, target_fleet_id?, task_id?, lane?` | 新建或加入打击编队；允许先建组再设目标 |
+| `LAUNCH_STRIKE` | `aircraft_ids, coord?, target_fleet_id?, task_id?, lane?` | 新建或加入打击编队；不带目标时建立准备打击（见下） |
 | `LAUNCH_ASW` | `aircraft_ids` | 非战斗机执行反潜巡逻 |
 | `LAUNCH_TRANSFER` | `aircraft_ids, coord?, target_fleet_id?` | 转场到合法己方机场或具备接收条件的航母；舰船水机只能转场到己方水上飞机基地；可先建组再设目的地 |
 | `SET_STRIKE_TARGET` | `aircraft_id=任务ID, task_id, coord, target_fleet_id?` | 设置未离场打击、掩护或转场编队的目标；`task_id` 填同一任务 ID |
@@ -263,6 +263,8 @@ Content-Type: application/json
 航母提升和放飞是不同回合的作业。算子的 `deck_arrived=true` 表示刚完成提升或甲板整备，本次结算不能放飞；下一回合由服务端自动处理。返航算子的 `landing_wait=true` 表示刚抵达舰队上空、正在等待降落；实际着舰留到下一次航空推进，此时才按当前昼夜和备用油判定事故。甲板满、正在起飞或刚完成一批下降时，其余飞机继续排队耗油，不提前判着舰事故。下一回合即将入夜时，服务端拒绝新的直接起飞并暂停自动放飞；自动循环若排不下完整出击和回收流程，会留在机库等待。
 
 通用副油箱的挂载 ID 为 `tank`，CAP、护航、侦察和转场共用，不再分别使用 `air+tank`、`recon+tank`、`transfer+tank`。挂载本身的航程系数为 ×1.3；只有 `transfer` 任务额外给予 ×1.7 转场加成。客户端应渲染服务端下发的 `loadout_options`，不要自行生成旧挂载 ID。机型是否有炸弹挂架由剧本的 `bomb_capable` 配置决定，再与母舰/机场的弹药限制取交集；战斗机只有 `bomb+tank`，没有重型炸弹 `bomb` 选项，直接提交也会被拒绝。
+
+`LAUNCH_STRIKE` 不带 `coord` 和 `target_fleet_id`、要加入的编队也还没有目标时，建立的是**准备打击**：任务类型仍是 `attack`，但快照里 `staged=true` 且没有 `target_coord`。算子按打击任务自动配弹并照常整备，整备完留在机库；已经在甲板上挂好弹的算子原地待命。准备打击不提升、不放飞，因此不占放飞窗口和甲板起飞容量。用 `SET_STRIKE_TARGET` 选定目标后，编队才在之后的结算里进入升降机、甲板、放飞流程。客户端应把 `staged=true` 的编队显示为“准备打击 / 待选目标”，不要显示成“目标未设置的攻击编队”。
 
 `SET_STRIKE_TARGET` 不会自动更换已有挂载。目标 hex 同时存在机场和舰队时，`target_fleet_id` 用来明确选择舰队；点选机场时必须省略，服务端不会自动改认同格舰队，后续情报跟踪也不会把机场目标切换成舰队。敌方机场可直接选择；己方机场只有在存在敌方滩头物资时才可作为清滩目标。清滩按对地命中判定，每次命中摧毁 1 点敌方物资，不结算己方 CAP、防空及其命中惩罚、设施、驻机损伤或战斗机扫射。转场目标遵循同样的点选规则；舰船水机选择舰队会被拒绝，选择己方水上飞机基地后在抵达时转为机场算子。已经升空的攻击编队改目标应使用 `RETARGET_AIR`，不要用它绕过无线电判定。
 
@@ -334,7 +336,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 - `units[]` 与舰队成员使用舰船 ID。`card.speed_class` 是基础速度档，`effective_speed` 是计入损伤后的当前速度档；`card.move_cycle`、`move_cooldown` 和 `legal_moves` 用于移动展示。
 - 舰船 `damage.small_fire_turns` 和 `deck_damage_turns` 是跨回合损伤计时。小火禁止整备、升降机、起降、岸轰和卸载；甲板损伤只禁止升降机和起降，机库整备仍可继续。甲板损伤计时结束后，每回合以普通 DCT 判定修复。
 - 敌方 `fleets[]` 的 `contact_level/contact_size/contact_stale_turns` 描述情报等级、规模和未刷新回合数。低等级不会返回完整舰船卡。
-- `aviation.carriers[]` 包含机库/甲板占用、作业状态、阻塞原因、升降机和算子。`aviation.landing_queues[].aircraft[]` 包含已经抵达舰队上空但尚未着舰的攻击、侦察和 CAP 等算子；其 `status="recovery"` 且 `returning=true`，等待期间不算入甲板或机库占用。实际着舰后离开队列并改绑 `carrier_id`。`aviation.tasks[]` 与 `ground_tasks[]` 包含任务阶段、完整算子、坐标、目标、优先级和返航预估；侦察任务没有飞机且未启用自动循环时会被删除，不返回 0/0 的空任务。
+- `aviation.carriers[]` 包含机库/甲板占用、作业状态、阻塞原因、升降机和算子。`aviation.landing_queues[].aircraft[]` 包含已经抵达舰队上空但尚未着舰的攻击、侦察和 CAP 等算子；其 `status="recovery"` 且 `returning=true`，等待期间不算入甲板或机库占用。实际着舰后离开队列并改绑 `carrier_id`。`aviation.tasks[]` 与 `ground_tasks[]` 包含任务阶段、完整算子、坐标、目标、优先级和返航预估；侦察任务没有飞机且未启用自动循环时会被删除，不返回 0/0 的空任务。`staged=true` 表示准备打击：还没选目标的打击编队，算子留在机库或甲板待命。
 - `airfields[]` 与 `ground_air[]` 中，普通机场的 `runways` 是按设施生命值计算的可用跑道；`type="seaplane"` 时表示固定的水上起降通道数，不随 `strength` 降低。水上飞机在通道数大于 0 时可正常整备、起降、转场和循环，不触发普通机场的无跑道迫降损伤。
 - 算子的 `loadout_options/loadout_label` 由服务端生成。`aircraft[].status` 是单个算子的作业状态，`tasks[].phase` 是编队阶段，两者不能混用。
 - 侦察任务的逐机几何位于 `recon_sectors[]`；距离参考为 `distance_reference:{origin,max_distance,cells[]}`。`tasks[].retired=true` 表示合并舰队后已撤销的侦察模板：飞机仍会完成本次飞行，但该任务不再占用航空面板栏位。
@@ -392,9 +394,40 @@ RPC 限制：
 
 - `id` 非空且不超过 128 字节，`path` 不超过 512 字节，不能带 query 或 fragment。
 - `method` 只能是 GET 或 POST。
-- 只允许当前房间的 `GET state`、`GET events`、`POST commands`、`POST ready`。
+- 只允许当前房间的 `GET state`、`GET events`、`POST commands`、`POST ready`、`POST strike_preview`。
 - 请求体规则、幂等、错误码与 HTTP 一致。
 - 会话失效时，首个 RPC 会收到 401 响应，随后连接关闭；客户端应返回大厅重新加入。
+
+**打击预估 `POST strike_preview`**（只读）：估一支打击编队“如果现在去打这个目标”的时间表，供客户端在下发目标之前弹窗确认。它不修改任何状态、不落库、不推送，目标不合法时返回 409，错误与 `SET_STRIKE_TARGET` 相同。
+
+```json
+{
+  "type": "rpc_request",
+  "id": "req-19",
+  "method": "POST",
+  "path": "/api/v1/rooms/ROOM/strike_preview",
+  "body": { "task_id": "air-...", "coord": "1611", "target_fleet_id": "B2" }
+}
+```
+
+`task_id` 与 `aircraft_ids` 二选一：前者估已有编队改打这个目标，后者估一批还没编队的算子（1–20 个）。`target_fleet_id` 可省略，含义同 `SET_STRIKE_TARGET`。响应：
+
+```json
+{
+  "task_id": "air-...",
+  "coord": "1611",
+  "target_fleet_id": "B2",
+  "turns_to_target": 3,
+  "turns_to_landed": 8,
+  "eta_target": "14:20",
+  "eta_landed": "16:00",
+  "lands_at_night": false,
+  "turns_to_dark": 23,
+  "night_safe": true
+}
+```
+
+字段含义与任务卡上的 `turns_to_target/eta_target/eta_landed/lands_at_night` 一致；点名舰队时 `coord` 是情报上的最新位置。这是回合尺度的粗略预估，随之后的操作和情报变化可能不准；确认出击仍需另行提交 `SET_STRIKE_TARGET`（空中编队用 `RETARGET_AIR`）。
 
 ### 6.2 观战连接
 

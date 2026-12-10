@@ -100,8 +100,26 @@ CLI 收到 `state.patch` 后只把它视为变更通知，再拉取完整私有 
 | `gq_join` | 加入 A 或 B 阵营；`new_game` 用于归档旧局并换房 |
 | `gq_state` | 读取本方摘要、指定 section 或单个实体详情 |
 | `gq_command` | 提交移动、航空、整编、无线电等游戏命令 |
+| `gq_preview_strike` | 只读预估一支打击编队出击的抵达、降落时刻和夜间着舰风险 |
 | `gq_ready` | 完成部署或结束当前回合 |
 | `gq_wait` | 等待私有状态变化并读取增量战报 |
+
+## 准备打击与出击预估
+
+`gq_command` 提交 `LAUNCH_STRIKE` 时不带 `coord`，建立的是**准备打击**：`gq_state` 的航空任务里 `staged=true`、没有 `target_coord`。飞机按打击任务自动挂弹并照常整备，但留在机库或甲板，不提升、不起飞，因此不消耗放飞窗口和甲板容量。可以提前把下一波飞机编好、挂好弹待命。
+
+需要出击时，先用 `gq_preview_strike` 估时间（只读，不改变任何安排）：
+
+```json
+{
+  "connection_id": "remote",
+  "task_id": "air-...",
+  "coord": "1611",
+  "target_fleet_id": "B2"
+}
+```
+
+`task_id` 与 `aircraft_ids` 二选一。返回预计再几回合命中目标、几回合全部落回、对应的时刻，以及 `lands_at_night`、`night_safe`，并附一条 `confirm_command`。决定出击就把它原样提交给 `gq_command`：还没升空的编队是 `SET_STRIKE_TARGET`，已经在空中的是 `RETARGET_AIR`（无线电，回合结算时判定，可能失败），按 `aircraft_ids` 预估的是一条带目标的 `LAUNCH_STRIKE`。放弃则什么都不用做，编队保持准备状态。目标是回合尺度的粗略预估，会随之后的操作和情报变化不准；目标没有情报或不在地图内时，预估和直接下令报同一个错误。
 
 `accepted: true` 只表示服务端接受了命令，不表示移动规划已经执行，也不表示无线电、侦察或战斗判定成功。后续结果通过状态变化和战报返回。ready 后本侧命令会锁定；战斗阶段不能撤销 ready。
 

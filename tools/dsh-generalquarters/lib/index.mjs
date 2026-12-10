@@ -171,7 +171,7 @@ export function apply(ctx, config = {}) {
     name: string('可选玩家名称'),
     new_game: boolean('明确开始新对局：归档当前连接已有身份、快照和日志，再加入新房间。普通断线恢复或重复 join 不得使用'),
   }, ['token', 'faction'])
-  register('gq_state', '读取指定连接所属阵营的私有视图。默认返回紧凑摘要；按 section/id 查询详情。所有输出均已移除 join_token，不包含其他阵营的隐藏状态。航空任务的 retired=true 表示侦察模板已撤销，本次飞行仍继续，不要再把它当作可加入飞机的活跃模板。', {
+  register('gq_state', '读取指定连接所属阵营的私有视图。默认返回紧凑摘要；按 section/id 查询详情。所有输出均已移除 join_token，不包含其他阵营的隐藏状态。航空任务的 retired=true 表示侦察模板已撤销，本次飞行仍继续，不要再把它当作可加入飞机的活跃模板；staged=true 表示准备打击：还没选目标的打击编队，飞机留在机库或甲板待命，没有起飞。', {
     section: string('summary（默认）、fleets、units、aviation、airfields、contacts、orders、events、map、clock、wind、scores 等；也支持 fleet/unit/air_task/airfield 单实体查询'),
     id: string('单实体 ID：fleet_id、unit_id、task_id 或 airfield ID'),
     scope: { ...string('fleets/units 的阵营过滤'), enum: ['own', 'enemy', 'all'] },
@@ -180,7 +180,7 @@ export function apply(ctx, config = {}) {
     refresh: boolean('读取前是否先向服务端强制拉取最新全量私有状态'),
   })
   register('gq_command', '向指定连接提交一条游戏命令。CLI 自动填 base_turn、生成并持久化 command_id。accepted=true 只表示服务端接受，不代表规划已执行或通信/战斗判定成功。', {
-    type: string('命令类型，如 SET_MOVE、SET_LOADOUT、LAUNCH_RECON、LAUNCH_STRIKE、RECALL_AIR'),
+    type: string('命令类型，如 SET_MOVE、SET_LOADOUT、LAUNCH_RECON、LAUNCH_STRIKE、SET_STRIKE_TARGET、RETARGET_AIR、RECALL_AIR。LAUNCH_STRIKE 不带 coord 时只建立准备打击（飞机照常整备但不起飞），之后用 SET_STRIKE_TARGET 选定目标才会出击'),
     unit_id: string('舰船 ID，不是 fleet_id'),
     target_unit_id: string('目标舰队中的舰船 ID'),
     coord: string('四位 hex 坐标，如 0203'),
@@ -202,6 +202,12 @@ export function apply(ctx, config = {}) {
   register('gq_ready', '在指定连接完成部署或结束本回合操作。战斗阶段不能撤销 ready；双方 ready 后由服务端统一结算。', {
     ready: boolean('默认 true；false 仅部署阶段可用于撤销部署完成'),
   })
+  register('gq_preview_strike', '只读预估：一支打击编队（task_id）或一批还没编队的算子（aircraft_ids）如果现在去打 coord，预计几点抵达、几点全部降落、是否在夜间着舰。不改变任何安排，放弃时不需要做任何事。决定出击时把返回的 confirm_command 原样提交给 gq_command。目标没有情报或不在地图内会报错，与直接下令时相同。', {
+    task_id: string('已有打击编队的任务 ID，可以是准备打击（staged=true）或尚未离场的编队；与 aircraft_ids 二选一'),
+    aircraft_ids: strings('还没编队的航空算子 ID，1–20 个；与 task_id 二选一'),
+    coord: string('目标 hex，四位坐标，如 1611'),
+    target_fleet_id: string('可选：目标 hex 上同时有机场和舰队时，点名要打的敌方 fleet_id'),
+  }, ['coord'])
   register('gq_wait', '等待指定连接的私有快照变化。补丁仅触发全量刷新；本工具只返回变化摘要和新增战报，之后按需调用 gq_state。通常在本方 ready 后等待对手。', {
     timeout_ms: number('等待超时，默认 30000，最大 300000；超时返回 timed_out=true'),
   })

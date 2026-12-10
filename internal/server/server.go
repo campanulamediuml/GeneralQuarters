@@ -54,14 +54,15 @@ type Server struct {
 type roomKind int
 
 const (
-	msgState   roomKind = iota // 拉全量：同时记成这名玩家这一侧的底座
-	msgEvents                  // 拉战报
-	msgCommand                 // 提交命令
-	msgReady                   // 完成部署
-	msgJoin                    // 加入房间
-	msgConnect                 // 连接上线 / 离线
-	msgSettle                  // 巡检补结算
-	msgPublish                 // 合并后的私有视图刷新
+	msgState         roomKind = iota // 拉全量：同时记成这名玩家这一侧的底座
+	msgEvents                        // 拉战报
+	msgCommand                       // 提交命令
+	msgReady                         // 完成部署
+	msgJoin                          // 加入房间
+	msgConnect                       // 连接上线 / 离线
+	msgSettle                        // 巡检补结算
+	msgPublish                       // 合并后的私有视图刷新
+	msgStrikePreview                 // 打击目标的只读预估：不改状态、不推送
 )
 
 func (kind roomKind) String() string {
@@ -82,6 +83,8 @@ func (kind roomKind) String() string {
 		return "settle"
 	case msgPublish:
 		return "publish"
+	case msgStrikePreview:
+		return "strike_preview"
 	}
 	return "unknown"
 }
@@ -396,8 +399,45 @@ func (s *Server) applyRoomMsg(msg roomMsg) roomReply {
 		s.doSettle(msg)
 	case msgPublish:
 		s.doPublish(msg)
+	case msgStrikePreview:
+		return s.doStrikePreview(msg)
 	}
 	return roomReply{}
+}
+
+type strikePreviewRequest struct {
+	TaskID        string   `json:"task_id"`
+	AircraftIDs   []string `json:"aircraft_ids"`
+	Coord         string   `json:"coord"`
+	TargetFleetID string   `json:"target_fleet_id"`
+}
+
+// doStrikePreview 只读：估一支打击编队"如果现在去打这个目标"的时间表。
+// 它排在房间 worker 里是为了和命令读同一份状态，但既不落库也不推送——
+// 玩家点"取消"时什么都不用撤。
+func (s *Server) doStrikePreview(msg roomMsg) roomReply {
+	var request strikePreviewRequest
+	if len(msg.body) > 0 {
+		if err := decodeBody(msg.body, &request); err != nil {
+			return roomError(http.StatusBadRequest, err.Error())
+		}
+	}
+	if len(request.AircraftIDs) > 20 {
+		return roomError(http.StatusBadRequest, "aircraft_ids一次最多20个")
+	}
+	actor, err := s.actorRoom(msg.roomID)
+	if err != nil {
+		return roomError(http.StatusNotFound, "房间不存在")
+	}
+	player, found := findPlayer(actor.players, msg.player.ID)
+	if !found {
+		return roomError(http.StatusNotFound, "玩家不存在")
+	}
+	preview, err := game.PreviewStrike(actor.room.State, player.Faction, request.TaskID, request.AircraftIDs, request.Coord, request.TargetFleetID)
+	if err != nil {
+		return s.codedError(http.StatusConflict, err)
+	}
+	return roomJSON(http.StatusOK, preview)
 }
 
 type createRoomRequest struct {
@@ -1586,6 +1626,8 @@ func (s *Server) roomMsgOfRPC(client *wsClient, player store.Player, request wsR
 		msg.kind, msg.body = msgCommand, request.Body
 	case request.Method == http.MethodPost && parts[4] == "ready":
 		msg.kind, msg.body = msgReady, request.Body
+	case request.Method == http.MethodPost && parts[4] == "strike_preview":
+		msg.kind, msg.body = msgStrikePreview, request.Body
 	default:
 		return roomMsg{}, &rpcFailure{status: http.StatusForbidden, message: "不允许通过 WebSocket 调用此接口"}
 	}

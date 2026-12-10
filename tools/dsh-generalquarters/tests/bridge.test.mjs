@@ -104,12 +104,16 @@ test('进程崩溃后用同一状态目录重启', async t => {
   assert.equal(bridge.stateDir, stateDir)
 })
 
-test('DSH 插件只注册七个受约束的 GQ 工具', async () => {
+test('DSH 插件只注册八个受约束的 GQ 工具', async () => {
   const { ctx, tools, dispose } = pluginContext()
   apply(ctx, { cliPath: process.execPath, cliArgs: [fakeCLI] })
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_ready', 'gq_state', 'gq_wait',
+    'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_preview_strike', 'gq_ready', 'gq_state', 'gq_wait',
   ])
+  const preview = tools.find(tool => tool.name === 'gq_preview_strike')
+  assert.deepEqual(preview.parameters.required, ['coord'])
+  assert.match(preview.parameters.properties.task_id.description, /staged=true/)
+  assert.match(preview.description, /不改变任何安排/)
   for (const tool of tools) {
     assert.equal(tool.parameters.additionalProperties, false)
     assert.equal(typeof tool.execute, 'function')

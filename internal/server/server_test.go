@@ -57,7 +57,7 @@ func newTestClient(t *testing.T, base string) *testClient {
 func (c *testClient) call(t *testing.T, method, path string, input, output any) int {
 	t.Helper()
 	if strings.HasPrefix(path, "/api/v1/rooms/") {
-		for _, suffix := range []string{"/state", "/events", "/commands", "/ready"} {
+		for _, suffix := range []string{"/state", "/events", "/commands", "/ready", "/strike_preview"} {
 			if strings.HasSuffix(path, suffix) {
 				return c.rpc(t, method, path, input, output)
 			}

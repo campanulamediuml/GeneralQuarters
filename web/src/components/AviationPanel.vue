@@ -401,7 +401,14 @@ function launchRecon() {
   selectedIDs.value = []
 }
 
+// 准备打击（task.staged）：编队还没选目标。算子照常整备但留在机库/甲板，
+// 选定目标并确认之后才提升、放飞——任务类型仍是 attack，只是没有目标。
+function isStagedTask(taskID: string) {
+  return Boolean(tasks.value.find((item) => item.id === taskID)?.staged)
+}
+
 function taskPhase(task: AirTask) {
+  if (task.staged) return '待选目标 · 整备待命'
   if ((task.kind === 'cap' || task.kind === 'recon') && task.airborne_count > 0 && task.airborne_count < task.aircraft_ids.length) return `部分已升空 · ${task.airborne_count}/${task.aircraft_ids.length}`
   if (task.phase === 'servicing') return '任务整备中'
   // 机场没有升降机：整备完成先滑行到跑道，再在跑道待命；航母才是提升/甲板待飞。
@@ -424,7 +431,7 @@ function isAirfieldTask(task: AirTask) {
 
 function taskTitle(task: AirTask) {
   if (task.kind === 'recon') return '扇面侦察'
-  if (task.kind === 'attack') return '攻击编队'
+  if (task.kind === 'attack') return task.staged ? '准备打击' : '攻击编队'
   if (task.kind === 'cover') return '空中掩护'
   if (task.kind === 'asw') return '反潜巡逻'
   if (task.kind === 'transfer') return '转场'
@@ -433,7 +440,10 @@ function taskTitle(task: AirTask) {
 }
 
 function taskSummary(task: AirTask) {
-  if (task.kind === 'attack') return `${task.airborne_count}/${task.aircraft_ids.length} 已升空 · ${task.current_coord || '母舰'}`
+  if (task.kind === 'attack') {
+    if (task.staged) return `${task.aircraft_ids.length} 个算子 · 选定目标后出击`
+    return `${task.airborne_count}/${task.aircraft_ids.length} 已升空 · ${task.current_coord || '母舰'}`
+  }
   if (task.kind === 'cover') return `${task.airborne_count}/${task.aircraft_ids.length} 已升空 · 掩护 ${task.target_coord || '未指定'}`
   if (task.kind === 'asw') return `${task.airborne_count}/${task.aircraft_ids.length} 已升空 · 反潜巡逻 ${task.target_coord || '母舰上空'}`
   if (task.kind === 'transfer') {
@@ -606,6 +616,7 @@ function counterHint(aircraft: AirUnit) {
   // 损伤的算子优先提示原因：它拖不动、分不了任务，玩家得知道是"坏了"而不是"界面卡了"。
   if (aircraft.damaged) return '损伤 · 必须修复后才能再次出动'
   if ((aircraft.maintenance || 0) > 0) return `检修中 · 还需${aircraft.maintenance}回合`
+  if (aircraft.task_id && isStagedTask(aircraft.task_id)) return ['deck', 'ready'].includes(aircraft.status) ? '准备打击 · 甲板待命 · 选定目标后放飞' : '准备打击 · 整备待命'
   if (aircraft.status === 'service' && aircraft.deck_service) return '甲板整备中 · 整备完直接待发'
   if (aircraft.status === 'service' && aircraft.lift_requested) return '整备完成后提升到甲板'
   if (aircraft.status === 'service') return '整备中 · 可拖回机库'
@@ -636,6 +647,7 @@ function hangarCounterHint(aircraft: AirUnit) {
   if ((aircraft.maintenance || 0) > 0) return `${loadout} · 检修还需 ${aircraft.maintenance} 回合`
   if (aircraft.task_id) {
     const task = tasks.value.find((item) => item.id === aircraft.task_id)
+    if (task?.staged) return `${loadout} · 已编入准备打击 · 整备待命`
     return `${loadout} · 已加入${task ? taskTitle(task) : '航空任务'} · 整备中`
   }
   if (aircraft.status === 'service' && aircraft.lift_requested) return `${loadout} · 整备完成后提升到甲板`
@@ -736,8 +748,8 @@ function operationName(carrier: CarrierAirStatus) {
                    点开是"抵达/降落预计时间 + 返航时间在夜间"的弹窗，详情看弹窗。 -->
               <div class="air-task-copy"><strong>{{ taskTitle(task) }}</strong><span class="air-task-phase" :class="`phase-${task.phase}`">{{ taskPhase(task) }}</span><small>{{ taskSummary(task) }}</small><button v-if="returnHint(task)" type="button" class="task-night-warning" :title="returnHint(task)" @click.stop="emit('nightEta', task.id)">！返航时间在夜间</button></div>
               <div v-if="['attack', 'cover', 'transfer'].includes(task.kind)" class="strike-target-control" :class="{ 'cannot-land': task.cannot_land }">
-                <div class="strike-target-card"><span>⬡</span><div><strong>{{ task.target_coord ? targetLabel(task) : '目标 未设置' }}</strong><small>{{ task.target_coord ? `目标 ${task.target_coord}` : '在地图上点选目标' }}</small></div></div>
-                <button :aria-label="task.target_coord ? '更换目标' : '选择目标'" :title="'在地图上点选打击目标'" @click.stop="emit('selectTarget', task.id)">{{ task.target_coord ? '更换' : '选择' }}</button>
+                <div class="strike-target-card"><span>⬡</span><div><strong>{{ task.target_coord ? targetLabel(task) : task.staged ? '目标 未选择' : '目标 未设置' }}</strong><small>{{ task.target_coord ? `目标 ${task.target_coord}` : '点「选择」在地图上选目标，确认后才出击' }}</small></div></div>
+                <button :aria-label="task.target_coord ? '更换目标' : '选择目标'" :title="'在地图上点选打击目标'" @click.stop="emit('selectTarget', task.id)">{{ task.target_coord ? '更换' : task.staged ? '选择目标' : '选择' }}</button>
                 <span class="strike-dispersion" :data-disperse="String(Boolean(task.disperse))">
                   <button :class="{ active: !task.disperse }" :disabled="busy" title="集中攻击：按目标权重表优先扑向航母" @click.stop="emit('command', 'SET_STRIKE_DISPERSION', [task.id], { task_id: task.id, disperse: false })">集中</button>
                   <button :class="{ active: Boolean(task.disperse) }" :disabled="busy" title="分散攻击：每个算子均匀随机选择编队中任意一艘船" @click.stop="emit('command', 'SET_STRIKE_DISPERSION', [task.id], { task_id: task.id, disperse: true })">分散</button>
@@ -779,8 +791,9 @@ function operationName(carrier: CarrierAirStatus) {
           <svg v-if="lane.kind === 'recon'" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="29" /><path class="empty-sector" d="M40 40 L63 27 A27 27 0 0 1 63 53 Z" /><path d="M40 11V18M40 62V69M11 40H18M62 40H69" /></svg>
           <svg v-else-if="lane.kind === 'attack'" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 9 67 24 67 56 40 71 13 56 13 24Z" /><path d="M40 22V58M25 40H55" /></svg>
           <svg v-else viewBox="0 0 80 80" aria-hidden="true"><path d="M36 10h8l3 22 23 12v6l-24-6-2 12 9 5v4l-13-3-13 3v-4l9-5-2-12-24 6v-6l23-12Z" /></svg>
-          <p>{{ lane.kind === 'attack' ? '拖入飞机建立编队' : '拖入飞机分配任务' }}</p>
+          <p>{{ lane.kind === 'attack' ? '拖入飞机准备打击' : '拖入飞机分配任务' }}</p>
           <small v-if="lane.kind === 'recon'">60° · 自动侦察航程</small>
+          <small v-else-if="lane.kind === 'attack'">先整备待命 · 选定目标后出击</small>
         </div>
         <small v-if="departedCount(lane)" class="lane-departed-hint">{{ departedCount(lane) }} 支编队已出发 · 在地图上点编队牌改目标 / 召回</small>
       </section>

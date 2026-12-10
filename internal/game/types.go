@@ -803,7 +803,10 @@ type AirTask struct {
 	ETATarget string `json:"eta_target"`
 	ETALanded string `json:"eta_landed"`
 	// LandsAtNight：按预估，落舰那一刻已经在夜间（夜间着舰航母 70%、机场 20% 摔毁）。
-	LandsAtNight      bool               `json:"lands_at_night"`
+	LandsAtNight bool `json:"lands_at_night"`
+	// Staged：准备打击。打击编队还没选目标——算子照常整备，但留在机库/甲板，
+	// 选定目标之后才提升、放飞。这种编队的任务类型仍是 attack，只是没有目标。
+	Staged            bool               `json:"staged"`
 	ReconSectors      []ReconSector      `json:"recon_sectors"`
 	DistanceReference *DistanceReference `json:"distance_reference"`
 }

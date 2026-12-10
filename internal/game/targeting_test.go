@@ -119,18 +119,22 @@ func TestAttackMovesTowardTargetAndConsumesRange(t *testing.T) {
 	}
 }
 
+// 准备打击：没选目标时，甲板上备好的飞机也只编入编队、留在甲板待命；
+// 选定目标后的下一次结算才升空离场。
 func TestAttackWaitsForTargetBeforeDeparture(t *testing.T) {
 	state := sandboxState(t)
 	state.Contacts["B"] = map[string]*FleetContact{}
 	setAircraftReady(&state, "attack", "b-cv-01-dive_bomber-x1")
+	plane := state.Aircraft["b-cv-01-dive_bomber-x1"]
 	ApplyAirOrder(&state, Order{Type: "LAUNCH_STRIKE", AircraftID: "b-cv-01-dive_bomber-x1"})
-	if state.Aircraft["b-cv-01-dive_bomber-x1"].Status != "attack_holding" {
-		t.Fatalf("未设目标的编队不应离场：%+v", state.Aircraft["b-cv-01-dive_bomber-x1"])
+	if plane.Status != "deck" || airborne(plane) || plane.TaskKind != "attack" {
+		t.Fatalf("未设目标的编队应留在甲板待命，不该升空：%+v", plane)
 	}
 	state.Contacts["B"]["TG-A"] = &FleetContact{FleetID: "TG-A", Faction: "A", Level: 1, Coord: "0202", Count: 14}
 	ApplyAirOrder(&state, Order{Type: "SET_STRIKE_TARGET", AircraftID: "b-cv-01-dive_bomber-x1", Coord: "0202"})
-	if state.Aircraft["b-cv-01-dive_bomber-x1"].Status != "attack" {
-		t.Fatalf("设置目标后编队没有离场：%+v", state.Aircraft["b-cv-01-dive_bomber-x1"])
+	AdvanceAviation(&state)
+	if plane.Status != "attack" {
+		t.Fatalf("设置目标后编队应在下一次结算升空离场：%+v", plane)
 	}
 }
 

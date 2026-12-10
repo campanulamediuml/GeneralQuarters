@@ -259,6 +259,8 @@ export interface AirTask {
   eta_landed?: string
   /** 按预估，落舰那一刻已经在夜间（夜间着舰航母 70%、机场 20% 摔毁） */
   lands_at_night?: boolean
+  /** 准备打击：打击编队还没选目标。算子照常整备但留在机库/甲板，选定目标后才提升、放飞 */
+  staged?: boolean
   heading?: ReconHeading
   sector_width?: 60 | 120
   recon_radius?: number
@@ -311,6 +313,29 @@ export interface Player {
   connected: boolean
 }
 
+/** strike_preview 的请求：估一支已有编队，或者一批还没编队的算子。 */
+export interface StrikePreviewRequest {
+  task_id?: string
+  aircraft_ids?: string[]
+  coord: string
+  target_fleet_id?: string
+}
+
+/** 选目标之前的只读预估，字段含义与任务卡上的预估一致。 */
+export interface StrikePreview {
+  task_id: string
+  /** 实际按哪个坐标估的：点名舰队时是情报上的最新位置 */
+  coord: string
+  target_fleet_id?: string
+  turns_to_target: number
+  turns_to_landed: number
+  eta_target: string
+  eta_landed: string
+  lands_at_night: boolean
+  turns_to_dark: number
+  night_safe: boolean
+}
+
 export interface Order {
   type: 'SET_MOVE' | 'CLEAR_MOVE' | 'MERGE_FLEET' | 'REORGANIZE_HEX' | 'SPLIT_FLEET' | 'SET_HEADING' | 'SET_LOADOUT' | 'DEPLOY_SUB' | 'BEGIN_ENTRY' | 'CONFIRM_ENTRY' | 'SURRENDER' | 'LAUNCH_ASW' | 'LAUNCH_CAP' | 'LAUNCH_RECON' | 'LAUNCH_STRIKE' | 'LAUNCH_COVER' | 'LAUNCH_TRANSFER' | 'PREPARE_AIR' | 'LIFT_TO_DECK' | 'RETURN_TO_HANGAR' | 'RECOVER_AIR' | 'PRIORITIZE_AIR_TASK' | 'SET_STRIKE_TARGET' | 'SET_STRIKE_DISPERSION' | 'SET_AUTO_NAV' | 'SET_ENGAGEMENT' | 'SET_AIR_CYCLE' | 'RECALL_AIR' | 'RETASK_AIR' | 'RETARGET_AIR'
   unit_id?: string
@@ -319,6 +344,12 @@ export interface Order {
   aircraft_ids?: string[]
   task_id?: string
   coord?: string
+  /** 明确指定要攻击的敌方舰队（目标 hex 上同时有机场和舰队时用） */
+  target_fleet_id?: string
+  /** 新建打击/侦察编队想放进面板的第几栏（1 起） */
+  lane?: number
+  /** SET_LOADOUT：挂载 ID，空串卸弹 */
+  loadout?: string
   target_coord?: string
   heading?: ReconHeading
   sector_width?: 60 | 120

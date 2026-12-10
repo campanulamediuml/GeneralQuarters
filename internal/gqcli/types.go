@@ -85,6 +85,13 @@ type readyParams struct {
 	Ready *bool `json:"ready"`
 }
 
+type previewStrikeParams struct {
+	TaskID        string   `json:"task_id"`
+	AircraftIDs   []string `json:"aircraft_ids"`
+	Coord         string   `json:"coord"`
+	TargetFleetID string   `json:"target_fleet_id"`
+}
+
 type commandParams struct {
 	Type          string            `json:"type"`
 	UnitID        string            `json:"unit_id"`

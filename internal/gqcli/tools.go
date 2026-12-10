@@ -42,6 +42,12 @@ func (c *Client) call(ctx context.Context, request Request) (any, error) {
 			return nil, err
 		}
 		return c.ready(ctx, params)
+	case "gq_preview_strike":
+		var params previewStrikeParams
+		if err := decodeParams(request.Params, &params); err != nil {
+			return nil, err
+		}
+		return c.previewStrike(ctx, params)
 	case "gq_wait":
 		var params waitParams
 		if err := decodeParams(request.Params, &params); err != nil {
@@ -218,6 +224,85 @@ func (c *Client) ready(ctx context.Context, params readyParams) (any, error) {
 		return nil, err
 	}
 	return result, nil
+}
+
+// previewStrike 是只读的：服务端按"如果现在去打这个目标"算一份时间表，不改任何状态，
+// 所以模型不打算出击时什么都不用撤。返回里附一条可直接提交给 gq_command 的确认命令。
+func (c *Client) previewStrike(ctx context.Context, params previewStrikeParams) (any, error) {
+	params.Coord = strings.TrimSpace(params.Coord)
+	params.TaskID = strings.TrimSpace(params.TaskID)
+	if params.Coord == "" || (params.TaskID == "" && len(params.AircraftIDs) == 0) {
+		return nil, &ToolError{Message: "coord 必填，且 task_id 与 aircraft_ids 至少提供一个", Kind: "validation"}
+	}
+	if err := c.connect(ctx); err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	session, conn := c.session, c.conn
+	c.mu.Unlock()
+	if session == nil {
+		return nil, &ToolError{Message: "尚未加入房间", Kind: "state"}
+	}
+	if conn == nil {
+		return nil, &ToolError{Message: "WebSocket 尚未连接", Kind: "connection"}
+	}
+	body, err := json.Marshal(params)
+	if err != nil {
+		return nil, err
+	}
+	response, err := conn.rpc(ctx, http.MethodPost, "/api/v1/rooms/"+session.RoomID+"/strike_preview", body)
+	if err != nil {
+		return nil, err
+	}
+	result, err := decodeResult(response)
+	if err != nil {
+		return nil, err
+	}
+	preview, ok := result.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("预估回执不是 JSON 对象")
+	}
+	coord, _ := preview["coord"].(string)
+	targetFleetID, _ := preview["target_fleet_id"].(string)
+	// 还没编队的算子确认时是新建带目标的打击编队；已有编队只是设目标，空中的要走无线电。
+	confirm := map[string]any{"type": "LAUNCH_STRIKE", "aircraft_ids": params.AircraftIDs, "coord": coord}
+	if params.TaskID != "" {
+		confirm = map[string]any{"type": "SET_STRIKE_TARGET", "aircraft_id": params.TaskID, "task_id": params.TaskID, "coord": coord}
+		if c.taskAirborne(params.TaskID) {
+			confirm["type"] = "RETARGET_AIR"
+			delete(confirm, "aircraft_id")
+		}
+	}
+	if targetFleetID != "" {
+		confirm["target_fleet_id"] = targetFleetID
+	}
+	preview["read_only"] = true
+	preview["confirm_command"] = confirm
+	preview["note"] = "这只是预估，没有改变任何安排。决定出击时把 confirm_command 原样提交给 gq_command；放弃则不需要做任何事。"
+	return preview, nil
+}
+
+// taskAirborne 按本地快照判断这支编队是否已经有算子在空中。
+func (c *Client) taskAirborne(taskID string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, section := range []string{"aviation", "ground_tasks"} {
+		var view struct {
+			Tasks []struct {
+				ID            string `json:"id"`
+				AirborneCount int    `json:"airborne_count"`
+			} `json:"tasks"`
+		}
+		if len(c.snapshot[section]) == 0 || json.Unmarshal(c.snapshot[section], &view) != nil {
+			continue
+		}
+		for _, task := range view.Tasks {
+			if task.ID == taskID {
+				return task.AirborneCount > 0
+			}
+		}
+	}
+	return false
 }
 
 func decodeResult(data json.RawMessage) (any, error) {

@@ -258,6 +258,32 @@ func sameTaskAssignment(aircraftList []*AirUnit, order Order) bool {
 	return len(aircraftList) > 0
 }
 
+// strikeGroupHasTarget：这批算子（接单之后）是不是已经带着打击目标。
+func strikeGroupHasTarget(list []*AirUnit) bool {
+	for _, aircraft := range list {
+		if aircraft != nil && aircraft.TargetCoord != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// strikeOrderLaunchesImmediately 判断这条命令会不会让甲板上整备好的算子立刻放飞。
+// LAUNCH_STRIKE 没带目标、要加入的编队也还没选目标时，它只是"准备打击"：
+// 算子照常整备但不上甲板起飞，因此不必过放飞窗口和甲板容量这两道闸。
+func strikeOrderLaunchesImmediately(state State, order Order) bool {
+	if order.Type != "LAUNCH_STRIKE" {
+		return true
+	}
+	if order.Coord != "" || order.TargetFleetID != "" {
+		return true
+	}
+	if order.TaskID == "" {
+		return false
+	}
+	return strikeGroupHasTarget(taskAircraft(state, order.TaskID))
+}
+
 // nightBlockedAirOrder 判断这条命令是不是"入夜后安排航空任务"。
 // 19:40 回收截止到次日 04:00 整备开始之间，所有航空算子都应该在机库里，
 // 04:00 之后（包括 04:00–05:20 这段整备期）才允许重新分配，所以这里按整备窗口判定，
@@ -503,6 +529,10 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 			}
 		}
 		if status == "deck" || status == "ready" {
+			// 准备打击不放飞：甲板上的算子原地待命，所以不受放飞时间窗和甲板起飞容量约束。
+			if !strikeOrderLaunchesImmediately(state, order) {
+				return nil
+			}
 			// 甲板上还没整备完的算子（空载、或者刚换过挂载）不立刻放飞：
 			// 它在甲板上原地整备一轮，整备完的下一回合才开始受放飞时间窗和容量限制。
 			ready := true
@@ -1390,6 +1420,10 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 		}
 		status := aircraftList[0].Status
 		taskEvents := configureAirTask(state, aircraftList, order)
+		// 准备打击：没选目标的打击编队只表示"这些飞机将用于打击"。算子照常整备，
+		// 整备完留在机库，甲板上已挂弹的也原地待命——选定目标（SET_STRIKE_TARGET）
+		// 之后才提升、放飞。以前甲板上备好的飞机一拖进去就升空，在舰队上空烧油等目标。
+		staging := order.Type == "LAUNCH_STRIKE" && !strikeGroupHasTarget(aircraftList)
 		if status == "deck" || status == "ready" {
 			// 已在甲板等待过的整备好算子可以直接出击；刚提升或刚完成甲板整备的算子等到下一回合。
 			// 空载（没有油弹）或者刚被任务换了挂载的算子还不能飞：在甲板上原地整备一轮。
@@ -1401,6 +1435,9 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 				}
 			}
 			if launchable {
+				if staging {
+					return append(taskEvents, EngineEvent{Type: "air_task_assigned", Audience: carrier.Faction, Text: fmt.Sprintf("%d个甲板算子编入准备打击编队，甲板待命，选定目标后放飞", len(aircraftList))})
+				}
 				waiting := false
 				for _, aircraft := range aircraftList {
 					if aircraft.DeckArrived {
@@ -1427,7 +1464,11 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 			aircraft.Status = "service"
 			aircraft.DeckService = false
 		}
-		return append(taskEvents, EngineEvent{Type: "air_task_assigned", Audience: carrier.Faction, Text: fmt.Sprintf("%d个算子加入%s任务并开始机库整备，后续提升由母舰升降机执行", len(aircraftList), aircraftList[0].TaskKind)})
+		followUp := "后续提升由母舰升降机执行"
+		if staging {
+			followUp = "整备完成后留在机库，选定目标后才提升放飞"
+		}
+		return append(taskEvents, EngineEvent{Type: "air_task_assigned", Audience: carrier.Faction, Text: fmt.Sprintf("%d个算子加入%s任务并开始机库整备，%s", len(aircraftList), aircraftList[0].TaskKind, followUp)})
 	case "SET_STRIKE_TARGET":
 		taskID := aircraftList[0].TaskID
 		kind := aircraftList[0].TaskKind
@@ -1768,6 +1809,11 @@ func advanceAircraftService(state *State) []EngineEvent {
 		if aircraft.DeckService {
 			// 甲板整备的完成战报等它真的转成"甲板待发"时再报（见 AdvanceAviation），
 			// 这里只推进计数，免得同一件事报两遍。
+			continue
+		}
+		// 准备打击的算子整备完不上甲板：留在机库等玩家选目标。
+		if aircraft.TaskKind == string(MissionStrike) && aircraft.TargetCoord == "" {
+			events = append(events, EngineEvent{Type: "air_service_complete", Audience: aircraft.Faction, Text: aircraft.Model + "完成机库加油整备，准备打击待命（未选目标）"})
 			continue
 		}
 		events = append(events, EngineEvent{Type: "air_service_complete", Audience: aircraft.Faction, Text: aircraft.Model + "完成机库加油整备，等待提升"})
@@ -2974,7 +3020,7 @@ func VisibleAviation(state State, faction string) AviationView {
 				}
 			}
 			if waiting > 0 {
-				carrier.PreventedBy = fmt.Sprintf("%d 个算子（攻击编队）尚未设置目标、占着甲板，返航的 CAP 可能因此降不下来", waiting)
+				carrier.PreventedBy = fmt.Sprintf("%d 个算子（准备打击编队）尚未选定目标、占着甲板，返航的 CAP 可能因此降不下来", waiting)
 			}
 		}
 		view.Carriers = append(view.Carriers, carrier)
@@ -3112,6 +3158,10 @@ func VisibleAviation(state State, faction string) AviationView {
 			if task.TargetCoord != "" {
 				toTarget, toLanded := EstimateCarrierStrike(state, aircraftList, carrier)
 				fillStrikeETA(state, &task, toTarget, toLanded)
+			} else if task.AirborneCount == 0 {
+				// 准备打击：还没选目标。算子照常整备，但不提升、不放飞。
+				task.Staged = true
+				task.Name = "准备打击 · " + leader.Model
 			}
 		case "cover":
 			task.Name = "空中掩护 · " + leader.Model

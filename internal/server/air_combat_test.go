@@ -116,3 +116,77 @@ func TestCrossCarrierStrikeUsesSingleTaskThroughREST(t *testing.T) {
 		t.Fatalf("跨母舰没有加入同一task_id：%+v", task)
 	}
 }
+
+// 准备打击走完整条 WebSocket 链路：拖进打击栏只建组（staged，算子不离舰），
+// 选目标前的预估是只读 RPC——返回时间表，但编队仍然没有目标；确认后才下发 SET_STRIKE_TARGET。
+func TestStrikePreviewThroughRPC(t *testing.T) {
+	client, _, database, cleanup := setupTestServer(t)
+	defer cleanup()
+	created := createTestPlayerRoom(t, client, "_fixture", "A", false)
+	room, err := database.Room(context.Background(), created.RoomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 机场始终可以直接打：夹具里挑一座对方机场当目标。
+	target := ""
+	for _, airfield := range room.State.Airfields {
+		if airfield != nil && airfield.Faction != "A" {
+			target = airfield.Coord
+			break
+		}
+	}
+	if target == "" {
+		t.Fatal("夹具里应有一座对方机场")
+	}
+
+	stage := map[string]any{"command_id": "stage-1", "type": "LAUNCH_STRIKE", "aircraft_ids": []string{"a2-cv-01-dive_bomber-x1"}}
+	var accepted map[string]any
+	if status := client.call(t, http.MethodPost, "/api/v1/rooms/"+created.RoomID+"/commands", stage, &accepted); status != http.StatusOK {
+		t.Fatalf("准备打击命令状态码%d：%+v", status, accepted)
+	}
+	path := "/api/v1/rooms/" + created.RoomID
+	var staged testView
+	if status := client.call(t, http.MethodGet, path+"/state", nil, &staged); status != http.StatusOK {
+		t.Fatal("读取准备打击编队失败")
+	}
+	if len(staged.Aviation.Tasks) != 1 || !staged.Aviation.Tasks[0].Staged {
+		t.Fatalf("拖进打击栏应建立准备打击编队：%+v", staged.Aviation.Tasks)
+	}
+	if staged.Aviation.Tasks[0].AirborneCount != 0 {
+		t.Fatalf("准备打击不该有算子升空：%+v", staged.Aviation.Tasks[0])
+	}
+	taskID := staged.Aviation.Tasks[0].ID
+
+	var preview game.StrikePreview
+	if status := client.call(t, http.MethodPost, path+"/strike_preview", map[string]any{"task_id": taskID, "coord": target}, &preview); status != http.StatusOK {
+		t.Fatalf("预估状态码%d：%+v", status, preview)
+	}
+	if preview.TurnsToTarget <= 0 || preview.TurnsToLanded <= preview.TurnsToTarget || preview.ETATarget == "" {
+		t.Fatalf("预估时间表不完整：%+v", preview)
+	}
+	var untouched testView
+	if status := client.call(t, http.MethodGet, path+"/state", nil, &untouched); status != http.StatusOK {
+		t.Fatal("读取预估后的状态失败")
+	}
+	// 只读：预估过之后编队仍是准备打击，没有目标。
+	if len(untouched.Aviation.Tasks) != 1 || !untouched.Aviation.Tasks[0].Staged || untouched.Aviation.Tasks[0].TargetCoord != "" {
+		t.Fatalf("预估不该改动编队：%+v", untouched.Aviation.Tasks)
+	}
+	var rejected map[string]any
+	if status := client.call(t, http.MethodPost, path+"/strike_preview", map[string]any{"task_id": taskID, "coord": "9999"}, &rejected); status != http.StatusConflict {
+		t.Fatalf("地图外的目标应返回 409，实际 %d：%+v", status, rejected)
+	}
+
+	// 确认：真正下发目标，编队不再是准备打击。
+	confirm := map[string]any{"command_id": "target-1", "type": "SET_STRIKE_TARGET", "aircraft_id": taskID, "task_id": taskID, "coord": target}
+	if status := client.call(t, http.MethodPost, path+"/commands", confirm, &accepted); status != http.StatusOK {
+		t.Fatalf("确认目标命令状态码%d：%+v", status, accepted)
+	}
+	var committed testView
+	if status := client.call(t, http.MethodGet, path+"/state", nil, &committed); status != http.StatusOK {
+		t.Fatal("读取确认后的编队失败")
+	}
+	if len(committed.Aviation.Tasks) != 1 || committed.Aviation.Tasks[0].Staged || committed.Aviation.Tasks[0].TargetCoord != target {
+		t.Fatalf("确认后应成为正式打击编队：%+v", committed.Aviation.Tasks)
+	}
+}

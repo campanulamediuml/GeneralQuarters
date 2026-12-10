@@ -61,6 +61,116 @@ func carrierLaunchPrep(aircraft *AirUnit) int {
 // 着舰排队按"甲板一次收得下几架 + 升降机每回合清几架"折算：一波 12 架回来、
 // 甲板只剩 8 个空位、每回合能下降 4 架时，后 4 架要等下回合才落得下来。
 func EstimateCarrierStrike(state State, members []*AirUnit, home *Unit) (int, int) {
+	return estimateCarrierStrike(state, members, home, "")
+}
+
+// StrikePreview 是"目标还没下发"时的时间表：前端确认弹窗直接显示这几个字段，
+// 字段名与任务卡上的预估一致。只读预估，不改任何状态——取消就是什么都不发。
+type StrikePreview struct {
+	TaskID        string `json:"task_id"`
+	Coord         string `json:"coord"`
+	TargetFleetID string `json:"target_fleet_id,omitempty"`
+	TurnsToTarget int    `json:"turns_to_target"`
+	TurnsToLanded int    `json:"turns_to_landed"`
+	ETATarget     string `json:"eta_target"`
+	ETALanded     string `json:"eta_landed"`
+	LandsAtNight  bool   `json:"lands_at_night"`
+	TurnsToDark   int    `json:"turns_to_dark"`
+	NightSafe     bool   `json:"night_safe"`
+}
+
+// PreviewStrike 估一支打击编队"如果现在去打 coord"的时间表。
+// taskID 非空时估已有编队改打这个目标（准备打击选目标、更换目标都走这里），
+// 否则按 ids 估一批还没编队的算子。目标的合法性按真正下发时的规矩校验，
+// 这样弹窗里看到的错误和确认之后会遇到的错误是同一句。
+func PreviewStrike(state State, faction, taskID string, ids []string, coord, targetFleetID string) (StrikePreview, error) {
+	preview := StrikePreview{TaskID: taskID, Coord: coord, TargetFleetID: targetFleetID, TurnsToDark: -1, NightSafe: true}
+	carrierMembers, groundMembers := []*AirUnit{}, []*AirfieldAirUnit{}
+	if taskID != "" {
+		carrierMembers = airTaskMembersEveryStatus(state, taskID)
+		groundMembers = groundTaskMembersEveryStatus(state, taskID)
+	} else {
+		for _, id := range ids {
+			if aircraft := state.Aircraft[id]; aircraft != nil {
+				carrierMembers = append(carrierMembers, aircraft)
+			} else if aircraft := state.GroundAir[id]; aircraft != nil {
+				groundMembers = append(groundMembers, aircraft)
+			}
+		}
+	}
+	if len(carrierMembers)+len(groundMembers) == 0 {
+		return preview, fmt.Errorf("没有可出动的航空算子")
+	}
+	flying := false
+	for _, aircraft := range carrierMembers {
+		if aircraft.TaskKind != "" && aircraft.TaskKind != string(MissionStrike) {
+			return preview, fmt.Errorf("只有打击编队可以预估出击时间")
+		}
+		if aircraft.Faction != faction {
+			return preview, fmt.Errorf("该航空任务不属于当前玩家")
+		}
+		flying = flying || airborne(aircraft)
+	}
+	for _, aircraft := range groundMembers {
+		if aircraft.TaskKind != "" && aircraft.TaskKind != string(MissionStrike) {
+			return preview, fmt.Errorf("只有打击编队可以预估出击时间")
+		}
+		if aircraft.Faction != faction {
+			return preview, fmt.Errorf("该航空任务不属于当前玩家")
+		}
+		flying = flying || airborne(aircraft)
+	}
+	if targetFleetID != "" {
+		if err := ValidateStrikeFleetTarget(state, faction, targetFleetID, coord); err != nil {
+			return preview, err
+		}
+		// 点名舰队时真正会写进编队的是情报上的最新位置。
+		if known, ok := strikeFleetCoord(state, faction, targetFleetID); ok {
+			coord = known
+		}
+	} else if !flying {
+		if err := ValidateStrikeTarget(state, faction, coord); err != nil {
+			return preview, err
+		}
+	} else if !inBounds(state.Map, coord) {
+		return preview, fmt.Errorf("新目标坐标不在地图内")
+	}
+	toTarget, toLanded := 0, 0
+	if len(carrierMembers) > 0 {
+		home := state.Units[carrierMembers[0].CarrierID]
+		if home == nil {
+			return preview, fmt.Errorf("%s的母舰已不存在", carrierMembers[0].Model)
+		}
+		toTarget, toLanded = estimateCarrierStrike(state, carrierMembers, home, coord)
+	}
+	if len(groundMembers) > 0 {
+		home := airfieldFor(&state, groundMembers[0].AirfieldID)
+		if home == nil {
+			return preview, fmt.Errorf("%s的机场已不存在", groundMembers[0].Model)
+		}
+		target, landed := estimateGroundStrike(state, groundMembers, home, coord)
+		if target > toTarget {
+			toTarget = target
+		}
+		if landed > toLanded {
+			toLanded = landed
+		}
+	}
+	eta := AirTask{}
+	fillStrikeETA(state, &eta, toTarget, toLanded)
+	preview.Coord = coord
+	preview.TurnsToTarget, preview.TurnsToLanded = toTarget, toLanded
+	preview.ETATarget, preview.ETALanded, preview.LandsAtNight = eta.ETATarget, eta.ETALanded, eta.LandsAtNight
+	if state.TurnsPerDay > 0 {
+		preview.TurnsToDark = turnsUntilNight(state)
+		preview.NightSafe = preview.TurnsToDark-toLanded > 0
+	}
+	return preview, nil
+}
+
+// estimateCarrierStrike 的 targetOverride 非空时（选目标前的预估）全组按它算，
+// 为空时各算子用自己的目标。还没起飞的算子从母舰位置起飞。
+func estimateCarrierStrike(state State, members []*AirUnit, home *Unit, targetOverride string) (int, int) {
 	if home == nil || len(members) == 0 {
 		return 0, 0
 	}
@@ -86,11 +196,18 @@ func EstimateCarrierStrike(state State, members []*AirUnit, home *Unit) (int, in
 			speed = 1
 		}
 		target := member.TargetCoord
+		if targetOverride != "" {
+			target = targetOverride
+		}
+		origin := member.Coord
+		if !airborne(member) || origin == "" {
+			origin = homeCoord
+		}
 		strikeTurn := prep
 		if !member.Engaged {
 			fly := 0
-			if target != "" && member.Coord != "" {
-				fly = (Distance(member.Coord, target) + speed - 1) / speed
+			if target != "" && origin != "" {
+				fly = (Distance(origin, target) + speed - 1) / speed
 			}
 			// 抵达目标上空的那一回合只做接敌判定，空袭要到下一回合才发起（规则书 609 行）。
 			strikeTurn = prep + fly + 1
@@ -118,6 +235,11 @@ func EstimateCarrierStrike(state State, members []*AirUnit, home *Unit) (int, in
 // EstimateGroundStrike 返回机场攻击编队的"命中目标的回合数"和"最后一架落回机场的回合数"。
 // 机场没有甲板升降机的瓶颈，但跑道一次也只能收那么多：按跑道数折算排队。
 func EstimateGroundStrike(state State, members []*AirfieldAirUnit, airfield *Airfield) (int, int) {
+	return estimateGroundStrike(state, members, airfield, "")
+}
+
+// estimateGroundStrike 的 targetOverride 含义同 estimateCarrierStrike。
+func estimateGroundStrike(state State, members []*AirfieldAirUnit, airfield *Airfield, targetOverride string) (int, int) {
 	if airfield == nil || len(members) == 0 {
 		return 0, 0
 	}
@@ -141,11 +263,18 @@ func EstimateGroundStrike(state State, members []*AirfieldAirUnit, airfield *Air
 			speed = 1
 		}
 		target := member.TargetCoord
+		if targetOverride != "" {
+			target = targetOverride
+		}
+		origin := member.Coord
+		if !airborne(member) || origin == "" {
+			origin = homeCoord
+		}
 		strikeTurn := prep
 		if target == "" || member.Coord != target {
 			fly := 0
-			if target != "" && member.Coord != "" {
-				fly = (Distance(member.Coord, target) + speed - 1) / speed
+			if target != "" && origin != "" {
+				fly = (Distance(origin, target) + speed - 1) / speed
 			}
 			strikeTurn = prep + fly + 1
 		}

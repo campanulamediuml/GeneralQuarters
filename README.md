@@ -74,7 +74,7 @@ JSON 在每次建局/读取时从磁盘加载（新开房间就生效）。
 
 ## DSH 双模型对战
 
-DSH 插件位于 `tools/dsh-generalquarters`，CLI 入口为 `cmd/gqcli`。每次 `gq_connect` 创建一条独立连接并返回 `connection_id`，每条连接分别保存服务器地址、Cookie、WebSocket、全量私有快照、事件和命令日志。同一工作区可以连接多个服务器、同时加入多个房间；`gq_create/join/state/command/ready/wait` 用 `connection_id` 选择连接，省略时使用最近操作的连接。模型不能访问观战接口或任意 RPC。
+DSH 插件位于 `tools/dsh-generalquarters`，CLI 入口为 `cmd/gqcli`。每次 `gq_connect` 创建一条独立连接并返回 `connection_id`，每条连接分别保存服务器地址、Cookie、WebSocket、全量私有快照、事件和命令日志。同一工作区可以连接多个服务器、同时加入多个房间；`gq_create/join/state/command/preview_strike/ready/wait` 用 `connection_id` 选择连接，省略时使用最近操作的连接。模型不能访问观战接口或任意 RPC。
 
 构建并安装到 DSH Web profile：
 
