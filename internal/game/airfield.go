@@ -1571,14 +1571,12 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 				}
 				assignGroundCapMission(aircraft, target)
 			}
-			// 空载按任务自动配弹；攻击/CAP 挂载不适配时保留并提示，转场则自动改用副油箱。
-			if kind == MissionTransfer {
-				if notice := transferLoadoutNotice(aircraft.Loadout); notice != "" {
-					entry := aircraft.Model + "：" + notice
-					if !seenMismatch[entry] {
-						seenMismatch[entry] = true
-						mismatch = append(mismatch, entry)
-					}
+			// 空载按任务自动配弹；攻击挂载不适配时保留并提示，转场/CAP/空中掩护自动卸掉不合适的挂载。
+			if notice := disarmNotice(string(kind), aircraft.Loadout); notice != "" {
+				entry := aircraft.Model + "：" + notice
+				if !seenMismatch[entry] {
+					seenMismatch[entry] = true
+					mismatch = append(mismatch, entry)
 				}
 			}
 			if reason := loadoutTaskMismatch(aircraft.Kind, string(kind), groundTaskTargetKind(*state, aircraft), aircraft.Loadout); reason != "" {
@@ -1621,7 +1619,11 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 		}
 		if len(mismatch) > 0 {
 			sort.Strings(mismatch)
-			events = append(events, EngineEvent{Type: "air_loadout_mismatch", Audience: airfield.Faction, Text: strikeLoadoutMismatchHint(mismatch)})
+			hint := strikeLoadoutMismatchHint(mismatch)
+			if kind == MissionCap || kind == MissionCover {
+				hint = patrolDisarmHint(mismatch)
+			}
+			events = append(events, EngineEvent{Type: "air_loadout_mismatch", Audience: airfield.Faction, Text: hint})
 		}
 		return events
 	case "SET_STRIKE_TARGET":

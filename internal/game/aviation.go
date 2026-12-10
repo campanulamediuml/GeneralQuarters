@@ -1089,15 +1089,13 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 		}
 		// 拖进任务栏先校验现有挂载：
 		//   - 空载：按任务自动配弹并走整备流程（下面 applyLoadout）；
-		//   - 已有挂载不适合攻击/CAP：保留原挂载和整备进度，只提示；
-		//   - 转场：强制改用副油箱，已有其他挂载时重新整备 1 回合。
-		if kind == MissionTransfer {
-			if notice := transferLoadoutNotice(aircraft.Loadout); notice != "" {
-				entry := aircraft.Model + "：" + notice
-				if !seenMismatch[entry] {
-					seenMismatch[entry] = true
-					mismatch = append(mismatch, entry)
-				}
+		//   - 已有挂载不适合攻击：保留原挂载和整备进度，只提示；
+		//   - 转场、CAP、空中掩护：强制卸掉不合适的挂载，已有其他挂载时重新整备 1 回合。
+		if notice := disarmNotice(string(kind), aircraft.Loadout); notice != "" {
+			entry := aircraft.Model + "：" + notice
+			if !seenMismatch[entry] {
+				seenMismatch[entry] = true
+				mismatch = append(mismatch, entry)
 			}
 		}
 		if reason := loadoutTaskMismatch(aircraft.Kind, string(kind), taskTargetKind(*state, aircraft), aircraft.Loadout); reason != "" {
@@ -1129,7 +1127,11 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 		return nil
 	}
 	sort.Strings(mismatch)
-	return []EngineEvent{{Type: "air_loadout_mismatch", Audience: aircraftList[0].Faction, Text: strikeLoadoutMismatchHint(mismatch)}}
+	hint := strikeLoadoutMismatchHint(mismatch)
+	if kind == MissionCap || kind == MissionCover {
+		hint = patrolDisarmHint(mismatch)
+	}
+	return []EngineEvent{{Type: "air_loadout_mismatch", Audience: aircraftList[0].Faction, Text: hint}}
 }
 
 // reconGroupActive 判断一个侦察组还在不在"用"：有飞机在天上，或者还在整备/甲板上等起飞。

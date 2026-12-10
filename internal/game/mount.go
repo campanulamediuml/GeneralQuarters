@@ -289,19 +289,11 @@ func preferredWeapon(options []Loadout, kind, taskKind string, targetKind Strike
 	}
 	switch taskKind {
 	case "cap":
-		// 机库待命时按机种的主武器给一个合法挂载；没有弹药时使用通用副油箱。
+		// CAP 与空中掩护不带弹药上天：战斗机挂对空，其余机种只挂副油箱。
 		// 不能让轰炸机一直保留转场任务航程。
 		switch kind {
 		case "fighter":
 			return WeaponAir
-		case "dive_bomber":
-			if hasWeapon(WeaponBomb) {
-				return WeaponBomb
-			}
-		case "torpedo_bomber":
-			if hasWeapon(WeaponTorpedo) {
-				return WeaponTorpedo
-			}
 		case "recon":
 			return WeaponRecon
 		}
@@ -550,8 +542,9 @@ func applyLoadout(state State, aircraft *AirUnit) {
 	// 转场不携带任何武器，强制使用通用副油箱；额外航程由任务计算。
 	// 手动挂载在转场任务里必须让位：以前被 LoadoutManual 一挡，
 	// 校验按 2.21× 放行、飞机实际只带 1.3× 的油，飞到半路就透支。
+	// CAP/空中掩护同理：巡逻机不能挂着炸弹、鱼雷上天。
 	manual := aircraft.LoadoutManual
-	if manual && aircraft.TaskKind != "transfer" {
+	if manual && aircraft.TaskKind != "transfer" && !patrolDisarms(aircraft.TaskKind, aircraft.Loadout) {
 		return
 	}
 	targetKind := strikeTargetKind(state, aircraft)
@@ -655,6 +648,9 @@ func validateLoadoutOrder(state State, faction string, order Order) error {
 			if airborne(ground) {
 				return fmt.Errorf("已经升空的算子不能更换挂载")
 			}
+			if patrolDisarms(ground.TaskKind, loadout) && loadout.CarriesWeapon() {
+				return fmt.Errorf("%s正在执行%s任务，不能挂炸弹或鱼雷", ground.Model, patrolTaskName(ground.TaskKind))
+			}
 			supply := SupplyOfGroundAircraft(state, ground)
 			if err := ValidateLoadoutWithSupply(ground.Kind, false, ground.AntiGround, ground.AntiShip, loadout, ground.BombCapable, ground.TorpedoCapable, supply); err != nil {
 				// 补给点不给的东西，提示要说到"这个机场缺什么"，而不是笼统的"无法挂载"。
@@ -677,6 +673,9 @@ func validateLoadoutOrder(state State, faction string, order Order) error {
 		}
 		if aircraft.Status == "recovery" {
 			return fmt.Errorf("%s还在排队下降，等它回到机库再换挂载", aircraft.Model)
+		}
+		if patrolDisarms(aircraft.TaskKind, loadout) && loadout.CarriesWeapon() {
+			return fmt.Errorf("%s正在执行%s任务，不能挂炸弹或鱼雷", aircraft.Model, patrolTaskName(aircraft.TaskKind))
 		}
 		supply := SupplyOfAircraft(state, aircraft)
 		if err := ValidateLoadoutWithSupply(aircraft.Kind, aircraft.Seaplane, aircraft.AntiGround, aircraft.AntiShip, loadout, aircraft.BombCapable, aircraft.TorpedoCapable, supply); err != nil {
@@ -820,9 +819,10 @@ func applyGroundLoadout(state State, aircraft *AirfieldAirUnit) {
 	if aircraft == nil || airborne(aircraft) {
 		return
 	}
-	// 与舰载机一致：转场把武器全部卸下来，手动挂载不能留到转场任务里。
+	// 与舰载机一致：转场把武器全部卸下来，手动挂载不能留到转场任务里；
+	// CAP/空中掩护同样卸掉不适合巡逻的挂载。
 	manual := aircraft.LoadoutManual
-	if manual && aircraft.TaskKind != "transfer" {
+	if manual && aircraft.TaskKind != "transfer" && !patrolDisarms(aircraft.TaskKind, aircraft.Loadout) {
 		return
 	}
 	targetKind := StrikeTargetShip
@@ -882,8 +882,9 @@ func taskTargetKind(state State, aircraft *AirUnit) StrikeTarget {
 }
 
 // loadoutTaskMismatch 返回"这架飞机的挂载干不了这个任务"的原因，空串表示没问题。
-// 只提示、不拦命令：鱼雷打岸上、挂炸弹做 CAP 属于这类错配。
-// 转场不在这里保留错配挂载，而是由 applyLoadout/applyGroundLoadout 强制换成副油箱并重新整备。
+// 只提示、不拦命令：鱼雷打岸上属于这类错配。
+// 转场、CAP 和空中掩护不在这里保留错配挂载，而是由 applyLoadout/applyGroundLoadout
+// 强制换成副油箱并重新整备。
 func loadoutTaskMismatch(kind, taskKind string, targetKind StrikeTarget, loadout Loadout) string {
 	if loadout == LoadoutNone {
 		// 空载还没选弹：整备时会按任务配弹，不算错配。
@@ -911,9 +912,8 @@ func loadoutTaskMismatch(kind, taskKind string, targetKind StrikeTarget, loadout
 		}
 		return ""
 	case "cap", "cover":
-		if weapon != WeaponAir && !genericTank {
-			return "挂着炸弹/鱼雷执行不了CAP"
-		}
+		// 巡逻机不带着弹药上天：不适合的挂载由 applyLoadout/applyGroundLoadout
+		// 强制换成副油箱并重新整备，不按错配保留。
 		return ""
 	case "transfer":
 		// 转场强制使用同一个通用副油箱，额外航程来自任务。
@@ -1013,6 +1013,45 @@ func transferLoadoutNotice(loadout Loadout) string {
 		return "转场改为副油箱（炸弹/鱼雷已卸下）"
 	}
 	return ""
+}
+
+// patrolDisarms 判断 CAP/空中掩护任务要不要卸掉现有挂载：这两类任务只带副油箱或对空挂载，
+// 炸弹、鱼雷、侦察和反潜载荷都不能挂上天，由任务默认挂载替换。
+func patrolDisarms(taskKind string, loadout Loadout) bool {
+	if taskKind != "cap" && taskKind != "cover" {
+		return false
+	}
+	if loadout == LoadoutNone || NormalizeLoadout(loadout) == LoadoutTank {
+		return false
+	}
+	return loadout.Weapon() != WeaponAir
+}
+
+// patrolTaskName 是巡逻类任务在战报里的名字。
+func patrolTaskName(taskKind string) string {
+	if taskKind == "cover" {
+		return "空中掩护"
+	}
+	return "CAP"
+}
+
+// disarmNotice 是任务强制卸弹时的说明；现有挂载本来就合适时不提示。
+func disarmNotice(taskKind string, loadout Loadout) string {
+	if taskKind == "transfer" {
+		return transferLoadoutNotice(loadout)
+	}
+	if !patrolDisarms(taskKind, loadout) {
+		return ""
+	}
+	if loadout.CarriesWeapon() {
+		return patrolTaskName(taskKind) + "不带弹药上天，改为副油箱（炸弹/鱼雷已卸下）"
+	}
+	return patrolTaskName(taskKind) + "改为副油箱（原挂载已卸下）"
+}
+
+// patrolDisarmHint 是 CAP/空中掩护自动卸弹的提示文案：弹药已卸下，受影响的算子要重新整备。
+func patrolDisarmHint(entries []string) string {
+	return "CAP/空中掩护不带弹药上天（" + strings.Join(entries, "；") + "），受影响的算子重新整备 1 回合。"
 }
 
 // strikeLoadoutMismatchHint 是"挂载不适合这个任务"的提示文案：只提示，不换弹，也不踢出编队。
