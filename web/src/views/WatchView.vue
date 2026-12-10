@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { api } from '../api'
 import { applyViewPatch, type ViewPatch } from '../patch'
 import { contactSizeLabel } from '../fleet'
@@ -12,8 +13,10 @@ import ShipCard from '../components/ShipCard.vue'
 import ShipCounter from '../components/ShipCounter.vue'
 import AircraftCounter from '../components/AircraftCounter.vue'
 import HexPanel from '../components/HexPanel.vue'
+import ReplayDelete from '../components/ReplayDelete.vue'
 
 const props = defineProps<{ token?: string; roomID?: string; replay?: boolean }>()
+const router = useRouter()
 
 const state = ref<SpectatorView | null>(null)
 const status = ref<'connecting' | 'live' | 'error'>('connecting')
@@ -317,8 +320,8 @@ function connect(roomID: string) {
       applySnapshot(message)
       return
     }
-    if (message.type === 'error') {
-      // token 错误之类的终止性错误：不重连，直接把原因摆在页面上。
+    // token 错误、对局被删除之类的终止性错误：不重连，直接把原因摆在页面上。
+    if (message.type === 'error' || message.type === 'room_deleted') {
       status.value = 'error'
       problem.value = message.error || '观战连接被拒绝'
       closed = true
@@ -411,6 +414,7 @@ onUnmounted(() => {
           <button :disabled="replayLoading || currentTurn >= latestTurn" @click="nextReplayTurn">
             {{ replayLoading ? '读取中…' : currentTurn >= latestTurn ? '已到最新回合' : '下一回合 →' }}
           </button>
+          <ReplayDelete :room-id="roomID || ''" @deleted="router.push('/replays')">删除记录</ReplayDelete>
         </div>
         <HexPanel
           v-if="hexCoord"
@@ -635,6 +639,8 @@ onUnmounted(() => {
 .replay-controls b { color: var(--gold); font: 600 15px 'Rajdhani',sans-serif; }
 .replay-controls button { min-width: 112px; padding: 9px 13px; border: 1px solid var(--gold); background: var(--gold); color: #14252a; font-size: 11px; font-weight: 600; }
 .replay-controls button:disabled { border-color: #49636b; background: #243a40; color: #789398; cursor: default; }
+.replay-controls :deep(.replay-delete-button) { padding: 9px 13px; border: 1px solid #6e3f39; background: transparent; color: #e8a49a; font-size: 11px; font-weight: 600; }
+.replay-controls :deep(.replay-delete-button:hover) { border-color: #efaaa1; }
 .watch-stats { display: flex; gap: 18px; align-items: center; }
 .watch-stats > div { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 56px; }
 .watch-stats b { font: 700 16px/1 'Rajdhani', system-ui, sans-serif; }

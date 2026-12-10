@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { adoptPushedView, api, attachRoomSocket, handleRoomSocketMessage, onPushedState } from '../api'
+import { rememberRoomToken } from '../roomTokens'
 import type { AirCombatReport, AirTask, GameView, Order, ReconHeading, StrikePreview, StrikeTarget, Unit } from '../types'
 import { contactCapitalsLabel, contactIntelLabel, contactSizeLabel, groupFleets, type FleetGroup } from '../fleet'
 import HexPanel from '../components/HexPanel.vue'
@@ -360,6 +361,22 @@ function mapNotice(text: string) {
 // 现在弹窗自己带关闭按钮，Esc 和点背景也能关，关掉就是清空。
 function dismissError() {
   error.value = ''
+  // 对局没了，这一页留着也没有意义：关掉提示就回首页。
+  if (roomDeleted.value) void router.push('/')
+}
+// 对局被删除后不再重连：重连只会一遍遍撞上"房间不存在"。
+const roomDeleted = ref(false)
+function noteRoomDeleted(raw: string) {
+  let message: { type?: string; error?: string }
+  try {
+    message = JSON.parse(raw)
+  } catch {
+    return
+  }
+  if (message?.type !== 'room_deleted') return
+  roomDeleted.value = true
+  if (reconnectTimer) clearTimeout(reconnectTimer)
+  error.value = message.error || '这场对局已被删除'
 }
 function onErrorKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
@@ -530,6 +547,8 @@ function applyState(next: GameView, initial = false) {
     mapAirTaskID.value = ''
   }
   state.value = next
+  // 记住这一局的房间 token：之后在回放列表里删除这场记录时不用再找 token。
+  if (initial && next.join_token) rememberRoomToken(props.roomID, next.join_token)
   // 文案表跟着视图走：先装字典再渲染，界面不再自己写死枚举的中文。
   applyDisplay(next.display)
   // 交给补丁层的是 state.value 拿到的那个响应式代理，不是传进来的原始对象：
@@ -558,12 +577,15 @@ function connectSocket() {
   }
   current.onmessage = (event) => {
     if (socket !== current) return
-    handleRoomSocketMessage(String(event.data))
+    const raw = String(event.data)
+    handleRoomSocketMessage(raw)
+    noteRoomDeleted(raw)
   }
   current.onclose = () => {
     if (socket !== current) return
     attachRoomSocket(undefined)
     socketStatus.value = 'offline'
+    if (roomDeleted.value) return
     if (reconnectTimer) clearTimeout(reconnectTimer)
     reconnectTimer = setTimeout(connectSocket, reconnectDelay)
     reconnectDelay = Math.min(reconnectDelay * 2, 10000)
@@ -1344,7 +1366,7 @@ onUnmounted(() => {
       <header class="game-header">
         <div class="brand game-brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>GENERAL QUARTERS</span></div>
         <div v-if="state" class="operation-title"><span>当前剧本</span><strong>{{ state.scenario.name }}</strong></div>
-        <div class="header-right"><div class="connection"><span class="live-dot" :class="`status-${socketStatus}`"></span>{{ socketStatus === 'online' ? '实时连接' : socketStatus === 'connecting' ? '连接中' : '连接断开 · 正在重连' }}</div><a href="/api/docs" target="_blank">API ↗</a></div>
+        <div class="header-right"><div class="connection"><span class="live-dot" :class="`status-${socketStatus}`"></span>{{ socketStatus === 'online' ? '实时连接' : socketStatus === 'connecting' ? '连接中' : roomDeleted ? '对局已删除' : '连接断开 · 正在重连' }}</div><a href="/api/docs" target="_blank">API ↗</a></div>
       </header>
 
       <div v-if="loading" class="loading-screen"><span class="loader"></span>正在载入海图与战局…</div>

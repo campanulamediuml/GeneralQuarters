@@ -6,7 +6,7 @@
 
 - 前端：Vue 3、TypeScript、Vite，仅负责渲染和提交意图。
 - 后端：Go模块化单体，唯一权威状态与随机判定来源。
-- 联机：创建/加入房间使用HTTP；进入房间后玩家状态、事件、命令与ready全部经WebSocket RPC，变更使用私有增量补丁同步。实时观战同样只使用WebSocket。历史回放是例外：`GET /api/v1/replays`与`GET /api/v1/replays/{roomID}/turns/{turn}`只读历史快照，不修改实时房间。实时房间内没有HTTP接口，断线由前端指数退避重连并重新建立全量底座。
+- 联机：创建/加入房间使用HTTP；进入房间后玩家状态、事件、命令与ready全部经WebSocket RPC，变更使用私有增量补丁同步。实时观战同样只使用WebSocket。历史回放是例外：`GET /api/v1/replays`与`GET /api/v1/replays/{roomID}/turns/{turn}`只读历史快照，不修改实时房间。删除对局同样走HTTP：`DELETE /api/v1/rooms/{roomID}`凭房间token或本场对局玩家会话，在房间worker里清掉整场对局及其回放记录。实时房间内没有HTTP接口，断线由前端指数退避重连并重新建立全量底座。
 - 持久化：SQLite与可编辑内容包均位于服务器`~/GeneralQuarterData`。
 - 部署：单个容器提供前端、API和WebSocket，现有Compose仅追加独立服务。运行形态只有一个进程：Go在`:8100`同时发前端、API、WebSocket和观战页。前端产物和内容包都不编进二进制：`web_dir`（默认`web/dist`）和内容目录`<data_dir>/content`一律从磁盘读，换图不用重启，改完`npm run build`（或挂着`vite build --watch`）刷新即生效；只有改Go代码才需要重新编译重启。`npm run dev`（Vite在`5173`，把`/api`、`/ws`、`/watch`、`/content`代理给`:8100`）是可选的第二步，只在想改`.vue`不刷新页面时才用。观战页也走这条路：它是前端 `/watch/:token` 路由，服务端只提供 `/api/v1/watch/{token}` 解析房间，页面连 `/ws?mode=spectator` 收双方完整快照、只读展示。运行配置由`internal/config`统一加载，优先级是默认值 < 配置文件 < 环境变量：配置文件路径按`-config`参数、`GQ_CONFIG`、工作目录下的`generalquarters.json`依次查找，读到的字段再被`GQ_DATA_DIR`/`GQ_DB_PATH`/`GQ_LISTEN`/`PORT`/`GQ_SECURE_COOKIE`/`GQ_BACKUP_KEEP`覆盖；配置文件用严格JSON解码，字段名拼错直接启动失败，不会静默跑默认值。数据目录、库文件路径、监听地址、备份保留份数都在这里配，换部署环境只改一份JSON（`generalquarters.example.json`是完整样例，`generalquarters.docker.json`给Compose用）。
 - 规模：单实例、个位数在线用户；不在第一阶段引入微服务或外部数据库。
@@ -159,7 +159,7 @@ WebSocket玩家连接按Cookie绑定单一房间，RPC仅允许读取该房间�
 
 观战使用独立的`/ws?mode=spectator`连接，先以`room_id + join_token`订阅，再接收`snapshot.view`全量和`snapshot.patch`补丁。每个有观战者的房间有一个独立观战 worker：房间主 goroutine 只发送可合并的刷新信号，观战 worker 自行从存档读取、投影、计算差异并广播，不阻塞命令和回合结算。多个连接共享同一广播底座；新连接直接拿当前全量，不重置其他连接底座；慢连接通过各自的非阻塞出口断开重连，最后一个观战者断开后 worker 退出。观战投影合并双方合法视图，不占玩家席位，也不修改玩家在线状态；没有玩家 HTTP 快照或实时观战 HTTP 降级接口。
 
-首页“观看回放”进入`/replays`，列出最近20个已有玩家的对局；`/replay/:roomID`复用`WatchView`及`buildSpectateView`，但从第1回合开始通过HTTP逐条读取`turns`快照，不建立WebSocket。每次响应附带`replay.latest_turn`，左下角“下一回合”只请求下一条历史记录，到最新回合后停用；`ReplayEvents`按下一回合快照的创建时间截断战报，只返回与当前快照同时点可见的最近200条，避免提前显示本回合结算结果。历史投影包含双方完整信息但不返回`join_token`，读取不会刷新房间活动时间、加载roomActor或推进实时回合。
+首页“观看回放”进入`/replays`，列出最近20个已有玩家的对局；`/replay/:roomID`复用`WatchView`及`buildSpectateView`，但从第1回合开始通过HTTP逐条读取`turns`快照，不建立WebSocket。每次响应附带`replay.latest_turn`，左下角“下一回合”只请求下一条历史记录，到最新回合后停用；`ReplayEvents`按下一回合快照的创建时间截断战报，只返回与当前快照同时点可见的最近200条，避免提前显示本回合结算结果。历史投影包含双方完整信息但不返回`join_token`，读取不会刷新房间活动时间、加载roomActor或推进实时回合。列表卡片和回放页底栏提供“删除记录”（`ReplayDelete`组件）：确认后调用`DELETE /api/v1/rooms/{roomID}`，对局页把参加过的房间token记在本机`gq_room_tokens`里供删除时使用，其他对局需要玩家补填token；删除在房间worker里执行（`msgDelete`），事务清除rooms/players/sessions/commands/orders/turns/events，停止该局Bot与观战worker，停掉actor，并以`room_deleted`帧加关闭码4001断开房间内全部连接。
 
 ## 胜利条件与战果分
 

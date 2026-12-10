@@ -136,6 +136,8 @@ func (m *botManager) stop(roomID string) {
 	m.mu.Lock()
 	process := m.processes[roomID]
 	delete(m.processes, roomID)
+	// 还没等到玩家进房就作废的请求一起丢掉，否则之后有人加进来会凭一条旧请求启动 Bot。
+	delete(m.pending, roomID)
 	m.mu.Unlock()
 	if process != nil {
 		process.cancel()

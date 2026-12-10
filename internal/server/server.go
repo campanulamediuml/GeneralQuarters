@@ -5,13 +5,17 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -63,6 +67,7 @@ const (
 	msgSettle                        // 巡检补结算
 	msgPublish                       // 合并后的私有视图刷新
 	msgStrikePreview                 // 打击目标的只读预估：不改状态、不推送
+	msgDelete                        // 删除对局：连同回放记录一起永久清除
 )
 
 func (kind roomKind) String() string {
@@ -85,6 +90,8 @@ func (kind roomKind) String() string {
 		return "publish"
 	case msgStrikePreview:
 		return "strike_preview"
+	case msgDelete:
+		return "delete"
 	}
 	return "unknown"
 }
@@ -401,6 +408,8 @@ func (s *Server) applyRoomMsg(msg roomMsg) roomReply {
 		s.doPublish(msg)
 	case msgStrikePreview:
 		return s.doStrikePreview(msg)
+	case msgDelete:
+		return s.doDelete(msg)
 	}
 	return roomReply{}
 }
@@ -484,6 +493,12 @@ type commandRequest struct {
 	Engagement string `json:"engagement"`
 }
 
+// deleteRoomRequest 是删除对局的请求体：token 是房间邀请 token，可以不带——
+// 当前会话就是这场对局的玩家时，凭会话 Cookie 也能删。
+type deleteRoomRequest struct {
+	Token string `json:"token"`
+}
+
 type readyRequest struct {
 	// BaseTurn 见 commandRequest：只拦"回合已结算"的过期 ready，不比对版本号。
 	BaseTurn int  `json:"base_turn"`
@@ -526,6 +541,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/watch/", s.resolveWatchRoom)
 	mux.HandleFunc("GET /api/v1/replays", s.listReplays)
 	mux.HandleFunc("GET /api/v1/replays/{roomID}/turns/{turn}", s.replayTurn)
+	mux.HandleFunc("DELETE /api/v1/rooms/{roomID}", s.deleteRoom)
 	mux.HandleFunc("GET /ws", s.webSocket)
 	// content/ 下的静态素材（兵牌剪影等）：路径由舰船卡的 picture 字段给出，
 	// 例如 /content/misc/image/ship/new_orleans.png。换图只要替换数据目录里的文件，
@@ -621,6 +637,81 @@ func (s *Server) joinRoom(w http.ResponseWriter, r *http.Request) {
 	s.setSessionCookie(w, session)
 	s.bots.humanJoined(roomID, faction)
 	writeRoomReply(w, reply)
+}
+
+// deleteRoom 永久删除一场对局和它的回放记录。房间和回放是同一份记录，所以没打完的对局也能删：
+// 还在房间里的玩家会被请出，这一局的 Bot 和观战一并停掉。
+//
+// 凭证二选一：房间邀请 token，或者本浏览器里这场对局的玩家会话。回放列表是公开的，
+// 不能让任何看得到列表的人都把别人的对局删掉。
+func (s *Server) deleteRoom(w http.ResponseWriter, r *http.Request) {
+	roomID := r.PathValue("roomID")
+	var request deleteRoomRequest
+	if r.ContentLength != 0 {
+		body, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, 1<<20))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "请求体无效")
+			return
+		}
+		if len(bytes.TrimSpace(body)) > 0 {
+			if err := decodeBody(body, &request); err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+		}
+	}
+	token := game.NormalizeToken(request.Token)
+	// 会话就是这场对局的玩家：不必再报 token。
+	if player, ok := s.webSocketPlayer(r); !ok || player.RoomID != roomID {
+		joinToken, err := s.store.RoomJoinToken(r.Context(), roomID)
+		if err == sql.ErrNoRows {
+			writeError(w, http.StatusNotFound, "对局不存在")
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "读取对局失败")
+			return
+		}
+		if token == "" {
+			writeError(w, http.StatusForbidden, "只有持有房间 token 或本场对局玩家会话的人才能删除对局")
+			return
+		}
+		if token != joinToken {
+			writeError(w, http.StatusForbidden, "房间 token 不正确：只有持有 token 的人才能删除这场对局")
+			return
+		}
+	}
+	writeRoomReply(w, s.askRoom(roomMsg{kind: msgDelete, roomID: roomID}))
+}
+
+// doDelete 在房间 worker 里删除对局：排在它前面的命令先处理完，之后的消息一律被拒，
+// 所以不会出现"删完又被一条迟到的命令写回去"。
+func (s *Server) doDelete(msg roomMsg) roomReply {
+	actor, err := s.actorRoom(msg.roomID)
+	if err != nil {
+		return roomError(http.StatusNotFound, "对局不存在")
+	}
+	if err := s.store.DeleteRoom(context.Background(), msg.roomID); err != nil {
+		return roomError(http.StatusInternalServerError, "删除对局失败")
+	}
+	s.bots.stop(msg.roomID)
+	if s.logDir != "" {
+		_ = os.RemoveAll(filepath.Join(s.logDir, "bots", msg.roomID))
+	}
+	if worker, ok := s.spectators.LoadAndDelete(msg.roomID); ok {
+		worker.(*spectatorWorker).stop()
+	}
+	s.hub.closeRoomDeleted(msg.roomID)
+	if actor.publishTimer != nil {
+		actor.publishTimer.Stop()
+	}
+	// 先从表里摘掉再停 worker：摘掉之后针对这个房间的请求会落到一个新 actor 上，
+	// 它从库里读不到房间，会自己报"对局不存在"并退出。
+	if s.actors.CompareAndDelete(msg.roomID, actor) {
+		actor.shutdown()
+	}
+	log.Printf("对局 %s 已被删除（房间、回合快照与战报一并清除）", msg.roomID)
+	return roomJSON(http.StatusOK, map[string]any{"deleted": true, "room_id": msg.roomID})
 }
 
 // doJoin 在房间 worker 里加入：阵营席位判断和落库是同一个串行动作。
@@ -1268,6 +1359,35 @@ func (h *hub) closeRoom(roomID, message string) {
 	}
 }
 
+// closeRoomDeletedCode / closeRoomDeletedReason 是"对局已删除"的 WebSocket 关闭码和原因。
+// 关闭帧的正文最多 123 字节，原因只放一句短的，完整说明走 room_deleted 那条消息。
+const (
+	closeRoomDeletedCode   = 4001
+	closeRoomDeletedReason = "对局已被删除"
+)
+
+// closeRoomDeleted 断开这个房间的所有连接，并明确告诉它们"这场对局已被删除"。
+// 用单独的帧类型而不是普通错误：玩家客户端看到它就不再重连（重连只会一遍遍撞上"房间不存在"）。
+func (h *hub) closeRoomDeleted(roomID string) {
+	frame, err := json.Marshal(map[string]any{"type": "room_deleted", "error": "这场对局已被删除，房间和战报记录已永久移除"})
+	if err != nil {
+		return
+	}
+	h.mu.RLock()
+	clients := make([]*wsClient, 0, len(h.clients[roomID]))
+	for client := range h.clients[roomID] {
+		clients = append(clients, client)
+	}
+	h.mu.RUnlock()
+	for _, client := range clients {
+		if client.enqueue(frame) {
+			client.closeAfterFlush(closeRoomDeletedCode, closeRoomDeletedReason)
+		} else {
+			_ = client.conn.Close()
+		}
+	}
+}
+
 func (s *Server) roomActor(roomID string) *roomActor {
 	value, ok := s.actors.Load(roomID)
 	if !ok {
@@ -1488,6 +1608,20 @@ type wsClient struct {
 	// 没有底座就不能收补丁：刷新页面时服务端还留着上一条连接的底座，
 	// 一上来就推差异会让客户端"收到补丁但没有底座"，然后关连接重连，永远同步不上。
 	synced atomic.Bool
+	// closing 关掉之后写泵把 send 里剩下的帧写完再断开。通知入队后直接关连接是不行的：
+	// 那一帧多半还排在 send 里没写出去，连接一关对方什么都收不到。
+	closing   chan struct{}
+	closeOnce sync.Once
+	// closeCode / closeReason 是写完通知后发出的 WebSocket 关闭帧。只掐 TCP 是不够的：
+	// 紧挨着断开的那条消息，有的客户端会直接丢掉。
+	closeCode   int
+	closeReason string
+}
+
+// closeAfterFlush 让写泵写完已排队的帧，发一帧关闭帧，再断开这条连接。
+func (c *wsClient) closeAfterFlush(code int, reason string) {
+	c.closeCode, c.closeReason = code, reason
+	c.closeOnce.Do(func() { close(c.closing) })
 }
 
 // enqueue 把一帧塞进连接的出口。塞不进去说明对端已经读不动了：直接断开，
@@ -1671,7 +1805,7 @@ func (s *Server) webSocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	conn.SetReadLimit(1 << 20)
-	client := &wsClient{conn: conn, send: make(chan []byte, 32)}
+	client := &wsClient{conn: conn, send: make(chan []byte, 32), closing: make(chan struct{})}
 	if playerAuthed {
 		client.roomID, client.playerID = player.RoomID, player.ID
 	} else {
@@ -1771,6 +1905,21 @@ func (s *Server) webSocket(w http.ResponseWriter, r *http.Request) {
 			_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 			if err := conn.WriteMessage(websocket.PingMessage, nil); err != nil {
 				return
+			}
+		case <-client.closing:
+			// 带着最后一条通知断开：把已经排队的帧写完再走（defer 负责关连接）。
+			for {
+				select {
+				case message := <-client.send:
+					_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+					if err := conn.WriteMessage(websocket.TextMessage, message); err != nil {
+						return
+					}
+				default:
+					_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+					_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(client.closeCode, client.closeReason))
+					return
+				}
 			}
 		case <-done:
 			return

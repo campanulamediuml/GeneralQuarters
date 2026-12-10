@@ -198,6 +198,34 @@ func (s *Store) CreateRoom(ctx context.Context, room Room) error {
 	return tx.Commit()
 }
 
+// DeleteRoom 永久删除一间房间和它的全部对战记录：玩家与会话、命令回执、待结算命令、
+// 回合快照、战报一起清掉。没打完的对局同样占着回放列表的一格，所以对局中途也能删。
+func (s *Store) DeleteRoom(ctx context.Context, roomID string) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, table := range []string{"events", "orders", "turns"} {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE room_id=?", roomID); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE player_id IN (SELECT id FROM players WHERE room_id=?)`, roomID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM commands WHERE player_id IN (SELECT id FROM players WHERE room_id=?)`, roomID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM players WHERE room_id=?`, roomID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM rooms WHERE id=?`, roomID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (s *Store) JoinRoom(ctx context.Context, joinToken, faction, name, playerID, sessionHash string) (Player, error) {
 	var player Player
 	if faction != "A" && faction != "B" {
