@@ -1,6 +1,6 @@
 {
  "id": "_marianas_historical",
- "version": 1,
+ "version": 2,
  "name": "马里亚纳 · 1944年6月（历史编成）",
  "map": "_marianas",
  "units": "marianas_historical",
@@ -29,11 +29,6 @@
    "faction": "A",
    "anchor": "2384",
    "radius": 8
-  },
-  {
-   "faction": "B",
-   "anchor": "1023",
-   "radius": 6
   },
   {
    "faction": "B",

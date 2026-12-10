@@ -227,17 +227,17 @@ func TestMarianasLandingGroups(t *testing.T) {
 	if counts["a6m5"] != 6 || counts["g4m2"] != 3 || counts["p1y"] != 3 {
 		t.Fatalf("达沃驻机 %v，期望 6 零战 52 + 3 银河 + 3 一式陆攻", counts)
 	}
-	// 日军两个通用部署区：所有舰队都可随机出生在任一区，并在部署阶段自由调整。
+	// 日军只有一个通用部署区：所有舰队都在区内随机出生，并在部署阶段于区内自由调整。
 	for _, fleet := range []string{"TG1", "TG2", "TG3", "TG4", "TG5"} {
 		unit := state.Units[firstUnitOfFleet(state, fleet)]
 		if unit == nil {
 			t.Fatalf("缺少舰队 %s", fleet)
 		}
-		if Distance(unit.Coord, "1023") > 6 && Distance(unit.Coord, "4221") > 6 {
-			t.Fatalf("%s 出生在两个通用部署区之外：%s", fleet, unit.Coord)
+		if Distance(unit.Coord, "4221") > 6 {
+			t.Fatalf("%s 出生在通用部署区 4221 之外：%s", fleet, unit.Coord)
 		}
 		moves := DeployMoves(state, unit)
-		for _, anchor := range []string{"1023", "4221"} {
+		for _, anchor := range []string{"4221"} {
 			found := false
 			for _, coord := range moves {
 				if coord == anchor {

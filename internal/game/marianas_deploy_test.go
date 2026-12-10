@@ -2,8 +2,8 @@ package game
 
 import "testing"
 
-// 马里亚纳日军的两个通用部署区位于 1023 和 4221 周围 6 hex，
-// 每支舰队都可随机出生在任一区域。出生点必须是舰队能进去的水域：
+// 马里亚纳日军只有一个通用部署区：4221（西南、帕劳以北）周围 6 hex，
+// 每支舰队都在区内随机出生。出生点必须是舰队能进去的水域：
 // 不能是岛屿/暗礁，航母编队也不能落在浅滩。
 func TestMarianasJapaneseSpawnInZones(t *testing.T) {
 	scenario, gameMap, catalog, err := LoadScenario("../../content", "_marianas")
@@ -34,8 +34,8 @@ func checkJapaneseSpawns(t *testing.T, scenario ScenarioDefinition, gameMap MapD
 			t.Fatalf("找不到舰队 %s", fleet)
 		}
 		coord := units[0].Coord
-		if Distance(coord, "1023") > 6 && Distance(coord, "4221") > 6 {
-			t.Fatalf("%s 出生在 %s，不在两个通用部署区内", fleet, coord)
+		if Distance(coord, "4221") > 6 {
+			t.Fatalf("%s 出生在 %s，不在通用部署区 4221 周围 6 hex 内", fleet, coord)
 		}
 		for _, unit := range units {
 			if unit.Coord != coord {
