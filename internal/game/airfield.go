@@ -330,6 +330,9 @@ func boardGroundAircraftOnCarrier(state *State, aircraft *AirfieldAirUnit, carri
 	unit.TaskLane = 0
 	unit.TargetCoord = ""
 	unit.Coord = carrier.Coord
+	// 上舰就是落地：上一轮出击的"被雷达提前发现"到此为止。
+	unit.WarnedIntercept = false
+	aircraft.WarnedIntercept = false
 	copied := unit
 	state.Aircraft[aircraft.ID] = &copied
 	delete(state.GroundAir, aircraft.ID)
@@ -1977,6 +1980,15 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 	// 校正一次目标，再朝它飞。以前只在抵达之后才校正，于是整队对着旧坐标飞一整段、
 	// 扑空、再掉头去追——白扔航程，还经常追不上。
 	events := retargetGroundStrikeToContact(state, aircraft, members)
+	if aircraft.Coord != aircraft.TargetCoord {
+		events = append(events, interceptGroundStrike(state, aircraft)...)
+		// 前出拦截可能打掉领队：剩下的成员接着飞，不能留着一个已经不存在的指针往下走。
+		members = groundTaskAircraft(*state, aircraft.TaskID)
+		if len(members) == 0 {
+			return events
+		}
+		aircraft = members[0]
+	}
 	// 本回合已经飞了几格：接敌失败后的外扩搜索同样受"每回合不超过 2 hex"限制。
 	groundStepsFlown := 0
 	for _, member := range members {
@@ -2040,6 +2052,41 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 	}
 	restore()
 	return events
+}
+
+// interceptGroundStrike 让一支还在途中的陆基打击编队接受敌方雷达发现判定和 CAP 前出拦截，
+// 规则与舰载打击编队完全一致（规则书 9.3：对"每个来袭编队"判定，没有把陆基编队排除在外）。
+// 以前这一步只接在舰载路径上，陆基空袭从不触发 CAP 前出，"提前发现 → 损管 +1"也从不生效。
+//
+// 拦截按舰载机算子结算：先把机场算子投影进 state.Aircraft，打完把损伤、撤退、
+// 抛掉的炸弹和"已被发现"写回机场算子。
+func interceptGroundStrike(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
+	if !groundStrikeAirborne(*state, aircraft.TaskID) {
+		return nil
+	}
+	restore := projectGroundTaskIntoAircraft(state, aircraft.TaskID)
+	defer restore()
+	// 只带上路的成员：还没离场（attack_holding）或已经返航的不算来袭兵力。
+	attackers := []*AirUnit{}
+	for _, member := range taskAircraft(*state, aircraft.TaskID) {
+		if member.Status == "attack" && !member.Returning {
+			attackers = append(attackers, member)
+		}
+	}
+	if len(attackers) == 0 {
+		return nil
+	}
+	return interceptAirTask(state, aircraft.Faction, aircraft.Coord, attackers)
+}
+
+// groundStrikeAirborne 判断这支机场打击编队里有没有已经离场、还在执行任务的成员。
+func groundStrikeAirborne(state State, taskID string) bool {
+	for _, member := range groundTaskAircraft(state, taskID) {
+		if !member.Returning && member.Status == "attack" {
+			return true
+		}
+	}
+	return false
 }
 
 // retargetGroundStrikeToContact 是机场打击编队的追踪逻辑，规则与舰载编队一致：
@@ -2157,6 +2204,10 @@ func projectGroundTaskIntoAircraft(state *State, taskID string) func() {
 			original.Maintenance = unit.Maintenance
 			original.Bombed = unit.Bombed
 			original.TankDropped = unit.TankDropped
+			// "被雷达提前发现"跟着这一次出击走：路上被截获要带上，空袭结算完消费掉。
+			original.WarnedIntercept = unit.WarnedIntercept
+			// 遭遇 CAP 抛掉的炸弹要跟着飞机走，不能一写回机场算子就"炸弹又长回来了"。
+			original.Loadout = unit.Loadout
 			original.Fuel = unit.Fuel
 			original.RemainingRange = unit.ReportedRange()
 			delete(state.Aircraft, unit.ID)
@@ -2235,6 +2286,8 @@ func landGroundAircraft(state *State, aircraft *AirfieldAirUnit, airfield *Airfi
 	aircraft.TargetCoord = ""
 	aircraft.TargetFleetID = ""
 	aircraft.OpportunityAttack = false
+	// "被雷达提前发现"属于刚结束的这一轮出击。
+	aircraft.WarnedIntercept = false
 	// 普通机场无跑道着陆有 60% 概率迫降失败；水上飞机直接在海面降落。
 	if !fromSeaplaneBase(*state, aircraft) && RunwaysAvailable(airfield.Strength, airfield.Runways) == 0 {
 		if probabilityRoll(&state.RNGState) < 60 {
@@ -2897,7 +2950,8 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 		// 循环开关也要投影出去：机场算子的任务卡和舰载机共用一套渲染，
 		// 少了 on_cycle 这里就永远画不出蓝色循环角标，玩家也点不到那盏灯。
 		OnCycle: aircraft.OnCycle, CycleKind: aircraft.CycleKind, CycleTarget: aircraft.CycleTarget,
-		CycleOptOut: aircraft.CycleOptOut}, CarrierID: aircraft.AirfieldID,
+		// WarnedIntercept 也要投影：路上被雷达截获的陆基编队，空袭结算时才认得出"已被提前发现"。
+		CycleOptOut: aircraft.CycleOptOut, WarnedIntercept: aircraft.WarnedIntercept}, CarrierID: aircraft.AirfieldID,
 
 		Confusion: aircraft.Damaged,
 	}
@@ -2931,6 +2985,11 @@ func sortedGroundAirIDsByFaction(state State, faction string) []string {
 func interceptIncoming(state *State, faction, coord string, attackers []*AirUnit, defender string) []EngineEvent {
 	events := []EngineEvent{}
 	if len(attackers) == 0 || defender == "" {
+		return events
+	}
+	// 防守方没有任何一部雷达够得着：谈不上"截获失败"，也不往防守方战报里刷一条。
+	// 来袭编队飞十几格才到，每回合都报"雷达未能截获"只是噪音。
+	if !radarReachable(*state, defender, coord) {
 		return events
 	}
 	if !radarDetects(*state, defender, coord) {
@@ -3499,6 +3558,34 @@ func radarDetects(state State, defender, coord string) bool {
 			continue
 		}
 		if probabilityRoll(&state.RNGState) <= chance {
+			return true
+		}
+	}
+	return false
+}
+
+// radarReachable 判定防守方有没有任何一个探测单位够得着 coord：口径与 radarDetects 一致
+// （有雷达的按各自距离表，没雷达的只有 1 hex 内的那一档），只是不掷骰。
+func radarReachable(state State, defender, coord string) bool {
+	for _, id := range sortedUnitIDs(state.Units) {
+		ship := state.Units[id]
+		if ship.Faction == defender && radarDetectionChance(state, ship, Distance(ship.Coord, coord)) > 0 {
+			return true
+		}
+	}
+	for _, id := range sortedAirfieldIDs(state) {
+		airfield := state.Airfields[id]
+		if airfield == nil || airfield.Faction != defender {
+			continue
+		}
+		distance := Distance(airfield.Coord, coord)
+		if airfield.Radar {
+			if airfieldRadarChance(state, airfield.Faction, distance) > 0 {
+				return true
+			}
+			continue
+		}
+		if applyWeatherToDetection(noRadarChance(distance), weatherAt(state.Map, coord)) > 0 {
 			return true
 		}
 	}

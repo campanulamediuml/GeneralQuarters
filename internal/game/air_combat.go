@@ -1165,6 +1165,11 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 			break
 		}
 	}
+	// "已被提前发现"只属于这一次空袭：结算完就清掉。以前从不清零，同一架飞机
+	// 只要被雷达发现过一次，之后每一波出击都让对面白拿损管 +1。
+	for _, aircraft := range attackers {
+		aircraft.WarnedIntercept = false
+	}
 	// bombs 单独统计"参与投弹的算子"：挂弹战斗机也算，不挂弹的护航战斗机不计入
 	for _, aircraft := range attackers {
 		if strikeBomber(aircraft) && operationalAircraft(state, aircraft) {

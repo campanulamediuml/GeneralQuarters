@@ -894,6 +894,8 @@ func clearAirTask(aircraft *AirUnit) {
 	aircraft.OpportunityAttack = false
 	aircraft.SearchTurns = 0
 	aircraft.SearchHeading = ""
+	// "被雷达提前发现"属于上一轮出击，换任务就作废。
+	aircraft.WarnedIntercept = false
 }
 
 // taskLaneCount 是面板里同类任务分栏的数量：打击任务 I、II（侦察也分两栏）。
@@ -3003,24 +3005,31 @@ func VisibleAviation(state State, faction string) AviationView {
 			carrier.Aircraft = append(carrier.Aircraft, withLoadoutAttack(projection))
 		}
 		sort.Slice(carrier.Aircraft, func(i, j int) bool { return carrier.Aircraft[i].ID < carrier.Aircraft[j].ID })
-		// 甲板被占满时，指出是被"还没设目标的攻击编队"占住的：玩家需要把编队取消
-		// 或退回机库，返航的 CAP 才能降落。否则只会看到"无法降落：甲板已满"，不知道该动谁。
+		// 甲板被占满时，指出是被"停在甲板上、还没设目标的攻击编队"占住的：玩家需要给它
+		// 选目标放飞或退回机库，返航的 CAP 才能降落。否则只会看到"无法降落：甲板已满"，不知道该动谁。
 		// 必须放在 DeckUsed 统计之后。
+		//
+		// 只数真的占着甲板位的算子。"准备打击"的飞机整备完是留在机库的（没选目标不上甲板），
+		// 以前按 status 把机库里整备待命的打击算子也算进来，于是甲板被别的飞机占满时，
+		// 提示却指着机库里那几架"准备打击"的飞机说它们占了甲板。
 		if carrier.DeckUsed >= carrier.DeckLength && carrier.DeckLength > 0 {
 			waiting := 0
 			for _, aircraft := range state.Aircraft {
 				if aircraft.CarrierID != unit.ID || aircraft.Faction != faction {
 					continue
 				}
-				if aircraft.TaskKind == "attack" && aircraft.TargetCoord == "" {
-					switch aircraft.Status {
-					case "deck", "ready", "service":
-						waiting++
-					}
+				if aircraft.TaskKind != "attack" || aircraft.TargetCoord != "" {
+					continue
+				}
+				// 占位口径必须和上面 DeckUsed 的统计完全一致。
+				switch {
+				case aircraft.Status == "deck", aircraft.Status == "ready",
+					aircraft.Status == "service" && aircraft.DeckService:
+					waiting++
 				}
 			}
 			if waiting > 0 {
-				carrier.PreventedBy = fmt.Sprintf("%d 个算子（准备打击编队）尚未选定目标、占着甲板，返航的 CAP 可能因此降不下来", waiting)
+				carrier.PreventedBy = fmt.Sprintf("%d 个没有目标的打击编队算子停在甲板上，给它们选定目标放飞或退回机库，返航的 CAP 才降得下来", waiting)
 			}
 		}
 		view.Carriers = append(view.Carriers, carrier)
