@@ -2,6 +2,7 @@ package bot
 
 import (
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -14,6 +15,19 @@ type estimatedContact struct {
 	stale int
 	value int
 }
+
+const (
+	// closeThreatRadius 敌舰队进到这个距离，滩头支援航母不能再当没看见。
+	closeThreatRadius = 6
+	// surfaceStandoff 是航母拦截水面舰队时保持的距离：在近距打击半径内，炮程外。
+	surfaceStandoff = 4
+	// supportLeash 是滩头支援航母撤离时离自己滩头的最大距离。
+	supportLeash = 8
+	// raiderMemoryTurns 是突滩舰队脱离目视后，仍按航迹继续拦截的回合数。
+	raiderMemoryTurns = 6
+	// islandScreenDistance 是战列舰大队巡逻时离登陆岛的距离。
+	islandScreenDistance = 4
+)
 
 func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []game.Order {
 	if memory.Movements == nil {
@@ -57,9 +71,12 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 					memory.Movements[fleet.FleetID] = intent
 				}
 			}
-			if !exists || !routeActive && (snapshot.Turn >= intent.ReplanTurn || intent.Destination == "") {
+			if !exists || !routeActive && (snapshot.Turn >= intent.ReplanTurn || intent.Destination == "" || s.supportThreatChanged(snapshot, memory, fleet, intent)) {
 				intent = s.newMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, intent)
 				memory.Movements[fleet.FleetID] = intent
+			}
+			if intent.Kind == movementBeachDefense {
+				engagement = "aggressive"
 			}
 		}
 		if intent.Destination != "" && fleet.Coord != intent.Destination && fleet.Destination != intent.Destination {
@@ -150,7 +167,7 @@ func (s *HeuristicStrategy) newMarianasMovementIntent(snapshot *Snapshot, memory
 		}
 	}
 	if (assignment.Role == "beach_support" || assignment.Role == "landing_support") && carrier {
-		return s.newBeachSupportIntent(snapshot, fleet, previous)
+		return s.newBeachSupportIntent(snapshot, memory, fleet, previous)
 	}
 	if assignment.Role == "surface_patrol" && !carrier {
 		return s.newSurfacePatrolIntent(snapshot, memory, fleet, fleetIndex, previous)
@@ -293,7 +310,7 @@ func (s *HeuristicStrategy) newJapaneseCarrierIntent(snapshot *Snapshot, fleet g
 	return intent, true
 }
 
-func (s *HeuristicStrategy) newBeachSupportIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
+func (s *HeuristicStrategy) newBeachSupportIntent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
 	target := ""
 	if previous.Kind == movementBeachSupport && ownLandingObjective(snapshot, previous.Objective) {
 		target = previous.Objective
@@ -304,6 +321,19 @@ func (s *HeuristicStrategy) newBeachSupportIntent(snapshot *Snapshot, fleet game
 	if target == "" {
 		target = s.assignment(fleet.FleetID).Area
 	}
+	threats := supportThreats(snapshot, memory, fleet.Coord)
+	interceptor := s.assignment(fleet.FleetID).Role == "beach_support" && daylight(snapshot)
+	if len(threats) > 0 {
+		if interceptor && !fleetHasCarrierContact(threats[0]) {
+			return s.newSurfaceStandoffIntent(snapshot, fleet, previous, threats[0], target)
+		}
+		return s.newSupportWithdrawIntent(snapshot, fleet, previous, threats, target)
+	}
+	if interceptor {
+		if raider := s.nearestBeachRaider(snapshot, memory, target); raider.FleetID != "" && !carrierThreatNear(snapshot, raider.Coord, 4) {
+			return s.newSurfaceStandoffIntent(snapshot, fleet, previous, raider, target)
+		}
+	}
 	if previous.Kind == movementBeachSupport && previous.Objective == target && previous.Destination != "" && botCoordPassable(snapshot, previous.Destination, true) && game.Distance(previous.Destination, target) <= 4 {
 		return MovementIntent{Kind: movementBeachSupport, Destination: previous.Destination, ReplanTurn: snapshot.Turn + 3, Objective: target}
 	}
@@ -313,6 +343,167 @@ func (s *HeuristicStrategy) newBeachSupportIntent(snapshot *Snapshot, fleet game
 		return absInt(distance-3)*10 + maxInt(0, distance-4)*100
 	})
 	return intent
+}
+
+// supportThreatChanged 滩头支援航母面前冒出敌舰队、或有敌水面舰队摸到它支援的滩头附近时，
+// 不等常规重规划回合，当回合就重估。
+func (s *HeuristicStrategy) supportThreatChanged(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, intent MovementIntent) bool {
+	if intent.Kind != movementBeachSupport {
+		return false
+	}
+	if len(supportThreats(snapshot, memory, fleet.Coord)) > 0 {
+		return true
+	}
+	return s.assignment(fleet.FleetID).Role == "beach_support" && s.nearestBeachRaider(snapshot, memory, intent.Objective).FleetID != ""
+}
+
+// newSurfaceStandoffIntent 航母拦截敌水面舰队：和对方保持 surfaceStandoff 格对峙，
+// 让它一直待在近距打击半径内、又进不了炮战，同时不离开自己支援的滩头太远。
+func (s *HeuristicStrategy) newSurfaceStandoffIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent, raider game.FleetGroup, anchor string) MovementIntent {
+	return MovementIntent{Kind: movementBeachIntercept, TargetFleetID: raider.FleetID, Objective: anchor, ReplanTurn: snapshot.Turn + 1,
+		Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+			distance := game.Distance(coord, raider.Coord)
+			score := absInt(distance-surfaceStandoff) * 12
+			if distance < surfaceStandoff {
+				score += (surfaceStandoff - distance) * 30
+			}
+			return score + supportLeashPenalty(coord, anchor)*5
+		})}
+}
+
+// newSupportWithdrawIntent 滩头支援航母后撤：离身边 closeThreatRadius 格内的敌舰队越远越好，
+// 腿短追不上就往自己滩头外侧退，但不跑到半张地图以外，敌舰一走还能回站位。
+func (s *HeuristicStrategy) newSupportWithdrawIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent, threats []game.FleetGroup, anchor string) MovementIntent {
+	return MovementIntent{Kind: movementSupportWithdraw, TargetFleetID: threats[0].FleetID, Objective: anchor, ReplanTurn: snapshot.Turn + 1,
+		Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+			score := 0
+			for _, threat := range threats {
+				score += maxInt(0, closeThreatRadius+2-game.Distance(coord, threat.Coord)) * 20
+			}
+			return score + supportLeashPenalty(coord, anchor)
+		})}
+}
+
+func supportLeashPenalty(coord, anchor string) int {
+	if anchor == "" {
+		return 0
+	}
+	return maxInt(0, game.Distance(coord, anchor)-supportLeash)
+}
+
+// supportThreats 列出滩头支援航母身边 closeThreatRadius 格内的敌舰队，近的在前：
+// 当前看得见的，加上最近 3 回合看过、按航向推算出位置的，免得一脱离目视就掉头撞回去。
+func supportThreats(snapshot *Snapshot, memory *Memory, origin string) []game.FleetGroup {
+	threats := []game.FleetGroup{}
+	seen := map[string]bool{}
+	for _, contact := range snapshot.Contacts() {
+		seen[contact.FleetID] = true
+		if contact.Coord == "" || contact.ContactLevel < 3 || contact.ContactStaleTurns > 1 || game.Distance(origin, contact.Coord) > closeThreatRadius {
+			continue
+		}
+		threats = append(threats, contact)
+	}
+	if memory != nil {
+		for id, contact := range memory.Contacts {
+			stale := snapshot.Turn - contact.LastSeenTurn
+			if seen[id] || contact.Coord == "" || contact.ContactLevel < 3 || stale < 0 || stale > 3 {
+				continue
+			}
+			coord := estimateContactCoord(contact, snapshot.Turn)
+			if game.Distance(origin, coord) <= closeThreatRadius {
+				threats = append(threats, game.FleetGroup{FleetID: id, Coord: coord, ContactCapitals: contact.ContactCapitals})
+			}
+		}
+	}
+	for i := 1; i < len(threats); i++ {
+		for j := i; j > 0; j-- {
+			near, far := game.Distance(origin, threats[j].Coord), game.Distance(origin, threats[j-1].Coord)
+			if near < far || near == far && threats[j].FleetID < threats[j-1].FleetID {
+				threats[j], threats[j-1] = threats[j-1], threats[j]
+				continue
+			}
+			break
+		}
+	}
+	return threats
+}
+
+// nearestBeachRaider 返回正在突滩的敌水面舰队（不含航母）里离 origin 最近的一支。
+// 当前看得见的算，最近 raiderMemoryTurns 回合看过、按航向推算仍在滩头附近的也算：
+// 突滩舰队一脱离目视就取消拦截，战列舰大队会在拦截和巡逻点之间来回折返。
+func (s *HeuristicStrategy) nearestBeachRaider(snapshot *Snapshot, memory *Memory, origin string) game.FleetGroup {
+	best := game.FleetGroup{}
+	bestDistance := 0
+	consider := func(id, coord string, capitals []string) {
+		for _, kind := range capitals {
+			if kind == "carrier" {
+				return
+			}
+		}
+		if coord == "" || !battleshipThreatensLanding(snapshot, coord) {
+			return
+		}
+		if distance := game.Distance(origin, coord); best.FleetID == "" || distance < bestDistance || distance == bestDistance && id < best.FleetID {
+			best, bestDistance = game.FleetGroup{FleetID: id, Coord: coord, ContactCapitals: capitals}, distance
+		}
+	}
+	seen := map[string]bool{}
+	for _, contact := range snapshot.Contacts() {
+		seen[contact.FleetID] = true
+		if contact.ContactLevel >= 3 && contact.ContactStaleTurns <= 1 {
+			consider(contact.FleetID, contact.Coord, contact.ContactCapitals)
+		}
+	}
+	if memory != nil {
+		for id, contact := range memory.Contacts {
+			stale := snapshot.Turn - contact.LastSeenTurn
+			if seen[id] || contact.ContactLevel < 3 || stale < 0 || stale > raiderMemoryTurns {
+				continue
+			}
+			consider(id, estimateContactCoord(contact, snapshot.Turn), contact.ContactCapitals)
+		}
+	}
+	return best
+}
+
+// surfaceFleetCanEnter 判断不含航母的舰队能不能开进 coord：通用候选点把所有写了地形的格子
+// 都当成不可通行，但引擎允许这类舰队进入临水的岸上机场格。突滩的敌舰就停在那格里炮击，
+// 水面交战又要求双方同格，不放开的话战列舰只能停在旁边一格看着。
+func surfaceFleetCanEnter(snapshot *Snapshot, coord string) bool {
+	airfield := false
+	for _, candidate := range snapshot.Airfields {
+		airfield = airfield || candidate.Coord == coord
+	}
+	if !airfield || mapTerrain(snapshot, coord) == "reef" {
+		return false
+	}
+	for _, neighbor := range game.Neighbors(coord) {
+		row, col, err := game.ParseCoord(neighbor)
+		if err == nil && row <= snapshot.Map.Rows && col <= snapshot.Map.Cols && mapTerrain(snapshot, neighbor) == "" {
+			return true
+		}
+	}
+	return false
+}
+
+func mapTerrain(snapshot *Snapshot, coord string) string {
+	for _, cell := range snapshot.Map.Cells {
+		if cell.Coord == coord {
+			return cell.Terrain
+		}
+	}
+	return ""
+}
+
+func (s *HeuristicStrategy) newSurfaceInterceptIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent, targetID, targetCoord string) MovementIntent {
+	return MovementIntent{Kind: movementSurfaceIntercept, TargetFleetID: targetID, ReplanTurn: snapshot.Turn + 2,
+		Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+			return game.Distance(coord, targetCoord) * 8
+		})}
+}
+
+func daylight(snapshot *Snapshot) bool {
+	return snapshot.Clock == nil || !snapshot.Clock.Night
 }
 
 func ownLandingObjective(snapshot *Snapshot, coord string) bool {
@@ -367,13 +558,49 @@ func (s *HeuristicStrategy) beachSupportObjective(snapshot *Snapshot, fleet game
 }
 
 func (s *HeuristicStrategy) newSurfacePatrolIntent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, fleetIndex int, previous MovementIntent) MovementIntent {
+	if raider := s.nearestBeachRaider(snapshot, memory, fleet.Coord); raider.FleetID != "" && !carrierThreatNear(snapshot, raider.Coord, 4) {
+		destination := s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+			return game.Distance(coord, raider.Coord) * 8
+		})
+		if surfaceFleetCanEnter(snapshot, raider.Coord) {
+			destination = raider.Coord
+		}
+		return MovementIntent{Kind: movementBeachDefense, TargetFleetID: raider.FleetID, ReplanTurn: snapshot.Turn + 2, Destination: destination}
+	}
 	contact := bestMovementContact(snapshot, memory, fleet)
 	if contact.id != "" && contact.stale <= 1 && game.Distance(fleet.Coord, contact.coord) <= 8 && !carrierThreatNear(snapshot, contact.coord, 0) {
-		return MovementIntent{Kind: movementSurfaceIntercept, TargetFleetID: contact.id, ReplanTurn: snapshot.Turn + 2, Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
-			return game.Distance(coord, contact.coord) * 8
-		})}
+		return s.newSurfaceInterceptIntent(snapshot, fleet, previous, contact.id, contact.coord)
 	}
-	return s.newMarianasPatrolIntent(snapshot, fleet, fleetIndex, previous, s.patrolWaypoint(snapshot, fleetIndex))
+	return s.newMarianasPatrolIntent(snapshot, fleet, fleetIndex, previous, s.islandScreenWaypoint(snapshot, fleetIndex))
+}
+
+// islandScreenWaypoint 给战列舰大队一个贴着岛链的巡逻点：离一座己方登陆岛约 islandScreenDistance 格的西侧海格。
+// 不能用主力的远端巡逻点，否则战列舰大队会跑到岛链以西十几格，敌舰突滩时赶不回来。
+func (s *HeuristicStrategy) islandScreenWaypoint(snapshot *Snapshot, fleetIndex int) string {
+	islands := []string{}
+	for _, objective := range snapshot.Objectives {
+		if objective.Kind == game.ObjectiveSupplies && objective.Faction == snapshot.Faction() && objective.Coord != "" {
+			islands = append(islands, objective.Coord)
+		}
+	}
+	if len(islands) == 0 {
+		return s.patrolWaypoint(snapshot, fleetIndex)
+	}
+	sort.Strings(islands)
+	island := islands[maxInt(0, snapshot.Turn/12+fleetIndex)%len(islands)]
+	islandRow, islandCol, _ := game.ParseCoord(island)
+	best, bestScore := "", -1
+	for _, coord := range movementCandidates(snapshot, island, islandScreenDistance+2) {
+		row, col, _ := game.ParseCoord(coord)
+		if col >= islandCol {
+			continue
+		}
+		// 同分时取正西方向，不要贴到岛的北侧或南侧。
+		if score := absInt(game.Distance(coord, island)-islandScreenDistance) + absInt(row-islandRow); bestScore < 0 || score < bestScore {
+			best, bestScore = coord, score
+		}
+	}
+	return best
 }
 
 func (s *HeuristicStrategy) newMarianasPatrolIntent(snapshot *Snapshot, fleet game.FleetGroup, fleetIndex int, previous MovementIntent, waypoint string) MovementIntent {

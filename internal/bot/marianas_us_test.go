@@ -1,7 +1,9 @@
 package bot
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -180,6 +182,35 @@ func TestMarianasUSTF52PatrolsIslandLine(t *testing.T) {
 	intent := strategy.newMarianasMovementIntent(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, fleet, 0, false, MovementIntent{})
 	if intent.Kind != "patrol" || intent.Destination == "" {
 		t.Fatalf("TF52 应保持岛链巡逻：%+v", intent)
+	}
+	screened := false
+	_, destinationCol, _ := game.ParseCoord(intent.Destination)
+	for _, island := range []string{"2763", "2863", "3162"} {
+		_, islandCol, _ := game.ParseCoord(island)
+		if distance := game.Distance(intent.Destination, island); distance >= 3 && distance <= 5 && destinationCol < islandCol {
+			screened = true
+		}
+	}
+	if !screened {
+		t.Fatalf("战列舰大队应在登陆岛以西3到5 hex巡逻，而不是主力的远端巡逻点：%s", intent.Destination)
+	}
+	// 巡逻点会随回合在岛链上轮换，但始终不离岛链。
+	for turn := 0; turn < 60; turn += 7 {
+		snapshot.Turn = turn
+		for index := 0; index < 6; index++ {
+			waypoint := strategy.islandScreenWaypoint(snapshot, index)
+			near := false
+			_, col, _ := game.ParseCoord(waypoint)
+			for _, island := range []string{"2763", "2863", "3162"} {
+				_, islandCol, _ := game.ParseCoord(island)
+				if distance := game.Distance(waypoint, island); distance >= 3 && distance <= 5 && col < islandCol {
+					near = true
+				}
+			}
+			if !near {
+				t.Fatalf("第%d回合巡逻点 %s 不在岛链西侧3到5 hex", turn, waypoint)
+			}
+		}
 	}
 }
 
@@ -393,5 +424,209 @@ func TestMarianasUSCloseSupportOnlyAttacksNearbyFleet(t *testing.T) {
 	orders := ordersOfType(strategy.planStrikes(snapshot, map[string]bool{}), "LAUNCH_STRIKE")
 	if len(orders) != 1 || orders[0].TargetFleetID != "JP-NEAR" {
 		t.Fatalf("滩头支援群只应攻击近距离靠近的舰队：%+v", orders)
+	}
+}
+
+func addSurfaceContact(snapshot *Snapshot, id, coord string) {
+	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{ID: id, FleetID: id, Faction: game.OppositeFaction(snapshot.Faction()), Coord: coord, ContactLevel: 4, ContactCapitals: []string{"battleship"}, ContactSize: "large"})
+}
+
+func supportSnapshot(t *testing.T, fleetID, coord string, bombers int) (*HeuristicStrategy, *Snapshot, game.FleetGroup) {
+	t.Helper()
+	strategy, err := NewStrategy("marianas_us")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := marianasUSSnapshot()
+	addMarianasCarrierFleet(snapshot, fleetID, coord, bombers, 2)
+	addMarianasTransport(snapshot, "TRN1", "2763")
+	return strategy, snapshot, snapshot.OwnFleets()[0]
+}
+
+func TestMarianasUSCVEWithdrawsFromSurfaceFleet(t *testing.T) {
+	strategy, snapshot, fleet := supportSnapshot(t, "CVE1", "2465", 4)
+	addSurfaceContact(snapshot, "JP-BB", "2864")
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{
+		"CVE1": {Kind: movementBeachSupport, Destination: "2465", Objective: "2763", ReplanTurn: 40},
+	}}
+	intent := strategy.newMarianasMovementIntent(snapshot, memory, fleet, 0, true, memory.Movements["CVE1"])
+	if intent.Kind != movementSupportWithdraw || intent.TargetFleetID != "JP-BB" {
+		t.Fatalf("敌水面舰队进到6格内，护航航母群应后撤：%+v", intent)
+	}
+	if game.Distance(intent.Destination, "2864") <= game.Distance("2465", "2864") {
+		t.Fatalf("后撤目的地没有拉开距离：%s", intent.Destination)
+	}
+	if game.Distance(intent.Destination, "2763") > supportLeash+2 {
+		t.Fatalf("后撤不应跑出自己滩头太远：%s", intent.Destination)
+	}
+	// 常规重规划回合还没到，但威胁已经出现，当回合就要下发规避航线。
+	orders := ordersOfType(strategy.planMovement(snapshot, memory), "SET_AUTO_NAV")
+	if len(orders) != 1 || orders[0].Engagement != "avoid" || game.Distance(orders[0].Coord, "2864") <= 4 {
+		t.Fatalf("护航航母群应立即避战脱离：%+v", orders)
+	}
+}
+
+func TestMarianasUSCVEDoesNotShadowDistantBeachRaider(t *testing.T) {
+	strategy, snapshot, fleet := supportSnapshot(t, "CVE1", "2465", 4)
+	addSurfaceContact(snapshot, "JP-BB", "2757")
+	intent := strategy.newMarianasMovementIntent(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, fleet, 0, true, MovementIntent{})
+	if intent.Kind != movementBeachSupport || game.Distance(intent.Destination, "2763") > 4 {
+		t.Fatalf("敌舰还在6格外时护航航母群应留在滩头4 hex内，不主动对峙：%+v", intent)
+	}
+}
+
+func TestMarianasUSBeachSupportShadowsAdjacentSurfaceFleet(t *testing.T) {
+	strategy, snapshot, fleet := supportSnapshot(t, "TF58.3", "2767", 6)
+	addSurfaceContact(snapshot, "JP-BB", "2867")
+	intent := strategy.newMarianasMovementIntent(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, fleet, 0, true, MovementIntent{})
+	distance := game.Distance(intent.Destination, "2867")
+	if intent.Kind != movementBeachIntercept || intent.TargetFleetID != "JP-BB" {
+		t.Fatalf("白天敌水面舰队贴到身边，TF58.3 应进入对峙拦截：%+v", intent)
+	}
+	if intent.Destination == "2767" || distance < surfaceStandoff-1 || distance > surfaceStandoff+1 {
+		t.Fatalf("对峙应保持约%d格而不是贴着敌舰：目的地 %s，距离 %d", surfaceStandoff, intent.Destination, distance)
+	}
+}
+
+func TestMarianasUSBeachSupportMovesToMeetBeachRaider(t *testing.T) {
+	strategy, snapshot, fleet := supportSnapshot(t, "TF58.3", "2767", 6)
+	addSurfaceContact(snapshot, "JP-BB", "2757")
+	intent := strategy.newMarianasMovementIntent(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, fleet, 0, true, MovementIntent{})
+	if intent.Kind != movementBeachIntercept || game.Distance(intent.Destination, "2757") >= game.Distance("2767", "2757") {
+		t.Fatalf("敌水面舰队逼近支援的滩头，TF58.3 应前出对峙：%+v", intent)
+	}
+	if game.Distance(intent.Destination, "2763") > supportLeash-2 {
+		t.Fatalf("前出拦截不应离开自己支援的滩头太远：%s", intent.Destination)
+	}
+}
+
+func TestMarianasUSBeachSupportWithdrawsAtNight(t *testing.T) {
+	strategy, snapshot, fleet := supportSnapshot(t, "TF58.3", "2767", 6)
+	addSurfaceContact(snapshot, "JP-BB", "2867")
+	snapshot.Clock.Night = true
+	intent := strategy.newMarianasMovementIntent(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, fleet, 0, true, MovementIntent{})
+	if intent.Kind != movementSupportWithdraw || game.Distance(intent.Destination, "2867") <= game.Distance("2767", "2867") {
+		t.Fatalf("夜间无法用舰载机对峙，TF58.3 应后撤脱离：%+v", intent)
+	}
+}
+
+func TestMarianasUSBeachSupportWithdrawsFromCarrierFleet(t *testing.T) {
+	strategy, snapshot, fleet := supportSnapshot(t, "TF58.3", "2767", 6)
+	addCarrierContact(snapshot, "JP-CV", "2867")
+	intent := strategy.newMarianasMovementIntent(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, fleet, 0, true, MovementIntent{})
+	if intent.Kind != movementSupportWithdraw || game.Distance(intent.Destination, "2867") <= 1 {
+		t.Fatalf("贴到身边的是敌航母，TF58.3 不应对峙而应后撤：%+v", intent)
+	}
+}
+
+func TestMarianasUSSupportHoldsDistanceWhileThreatRecentlySeen(t *testing.T) {
+	strategy, snapshot, fleet := supportSnapshot(t, "CVE1", "2465", 4)
+	memory := &Memory{Contacts: map[string]ContactMemory{
+		"JP-BB": {FleetID: "JP-BB", Coord: "2864", LastSeenTurn: 29, ContactLevel: 4, ContactCapitals: []string{"battleship"}},
+	}}
+	intent := strategy.newMarianasMovementIntent(snapshot, memory, fleet, 0, true, MovementIntent{})
+	if intent.Kind != movementSupportWithdraw {
+		t.Fatalf("刚脱离目视的敌舰仍可能贴在旁边，不应立刻掉头回站位：%+v", intent)
+	}
+	stale := memory.Contacts["JP-BB"]
+	stale.LastSeenTurn = 25
+	memory.Contacts["JP-BB"] = stale
+	intent = strategy.newMarianasMovementIntent(snapshot, memory, fleet, 0, true, MovementIntent{Kind: movementSupportWithdraw, Objective: "2763"})
+	if intent.Kind != movementBeachSupport || game.Distance(intent.Destination, "2763") > 4 {
+		t.Fatalf("敌舰离开后应回到滩头4 hex内的站位：%+v", intent)
+	}
+}
+
+func TestMarianasUSBattleshipLineInterceptsBeachRaider(t *testing.T) {
+	strategy, err := NewStrategy("marianas_us")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := marianasUSSnapshot()
+	unit := game.Unit{ID: "bb", Type: "BB", FleetID: "TF52", Faction: "A", Coord: "2346"}
+	fleet := game.FleetGroup{ID: "bb", FleetID: "TF52", Faction: "A", Coord: "2346", MoveKnots: 19, Members: []game.Unit{unit}}
+	snapshot.Fleets = []game.FleetGroup{fleet}
+	memory := &Memory{Contacts: map[string]ContactMemory{}}
+	addSurfaceContact(snapshot, "JP-BB", "2864")
+	intent := strategy.newMarianasMovementIntent(snapshot, memory, fleet, 0, false, MovementIntent{})
+	if intent.Kind != movementBeachDefense || intent.TargetFleetID != "JP-BB" || game.Distance(intent.Destination, "2864") >= 20 {
+		t.Fatalf("敌水面舰队突滩时，战列舰大队应前往拦截：%+v", intent)
+	}
+	memory.Movements = map[string]MovementIntent{"TF52": intent}
+	orders := ordersOfType(strategy.planMovement(snapshot, memory), "SET_AUTO_NAV")
+	if len(orders) != 1 || orders[0].Engagement != "aggressive" {
+		t.Fatalf("拦截突滩舰队应逢敌必战：%+v", orders)
+	}
+	addCarrierContact(snapshot, "JP-CV", "2866")
+	intent = strategy.newMarianasMovementIntent(snapshot, memory, fleet, 0, false, MovementIntent{})
+	if intent.Kind != movementPatrol {
+		t.Fatalf("突滩舰队旁边有敌航母掩护时不应贸然扑上去：%+v", intent)
+	}
+	snapshot.Fleets = snapshot.Fleets[:1]
+	addSurfaceContact(snapshot, "JP-DD", "2050")
+	intent = strategy.newMarianasMovementIntent(snapshot, memory, fleet, 0, false, MovementIntent{})
+	if intent.Kind != movementPatrol {
+		t.Fatalf("远离滩头的水面舰队不触发岛链拦截：%+v", intent)
+	}
+
+	// 敌舰脱离目视后按航迹继续拦截，过太久才放弃。
+	snapshot.Fleets = snapshot.Fleets[:1]
+	memory.Contacts["JP-BB"] = ContactMemory{FleetID: "JP-BB", Coord: "2864", LastSeenTurn: 28, ContactLevel: 4, ContactCapitals: []string{"battleship"}}
+	intent = strategy.newMarianasMovementIntent(snapshot, memory, fleet, 0, false, MovementIntent{})
+	if intent.Kind != movementBeachDefense || intent.TargetFleetID != "JP-BB" {
+		t.Fatalf("两回合前还在突滩的敌舰不应一脱离目视就放弃拦截：%+v", intent)
+	}
+	memory.Contacts["JP-BB"] = ContactMemory{FleetID: "JP-BB", Coord: "2864", LastSeenTurn: 20, ContactLevel: 4, ContactCapitals: []string{"battleship"}}
+	intent = strategy.newMarianasMovementIntent(snapshot, memory, fleet, 0, false, MovementIntent{})
+	if intent.Kind != movementPatrol {
+		t.Fatalf("早已离开的敌舰不应继续拦截：%+v", intent)
+	}
+	// 敌舰停在自己的岛屿机场格里炮击时，水面交战要求同格，战列舰要敢于开进那一格。
+	snapshot.Fleets = snapshot.Fleets[:1]
+	delete(memory.Contacts, "JP-CA")
+	snapshot.Map.Cells = []game.MapCell{{Coord: "2763", Terrain: "island"}}
+	snapshot.Airfields = []game.Airfield{{ID: "saipan", Faction: "B", Coord: "2763", Type: game.AirfieldLarge}}
+	fleet.Coord = "2762"
+	addSurfaceContact(snapshot, "JP-BB", "2763")
+	intent = strategy.newMarianasMovementIntent(snapshot, memory, fleet, 0, false, MovementIntent{})
+	if intent.Kind != movementBeachDefense || intent.Destination != "2763" {
+		t.Fatalf("突滩敌舰停在机场格时，战列舰应开进该格接战：%+v", intent)
+	}
+	snapshot.Fleets = snapshot.Fleets[:1]
+	snapshot.Map.Cells = nil
+	snapshot.Airfields = nil
+	fleet.Coord = "2346"
+	// 普通的近处接触走原有拦截，不升级成逢敌必战。
+	addSurfaceContact(snapshot, "JP-CA", "2354")
+	memory.Update(snapshot)
+	intent = strategy.newMarianasMovementIntent(snapshot, memory, fleet, 0, false, MovementIntent{})
+	if intent.Kind != movementSurfaceIntercept || intent.TargetFleetID != "JP-CA" {
+		t.Fatalf("近处的普通接触应走原有拦截：%+v", intent)
+	}
+	memory.Movements = map[string]MovementIntent{"TF52": intent}
+	orders = ordersOfType(strategy.planMovement(snapshot, memory), "SET_AUTO_NAV")
+	if len(orders) != 1 || orders[0].Engagement != "advantage" {
+		t.Fatalf("普通拦截保持优势交战，不改成逢敌必战：%+v", orders)
+	}
+}
+
+func TestMarianasUSBattleshipLinePatrolsDueWestOnRealMap(t *testing.T) {
+	strategy, err := NewStrategy("marianas_us")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := marianasUSSnapshot()
+	data, err := os.ReadFile("../../content/maps/_marianas/map.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &snapshot.Map); err != nil {
+		t.Fatal(err)
+	}
+	snapshot.Turn = 0
+	for fleetIndex, want := range map[int]string{0: "2759", 1: "2859", 2: "3158"} {
+		if got := strategy.islandScreenWaypoint(snapshot, fleetIndex); got != want {
+			t.Fatalf("第%d支战列舰大队的岛链巡逻点为 %s，期望 %s", fleetIndex, got, want)
+		}
 	}
 }
