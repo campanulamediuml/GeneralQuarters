@@ -1,40 +1,64 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
 
 const router = useRouter()
 const name = ref(localStorage.getItem('gq_name') || '')
 const scenarioID = ref('_coral_real')
+// 每个剧本配自己的标题照片；position 是 3:2 裁切时的对焦点，按片子里主体的位置给。
 const scenarios = [
   {
     id: '_coral_real',
     name: '珊瑚海 · 1942年5月（25海里/hex）',
     factions: { A: '美军第17特混舰队', B: '日军 MO 机动部队' },
+    image: '/images/coral-sea-yorktown.jpeg',
+    imageAlt: '珊瑚海海战中，约克城号航空母舰与护航舰在海上航行',
+    imagePosition: '50% 45%',
   },
   {
     id: '_midway',
     name: '中途岛 · 1942年6月（80×40）',
     factions: { A: '美军 TF16／TF17 与中途岛守军', B: '日军南云机动部队' },
+    image: '/images/midway-carrier-attack.jpeg',
+    imageAlt: '中途岛海战中，一架俯冲轰炸机拍下的航母：正急转弯规避投下的炸弹',
+    imagePosition: '50% 40%',
   },
   {
     id: '_marianas',
     name: '马里亚纳 · 1944年6月（架空，89×60）',
     factions: { A: '美军第58特混舰队', B: '日军第一机动舰队（小泽·栗田）' },
+    image: '/images/marianas-ulithi.jpeg',
+    imageAlt: '乌利希环礁的“杀人者之排”，第三舰队多艘埃塞克斯级航母并列停泊',
+    imagePosition: '50% 60%',
   },
   {
     id: '_marianas_historical',
     name: '马里亚纳 · 1944年6月（历史编成，89×60）',
     factions: { A: '美军第58特混舰队（历史编成）', B: '日军第一机动舰队（历史编成）' },
+    image: '/images/marianas-contrails.jpeg',
+    imageAlt: '马里亚纳海战中，舰上的水兵仰望满天战斗机的凝结尾流',
+    imagePosition: '50% 60%',
   },
   {
     id: '_symmetric',
     name: '对称海域 · 1943年（美日对抗，60×60）',
     factions: { A: '美军航母特混舰队', B: '日军第一航空舰队' },
+    image: '/images/symmetric-yorktown-1937.jpeg',
+    imageAlt: '1937 年 7 月试航中的约克城号航空母舰',
+    imagePosition: '50% 50%',
   },
 ]
 // 阵营名跟着剧本走：以前写死成"珊瑚海剧本＝…"，开马里亚纳也显示珊瑚海的部队名。
-const factions = computed(() => (scenarios.find((item) => item.id === scenarioID.value) ?? scenarios[0]).factions)
+const current = computed(() => scenarios.find((item) => item.id === scenarioID.value) ?? scenarios[0])
+const factions = computed(() => current.value.factions)
+// 其余剧本的照片在后台先取回来，切换剧本时不用等图。
+onMounted(() => {
+  for (const item of scenarios) {
+    const image = new Image()
+    image.src = item.image
+  }
+})
 // 创建和加入都使用这个阵营；创建房间本身不再自动占据席位。
 const faction = ref<'A' | 'B'>('A')
 // 单人对战由服务端启动另一阵营的 Bot，仍按双人规则等待双方 ready。
@@ -98,7 +122,7 @@ async function joinGame() {
         <h1>战斗位置</h1>
         <p class="hero-lead">在同一张海图上部署、侦查与交锋。所有判定由权威服务器完成，你只需专注于下一步决策。</p>
         <figure class="hero-photo">
-          <img src="/images/enterprise-santa-cruz.jpeg" alt="圣克鲁斯群岛海战中，企业号航空母舰穿过密集的防空炮火" />
+          <img :key="current.id" :src="current.image" :alt="current.imageAlt" :style="{ objectPosition: current.imagePosition }" />
         </figure>
       </div>
 
@@ -150,7 +174,8 @@ async function joinGame() {
 .home-nav-actions{display:flex;align-items:center;gap:20px}
 .hero-copy h1{margin-top:0}
 .hero-photo{width:min(100%,540px);margin:32px 0 0;padding:0;overflow:hidden;border:1px solid #2b444a;background:#0e2025;box-shadow:0 15px 50px #0002}
-.hero-photo img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;object-position:50% 70%;filter:contrast(1.04)}
+.hero-photo img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;object-position:50% 45%;filter:contrast(1.04);animation:hero-photo-in .25s ease}
+@keyframes hero-photo-in{from{opacity:.35}to{opacity:1}}
 .replay-entry{padding:7px 11px;border:1px solid #49636b;color:var(--gold)}
 .replay-entry:hover{border-color:var(--gold);background:#d7bb7b0d}
 @media(max-width:760px){.home-nav{height:auto;min-height:98px;padding:20px 0;align-items:flex-start;flex-direction:column;gap:17px}.home-nav-actions{width:100%;justify-content:space-between;gap:10px}.home-nav-actions .nav-doc{font-size:11px}.replay-entry{padding:6px 8px}}
