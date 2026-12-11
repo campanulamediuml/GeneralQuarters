@@ -373,8 +373,8 @@ func applySevereDamageResult(state *State, unit *Unit, result string) []EngineEv
 	case "hull_damage":
 		events = append(events, damageStrength(state, unit, 1)...)
 	case "aa_loss":
-		unit.Card.HeavyAA *= 0.9
-		unit.Card.LightAA *= 0.9
+		unit.Card.HeavyAA = reduceAA(unit.Card.HeavyAA)
+		unit.Card.LightAA = reduceAA(unit.Card.LightAA)
 	case "fire_control_radar_damage":
 		damage.FireControlRadarDisabled = true
 	case "surface_radar_damage":
@@ -593,13 +593,15 @@ func shellDamageChance(attacker, target *Unit) float64 {
 	return chances[diff]
 }
 
-// applyTransportCargoLoss 是运输船每次被命中的固定效果，不属于严重伤害表或 DCT。
+// applyTransportCargoLoss 是载货舰船每次被命中的固定效果，不属于严重伤害表或 DCT：
+// 固定损失当前货物的一半。带货的驱逐舰和运输船一样算。
+// 剩余货物按 int 截断（整数除法），和防空开火次数的取法一致：1 点货被命中一次就打光，奇数货多损失半点。
 func applyTransportCargoLoss(target *Unit) []EngineEvent {
-	if target == nil || target.Type != "TRS" || target.Card.Cargo <= 0 {
+	if target == nil || target.Card.Cargo <= 0 {
 		return nil
 	}
 	before := target.Card.Cargo
-	target.Card.Cargo = int(math.Round(float64(target.Card.Cargo) / 2))
+	target.Card.Cargo /= 2
 	return []EngineEvent{{Type: "cargo_loss", Audience: "all", Text: fmt.Sprintf("%s被命中，物资损失%d（%d→%d）", target.Name, before-target.Card.Cargo, before, target.Card.Cargo)}}
 }
 
@@ -616,14 +618,26 @@ func hitAttacker(state *State, hit Hit) *Unit {
 // applyGunOrBombHit 结算炮弹和炸弹命中：两者共用防空、甲板与 DCT 流程，
 // 差别在装甲航母的甲板损坏概率（炸弹 25%，规则书 490 行），
 // 以及"整装待发飞机被摧毁"只有炸弹才会发生（规则书 421–423 行）。
+// intAA 把防空值收成整数：防空恒为整数，不存在 x.y 的防空值。
+// 剧本数据、部署覆盖和每次受损后的结果都走它。
+func intAA(value float64) float64 {
+	return float64(int(value))
+}
+
+// reduceAA 是防空值被打掉 10% 之后的取值：先乘 0.9 再按 int 截断。
+// 16 → 14，5 → 4，1 → 0：只剩 1 点防空的舰船被命中一次就再也打不出防空火力。
+func reduceAA(value float64) float64 {
+	return intAA(value * 0.9)
+}
+
 func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 	target := state.Units[hit.TargetID]
 	if target == nil {
 		return nil
 	}
 	events := applyTransportCargoLoss(target)
-	target.Card.HeavyAA *= 0.9
-	target.Card.LightAA *= 0.9
+	target.Card.HeavyAA = reduceAA(target.Card.HeavyAA)
+	target.Card.LightAA = reduceAA(target.Card.LightAA)
 	if IsCarrier(target) && probabilityRoll(&state.RNGState) < deckDamageChance(hit.Cause, target) {
 		damageFlightDeck(target)
 		destroyChance := rulesFor(*state, target.Faction).DeckDestroyChance

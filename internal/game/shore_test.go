@@ -1,6 +1,9 @@
 package game
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // 防守方要能看到敌人卸在自家机场上的滩头物资：看不见数量，清滩机制就只有上帝视角能玩。
 func TestVisibleEnemyShoreSuppliesOnOwnAirfield(t *testing.T) {
@@ -84,7 +87,7 @@ func TestSeaplaneBaseImmuneToShoreBombardment(t *testing.T) {
 }
 
 // TestShoreBombardmentDamagesAirfieldAndChargesConfusion 岸轰命中扣机场生命值、摧毁地面飞机，并给舰队加 4 点混乱。
-// 先把岸炮清零，让所有命中都落在跑道上（落点按剩余点数摇，见 bombardTargetIsCoastal）。
+// 先把岸炮清零，让所有命中都落在跑道上（落点按剩余点数摇，见 airStrikeTargetRoll）。
 func TestShoreBombardmentDamagesAirfieldAndChargesConfusion(t *testing.T) {
 	state := sandboxState(t)
 	airfield := state.Airfields["af-b-sentry"]
@@ -121,6 +124,63 @@ func TestShoreBombardmentDamagesAirfieldAndChargesConfusion(t *testing.T) {
 	}
 }
 
+// TestShoreBombardmentStopsAtAirfieldFloor 岸轰对跑道的伤害有下限 -5：战列舰 2 点伤害打在 -4 上只扣 1，
+// 之后命中仍算命中、战报里不再虚报机场伤害。
+func TestShoreBombardmentStopsAtAirfieldFloor(t *testing.T) {
+	state := sandboxState(t)
+	airfield := state.Airfields["af-b-sentry"]
+	for _, unit := range state.Units {
+		if FleetKey(unit) == "TG-A" {
+			unit.Coord = airfield.Coord
+		}
+	}
+	state.FleetStays = map[string]string{"TG-A": airfield.Coord}
+	airfield.Coastal = 0
+	airfield.Strength = airfieldMinStrength + 1
+	state.RNGState = 52
+	events := resolveShoreBombardment(&state)
+	if airfield.Strength != airfieldMinStrength {
+		t.Fatalf("岸轰最多把机场打到 %d：实际 %d", airfieldMinStrength, airfield.Strength)
+	}
+	reported := false
+	for _, event := range events {
+		if event.Type != "shore_bombardment" {
+			continue
+		}
+		reported = true
+		if !strings.Contains(event.Text, "机场生命值-1") {
+			t.Fatalf("实际只扣 1 点，战报应写机场生命值-1：%s", event.Text)
+		}
+	}
+	if !reported {
+		t.Fatal("岸轰应产生战报")
+	}
+
+	// 第二轮齐射：清掉混乱让舰队再打一次，命中照常，但机场已到下限，不再掉血。
+	for _, unit := range state.Units {
+		if FleetKey(unit) == "TG-A" {
+			unit.Confusion = 0
+		}
+	}
+	state.RNGState = 52
+	events = resolveShoreBombardment(&state)
+	if airfield.Strength != airfieldMinStrength {
+		t.Fatalf("已到下限的机场不应再掉血：实际 %d", airfield.Strength)
+	}
+	fired := false
+	for _, event := range events {
+		if event.Type == "shore_bombardment" {
+			fired = true
+			if !strings.Contains(event.Text, "机场生命值-0") || strings.Contains(event.Text, "命中0次") {
+				t.Fatalf("第二轮应有命中但没有扣到血，战报应写命中且机场生命值-0：%s", event.Text)
+			}
+		}
+	}
+	if !fired {
+		t.Fatal("第二轮齐射应产生战报")
+	}
+}
+
 // TestBombardTargetWeightsFollowRemainingPoints 落点按岸炮:跑道剩余点数加权摇一次，不是一炮同时结算三样。
 func TestBombardTargetWeightsFollowRemainingPoints(t *testing.T) {
 	airfield := &Airfield{Coastal: 8, Strength: 15}
@@ -128,7 +188,7 @@ func TestBombardTargetWeightsFollowRemainingPoints(t *testing.T) {
 	const draws = 20000
 	coastal := 0
 	for i := 0; i < draws; i++ {
-		if bombardTargetIsCoastal(&rng, airfield) {
+		if airStrikeTargetRoll(&rng, airfield, 0) == airStrikeCoastal {
 			coastal++
 		}
 	}
@@ -138,19 +198,19 @@ func TestBombardTargetWeightsFollowRemainingPoints(t *testing.T) {
 	}
 	airfield.Coastal = 0
 	for i := 0; i < 200; i++ {
-		if bombardTargetIsCoastal(&rng, airfield) {
+		if airStrikeTargetRoll(&rng, airfield, 0) == airStrikeCoastal {
 			t.Fatal("岸炮清零后不该再有命中落在岸炮上")
 		}
 	}
 	airfield.Coastal, airfield.Strength = 8, 0
 	for i := 0; i < 200; i++ {
-		if !bombardTargetIsCoastal(&rng, airfield) {
+		if airStrikeTargetRoll(&rng, airfield, 0) != airStrikeCoastal {
 			t.Fatal("跑道打空后不该再有命中落在跑道上")
 		}
 	}
 	airfield.Strength = -20
 	for i := 0; i < 200; i++ {
-		if !bombardTargetIsCoastal(&rng, airfield) {
+		if airStrikeTargetRoll(&rng, airfield, 0) != airStrikeCoastal {
 			t.Fatal("跑道已是负数且岸炮仍在时，落点权重不能变成负数")
 		}
 	}

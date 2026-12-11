@@ -67,7 +67,8 @@ func TestTransportCargoLossOnEveryHit(t *testing.T) {
 			transport := &Unit{ID: "trs", Name: "运输船", Type: "TRS", Faction: "A", Strength: 20, MaxStrength: 20,
 				Card: ShipCard{Cargo: 6, DamageControl: 99}}
 			state := State{RNGState: 7, Units: map[string]*Unit{transport.ID: transport}}
-			for _, want := range []int{3, 2} {
+			// 剩余货物按 int 截断：6 → 3 → 1 → 0，只剩 1 点时被命中即打光。
+			for _, want := range []int{3, 1, 0} {
 				var events []EngineEvent
 				if cause == HitTorpedo {
 					events = applyTorpedoHit(&state, Hit{TargetID: transport.ID, Cause: cause})

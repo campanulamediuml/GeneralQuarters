@@ -1101,7 +1101,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
         @click.stop="airfieldClick(airfield)"
       >
         <div xmlns="http://www.w3.org/1999/xhtml" class="map-airfield-card-inner">
-          <AirfieldCounter :airfield="airfieldContactStatus(airfield)" />
+          <AirfieldCounter :airfield="airfieldContactStatus(airfield)" :viewer="spectate ? undefined : playerFaction" />
         </div>
       </foreignObject>
     </g>

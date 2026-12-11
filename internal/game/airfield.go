@@ -25,7 +25,9 @@ type AirfieldContact struct {
 	HangarUsed  int          `json:"hangar_used"`
 	// EnemySupplies 是敌方卸在这个机场上的滩头物资：只要有货，维修就停摆。
 	EnemySupplies int `json:"enemy_supplies"`
-	ContactLevel  int `json:"contact_level"`
+	// Supplies 是机场所属方囤在这格上的物资（补给基地的存货）：炮击和空袭与跑道、岸炮一起摇落点。
+	Supplies     int `json:"supplies"`
+	ContactLevel int `json:"contact_level"`
 }
 
 // setAirfieldContact 记录/刷新敌方机场情报；每次发现把情报等级 +1（最高 4），并同步最新位置。
@@ -129,6 +131,7 @@ func airfieldContactView(state State, airfield *Airfield, contact AirfieldContac
 	contact.Coastal = airfield.Coastal
 	contact.HangarUsed = groundedAirCount(state, airfield.ID)
 	contact.EnemySupplies = enemySuppliesAt(state, airfield)
+	contact.Supplies = shoreSupplies(state, airfield.Faction, airfield.Coord)
 	return contact
 }
 
@@ -162,7 +165,8 @@ func VisibleGroundAir(state State, faction string) []AirfieldAirStatus {
 		status := AirfieldAirStatus{
 			UnitID: airfield.ID, Faction: airfield.Faction, Name: airfield.Name, Type: NormalizeAirfieldType(airfield.Type), Picture: airfield.PictureOrDefault(), Coord: airfield.Coord,
 			Strength: airfield.Strength, MaxStrength: airfield.MaxStrength, MaxRunways: airfield.Runways, EnemySupplies: enemySuppliesAt(state, airfield),
-			Runways: airfieldOperatingLanes(airfield), Radar: airfield.Radar,
+			Supplies: shoreSupplies(state, airfield.Faction, airfield.Coord),
+			Runways:  airfieldOperatingLanes(airfield), Radar: airfield.Radar,
 			HangarCapacity: airfield.HangarCapacity,
 			HeavyAA:        airfield.HeavyAA, LightAA: airfield.LightAA, Coastal: airfield.Coastal,
 			Aircraft: []AirfieldAirUnit{},
@@ -641,19 +645,43 @@ func airfieldLightAAPool(state *State, attackers []*AirUnit, airfield *Airfield,
 	return events
 }
 
-// airStrikeTarget 是空袭命中机场时的落点：一次命中只结算其中一项。
+// airfieldMinStrength 是炮击和空袭能把机场生命值打到的下限：打到这里之后跑道再挨炸
+// 只是白费弹药，机场要从 -5 逐点修回 0 才能重新开放跑道。
+const airfieldMinStrength = -5
+
+// damageAirfieldRunway 扣减机场生命值并返回实际扣掉的点数（已到下限时为 0），
+// 战报按返回值记账，不会报出没有真正扣到的伤害。
+func damageAirfieldRunway(airfield *Airfield, damage int) int {
+	// 没有跑道的空机场没有跑道可炸：生命值停在 0，不会掉成 "-5/0"。
+	if airfield.MaxStrength <= 0 {
+		return 0
+	}
+	next := airfield.Strength - damage
+	if next < airfieldMinStrength {
+		next = airfieldMinStrength
+	}
+	applied := airfield.Strength - next
+	airfield.Strength = next
+	return applied
+}
+
+// airStrikeTarget 是舰炮和空袭命中机场时的落点：一次命中只结算其中一项。
 type airStrikeTarget int
 
 const (
 	airStrikeRunway airStrikeTarget = iota
 	airStrikeCoastal
+	airStrikeSupply
 )
 
-// airStrikeTargetRoll 只按"跑道生命值 : 岸炮"加权摇落点；驻机不作为独立落点。
-func airStrikeTargetRoll(rng *uint64, airfield *Airfield) airStrikeTarget {
+// airStrikeTargetRoll 按"跑道生命值 : 岸炮 : 物资"的剩余点数加权摇落点，驻机不作为独立落点。
+// 空袭和舰炮共用这一副权重：跑道不大于 0 的点数不进池，三项都没有剩余点数时固定落跑道
+// （仍可摧毁驻机，生命值已到 airfieldMinStrength 不再下降）。物资只会是机场所属方的存货：
+// 调用方传入哪一方的物资由它决定，己方卸在这格上的货永远不进池。
+func airStrikeTargetRoll(rng *uint64, airfield *Airfield, supplies int) airStrikeTarget {
 	runway := max(0, airfield.Strength)
 	coastal := max(0, airfield.Coastal)
-	total := runway + coastal
+	total := runway + coastal + max(0, supplies)
 	if total <= 0 {
 		return airStrikeRunway
 	}
@@ -661,7 +689,10 @@ func airStrikeTargetRoll(rng *uint64, airfield *Airfield) airStrikeTarget {
 	if roll < runway {
 		return airStrikeRunway
 	}
-	return airStrikeCoastal
+	if roll < runway+coastal {
+		return airStrikeCoastal
+	}
+	return airStrikeSupply
 }
 
 // resolveGroundStrike 按规则书顺序结算对机场的空袭：
@@ -708,10 +739,8 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		Airfield:     &AirShipCard{ID: airfield.ID, Name: airfield.Name, Type: string(airfield.Type)},
 		SupplyStrike: clearingBeach,
 	}
-	if clearingBeach {
-		report.SupplyBefore = shoreSupplies(*state, defender, coord)
-		report.SupplyAfter = report.SupplyBefore
-	}
+	report.SupplyBefore = shoreSupplies(*state, defender, coord)
+	report.SupplyAfter = report.SupplyBefore
 	defenders := []*AirUnit{}
 	for _, group := range groups {
 		defenders = append(defenders, group...)
@@ -792,6 +821,9 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 			tier, _ = rollPilotTier(state, aircraft.Skill, tier)
 		}
 		chanceTarget := airfield
+		// 落点池里的物资永远是机场所属方的存货：打敌方机场炸的是对方的基地物资或对方卸的滩头物资，
+		// 清滩打的是对方卸在己方机场上的物资；己方自己的存货不进任何一副权重。
+		poolSupplies := shoreSupplies(*state, defender, coord)
 		if clearingBeach {
 			// 己方防空不向清滩编队开火，也不施加对应的命中惩罚。
 			copy := *airfield
@@ -808,19 +840,24 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 			hits++
 			report.StrikeHits++
 			if clearingBeach {
-				if shoreSupplies(*state, defender, coord) > 0 {
+				if poolSupplies > 0 {
 					removeShoreSupplies(state, defender, coord, 1)
+					poolSupplies--
 					report.SupplyLosses++
 				}
 				continue
 			}
-			// 投弹只在跑道与岸炮之间摇号；命中跑道时附带摧毁至多 1 个地面算子。
-			switch airStrikeTargetRoll(&state.RNGState, airfield) {
+			// 投弹在跑道、岸炮、敌方物资之间摇号；命中跑道时附带摧毁至多 1 个地面算子。
+			switch airStrikeTargetRoll(&state.RNGState, airfield, poolSupplies) {
+			case airStrikeSupply:
+				removeShoreSupplies(state, defender, coord, 1)
+				poolSupplies--
+				report.SupplyLosses++
 			case airStrikeCoastal:
 				airfield.Coastal--
 				coastalLoss++
 			default:
-				airfield.Strength--
+				damageAirfieldRunway(airfield, 1)
 				report.AirfieldRunwayHits++
 				groundKills += destroyGroundAircraft(state, airfield, 1)
 				// 跑道一被打，滑行/待飞的算子当场退回机库。
@@ -884,13 +921,18 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	default:
 		report.Winner = "draw"
 	}
+	// 清滩和打敌方基地物资都会减库存，前后数量统一在这里记。
+	report.SupplyAfter = shoreSupplies(*state, defender, coord)
 	if clearingBeach {
-		report.SupplyAfter = shoreSupplies(*state, defender, coord)
 		report.Summary = fmt.Sprintf("%s清滩空袭%s：投弹%d次命中%d次，摧毁敌方滩头物资%d点（%d→%d）；己方机场设施、驻机与防空未受影响",
 			coord, airfield.Name, report.BombAttempts, report.StrikeHits, report.SupplyLosses, report.SupplyBefore, report.SupplyAfter)
 	} else {
-		report.Summary = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方损失%d",
-			coord, airfield.Name, report.AAHits, report.BombAttempts, report.StrikeHits, report.AirfieldRunwayHits, report.AirfieldCoastal, groundKills, strafeHits, report.GroundDamaged,
+		supplyText := ""
+		if report.SupplyLosses > 0 {
+			supplyText = fmt.Sprintf("、物资-%d", report.SupplyLosses)
+		}
+		report.Summary = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方损失%d",
+			coord, airfield.Name, report.AAHits, report.BombAttempts, report.StrikeHits, report.AirfieldRunwayHits, report.AirfieldCoastal, supplyText, groundKills, strafeHits, report.GroundDamaged,
 			formatStrength(report.AirfieldBefore), formatStrength(report.AirfieldAfter),
 			RunwaysAvailable(airfield.Strength, airfield.Runways), report.AttackerLosses)
 	}
@@ -3338,17 +3380,6 @@ func hexHitModifier(state State, coord string) float64 {
 	return 0
 }
 
-// bombardTargetIsCoastal 决定一次舰炮命中落在岸炮还是跑道上：按两者剩余点数
-// 加权摇一次，命中只结算被选中的那一项——不会一炮同时削岸炮、伤跑道、炸驻机。
-// 跑道生命值降至 0 后先清除剩余岸炮；岸炮清零后仍可继续轰击跑道至负数。
-func bombardTargetIsCoastal(rng *uint64, airfield *Airfield) bool {
-	if airfield.Coastal <= 0 {
-		return false
-	}
-	total := airfield.Coastal + max(airfield.Strength, 0)
-	return int(nextUint64(rng)%uint64(total)) < airfield.Coastal
-}
-
 func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEvent {
 	events := []EngineEvent{}
 	fleetFaction := ""
@@ -3362,8 +3393,7 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 	// 岸炮已经由 resolveCoastalFire 每回合对格内敌舰开火，这里不再重复结算。
 	clearingBeach := fleetFaction != "" && airfield.Faction == fleetFaction
 	// 舰队炮击机场：普通舰每次命中 -1 生命值并摧毁至多 1 架地面飞机，战列舰 -2 / 至多 2 架
-	// 舰队在开火前指定目标，同一次齐射只结算一类（规则书 513 行）：
-	// 敌方滩头物资仍有余量就打物资，否则打机场。
+	// 每次命中按"跑道 : 岸炮 : 机场所属方的物资"加权摇一个落点，只结算被摇中的那一项。
 	gunneryHits, airfieldDamage, groundLoss, coastalLoss := 0, 0, 0, 0
 	supplyHits := 0
 	bombardFaction := ""
@@ -3380,19 +3410,25 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 				continue
 			}
 			gunneryHits++
-			// 规则书 520 行：只摧毁"敌方投送"的滩头物资，绝不炸自己刚卸下的货。
-			if shoreSupplies(*state, enemyFaction, airfield.Coord) > 0 {
+			// 炮口永远只对准敌方的物资（规则书 520 行）：打敌方机场是对方的基地存货或对方卸的滩头物资，
+			// 清滩是对方卸在己方机场上的物资；己方卸在这格上的货不进落点池，一发都不会打到。
+			enemySupplies := shoreSupplies(*state, enemyFaction, airfield.Coord)
+			if clearingBeach {
+				// 清滩只打物资：滩头清空后炮口不再对准自家机场，避免自伤跑道、岸炮和自己的基地存货。
+				if enemySupplies > 0 {
+					removeShoreSupplies(state, enemyFaction, airfield.Coord, 1)
+					supplyHits++
+				}
+				continue
+			}
+			// 每次命中只结算被摇中的那一项（按剩余点数加权）：落在岸炮就只削岸炮，
+			// 落在物资就只扣 1 点物资，落在跑道才伤生命值和驻机（规则书 578 行）。
+			switch airStrikeTargetRoll(&state.RNGState, airfield, enemySupplies) {
+			case airStrikeSupply:
 				removeShoreSupplies(state, enemyFaction, airfield.Coord, 1)
 				supplyHits++
 				continue
-			}
-			if clearingBeach {
-				// 清滩只打物资：滩头清空后炮口不再对准自家机场，避免自伤跑道和岸炮。
-				continue
-			}
-			// 每次命中只结算被摇中的那一项：落在岸炮就只削岸炮，落在跑道才伤
-			// 生命值和驻机（规则书 578 行，按剩余点数加权）。
-			if bombardTargetIsCoastal(&state.RNGState, airfield) {
+			case airStrikeCoastal:
 				airfield.Coastal--
 				coastalLoss++
 				continue
@@ -3401,8 +3437,7 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 			if ship.Type == "BB" {
 				damage, aircraft = 2, 2
 			}
-			airfield.Strength -= damage
-			airfieldDamage += damage
+			airfieldDamage += damageAirfieldRunway(airfield, damage)
 			groundLoss += destroyGroundAircraft(state, airfield, aircraft)
 		}
 	}

@@ -63,6 +63,8 @@ type Snapshot struct {
 	Submarines         []game.Submarine
 	ShoreSupplies      map[string]int
 	EnemyShoreSupplies map[string]int
+	BaseSupplies       map[string]int
+	EnemyBaseSupplies  map[string]int
 	Scores             map[string]float64
 	Clock              *Clock
 	DeployZone         DeployZone
@@ -97,6 +99,8 @@ func loadSnapshot(ctx context.Context, client *cliClient) (*Snapshot, error) {
 		{"submarines", &snapshot.Submarines},
 		{"shore_supplies", &snapshot.ShoreSupplies},
 		{"enemy_shore_supplies", &snapshot.EnemyShoreSupplies},
+		{"base_supplies", &snapshot.BaseSupplies},
+		{"enemy_base_supplies", &snapshot.EnemyBaseSupplies},
 		{"scores", &snapshot.Scores},
 		{"clock", &snapshot.Clock},
 		{"deploy_zone", &snapshot.DeployZone},

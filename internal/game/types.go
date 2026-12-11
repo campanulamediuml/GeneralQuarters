@@ -198,6 +198,9 @@ type ScenarioDefinition struct {
 	// WithdrawDirections 是各阵营的撤离方向（E/W/NE/…）：舰船重创脱离、运输队卸空后，
 	// 都朝这个方向驶向地图边缘。没配的阵营退回"离开地图中心"的通用逻辑。
 	WithdrawDirections map[string]string `json:"withdraw_directions"`
+	// SupplyBases 是各阵营的补给基地（阵营 → 己方机场坐标）：运输船停在剧本指定的己方机场格，
+	// 停留满卸载间隔后开始卸货，物资留在基地上。没配的阵营没有补给基地，运输船只能往敌方机场投送。
+	SupplyBases map[string][]string `json:"supply_bases,omitempty"`
 	// Submarines 是剧本给各阵营配置的潜艇（【猎杀潜航】模块）：部署阶段自由摆 N 艘，
 	// 另有 3 艘随机撒在地图里的预备潜艇。没配就是没有潜艇的常规对局。
 	Submarines []SubmarineDeployment `json:"submarines"`
@@ -493,13 +496,19 @@ type AirfieldAirStatus struct {
 	HangarCapacity int          `json:"hangar_capacity"`
 	// EnemySupplies 是敌方卸在本机场的滩头物资：只要有货，维修就停摆，炮击清空后才恢复维修。
 	EnemySupplies int `json:"enemy_supplies"`
+	// Supplies 是本机场作为补给基地囤着的己方物资，会被敌方炮击或空袭摧毁。
+	Supplies int `json:"supplies"`
 	// SupplyDamage 是这批物资永久打掉的生命值：清滩之后也修不回来，维修上限 = MaxStrength - SupplyDamage。
 	SupplyDamage int               `json:"supply_damage"`
 	Aircraft     []AirfieldAirUnit `json:"aircraft"`
 }
 
 // PictureOrDefault 让老存档（还没有 picture 字段）也能拿到按规模算出来的机场标识图片。
+// 没有跑道的普通机场不套"一条/两条/三条跑道"的规模图标：剧本没单独给图就留空，由前端画空机场。
 func (a Airfield) PictureOrDefault() string {
+	if NormalizeAirfieldType(a.Type) != AirfieldSeaplane && a.Runways == 0 && strings.TrimSpace(a.Picture) == "" {
+		return ""
+	}
 	return AirfieldPicture(a.Type, a.Picture)
 }
 
@@ -981,6 +990,7 @@ type State struct {
 	Doctrines    map[string]string `json:"doctrines"`
 	// WithdrawDirections 是剧本给的撤离方向；退避队每回合朝它走一格（马里亚纳：美军 E、日军 W）。
 	WithdrawDirections map[string]string                      `json:"withdraw_directions"`
+	SupplyBases        map[string][]string                    `json:"supply_bases"`
 	Map                MapDefinition                          `json:"map"`
 	Units              map[string]*Unit                       `json:"units"`
 	Aircraft           map[string]*AirUnit                    `json:"aircraft"`

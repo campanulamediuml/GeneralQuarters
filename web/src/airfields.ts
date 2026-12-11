@@ -53,6 +53,7 @@ export function airfieldContactStatus(airfield: AirfieldContact): GroundAirStatu
     hangar_used: airfield.hangar_used ?? 0,
     hangar_capacity: airfield.hangar_capacity ?? 0,
     enemy_supplies: airfield.enemy_supplies ?? 0,
+    supplies: airfield.supplies ?? 0,
     aircraft: [],
   }
 }

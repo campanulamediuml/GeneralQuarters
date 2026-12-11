@@ -239,6 +239,8 @@ function bomberLane(index: number) {
         <div v-if="!hasCAP && !isGround"><span>受损舰船</span><strong>{{ report.ships_hit ?? 0 }}</strong></div>
         <div v-if="isSupplyStrike"><span>摧毁物资</span><strong>{{ report.supply_losses || 0 }}</strong></div>
         <div v-if="isSupplyStrike"><span>剩余物资</span><strong>{{ report.supply_before ?? 0 }} → {{ report.supply_after ?? 0 }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && report.supply_losses"><span>摧毁物资</span><strong>{{ report.supply_losses }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && report.supply_losses"><span>剩余物资</span><strong>{{ report.supply_before ?? 0 }} → {{ report.supply_after ?? 0 }}</strong></div>
         <div v-if="isGround && !isSupplyStrike"><span>落跑道</span><strong>{{ report.airfield_runway_hits || 0 }}</strong></div>
         <div v-if="isGround && !isSupplyStrike && report.airfield_coastal"><span>岸炮压制</span><strong>{{ report.airfield_coastal }}</strong></div>
         <div v-if="isGround && !isSupplyStrike && (report.airfield_runways_before || 0) > 0" class="runway-loss">

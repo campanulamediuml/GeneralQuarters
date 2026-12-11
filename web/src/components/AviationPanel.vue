@@ -5,6 +5,7 @@ import { airfieldTypeHint, airfieldTypeLabel } from '../airfields'
 import { airTaskTargetLabel } from '../strikeTargets'
 import AircraftCounter from './AircraftCounter.vue'
 import AirfieldCounter from './AirfieldCounter.vue'
+import AppSelect from './AppSelect.vue'
 import ShipCounter from './ShipCounter.vue'
 
 type AirCommandType = 'LAUNCH_CAP' | 'LAUNCH_ASW' | 'LAUNCH_RECON' | 'LAUNCH_STRIKE' | 'LAUNCH_COVER' | 'LAUNCH_TRANSFER' | 'RETURN_TO_HANGAR' | 'LIFT_TO_DECK' | 'RECOVER_AIR' | 'PRIORITIZE_AIR_TASK' | 'SET_AIR_CYCLE' | 'RECALL_AIR' | 'RETASK_AIR' | 'RETARGET_AIR' | 'SET_STRIKE_DISPERSION'
@@ -65,8 +66,13 @@ function loadoutName(aircraft: AirUnit) {
 }
 
 // 机库/甲板上的挂载下拉比任务栏多一项"无挂载"：清空挂载就是卸弹回机库。
-function hangarLoadoutOptions(aircraft: AirUnit) {
-  return ['', ...loadoutOptionsFor(aircraft)]
+function loadoutSelectOptions(aircraft: AirUnit, includeEmpty = false) {
+  const ids = includeEmpty ? ['', ...loadoutOptionsFor(aircraft)] : loadoutOptionsFor(aircraft)
+  const options = ids.map((option) => ({ value: option, label: loadoutOptionLabel(aircraft, option) }))
+  if (aircraft.loadout && !options.some((option) => option.value === aircraft.loadout)) {
+    options.push({ value: aircraft.loadout, label: aircraft.loadout_label || aircraft.loadout })
+  }
+  return options
 }
 
 function setLoadout(ids: string[], loadout: string) {
@@ -731,17 +737,17 @@ function operationName(carrier: CarrierAirStatus) {
               <div v-for="stack in taskAircraftStacks(task)" :key="`${stack.aircraft.id}-${stack.aircraft.status}`" :data-task-aircraft-id="stack.aircraft.id" :data-status="stack.aircraft.status">
                 <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: (selectedAircraftId && stack.ids.includes(selectedAircraftId)) || stack.ids.some((id) => selectedIDs.includes(id)) }" :draggable="['service', 'deck', 'ready', 'cap'].includes(stack.aircraft.status)" @click="selectTaskCounter(task, stack)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @dragstart="['service', 'deck', 'ready', 'cap'].includes(stack.aircraft.status) && startTaskDrag(task, stack, $event)" @dragend="endDrag" />
                 <small>{{ counterHint(stack.aircraft) }}</small>
-                <select
+                <AppSelect
                   v-if="['hangar', 'service', 'deck', 'ready'].includes(stack.aircraft.status)"
                   class="loadout-picker"
-                  :value="stack.aircraft.loadout"
+                  compact
+                  :model-value="stack.aircraft.loadout || ''"
+                  :options="loadoutSelectOptions(stack.aircraft)"
                   :disabled="busy"
                   :aria-label="`${stack.aircraft.model} 挂载`"
                   @click.stop
-                  @change="emit('command', 'SET_LOADOUT' as AirCommandType, stack.ids, { loadout: ($event.target as HTMLSelectElement).value })"
-                >
-                  <option v-for="option in loadoutOptionsFor(stack.aircraft)" :key="option" :value="option">{{ loadoutOptionLabel(stack.aircraft, option) }}</option>
-                </select>
+                  @update:model-value="(loadout) => emit('command', 'SET_LOADOUT' as AirCommandType, stack.ids, { loadout })"
+                />
                 <button v-if="stack.aircraft.status === 'cap'" :disabled="busy" @click.stop="recover(stack.ids)">{{ airfieldMode ? '着陆并回收' : '加入舰队回收队列' }}</button>
               </div>
             </div>
@@ -818,18 +824,18 @@ function operationName(carrier: CarrierAirStatus) {
           <div v-for="stack in aircraftStacks('deck')" :key="stack.aircraft.id" class="air-counter-item" :data-aircraft-id="stack.aircraft.id" :data-status="stack.aircraft.status" :data-stack-count="stack.ids.length">
             <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: stack.ids.some((id) => selectedIDs.includes(id)), selectable: stack.aircraft.status !== 'recovery' }" :draggable="stack.aircraft.status !== 'recovery'" @click="stack.aircraft.status !== 'recovery' && selectCounter(stack.aircraft, stack.ids)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @dragstart="stack.aircraft.status !== 'recovery' && startDrag(stack.aircraft, $event, stack.ids)" @dragend="endDrag" />
             <span class="air-no-action">{{ counterHint(stack.aircraft) }}</span>
-            <select
+            <AppSelect
               v-if="!stack.aircraft.task_id && ['deck', 'ready'].includes(stack.aircraft.status)"
               class="loadout-picker"
-              :value="stack.aircraft.loadout || ''"
+              compact
+              :model-value="stack.aircraft.loadout || ''"
+              :options="loadoutSelectOptions(stack.aircraft, true)"
               :disabled="busy || locked"
               :title="stack.aircraft.loadout ? '在甲板上换挂载：原地整备 1 回合' : '选挂载开始在甲板整备'"
               :aria-label="`${stack.aircraft.model} 挂载`"
               @click.stop
-              @change="setLoadout(stack.ids, ($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="option in hangarLoadoutOptions(stack.aircraft)" :key="option" :value="option">{{ loadoutOptionLabel(stack.aircraft, option) }}</option>
-            </select>
+              @update:model-value="(loadout) => setLoadout(stack.ids, loadout)"
+            />
           </div>
           <button v-if="selectedIDs.length" class="return-hangar-button" :disabled="busy" @click="assignTarget('hangar')">{{ airfieldMode ? '取消任务并回机库' : '取消任务并排队下降' }}</button>
           <span v-if="!aircraftAt('deck').length" class="empty-air-zone">{{ airfieldMode ? '跑道空置' : '甲板空置 · 机库里的算子可以拖到这里待发' }}</span>
@@ -899,18 +905,18 @@ function operationName(carrier: CarrierAirStatus) {
             <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: stack.ids.some((id) => selectedIDs.includes(id)), selectable: !stack.aircraft.task_id }" :draggable="!stack.aircraft.task_id" @click.stop="!stack.aircraft.task_id && selectCounter(stack.aircraft, stack.ids)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @dragstart="!stack.aircraft.task_id && startDrag(stack.aircraft, $event, stack.ids)" @dragend="endDrag" />
             <span class="air-no-action">{{ hangarCounterHint(stack.aircraft) }}</span>
             <!-- 机库里选挂载就开始整备：不需要先把算子拖进任务栏。 -->
-            <select
+            <AppSelect
               v-if="!stack.aircraft.task_id"
               class="loadout-picker"
-              :value="stack.aircraft.loadout || ''"
+              compact
+              :model-value="stack.aircraft.loadout || ''"
+              :options="loadoutSelectOptions(stack.aircraft, true)"
               :disabled="busy || locked"
               :title="stack.aircraft.loadout ? '换挂载：重新整备 1 回合' : '选挂载开始整备'"
               :aria-label="`${stack.aircraft.model} 挂载`"
               @click.stop
-              @change="setLoadout(stack.ids, ($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="option in hangarLoadoutOptions(stack.aircraft)" :key="option" :value="option">{{ loadoutOptionLabel(stack.aircraft, option) }}</option>
-            </select>
+              @update:model-value="(loadout) => setLoadout(stack.ids, loadout)"
+            />
           </div>
           <button v-if="selectedHangarIDs.length" class="lift-deck-button" :disabled="busy || locked" :title="airfieldMode ? '把选中的机库算子滑行到跑道；岸基没有升降机，滑行不占跑道起降名额' : '把选中的机库算子提升到甲板；整备完的可以直接上，空载的上去再整备'" @click.stop="liftToDeck">{{ airfieldMode ? '▲ 滑行到跑道' : '▲ 提升到甲板' }}</button>
           <p v-if="!aircraftAt('hangar').length" class="empty-hangar">机库空置</p>

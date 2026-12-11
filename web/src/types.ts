@@ -465,6 +465,8 @@ export interface AirfieldContact {
   hangar_capacity?: number
   /** 敌方卸在这个机场上的滩头物资；有货时机场停止修复，可岸轰或空袭清滩 */
   enemy_supplies?: number
+  /** 机场所属方囤在这里的物资（补给基地存货）：会被敌方炮击或空袭摧毁 */
+  supplies?: number
   contact_level: number
 }
 
@@ -540,6 +542,8 @@ export interface GroundAirStatus {
   /** 停机上限（航空算子数）：跑道数×6，剧本可覆盖；转场进入已满机场会被拒绝 */
   hangar_capacity: number
   enemy_supplies?: number
+  /** 本机场作为补给基地囤着的己方物资 */
+  supplies?: number
   aircraft: GroundAirUnit[]
 }
 
@@ -655,6 +659,12 @@ export interface GameView {
   shore_supplies?: Record<string, number>
   /** 敌方卸在己方机场上的滩头物资：坐标 → 数量 */
   enemy_shore_supplies?: Record<string, number>
+  /** 己方补给基地上的存货：坐标 → 数量，只列有货的基地 */
+  base_supplies?: Record<string, number>
+  /** 敌方补给基地上的存货：坐标 → 数量，只列有货的基地 */
+  enemy_base_supplies?: Record<string, number>
+  /** 各阵营能接收己方运输船投送的基地坐标；没有补给基地的剧本是空表 */
+  supply_bases?: Record<string, string[]>
   /** 逐格天气：行优先、每格一个字符 '0'..'3'（晴/多云/降雨/风暴） */
   weather_cells?: string
   // phase = 'deploy' 时双方还在部署区摆船；deploy_zone 是己方部署区（锚点/半径/格位串）。

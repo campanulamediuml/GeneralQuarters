@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
+import AppSelect from '../components/AppSelect.vue'
 
 const router = useRouter()
 const name = ref(localStorage.getItem('gq_name') || '')
@@ -52,6 +53,11 @@ const scenarios = [
 // 阵营名跟着剧本走：以前写死成"珊瑚海剧本＝…"，开马里亚纳也显示珊瑚海的部队名。
 const current = computed(() => scenarios.find((item) => item.id === scenarioID.value) ?? scenarios[0])
 const factions = computed(() => current.value.factions)
+const scenarioOptions = computed(() => scenarios.map((item) => ({ value: item.id, label: item.name })))
+const factionOptions = computed(() => [
+  { value: 'A', label: `阵营 A（${factions.value.A}）` },
+  { value: 'B', label: `阵营 B（${factions.value.B}）` },
+])
 // 其余剧本的照片在后台先取回来，切换剧本时不用等图。
 onMounted(() => {
   for (const item of scenarios) {
@@ -131,14 +137,9 @@ async function joinGame() {
         <h2>进入作战室</h2>
         <p>选择剧本后创建作战室；双方在同一张海图上搜索、交战。</p>
         <label class="field-label" for="scenario">剧本</label>
-        <select id="scenario" v-model="scenarioID" class="text-input">
-          <option v-for="item in scenarios" :key="item.id" :value="item.id">{{ item.name }}</option>
-        </select>
+        <AppSelect id="scenario" v-model="scenarioID" :options="scenarioOptions" />
         <label class="field-label" for="faction">你的阵营</label>
-        <select id="faction" v-model="faction" class="text-input">
-          <option value="A">阵营 A（{{ factions.A }}）</option>
-          <option value="B">阵营 B（{{ factions.B }}）</option>
-        </select>
+        <AppSelect id="faction" v-model="faction" :options="factionOptions" />
         <label class="field-label" for="commander">指挥官称呼</label>
         <input id="commander" v-model="name" class="text-input" maxlength="32" placeholder="玩家" @keyup.enter="createGame" />
         <button class="primary-button" :disabled="busy" @click="createGame">

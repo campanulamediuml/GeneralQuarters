@@ -626,6 +626,16 @@
    "name": ""
   },
   {
+   "coord": "1136",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "1137",
+   "terrain": "island",
+   "name": "莱卡塔"
+  },
+  {
    "coord": "1201",
    "terrain": "island",
    "name": ""
@@ -711,6 +721,21 @@
    "name": ""
   },
   {
+   "coord": "1333",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "1334",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "1338",
+   "terrain": "island",
+   "name": ""
+  },
+  {
    "coord": "1339",
    "terrain": "island",
    "name": ""
@@ -742,6 +767,16 @@
   },
   {
    "coord": "1413",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "1435",
+   "terrain": "island",
+   "name": "新乔治亚岛"
+  },
+  {
+   "coord": "1436",
    "terrain": "island",
    "name": ""
   },
@@ -827,7 +862,7 @@
   },
   {
    "coord": "1640",
-   "terrain": "shoal",
+   "terrain": "island",
    "name": ""
   },
   {
@@ -876,11 +911,6 @@
    "name": ""
   },
   {
-   "coord": "1742",
-   "terrain": "island",
-   "name": ""
-  },
-  {
    "coord": "1812",
    "terrain": "island",
    "name": ""
@@ -907,6 +937,16 @@
   },
   {
    "coord": "1817",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "1841",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "1842",
    "terrain": "island",
    "name": ""
   },
@@ -966,9 +1006,19 @@
    "name": ""
   },
   {
-   "coord": "2045",
-   "terrain": "shoal",
+   "coord": "1952",
+   "terrain": "island",
    "name": ""
+  },
+  {
+   "coord": "2045",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2241",
+   "terrain": "island",
+   "name": "伦内尔"
   },
   {
    "coord": "2501",

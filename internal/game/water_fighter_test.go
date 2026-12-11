@@ -13,6 +13,8 @@ func TestWaterFighterCarriesAndCaps(t *testing.T) {
 	if err != nil {
 		t.Fatalf("建局失败：%v", err)
 	}
+	state.Turn = 19
+	state.Night = false
 
 	for _, shipID := range []string{"jp-bb-10", "jp-bb-11"} {
 		ship := state.Units[shipID]

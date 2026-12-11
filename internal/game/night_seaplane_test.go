@@ -32,10 +32,10 @@ func loadNightSymmetric(t *testing.T) State {
 	if err != nil {
 		t.Fatalf("建局失败：%v", err)
 	}
-	state.Turn = 48
+	state.Turn = 60
 	state.Night = true
-	if state.LaunchWindowOpen() {
-		t.Fatal("对称剧本第 48 回合应是夜间")
+	if state.LaunchWindowOpen() || state.ServiceWindowOpen() {
+		t.Fatal("对称剧本第 60 回合（19:40）应是夜间")
 	}
 	return state
 }

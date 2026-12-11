@@ -1294,6 +1294,8 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 		"fleet_sessions":       game.VisibleFleetSessions(room.State, player.Faction),
 		"shore_supplies":       game.VisibleShoreSupplies(room.State, player.Faction),
 		"enemy_shore_supplies": game.VisibleEnemyShoreSupplies(room.State, player.Faction),
+		"base_supplies":        game.VisibleBaseSupplies(room.State, player.Faction),
+		"enemy_base_supplies":  game.VisibleEnemyBaseSupplies(room.State, player.Faction),
 		"radio_used":           game.VisibleRadioUsage(room.State, player.Faction),
 		"radio_tasks":          game.AirborneRadioTasks(room.State, player.Faction),
 		"wind":                 game.VisibleWind(room.State, player.Faction),
@@ -1318,7 +1320,9 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 		"score_breakdown": game.ScoreBreakdown(room.State),
 		"outcome":         room.State.Outcome,
 		"objectives":      room.State.Objectives,
-		"you":             player, "players": playersSnapshot(players), "orders": ownOrders, "events": events,
+		// supply_bases：各阵营能接收己方运输船投送的基地坐标；没配补给基地的剧本是空表。
+		"supply_bases": nonNilSupplyBases(room.State.SupplyBases),
+		"you":          player, "players": playersSnapshot(players), "orders": ownOrders, "events": events,
 		// display 是枚举 → 文案的字典：由内容目录提供，前端只按状态查表渲染。
 		"display": s.display,
 		// solo 让前端把"完成部署"换成"等待对手进房"，别让玩家点了才发现结算不了。
@@ -1934,4 +1938,13 @@ func (s *Server) webSocketPlayer(r *http.Request) (store.Player, bool) {
 	}
 	player, err := s.store.PlayerBySession(r.Context(), hashToken(cookie.Value))
 	return player, err == nil
+}
+
+// nonNilSupplyBases 把剧本的补给基地表整理成一定能序列化成 JSON 对象的形式：
+// 老剧本和老存档没有这张表，直接下发 null 会让按对象遍历的客户端出错。
+func nonNilSupplyBases(bases map[string][]string) map[string][]string {
+	if bases == nil {
+		return map[string][]string{}
+	}
+	return bases
 }

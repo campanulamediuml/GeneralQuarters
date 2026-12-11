@@ -135,6 +135,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		EntryNotice:        scenario.EntryNotice,
 		EntryContactLevel:  scenario.EntryContactLevel,
 		WithdrawDirections: scenario.WithdrawDirections,
+		SupplyBases:        scenario.SupplyBases,
 		// 天气刷新间隔以前漏拷进状态，导致生产环境天气系统从来没跑起来（只有测试里
 		// 手动设过 WeatherTurns）。这里补上，新房间开局就能铺云。
 		WeatherTurns: scenario.WeatherTurns,
@@ -296,6 +297,9 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		home.Coord = coord
 		fleetHomes[fleetID] = home
 		card := definition.Card
+		// 防空值进对局时就是整数：老单位库里写了小数的（0.7、1.4、2.8 这类）按 int 截断。
+		card.HeavyAA = intAA(card.HeavyAA)
+		card.LightAA = intAA(card.LightAA)
 		// 剪影路径随卡下发：前端不再靠舰名硬编码映射。
 		if card.Picture == "" {
 			card.Picture = definition.Picture
@@ -345,10 +349,10 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 				card.ElevatorCount = *o.ElevatorCount
 			}
 			if o.HeavyAA != nil {
-				card.HeavyAA = *o.HeavyAA
+				card.HeavyAA = intAA(*o.HeavyAA)
 			}
 			if o.LightAA != nil {
-				card.LightAA = *o.LightAA
+				card.LightAA = intAA(*o.LightAA)
 			}
 			if o.MainGunCount != nil {
 				card.MainGunCount = *o.MainGunCount
@@ -463,8 +467,17 @@ func deployAirfields(state *State, scenario ScenarioDefinition, airDefinitions a
 		} else if terrainAt(gameMap, definition.Coord) == TerrainReef {
 			return fmt.Errorf("水上飞机基地%s不能设在暗礁上", definition.ID)
 		}
-		if definition.Runways < 1 || definition.Runways > 9 {
-			return fmt.Errorf("机场%s跑道数量必须在1到9之间", definition.ID)
+		// 普通机场可以没有跑道（0 条）：只是一个接收运输船投送的空机场，不能起降、不能修复。
+		// 水上飞机基地的跑道数是水上起降通道数，至少要有 1 条才有意义。
+		minimum := 0
+		if definition.Type == AirfieldSeaplane {
+			minimum = 1
+		}
+		if definition.Runways < minimum || definition.Runways > 9 {
+			return fmt.Errorf("机场%s跑道数量必须在%d到9之间", definition.ID, minimum)
+		}
+		if definition.Runways == 0 && len(definition.Aircraft) > 0 {
+			return fmt.Errorf("机场%s没有跑道，不能部署飞机", definition.ID)
 		}
 		switch NormalizeAirfieldType(definition.Type) {
 		case AirfieldSmall, AirfieldMedium, AirfieldLarge, AirfieldSeaplane:
@@ -472,12 +485,17 @@ func deployAirfields(state *State, scenario ScenarioDefinition, airDefinitions a
 			return fmt.Errorf("机场%s类型无效：%s（应为 small / medium / large / seaplane）", definition.ID, definition.Type)
 		}
 		definition.Type = NormalizeAirfieldType(definition.Type)
+		// 没有跑道的机场不套"一条/两条/三条跑道"的规模图标：剧本没单独给图就留空，前端画空机场。
+		picture := AirfieldPicture(definition.Type, definition.Picture)
+		if definition.Runways == 0 && strings.TrimSpace(definition.Picture) == "" {
+			picture = ""
+		}
 		airfield := &Airfield{
 			ID: definition.ID, Faction: definition.Faction, Name: definition.Name, Coord: definition.Coord,
-			Type: definition.Type, Picture: AirfieldPicture(definition.Type, definition.Picture),
+			Type: definition.Type, Picture: picture,
 			Runways: definition.Runways, MaxStrength: definition.Runways * 5,
 			HangarCapacity: definition.HangarCapacity,
-			Radar:          definition.Radar, HeavyAA: definition.HeavyAA, LightAA: definition.LightAA, Coastal: definition.Coastal,
+			Radar:          definition.Radar, HeavyAA: intAA(definition.HeavyAA), LightAA: intAA(definition.LightAA), Coastal: definition.Coastal,
 			// 弹药供给跟着机场定义走：剧本写"这个基地不提供鱼雷"就只发炸弹。
 			Supply: definition.Supply,
 		}
@@ -681,7 +699,7 @@ func LegalMoves(state State, unit *Unit) []string {
 	carrierFleet := IsCarrier(unit) || FleetHasCarrier(state, FleetKey(unit))
 	moves := []string{}
 	for _, coord := range Neighbors(unit.Coord) {
-		if !fleetCanEnter(state, coord, carrierFleet) {
+		if !fleetCanStep(state, unit.Coord, coord, carrierFleet) {
 			continue
 		}
 		moves = append(moves, coord)
@@ -689,14 +707,33 @@ func LegalMoves(state State, unit *Unit) []string {
 	return moves
 }
 
-// fleetCanEnter 统一手动移动、自动航行及岸上行动的通行规则。
-func fleetCanEnter(state State, coord string, carrierFleet bool) bool {
-	for _, airfield := range state.Airfields {
-		if airfield.Coord == coord {
-			return fleetTerrainAllowsEntry(state.Map, coord, carrierFleet, true)
+// airfieldHexAt 返回某个 hex 上的机场；这一格没有机场就是 nil。
+func airfieldHexAt(state State, coord string) *Airfield {
+	for _, id := range sortedAirfieldIDs(state) {
+		if state.Airfields[id].Coord == coord {
+			return state.Airfields[id]
 		}
 	}
-	return fleetTerrainAllowsEntry(state.Map, coord, carrierFleet, false)
+	return nil
+}
+
+// fleetCanEnter 统一手动移动、自动航行及岸上行动的通行规则。
+func fleetCanEnter(state State, coord string, carrierFleet bool) bool {
+	return fleetTerrainAllowsEntry(state.Map, coord, carrierFleet, airfieldHexAt(state, coord) != nil)
+}
+
+// fleetCanStep 判断舰队从 from 挪进相邻格 to 是否合法。
+// 基地（机场格）之间不能直接穿行：两个基地即使相邻，舰队也必须先回到水域格，才能进入下一个基地。
+func fleetCanStep(state State, from, to string, carrierFleet bool) bool {
+	if !fleetCanEnter(state, to, carrierFleet) {
+		return false
+	}
+	return airfieldHexAt(state, from) == nil || airfieldHexAt(state, to) == nil
+}
+
+// baseToBaseStep 判断 from → to 是不是"从一个基地直接跨进另一个基地"的穿行。
+func baseToBaseStep(state State, from, to string) bool {
+	return airfieldHexAt(state, from) != nil && airfieldHexAt(state, to) != nil
 }
 
 func fleetTerrainAllowsEntry(gameMap MapDefinition, coord string, carrierFleet, airfieldHex bool) bool {
@@ -930,6 +967,9 @@ func ValidateOrder(state State, faction string, order Order) error {
 				return nil
 			}
 		}
+		if Distance(unit.Coord, order.Coord) == 1 && baseToBaseStep(state, unit.Coord, order.Coord) && fleetCanEnter(state, order.Coord, FleetHasCarrier(state, FleetKey(unit))) {
+			return fmt.Errorf("两个基地相邻也不能直接穿行：须先回到水域hex，再进入下一个基地")
+		}
 		return fmt.Errorf("目标必须与当前hex相邻且可通行")
 	case "MERGE_FLEET":
 		target, ok := state.Units[order.TargetUnitID]
@@ -1087,7 +1127,7 @@ func ApplyImmediateMove(state *State, order Order) []EngineEvent {
 	if leader == nil {
 		return nil
 	}
-	if MovesBlocked(*state, leader) || !fleetCanEnter(*state, order.Coord, FleetHasCarrier(*state, FleetKey(leader))) {
+	if MovesBlocked(*state, leader) || !fleetCanStep(*state, leader.Coord, order.Coord, FleetHasCarrier(*state, FleetKey(leader))) {
 		return nil
 	}
 	// 没在冷却里走上面的分支。节奏按舰队算，走一格推进一次周期指针。
@@ -1367,7 +1407,7 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 			continue
 		}
 		leader, ok := state.Units[order.UnitID]
-		if !ok || !fleetCanEnter(*state, order.Coord, FleetHasCarrier(*state, FleetKey(leader))) {
+		if !ok || !fleetCanStep(*state, leader.Coord, order.Coord, FleetHasCarrier(*state, FleetKey(leader))) {
 			continue
 		}
 		for _, unit := range state.Units {

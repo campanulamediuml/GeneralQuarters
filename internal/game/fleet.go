@@ -235,7 +235,7 @@ func sectorAlignment(from, to string, axis sectorPoint) float64 {
 // 三个方向都进不去时，退回"离地图中心最远"的可通行相邻格。
 func withdrawStep(state State, unit *Unit) string {
 	allowed := func(coord string) bool {
-		return fleetCanEnter(state, coord, FleetHasCarrier(state, FleetKey(unit)))
+		return fleetCanStep(state, unit.Coord, coord, FleetHasCarrier(state, FleetKey(unit)))
 	}
 	if axis, ok := withdrawAxisFor(state, unit.Faction); ok {
 		best, bestScore := "", 0.0
@@ -462,10 +462,35 @@ func unloadDue(sessions int, storm bool, interval int) bool {
 	return (sessions-interval)%step == 0
 }
 
-// unitUnloading 判断一艘运输船本回合能不能卸载物资：
-// 船上有货、舰队在敌方机场 hex 停留达到剧本要求的回合数、舰队没有翻沉/停滞。
+// supplyBaseAt 返回 coord 上剧本指定给该阵营的补给基地；不是它的补给基地就是 nil。
+func supplyBaseAt(state State, faction, coord string) *Airfield {
+	for _, base := range state.SupplyBases[faction] {
+		if base != coord {
+			continue
+		}
+		if airfield := airfieldHexAt(state, coord); airfield != nil && airfield.Faction == faction {
+			return airfield
+		}
+	}
+	return nil
+}
+
+// isSupplyBase 判断 coord 是不是该阵营的补给基地。
+func isSupplyBase(state State, faction, coord string) bool {
+	return supplyBaseAt(state, faction, coord) != nil
+}
+
+// unitCarriesCargo 判断一艘船这次是不是在运货：只看船上有没有货，不看舰种。
+// 运输船、带上了物资的驱逐舰（东京快车式的驱逐舰运输）都算；护航编成、岸炮目标权重
+// 这些按舰种算的规则不受影响，仍然只认 TRS。
+func unitCarriesCargo(unit *Unit) bool {
+	return unit != nil && unit.Card.Cargo > 0
+}
+
+// unitUnloading 判断一艘载货的船本回合能不能卸载物资：
+// 船上有货、舰队在敌方机场 hex 或剧本指定的己方补给基地停留达到剧本要求的回合数、舰队没有翻沉/停滞。
 func unitUnloading(state State, unit *Unit) *Airfield {
-	if unit == nil || unit.Type != "TRS" || unit.Card.Cargo <= 0 {
+	if !unitCarriesCargo(unit) {
 		return nil
 	}
 	if SessionOf(state, FleetKey(unit)) < unloadIntervalFor(state) {
@@ -476,11 +501,10 @@ func unitUnloading(state State, unit *Unit) *Airfield {
 	if !fleetCanEnter(state, unit.Coord, FleetHasCarrier(state, FleetKey(unit))) {
 		return nil
 	}
-	airfield := shoreTargetAt(state, unit.Faction, unit.Coord)
-	if airfield == nil {
-		return nil
+	if airfield := shoreTargetAt(state, unit.Faction, unit.Coord); airfield != nil {
+		return airfield
 	}
-	return airfield
+	return supplyBaseAt(state, unit.Faction, unit.Coord)
 }
 
 // unitSmoking 判断能否进行航空作业、岸轰或卸载：小型火灾持续到再下一回合开始。
@@ -567,27 +591,53 @@ func VisibleEnemyShoreSupplies(state State, faction string) map[string]int {
 	return result
 }
 
-// VisibleShoreSupplies 只把自己投送的滩头物资告诉前端。
+// VisibleShoreSupplies 只把自己投送到敌方机场的滩头物资告诉前端（坐标 → 点数）。
+// 卸在自家补给基地的物资走 VisibleBaseSupplies，两者不混在一起。
 func VisibleShoreSupplies(state State, faction string) map[string]int {
 	result := map[string]int{}
+	prefix := faction + "|"
 	for key, value := range state.ShoreSupplies {
-		prefix := faction + "|"
-		if strings.HasPrefix(key, prefix) {
-			result[strings.TrimPrefix(key, prefix)] = value
+		if !strings.HasPrefix(key, prefix) {
+			continue
+		}
+		coord := strings.TrimPrefix(key, prefix)
+		if isSupplyBase(state, faction, coord) {
+			continue
+		}
+		result[coord] = value
+	}
+	return result
+}
+
+// VisibleBaseSupplies 返回自己补给基地上的现存物资（坐标 → 点数），只列有存货的基地。
+func VisibleBaseSupplies(state State, faction string) map[string]int {
+	result := map[string]int{}
+	for _, coord := range state.SupplyBases[faction] {
+		if value := shoreSupplies(state, faction, coord); value > 0 {
+			result[coord] = value
 		}
 	}
 	return result
 }
 
+// VisibleEnemyBaseSupplies 返回敌方补给基地上的现存物资（坐标 → 点数）。
+// 基地位置是公开的：守方看得到敌人在自己机场卸了多少货，攻方同样看得到对方基地囤了多少，
+// 否则"炮击物资压低对方投送 VP"这条反制只有上帝视角玩得到。
+func VisibleEnemyBaseSupplies(state State, faction string) map[string]int {
+	return VisibleBaseSupplies(state, OppositeFaction(faction))
+}
+
 // resolveUnloading 结算本回合所有运输船的卸载：
-// 舰队在敌方机场 hex 停留达到剧本要求后开始卸货，到期时每艘船卸 1 物资；
+// 舰队在敌方机场 hex 或剧本指定的己方补给基地停留达到剧本要求后开始卸货，到期时每艘船卸 1 物资；
 // 风暴天下一次卸载的间隔翻倍；卸空后舰队强制撤离（交给退避队的逐回合撤离流程）。
+// 往敌方机场投送会压毁跑道并让舰队完全暴露；往己方补给基地卸货只是把货囤在基地上，
+// 不伤机场，也不触发暴露。
 func resolveUnloading(state *State) []EngineEvent {
 	events := []EngineEvent{}
 	done := map[string]bool{}
 	for _, id := range sortedUnitIDs(state.Units) {
 		unit := state.Units[id]
-		if unit == nil || unit.Type != "TRS" || done[FleetKey(unit)] {
+		if unit == nil || !unitCarriesCargo(unit) || done[FleetKey(unit)] {
 			continue
 		}
 		airfield := unitUnloading(*state, unit)
@@ -597,11 +647,12 @@ func resolveUnloading(state *State) []EngineEvent {
 		fleetID := FleetKey(unit)
 		done[fleetID] = true
 		storm := weatherAt(state.Map, unit.Coord) == "storm"
+		resupply := airfield.Faction == unit.Faction
 		delivered := 0
 		if unloadDue(SessionOf(*state, fleetID), storm, unloadIntervalFor(*state)) {
 			for _, member := range fleetMembers(state, fleetID) {
 				ship := state.Units[member.ID]
-				if ship == nil || ship.Type != "TRS" || ship.Card.Cargo <= 0 || unitSmoking(ship) {
+				if ship == nil || !unitCarriesCargo(ship) || unitSmoking(ship) {
 					continue
 				}
 				ship.Card.Cargo--
@@ -613,10 +664,14 @@ func resolveUnloading(state *State) []EngineEvent {
 		}
 		if delivered > 0 {
 			total := addShoreSupplies(state, unit.Faction, unit.Coord, delivered)
-			events = append(events, EngineEvent{Type: "troop_unloading", Audience: unit.Faction, Text: fmt.Sprintf("%s在%s卸载物资%d点（累计%d点）", unit.FleetName, airfield.Name, delivered, total)})
+			if resupply {
+				events = append(events, EngineEvent{Type: "supply_unloading", Audience: unit.Faction, Text: fmt.Sprintf("%s在%s卸下补给物资%d点（基地现存%d点）", unit.FleetName, airfield.Name, delivered, total)})
+			} else {
+				events = append(events, EngineEvent{Type: "troop_unloading", Audience: unit.Faction, Text: fmt.Sprintf("%s在%s卸载物资%d点（累计%d点）", unit.FleetName, airfield.Name, delivered, total)})
+			}
 			// 每 1 点物资让机场生命值 -1：卸 12 点就是把跑道打掉 12 点。
 			// 不再"卸一点就整座机场停摆"——以前哪怕只送上去 1 点，跑道也当场归 0。
-			if airfield.Strength > 0 {
+			if !resupply && airfield.Strength > 0 {
 				airfield.Strength -= delivered
 				if airfield.Strength < 0 {
 					airfield.Strength = 0
@@ -626,14 +681,17 @@ func resolveUnloading(state *State) []EngineEvent {
 				}
 			}
 		}
-		// 卸货的舰队对敌方完全暴露（规则书 535 行），无论白天黑夜。
+		// 往敌方机场卸货的舰队对敌方完全暴露（规则书 535 行），无论白天黑夜。
 		// 放在卸载战报之后：玩家先看到"卸了多少"，再看到"因此暴露了"。
-		events = append(events, exposeFleetAtMaxIntel(state, fleetID, "卸载物资")...)
-		// 运输船卸空后舰队强制撤离
+		// 在自家补给基地卸货不触发暴露：基地位置本来就是公开的，情报照常靠侦查取得。
+		if !resupply {
+			events = append(events, exposeFleetAtMaxIntel(state, fleetID, "卸载物资")...)
+		}
+		// 舰队的货全部卸空后强制撤离
 		left := false
 		for _, member := range fleetMembers(state, fleetID) {
 			ship := state.Units[member.ID]
-			if ship != nil && ship.Type == "TRS" && ship.Card.Cargo > 0 {
+			if unitCarriesCargo(ship) {
 				left = true
 			}
 		}

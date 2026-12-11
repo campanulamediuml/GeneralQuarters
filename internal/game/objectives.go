@@ -98,12 +98,12 @@ func objectiveLabel(o Objective) string {
 	return o.ID
 }
 
-// factionCargoLeft 统计某阵营运输船上还剩多少货物。
+// factionCargoLeft 统计某阵营所有舰船上还剩多少货物（运输船和带物资的其他舰船都算）。
 // 用来提前判定决定性投送目标是否已经不可能完成。
 func factionCargoLeft(state State, faction string) int {
 	total := 0
 	for _, unit := range state.Units {
-		if unit == nil || unit.Faction != faction || unit.Type != "TRS" {
+		if unit == nil || unit.Faction != faction {
 			continue
 		}
 		if unit.Card.Cargo > 0 {

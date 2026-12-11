@@ -244,7 +244,7 @@ func shortestFleetPathAvoiding(state State, from, to string, carrierFleet bool, 
 			if _, seen := prev[next]; seen {
 				continue
 			}
-			if !fleetCanEnter(state, next, carrierFleet) {
+			if !fleetCanStep(state, current, next, carrierFleet) {
 				continue
 			}
 			prev[next] = current

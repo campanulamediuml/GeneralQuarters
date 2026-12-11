@@ -85,7 +85,7 @@ function taskFaction(task: AirTask) {
       >
         <i class="hex-panel-dot"></i>
         <span class="hex-panel-name">{{ airfield.name }}</span>
-        <small>生命 {{ airfield.strength }}/{{ airfield.max_strength }} · {{ factionName(airfield.faction) }}</small>
+        <small>生命 {{ airfield.strength }}/{{ airfield.max_strength }} · {{ factionName(airfield.faction) }}<template v-if="airfield.supplies"> · 物资{{ airfield.supplies }}</template><template v-if="airfield.enemy_supplies"> · 敌方滩头{{ airfield.enemy_supplies }}</template></small>
       </button>
     </template>
 

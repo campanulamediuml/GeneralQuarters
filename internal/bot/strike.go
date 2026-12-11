@@ -131,10 +131,10 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 			if airfield.Strength < -5 {
 				continue
 			}
-		} else if airfield.Runways <= 0 || airfield.Strength < 0 {
+		} else if (airfield.Runways <= 0 || airfield.Strength < 0) && snapshot.EnemyBaseSupplies[airfield.Coord] <= 0 {
 			continue
 		}
-		score := 45 + airfield.Runways*4
+		score := 45 + airfield.Runways*4 + snapshot.EnemyBaseSupplies[airfield.Coord]*10
 		switch airfield.Type {
 		case game.AirfieldLarge:
 			score += 30

@@ -346,13 +346,14 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `units, fleets` | 当前阵营可见舰船及舰队投影；己方包含完整卡面和 `legal_moves`，敌方按情报等级裁剪 |
 | `entry, deploy_zone` | 仅己方的待命/进场舰队摘要、单方部署状态，以及开局或进场时可用的部署区 |
 | `aviation` | 舰载航空：`carriers` 为母舰设施与算子，`tasks` 为任务编队，`landing_queues` 为按 `fleet_id` 分组的共享等待降落队列 |
-| `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子 |
+| `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子。机场上的 `supplies` 是机场所属方的物资（补给基地存货），`enemy_supplies` 是对方卸在这格上的滩头物资。`max_runways=0` 是没有跑道的空机场：不能起降，`picture` 为空 |
 | `ground_aircraft, ground_tasks` | 机场算子的通用航空投影、机场任务编队 |
 | `enemy_air` | 已发现的敌方空中编队接触，不包含其内部调度数据 |
-| `air_combats, sub_battles` | 当前阵营可见的空战报告、双方可见的潜艇战报；清滩报告的 `supply_strike=true`，物资变化见 `supply_before/supply_after/supply_losses` |
+| `air_combats, sub_battles` | 当前阵营可见的空战报告、双方可见的潜艇战报；清滩报告的 `supply_strike=true`。清滩和打击敌方机场物资的报告都用 `supply_before/supply_after/supply_losses` 记录机场所属方物资的变化 |
 | `submarines` | 部署阶段的本方可部署潜艇；开战后仅为本方正在追踪的敌方潜艇 |
 | `fleet_stays, fleet_sessions` | 己方舰队上一回合位置、连续停留计时 |
-| `shore_supplies, enemy_shore_supplies` | 可见滩头物资及机场对应的敌方物资投影 |
+| `shore_supplies, enemy_shore_supplies` | 己方投送到敌方机场的滩头物资、敌方卸在己方机场上的滩头物资（坐标 → 数量） |
+| `base_supplies, enemy_base_supplies, supply_bases` | 己方补给基地存货、敌方补给基地存货（坐标 → 数量，只列有货的基地）；`supply_bases` 是剧本给各阵营指定的补给基地坐标，没有补给基地的剧本是空表 |
 | `radio_used, radio_tasks` | 本方已通信任务 ID、当前可通信空中编队及状态 |
 | `weather_cells, wind, night, clock` | 天气格、风场与舰队迎风关系、夜间标记、剧本时间线 |
 | `losses, scores, score_breakdown` | 按可见性裁剪的损失台账、双方 VP、VP 逐条来源 |

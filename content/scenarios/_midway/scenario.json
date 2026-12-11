@@ -6,7 +6,7 @@
  "units": "midway",
  "year": 1942,
  "night": false,
- "day_hours": 4.0,
+ "day_hours": 0,
  "turns_per_day": 72,
  "weather_turns": 6,
  "max_turns": 216,

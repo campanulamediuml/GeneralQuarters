@@ -76,7 +76,12 @@ func TestCoralAirfieldSizes(t *testing.T) {
 		}
 	}
 	// 老存档没有 picture 字段：按 type 现算，也能拿到图标。
-	legacy := Airfield{Type: AirfieldLarge}
+	// 老存档的跑道数一直是 1–9（校验保证）；只有新剧本才会出现 0 跑道的空机场，那才不套规模图标。
+	legacy := Airfield{Type: AirfieldLarge, Runways: 3}
+	empty := Airfield{Type: AirfieldSmall}
+	if empty.PictureOrDefault() != "" {
+		t.Fatalf("0 跑道的空机场不应套规模图标：%q", empty.PictureOrDefault())
+	}
 	if legacy.PictureOrDefault() != "misc/image/airfield/large.png" {
 		t.Fatalf("老存档应回退到按规模计算的图标：%q", legacy.PictureOrDefault())
 	}

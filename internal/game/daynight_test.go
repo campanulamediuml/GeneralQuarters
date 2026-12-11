@@ -216,3 +216,25 @@ func TestNightParkingClearsEmptyFleetReconTasks(t *testing.T) {
 		}
 	}
 }
+
+func TestAllScenariosStartAtMidnight(t *testing.T) {
+	for _, id := range []string{"_coral_real", "_midway", "_marianas", "_marianas_historical", "_symmetric"} {
+		scenario, gameMap, catalog, err := LoadScenario("../../content", id)
+		if err != nil {
+			t.Fatalf("加载剧本 %s 失败：%v", id, err)
+		}
+		if scenario.DayHours != 0 {
+			t.Fatalf("剧本 %s 应以 00:00 开局，实际 day_hours=%.2f", id, scenario.DayHours)
+		}
+		state, err := NewState(scenario, gameMap, catalog, 1)
+		if err != nil {
+			t.Fatalf("剧本 %s 建局失败：%v", id, err)
+		}
+		if got := formatClock(clockAt(state)); got != "00:00" {
+			t.Fatalf("剧本 %s 第 1 回合时刻应为 00:00，实际 %s", id, got)
+		}
+		if !state.Night {
+			t.Fatalf("剧本 %s 00:00 开局应为夜间", id)
+		}
+	}
+}

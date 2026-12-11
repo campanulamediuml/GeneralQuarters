@@ -125,7 +125,7 @@ func TestCoralRealSeaplaneBases(t *testing.T) {
 		"af-b-tulagi":    "1541",
 		"af-b-deboyne":   "1923",
 		"af-b-shortland": "0831",
-		"af-b-rekata":    "1238",
+		"af-b-rekata":    "1137",
 		"af-a-bowen":     "4613",
 	}
 	for id, coord := range wantBases {

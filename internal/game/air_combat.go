@@ -551,7 +551,8 @@ func resolveHeavyAA(state *State, attackers []*AirUnit, defenders []Unit, coord 
 	chance := aaHitChance(*state, coord, true, faction)
 	hits := 0
 	shots := int(heavy)
-	// 规则书 692 行：整数部分逐点判定，小数部分作为追加一次判定的概率。
+	// 防空值恒为整数，这里就是"X 点防空进行 X 次判定"。
+	// 小数部分那一支只会在手搭的测试数据里出现：整数部分逐点判定，小数部分作为追加一次判定的概率。
 	if probabilityRoll(&state.RNGState) <= (heavy - float64(shots)) {
 		shots++
 	}

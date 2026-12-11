@@ -86,6 +86,7 @@ func buildSpectateView(room store.Room, players []store.Player, events []store.E
 		"scores":          game.VictoryPoints(state),
 		"score_breakdown": game.ScoreBreakdown(state),
 		"objectives":      state.Objectives,
+		"supply_bases":    nonNilSupplyBases(state.SupplyBases),
 		"shore_supplies":  intMapSnapshot(state.ShoreSupplies),
 		// 观战 token 提供双方潜艇的只读全知视图；玩家快照仍使用 VisibleSubmarines。
 		"submarines":  game.SpectatorSubmarines(state),

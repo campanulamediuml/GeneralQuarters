@@ -186,7 +186,7 @@ func TestAirStrikeTargetWeightsFollowRemainingPoints(t *testing.T) {
 	const draws = 30000
 	counts := map[airStrikeTarget]int{}
 	for i := 0; i < draws; i++ {
-		counts[airStrikeTargetRoll(&rng, airfield)]++
+		counts[airStrikeTargetRoll(&rng, airfield, 0)]++
 	}
 	wantRunway := float64(15) / float64(total)
 	wantCoastal := float64(airfield.Coastal) / float64(total)
@@ -199,13 +199,13 @@ func TestAirStrikeTargetWeightsFollowRemainingPoints(t *testing.T) {
 	airfield.Coastal = 0
 	counts = map[airStrikeTarget]int{}
 	for i := 0; i < 2000; i++ {
-		counts[airStrikeTargetRoll(&rng, airfield)]++
+		counts[airStrikeTargetRoll(&rng, airfield, 0)]++
 	}
 	if counts[airStrikeCoastal] != 0 || counts[airStrikeRunway] != 2000 {
 		t.Fatalf("岸炮清零后应全部落跑道：%+v", counts)
 	}
 	airfield.Strength = 0
-	if got := airStrikeTargetRoll(&rng, airfield); got != airStrikeRunway {
+	if got := airStrikeTargetRoll(&rng, airfield, 0); got != airStrikeRunway {
 		t.Fatalf("跑道和岸炮都归零时仍应能命中严重破坏的机场：%v", got)
 	}
 }
@@ -331,5 +331,36 @@ func TestLostFleetTargetSearchesInsteadOfSwitchingToAirfield(t *testing.T) {
 	}
 	if !targetLost {
 		t.Fatalf("舰队目标消失应产生丢失目标事件：%+v", events)
+	}
+}
+
+// TestGroundStrikeStopsAtAirfieldFloor 空袭对跑道的伤害有下限：机场生命值已到 -5 时，
+// 落跑道的命中照常命中、照常摧毁驻机，但生命值不再下降。
+func TestGroundStrikeStopsAtAirfieldFloor(t *testing.T) {
+	state := sandboxState(t)
+	airfield := state.Airfields["af-b-sentry"]
+	airfield.Coastal = 0
+	airfield.Strength = airfieldMinStrength
+	attackers := map[string]*AirUnit{}
+	for _, id := range []string{"atk-1", "atk-2", "atk-3", "atk-4", "atk-5", "atk-6"} {
+		attackers[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+			Strength: 2, AirCombat: 1, AntiShip: 4, AntiGround: 4, TaskID: "ground-task", TaskKind: "attack", Loadout: LoadoutBombTank,
+			Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01"}
+	}
+	state.Aircraft = attackers
+	state.RNGState = 20241116
+	resolveGroundStrike(&state, "ground-task", airfield.Coord)
+	if len(state.AirCombats) != 1 {
+		t.Fatalf("应生成对地报告：%v", state.AirCombats)
+	}
+	report := state.AirCombats[0]
+	if report.AirfieldRunwayHits == 0 {
+		t.Fatal("本回合没有落跑道的命中，测试没有覆盖到下限")
+	}
+	if airfield.Strength != airfieldMinStrength {
+		t.Fatalf("机场生命值不应低于 %d：实际 %d", airfieldMinStrength, airfield.Strength)
+	}
+	if report.AirfieldAfter != airfieldMinStrength || report.AirfieldBefore != airfieldMinStrength {
+		t.Fatalf("报告前后生命值应都是 %d：%d→%d", airfieldMinStrength, report.AirfieldBefore, report.AirfieldAfter)
 	}
 }

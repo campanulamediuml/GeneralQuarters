@@ -124,7 +124,7 @@ const strikeTargets = computed<StrikeTarget[]>(() => {
         airfield_id: airfield.id,
         label: clearing
           ? `${airfield.name} · 清滩物资 ${airfield.enemy_supplies} · ${airfield.coord}`
-          : `${airfield.contact_level >= 3 ? airfield.name : '敌方机场'} · ${airfield.runways}${airfield.type === 'seaplane' ? '水上起降位' : '跑道'} · ${airfield.coord}`,
+          : `${airfield.contact_level >= 3 ? airfield.name : '敌方机场'} · ${airfield.type === 'seaplane' ? `${airfield.runways}水上起降位` : airfield.runways > 0 ? `${airfield.runways}跑道` : '空机场'}${airfield.supplies ? ` · 基地物资 ${airfield.supplies}` : ''} · ${airfield.coord}`,
         count: 0,
         contact_level: (airfield.contact_level || 1) as 1 | 2 | 3 | 4,
       }
@@ -133,7 +133,8 @@ const strikeTargets = computed<StrikeTarget[]>(() => {
 })
 const selectedUnit = computed(() => (state.value?.units || []).find((unit) => unit.id === selectedID.value))
 const selectedFleet = computed(() => ownFleets.value.find((fleet) => fleet.id === selectedID.value || fleet.members.some((unit) => unit.id === selectedID.value)))
-const selectedFleetTransports = computed(() => selectedFleet.value?.members.filter((member) => member.type === 'TRS') || [])
+// 舰队里的货：运输船，以及带上了物资的其他舰船（比如执行运输任务的驱逐舰）。
+const selectedFleetTransports = computed(() => selectedFleet.value?.members.filter((member) => member.type === 'TRS' || member.card.cargo > 0) || [])
 const selectedFleetCargo = computed(() => selectedFleetTransports.value.reduce((sum, member) => sum + (member.card.cargo || 0), 0))
 // 敌方舰队只读查看：情报到 4 级时 members 里有完整编成，点开应该能看见具体舰船和状态，
 // 之前这里只在自己舰队里找，点敌方等于什么都没选中。
@@ -1011,6 +1012,9 @@ async function move(coord: string) {
 const shoreSupplyTotal = computed(() => Object.values(state.value?.shore_supplies || {}).reduce((sum, value) => sum + value, 0))
 // 敌方卸在自家机场上的货：看得见才谈得上决定要不要回去清滩。
 const enemyShoreSupplyTotal = computed(() => Object.values(state.value?.enemy_shore_supplies || {}).reduce((sum, value) => sum + value, 0))
+// 补给基地：己方运输船卸在剧本指定基地的存货，以及敌方基地上囤的货（都能被炮击/空袭摧毁）。
+const baseSupplyTotal = computed(() => Object.values(state.value?.base_supplies || {}).reduce((sum, value) => sum + value, 0))
+const enemyBaseSupplyTotal = computed(() => Object.values(state.value?.enemy_base_supplies || {}).reduce((sum, value) => sum + value, 0))
 
 // 风向：每回合每支舰队可以调整一次朝向，影响航母的甲板容量。
 // 风向按"来向"记：ortho（偏离来风 60°）仍带迎面分量，是侧逆风 +1；
@@ -1515,7 +1519,7 @@ onUnmounted(() => {
               <section v-if="inspectedAirfield" class="fleet-workbench enemy-fleet-workbench airfield-intel-workbench" :data-airfield-id="inspectedAirfield.id">
                 <header><div><span class="section-kicker">ENEMY AIRFIELD · {{ inspectedAirfield.coord }}</span><h2>{{ inspectedAirfield.name }}</h2><small>情报{{ inspectedAirfield.contact_level }}级 · 实时战损</small></div><div class="fleet-workbench-actions"><button aria-label="关闭机场情报" @click="inspectedAirfieldID = ''">×</button></div></header>
                 <div class="airfield-intel-body">
-                  <AirfieldCounter :airfield="airfieldContactStatus(inspectedAirfield)" />
+                  <AirfieldCounter :airfield="airfieldContactStatus(inspectedAirfield)" :viewer="state.you.faction" />
                   <dl class="airfield-intel-stats">
                     <div><dt>生命值</dt><dd>{{ inspectedAirfield.strength ?? 0 }} / {{ inspectedAirfield.max_strength ?? 0 }}</dd></div>
                     <div><dt>{{ inspectedAirfield.type === 'seaplane' ? '水上起降位' : '可用跑道' }}</dt><dd>{{ inspectedAirfield.runways }}<template v-if="inspectedAirfield.type !== 'seaplane'"> / {{ inspectedAirfield.max_runways ?? inspectedAirfield.runways }}</template></dd></div>
@@ -1544,7 +1548,9 @@ onUnmounted(() => {
                   <section v-if="state.join_token" class="side-card invite-card"><div><span class="section-kicker">INVITE PLAYER</span></div><button class="token-display" @click="copyToken"><code>{{ state.join_token }}</code><span>{{ copied ? '已复制' : '复制' }}</span></button></section>
                   <section class="side-card orders-card"><div class="side-card-head"><span class="section-kicker">PENDING ORDERS</span><span>{{ state.orders.length }}</span></div><div v-if="state.orders.length" class="order-list"><div v-for="order in state.orders" :key="order.unit_id || order.task_id"><span>{{ order.task_id ? `任务 ${order.task_id}` : unitName(order.unit_id) }}</span><code>{{ order.type === 'MERGE_FLEET' ? `整编 → ${unitName(order.target_unit_id || '')}` : order.type === 'REORGANIZE_HEX' ? `整编hex ${order.coord}` : order.type === 'RECALL_AIR' ? '无线电召回' : order.type === 'RETASK_AIR' ? `无线电改令 → ${order.task_kind}` : `预定 → ${order.coord}` }}</code><button aria-label="取消命令" @click="clearOrder(order)">×</button></div></div><p v-else class="empty-copy">尚未下达移动或整编命令</p>
                     <div class="supply-summary"><span>滩头物资</span><b>{{ shoreSupplyTotal }}</b><small v-for="(value, coord) in state.shore_supplies || {}" :key="coord">{{ coord }}:{{ value }}</small></div>
+                    <div v-if="baseSupplyTotal" class="supply-summary"><span>基地物资</span><b>{{ baseSupplyTotal }}</b><small v-for="(value, coord) in state.base_supplies || {}" :key="coord">{{ coord }}:{{ value }}</small></div>
                     <div v-if="enemyShoreSupplyTotal" class="supply-summary enemy-supplies"><span>敌方滩头物资</span><b>{{ enemyShoreSupplyTotal }}</b><small v-for="(value, coord) in state.enemy_shore_supplies || {}" :key="coord">{{ coord }}:{{ value }}</small><small class="supply-hint">可派舰队岸轰清除</small></div>
+                    <div v-if="enemyBaseSupplyTotal" class="supply-summary enemy-supplies"><span>敌方基地物资</span><b>{{ enemyBaseSupplyTotal }}</b><small v-for="(value, coord) in state.enemy_base_supplies || {}" :key="coord">{{ coord }}:{{ value }}</small><small class="supply-hint">可派舰队炮击或空袭摧毁</small></div>
                   </section>
                   <section class="side-card players-card"><div class="side-card-head"><span class="section-kicker">PLAYERS</span></div><div v-for="player in state.players" :key="player.id" class="player-row"><span class="player-faction" :class="`seal-${player.faction.toLowerCase()}`">{{ player.faction }}</span><span>{{ player.name }}</span><i :class="{ online: player.connected }"></i><b :class="{ ready: player.ready }">{{ player.ready ? '已就绪' : '部署中' }}</b></div></section>
                   <section class="side-card log-card"><div class="side-card-head"><span class="section-kicker">COMBAT LOG</span><button class="text-button" @click="activePanel = 'log'">全部日志</button></div><div class="event-list"><div v-for="event in orderedEvents.slice(0, 4)" :key="event.id" class="event-row"><span>T{{ String(event.turn).padStart(2, '0') }}</span><p>{{ event.text }}</p></div></div></section>

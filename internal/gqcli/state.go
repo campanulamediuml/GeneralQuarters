@@ -22,6 +22,7 @@ var allowedSections = map[string]bool{
 	"enemy_air": true, "air_combats": true, "sub_battles": true,
 	"submarines": true, "fleet_stays": true, "fleet_sessions": true,
 	"shore_supplies": true, "enemy_shore_supplies": true,
+	"base_supplies": true, "enemy_base_supplies": true, "supply_bases": true,
 	"radio_used": true, "radio_tasks": true, "weather_cells": true,
 	"wind": true, "night": true, "clock": true, "losses": true,
 	"scores": true, "score_breakdown": true, "display": true, "deploy_zone": true, "entry": true,

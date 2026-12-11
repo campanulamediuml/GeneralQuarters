@@ -29,7 +29,8 @@ func TestDeploymentOverridesApply(t *testing.T) {
 	if unit.Strength != 5 || unit.MaxStrength != 5 {
 		t.Fatalf("强度覆盖失败：%d/%d", unit.Strength, unit.MaxStrength)
 	}
-	if unit.Card.LightAA != 12.5 {
+	// 防空值恒为整数：覆盖值写了小数也按 int 截断。
+	if unit.Card.LightAA != 12 {
 		t.Fatalf("轻防空覆盖失败：%.1f", unit.Card.LightAA)
 	}
 	EnsureAviation(&state)
