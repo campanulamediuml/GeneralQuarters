@@ -89,6 +89,40 @@ func TestSantaCruzScenarioLoadsAndMatchesSpec(t *testing.T) {
 	checkUnit("b-dd-shirayuki", "2309", 1, 1, 0, 2, 2, false, false, false)
 	checkUnit("b-ap-azumasan", "2309", 2, 0, 6, 0, 2, false, false, false)
 
+	// 核对近藤前进部队对空雷达：金刚、爱宕、高雄、妙高、摩耶有对空雷达；榛名、比睿、雾岛无
+	for _, id := range []string{"b-bc-kongo", "b-ca-atago", "b-ca-takao", "b-ca-myoko", "b-ca-maya"} {
+		u := state.Units[id]
+		if u == nil || !u.Card.AirRadar || u.Card.SurfaceRadar {
+			t.Fatalf("%s 应仅有对空雷达：air=%v surface=%v", id, u != nil && u.Card.AirRadar, u != nil && u.Card.SurfaceRadar)
+		}
+	}
+	for _, id := range []string{"b-bc-haruna", "b-bc-hiei", "b-bc-kirishima"} {
+		u := state.Units[id]
+		if u == nil || u.Card.AirRadar {
+			t.Fatalf("%s 不应有对空雷达", id)
+		}
+	}
+
+	// 核对恩德尼与图拉吉各配 2 个 SOC 海鸥
+	socCounts := map[string]int{}
+	for _, ac := range state.GroundAir {
+		if ac.DefinitionID == "soc" {
+			socCounts[ac.AirfieldID]++
+		}
+	}
+	if socCounts["af-a-ndeni"] != 2 || socCounts["af-a-tulagi"] != 2 {
+		t.Fatalf("恩德尼与图拉吉应各配 2 SOC，实际 %+v", socCounts)
+	}
+
+	// 核对日军两个部署区已北移至 0919 / 1329
+	anchors := map[string]string{}
+	for _, zone := range scenario.DeployZones {
+		anchors[zone.Group] = zone.Anchor
+	}
+	if anchors["kondo"] != "0919" || anchors["nagumo"] != "1329" {
+		t.Fatalf("日军部署区锚点错误：%+v", anchors)
+	}
+
 	// 核对可部署潜艇数量：美军 12，日军 18
 	subCounts := map[string]int{}
 	for _, sub := range state.Submarines {

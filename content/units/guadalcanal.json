@@ -927,7 +927,7 @@
     "heavy_aa": 4,
     "light_aa": 4,
     "surface_radar": false,
-    "air_radar": false,
+    "air_radar": true,
     "fire_control_radar": false,
     "speed_class": "normal",
     "torpedo_salvos": 4,
@@ -966,7 +966,7 @@
     "heavy_aa": 4,
     "light_aa": 4,
     "surface_radar": false,
-    "air_radar": false,
+    "air_radar": true,
     "fire_control_radar": false,
     "speed_class": "normal",
     "torpedo_salvos": 4,
@@ -1363,6 +1363,44 @@
      2
     ]
    }
+  },
+  {
+   "id": "jp_kongo_radar_bc",
+   "faction": "B",
+   "type": "BC",
+   "name": "金刚",
+   "picture": "misc/image/ship/library/JAP_BC1_ship.png",
+   "strength": 5,
+   "card": {
+    "class": "金刚级",
+    "damage_control": 4,
+    "main_gun_count": 8,
+    "main_gun_caliber": 14,
+    "heavy_aa": 4,
+    "light_aa": 6,
+    "surface_radar": false,
+    "air_radar": true,
+    "fire_control_radar": false,
+    "speed_class": "normal",
+    "torpedo_salvos": 0,
+    "aircraft": 0,
+    "hangar_capacity": 1,
+    "deck_capacity": 0,
+    "elevator_count": 0,
+    "depth_charges": 0,
+    "cargo": 0,
+    "armored_carrier": false,
+    "gunnery": 14,
+    "move_cycle": [
+     2,
+     2,
+     3,
+     2,
+     3,
+     2,
+     3
+    ]
+   }
   }
  ],
  "aircraft": [
@@ -1704,6 +1742,21 @@
    "anti_ground": 1,
    "seaplane": true,
    "airfield_only": true
+  },
+  {
+   "id": "soc",
+   "faction": "A",
+   "name": "水上侦察机",
+   "model": "SOC 海鸥",
+   "picture": "misc/image/aircraft/soc.png",
+   "picture_mode": "image",
+   "kind": "recon",
+   "strength": 1,
+   "range": 9,
+   "air_combat": 1,
+   "anti_ship": 0,
+   "anti_ground": 0,
+   "seaplane": true
   }
  ]
 }
