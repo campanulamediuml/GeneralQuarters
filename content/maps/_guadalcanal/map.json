@@ -1,0 +1,484 @@
+{
+ "id": "_guadalcanal",
+ "version": 1,
+ "name": "瓜达尔卡纳尔 · 1942年（63×77，25海里/hex）",
+ "rows": 77,
+ "cols": 63,
+ "cells": [
+  {
+   "coord": "1606",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "1706",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "1807",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "1808",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "1908",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2009",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2107",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "2109",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2207",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2208",
+   "terrain": "island",
+   "name": "拉包尔"
+  },
+  {
+   "coord": "2305",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2306",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2307",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "2308",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "2405",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2406",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2503",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "2504",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2505",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2601",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2602",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2603",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2604",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2605",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "2613",
+   "terrain": "island",
+   "name": "布卡"
+  },
+  {
+   "coord": "2701",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2702",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2703",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2712",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "2713",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2814",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2815",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "2914",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "2917",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3018",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3120",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3121",
+   "terrain": "island",
+   "name": "莱卡塔"
+  },
+  {
+   "coord": "3222",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3317",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3318",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3322",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3323",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3419",
+   "terrain": "island",
+   "name": "新乔治亚岛"
+  },
+  {
+   "coord": "3420",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3427",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3525",
+   "terrain": "island",
+   "name": "图拉吉"
+  },
+  {
+   "coord": "3526",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3527",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3624",
+   "terrain": "island",
+   "name": "塔萨法隆加"
+  },
+  {
+   "coord": "3723",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3724",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3725",
+   "terrain": "island",
+   "name": "亨德森"
+  },
+  {
+   "coord": "3801",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3825",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3826",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3901",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3902",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3903",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "3904",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "3905",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3907",
+   "terrain": "shoal",
+   "name": "德伯因"
+  },
+  {
+   "coord": "3908",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "3909",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "3928",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "3929",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3936",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "4029",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "4225",
+   "terrain": "island",
+   "name": "伦内尔"
+  },
+  {
+   "coord": "5140",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "5241",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "5242",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "5340",
+   "terrain": "shoal",
+   "name": "卢甘维尔"
+  },
+  {
+   "coord": "5341",
+   "terrain": "island",
+   "name": "埃斯皮里图桑托"
+  },
+  {
+   "coord": "5542",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "5643",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "5863",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "5944",
+   "terrain": "island",
+   "name": "埃法特"
+  },
+  {
+   "coord": "5962",
+   "terrain": "island",
+   "name": "斐济"
+  },
+  {
+   "coord": "5963",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "6734",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "6735",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "6836",
+   "terrain": "island",
+   "name": "愈创木平原"
+  },
+  {
+   "coord": "6837",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "6936",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "6937",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "7036",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "7037",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "7038",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "7039",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "7137",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "7138",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "7139",
+   "terrain": "island",
+   "name": ""
+  },
+  {
+   "coord": "7140",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "7240",
+   "terrain": "island",
+   "name": "努美阿"
+  },
+  {
+   "coord": "7241",
+   "terrain": "island",
+   "name": ""
+  }
+ ]
+}

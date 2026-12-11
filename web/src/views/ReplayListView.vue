@@ -13,6 +13,7 @@ const scenarioNames: Record<string, string> = {
   _marianas: '马里亚纳 · 1944年6月',
   _marianas_historical: '马里亚纳 · 1944年6月（历史编成）',
   _symmetric: '对称海域 · 1943年',
+  _santa_cruz: '圣克鲁斯 · 1942年10月',
 }
 
 function scenarioName(replay: ReplayInfo) {

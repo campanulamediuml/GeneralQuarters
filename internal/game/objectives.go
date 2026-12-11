@@ -55,6 +55,9 @@ type Objective struct {
 	BonusVP bool `json:"bonus_vp,omitempty"`
 	// PenaltyVP 是对方初始持有的 VP；完成投送后对方失去这笔 VP，可与 BonusVP 的投送奖励同时生效。
 	PenaltyVP int `json:"penalty_vp,omitempty"`
+	// PerUnitVP > 0 时按基地/滩头当前存货逐点计分（每 1 单位给 PerUnitVP 分）；
+	// 不走门槛判定、不限制战略胜利等级，终局也不另发阻止分。
+	PerUnitVP float64 `json:"per_unit_vp,omitempty"`
 	// Decisive 只用于没有 score 目标的老剧本："一达成即结束对局"。
 	// 声明 score 的 VP 剧本忽略它，统一到回合上限结算。
 	Decisive bool `json:"decisive"`
@@ -187,7 +190,7 @@ func deliveredToObjective(state State, o Objective) int {
 func factionCompletedSupplyObjective(state State, faction string) bool {
 	required, delivered := 0, 0
 	for _, objective := range state.Objectives {
-		if objective.Kind != ObjectiveSupplies || objective.Faction != faction || objective.ContestedVP || objective.BonusVP {
+		if objective.Kind != ObjectiveSupplies || objective.Faction != faction || objective.ContestedVP || objective.BonusVP || objective.PerUnitVP > 0 {
 			continue
 		}
 		required += supplyObjectiveValue(objective)
@@ -198,7 +201,7 @@ func factionCompletedSupplyObjective(state State, faction string) bool {
 
 func factionHasSupplyObjective(state State, faction string) bool {
 	for _, objective := range state.Objectives {
-		if objective.Kind == ObjectiveSupplies && objective.Faction == faction && !objective.ContestedVP && !objective.BonusVP {
+		if objective.Kind == ObjectiveSupplies && objective.Faction == faction && !objective.ContestedVP && !objective.BonusVP && objective.PerUnitVP <= 0 {
 			return true
 		}
 	}

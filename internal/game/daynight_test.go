@@ -218,7 +218,7 @@ func TestNightParkingClearsEmptyFleetReconTasks(t *testing.T) {
 }
 
 func TestAllScenariosStartAtMidnight(t *testing.T) {
-	for _, id := range []string{"_coral_real", "_midway", "_marianas", "_marianas_historical", "_symmetric"} {
+	for _, id := range []string{"_coral_real", "_midway", "_marianas", "_marianas_historical", "_symmetric", "_santa_cruz"} {
 		scenario, gameMap, catalog, err := LoadScenario("../../content", id)
 		if err != nil {
 			t.Fatalf("加载剧本 %s 失败：%v", id, err)

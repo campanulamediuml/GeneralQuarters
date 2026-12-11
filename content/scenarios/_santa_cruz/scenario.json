@@ -1,0 +1,2269 @@
+{
+ "id": "_santa_cruz",
+ "version": 2,
+ "name": "圣克鲁斯 · 1942年10月（63×77，25海里/hex）",
+ "map": "_guadalcanal",
+ "units": "guadalcanal",
+ "year": 1942,
+ "night": false,
+ "day_hours": 0,
+ "turns_per_day": 72,
+ "weather_turns": 6,
+ "max_turns": 360,
+ "unload_interval": 6,
+ "doctrines": {
+  "A": "us",
+  "B": "japan"
+ },
+ "timeline": {
+  "turn_minutes": 20,
+  "service_start": "04:00",
+  "launch_start": "05:20",
+  "recover_by": "19:40"
+ },
+ "description": "1942 年 10 月下旬，日军联合舰队大举南下支援瓜达尔卡纳尔陆军总攻，美军第 61、第 64 特混舰队在圣克鲁斯群岛海域迎战。\n\n- 美军第 61 特混舰队（TF16 企业大队、TF17 大黄蜂大队）部署于 5246 周围 6 hex，第 64 特混舰队（华盛顿战列舰大队）部署于 5235 周围 4 hex；另有科波西护航航母分队（4527）、高速驱逐运输编队（4629）及桑托补给船队（5441）固定开局位置。\n- 日军近藤信竹前进部队（含第二航空战队隼鹰）部署于 1719 周围 4 hex；南云机动部队本队（翔鹤、瑞鹤、瑞凤）与阿部前卫部队部署于 2129 周围 4 hex；另有川内、由良率领的东京快车增援队（3118，10 艘带货驱逐舰）与从拉包尔启航的 6 艘慢速运输船队（2309）固定开局位置。\n- 增援计分：美军向亨德森机场（3725）每增援 1 单位物资得 1 VP；日军向塔萨法隆加（3624）每增援 1 单位物资得 1 VP（按当前仍存在的物资计算，被炮击或空袭摧毁同步扣减）。\n- 双方另有美军 12 艘、日军 18 艘可部署潜艇及各 3 艘随机巡逻潜艇。第 360 回合按双方总 VP 比值结算。详细编成、基地和规则见《剧本/圣克鲁斯.md》。",
+ "objectives": [
+  {
+   "id": "us-henderson-supply",
+   "text": "美军向亨德森机场（3725）增援物资（每 1 单位 +1 VP）",
+   "kind": "supplies",
+   "coord": "3725",
+   "faction": "A",
+   "per_unit_vp": 1
+  },
+  {
+   "id": "jp-tassafaronga-supply",
+   "text": "日军向塔萨法隆加（3624）增援物资（每 1 单位 +1 VP）",
+   "kind": "supplies",
+   "coord": "3624",
+   "faction": "B",
+   "per_unit_vp": 1
+  },
+  {
+   "id": "victory-points",
+   "text": "击沉敌舰、瘫痪航母、击落敌机并向己方基地增援物资；第 360 回合按双方总 VP 比值结算",
+   "kind": "score"
+  }
+ ],
+ "deployments": [
+  {
+   "id": "a-cv-enterprise",
+   "faction": "A",
+   "name": "企业",
+   "fleet_id": "TF16",
+   "fleet_name": "TF16 企业大队",
+   "unit": "us_yorktown_cv",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-bb-south-dakota",
+   "faction": "A",
+   "name": "南达科他",
+   "fleet_id": "TF16",
+   "fleet_name": "TF16 企业大队",
+   "unit": "us_south_dakota_bb",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-ca-portland",
+   "faction": "A",
+   "name": "波特兰",
+   "fleet_id": "TF16",
+   "fleet_name": "TF16 企业大队",
+   "unit": "us_portland_ca",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-cl-san-juan",
+   "faction": "A",
+   "name": "圣胡安",
+   "fleet_id": "TF16",
+   "fleet_name": "TF16 企业大队",
+   "unit": "us_atlanta_claa",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-porter",
+   "faction": "A",
+   "name": "波特",
+   "fleet_id": "TF16",
+   "fleet_name": "TF16 企业大队",
+   "unit": "us_porter_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-mahan",
+   "faction": "A",
+   "name": "马汉",
+   "fleet_id": "TF16",
+   "fleet_name": "TF16 企业大队",
+   "unit": "us_mahan_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-cushing",
+   "faction": "A",
+   "name": "库欣",
+   "fleet_id": "TF16",
+   "fleet_name": "TF16 企业大队",
+   "unit": "us_mahan_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-preston",
+   "faction": "A",
+   "name": "普雷斯顿",
+   "fleet_id": "TF16",
+   "fleet_name": "TF16 企业大队",
+   "unit": "us_mahan_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-smith",
+   "faction": "A",
+   "name": "史密斯",
+   "fleet_id": "TF16",
+   "fleet_name": "TF16 企业大队",
+   "unit": "us_mahan_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-shaw",
+   "faction": "A",
+   "name": "肖",
+   "fleet_id": "TF16",
+   "fleet_name": "TF16 企业大队",
+   "unit": "us_mahan_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-conyngham",
+   "faction": "A",
+   "name": "科宁汉姆",
+   "fleet_id": "TF16",
+   "fleet_name": "TF16 企业大队",
+   "unit": "us_mahan_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-maury",
+   "faction": "A",
+   "name": "莫里",
+   "fleet_id": "TF16",
+   "fleet_name": "TF16 企业大队",
+   "unit": "us_gridley_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-cv-hornet",
+   "faction": "A",
+   "name": "大黄蜂",
+   "fleet_id": "TF17",
+   "fleet_name": "TF17 大黄蜂大队",
+   "unit": "us_hornet_cv",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-ca-northampton",
+   "faction": "A",
+   "name": "北安普顿",
+   "fleet_id": "TF17",
+   "fleet_name": "TF17 大黄蜂大队",
+   "unit": "us_northampton_ca",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-ca-pensacola",
+   "faction": "A",
+   "name": "彭萨科拉",
+   "fleet_id": "TF17",
+   "fleet_name": "TF17 大黄蜂大队",
+   "unit": "us_pensacola_ca",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-cl-san-diego",
+   "faction": "A",
+   "name": "圣迭戈",
+   "fleet_id": "TF17",
+   "fleet_name": "TF17 大黄蜂大队",
+   "unit": "us_atlanta_claa",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-cl-juneau",
+   "faction": "A",
+   "name": "朱诺",
+   "fleet_id": "TF17",
+   "fleet_name": "TF17 大黄蜂大队",
+   "unit": "us_atlanta_claa",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-morris",
+   "faction": "A",
+   "name": "莫里斯",
+   "fleet_id": "TF17",
+   "fleet_name": "TF17 大黄蜂大队",
+   "unit": "us_sims_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-anderson",
+   "faction": "A",
+   "name": "安德森",
+   "fleet_id": "TF17",
+   "fleet_name": "TF17 大黄蜂大队",
+   "unit": "us_sims_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-hughes",
+   "faction": "A",
+   "name": "休斯",
+   "fleet_id": "TF17",
+   "fleet_name": "TF17 大黄蜂大队",
+   "unit": "us_sims_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-mustin",
+   "faction": "A",
+   "name": "穆斯廷",
+   "fleet_id": "TF17",
+   "fleet_name": "TF17 大黄蜂大队",
+   "unit": "us_sims_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-russell",
+   "faction": "A",
+   "name": "拉塞尔",
+   "fleet_id": "TF17",
+   "fleet_name": "TF17 大黄蜂大队",
+   "unit": "us_sims_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-dd-barton",
+   "faction": "A",
+   "name": "巴顿",
+   "fleet_id": "TF17",
+   "fleet_name": "TF17 大黄蜂大队",
+   "unit": "us_benson_dd",
+   "zone_group": "tf61"
+  },
+  {
+   "id": "a-bb-washington",
+   "faction": "A",
+   "name": "华盛顿",
+   "fleet_id": "TF64",
+   "fleet_name": "TF64 战列舰大队",
+   "unit": "us_washington_bb",
+   "zone_group": "tf64"
+  },
+  {
+   "id": "a-ca-san-francisco",
+   "faction": "A",
+   "name": "旧金山",
+   "fleet_id": "TF64",
+   "fleet_name": "TF64 战列舰大队",
+   "unit": "us_new_orleans_ca",
+   "zone_group": "tf64"
+  },
+  {
+   "id": "a-cl-helena",
+   "faction": "A",
+   "name": "海伦娜",
+   "fleet_id": "TF64",
+   "fleet_name": "TF64 战列舰大队",
+   "unit": "us_st_louis_cl",
+   "zone_group": "tf64"
+  },
+  {
+   "id": "a-cl-atlanta",
+   "faction": "A",
+   "name": "亚特兰大",
+   "fleet_id": "TF64",
+   "fleet_name": "TF64 战列舰大队",
+   "unit": "us_atlanta_claa",
+   "zone_group": "tf64"
+  },
+  {
+   "id": "a-dd-aaron-ward",
+   "faction": "A",
+   "name": "阿伦·沃德",
+   "fleet_id": "TF64",
+   "fleet_name": "TF64 战列舰大队",
+   "unit": "us_benson_dd",
+   "zone_group": "tf64"
+  },
+  {
+   "id": "a-dd-benham",
+   "faction": "A",
+   "name": "本纳姆",
+   "fleet_id": "TF64",
+   "fleet_name": "TF64 战列舰大队",
+   "unit": "us_sims_dd",
+   "zone_group": "tf64"
+  },
+  {
+   "id": "a-dd-laffey",
+   "faction": "A",
+   "name": "拉菲",
+   "fleet_id": "TF64",
+   "fleet_name": "TF64 战列舰大队",
+   "unit": "us_benson_dd",
+   "zone_group": "tf64"
+  },
+  {
+   "id": "a-dd-lansdowne",
+   "faction": "A",
+   "name": "兰斯当",
+   "fleet_id": "TF64",
+   "fleet_name": "TF64 战列舰大队",
+   "unit": "us_benson_dd",
+   "zone_group": "tf64"
+  },
+  {
+   "id": "a-dd-mccalla",
+   "faction": "A",
+   "name": "麦卡拉",
+   "fleet_id": "TF64",
+   "fleet_name": "TF64 战列舰大队",
+   "unit": "us_benson_dd",
+   "zone_group": "tf64"
+  },
+  {
+   "id": "a-dd-walke",
+   "faction": "A",
+   "name": "沃克",
+   "fleet_id": "TF64",
+   "fleet_name": "TF64 战列舰大队",
+   "unit": "us_sims_dd",
+   "zone_group": "tf64"
+  },
+  {
+   "id": "a-cve-copahee",
+   "faction": "A",
+   "name": "科波西",
+   "fleet_id": "TF-COPAHEE",
+   "fleet_name": "科波西护航航母分队",
+   "unit": "us_copahee_cve",
+   "coord": "4527",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-fletcher",
+   "faction": "A",
+   "name": "弗莱彻",
+   "fleet_id": "TF-COPAHEE",
+   "fleet_name": "科波西护航航母分队",
+   "unit": "us_fletcher_dd",
+   "coord": "4527",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-obannon",
+   "faction": "A",
+   "name": "奥班农",
+   "fleet_id": "TF-COPAHEE",
+   "fleet_name": "科波西护航航母分队",
+   "unit": "us_fletcher_dd",
+   "coord": "4527",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-mcfarland",
+   "faction": "A",
+   "name": "麦克法兰",
+   "fleet_id": "TF62.4",
+   "fleet_name": "高速运输编队",
+   "unit": "us_cargo_dd",
+   "coord": "4629",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-zane",
+   "faction": "A",
+   "name": "赞恩",
+   "fleet_id": "TF62.4",
+   "fleet_name": "高速运输编队",
+   "unit": "us_cargo_dd",
+   "coord": "4629",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-trever",
+   "faction": "A",
+   "name": "特雷佛",
+   "fleet_id": "TF62.4",
+   "fleet_name": "高速运输编队",
+   "unit": "us_cargo_dd",
+   "coord": "4629",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-manley",
+   "faction": "A",
+   "name": "曼利",
+   "fleet_id": "TF62.4",
+   "fleet_name": "高速运输编队",
+   "unit": "us_cargo_dd",
+   "coord": "4629",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-mckean",
+   "faction": "A",
+   "name": "麦基恩",
+   "fleet_id": "TF62.4",
+   "fleet_name": "高速运输编队",
+   "unit": "us_cargo_dd",
+   "coord": "4629",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-southard",
+   "faction": "A",
+   "name": "索瑟德",
+   "fleet_id": "TF62.4",
+   "fleet_name": "高速运输编队",
+   "unit": "us_cargo_dd",
+   "coord": "4629",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-hovey",
+   "faction": "A",
+   "name": "霍威",
+   "fleet_id": "TF62.4",
+   "fleet_name": "高速运输编队",
+   "unit": "us_cargo_dd",
+   "coord": "4629",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-hopkins",
+   "faction": "A",
+   "name": "霍普金斯",
+   "fleet_id": "TF62.4",
+   "fleet_name": "高速运输编队",
+   "unit": "us_cargo_dd",
+   "coord": "4629",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-sterett",
+   "faction": "A",
+   "name": "斯特雷特",
+   "fleet_id": "TF62.4",
+   "fleet_name": "高速运输编队",
+   "unit": "us_cargo_dd_modern",
+   "coord": "4629",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-grayson",
+   "faction": "A",
+   "name": "格雷森",
+   "fleet_id": "TF62.4",
+   "fleet_name": "高速运输编队",
+   "unit": "us_cargo_dd_radar",
+   "coord": "4629",
+   "fixed": true
+  },
+  {
+   "id": "a-ap-alchiba",
+   "faction": "A",
+   "name": "阿尔基巴",
+   "fleet_id": "TF62.4",
+   "fleet_name": "高速运输编队",
+   "unit": "us_transport",
+   "coord": "4629",
+   "fixed": true
+  },
+  {
+   "id": "a-ap-bellatrix",
+   "faction": "A",
+   "name": "贝拉特里克斯",
+   "fleet_id": "TF62.4",
+   "fleet_name": "高速运输编队",
+   "unit": "us_transport",
+   "coord": "4629",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-meredith",
+   "faction": "A",
+   "name": "梅雷迪斯",
+   "fleet_id": "TF-CONVOY",
+   "fleet_name": "桑托补给船队",
+   "unit": "us_meredith_dd",
+   "coord": "5441",
+   "fixed": true
+  },
+  {
+   "id": "a-dd-nicholas",
+   "faction": "A",
+   "name": "尼古拉斯",
+   "fleet_id": "TF-CONVOY",
+   "fleet_name": "桑托补给船队",
+   "unit": "us_fletcher_dd",
+   "coord": "5441",
+   "fixed": true
+  },
+  {
+   "id": "a-ap-viro",
+   "faction": "A",
+   "name": "维罗",
+   "fleet_id": "TF-CONVOY",
+   "fleet_name": "桑托补给船队",
+   "unit": "us_transport",
+   "coord": "5441",
+   "fixed": true
+  },
+  {
+   "id": "a-ap-seminole",
+   "faction": "A",
+   "name": "塞米诺尔",
+   "fleet_id": "TF-CONVOY",
+   "fleet_name": "桑托补给船队",
+   "unit": "us_transport",
+   "coord": "5441",
+   "fixed": true
+  },
+  {
+   "id": "a-ap-mccawley",
+   "faction": "A",
+   "name": "麦考利",
+   "fleet_id": "TF-CONVOY",
+   "fleet_name": "桑托补给船队",
+   "unit": "us_transport",
+   "coord": "5441",
+   "fixed": true
+  },
+  {
+   "id": "b-bc-kongo",
+   "faction": "B",
+   "name": "金刚",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_kongo_bc",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-bc-haruna",
+   "faction": "B",
+   "name": "榛名",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_kongo_bc",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-ca-atago",
+   "faction": "B",
+   "name": "爱宕",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_takao_ca",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-ca-takao",
+   "faction": "B",
+   "name": "高雄",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_takao_ca",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-ca-myoko",
+   "faction": "B",
+   "name": "妙高",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_myoko_ca",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-ca-maya",
+   "faction": "B",
+   "name": "摩耶",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_takao_ca",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-cl-isuzu",
+   "faction": "B",
+   "name": "五十铃",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_nagara_cl",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-dd-umikaze",
+   "faction": "B",
+   "name": "海风",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_shiratsuyu_dd",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-dd-kawakaze",
+   "faction": "B",
+   "name": "江风",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_shiratsuyu_dd",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-dd-suzukaze",
+   "faction": "B",
+   "name": "凉风",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_shiratsuyu_dd",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-dd-takanami",
+   "faction": "B",
+   "name": "高波",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_yugumo_dd",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-dd-makinami",
+   "faction": "B",
+   "name": "卷波",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_yugumo_dd",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-dd-naganami",
+   "faction": "B",
+   "name": "长波",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_yugumo_dd",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-dd-kuroshio",
+   "faction": "B",
+   "name": "黑潮",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-dd-oyashio",
+   "faction": "B",
+   "name": "亲潮",
+   "fleet_id": "KONDO",
+   "fleet_name": "近藤前进部队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-cv-junyo",
+   "faction": "B",
+   "name": "隼鹰",
+   "fleet_id": "CARVDIV2",
+   "fleet_name": "第二航空战队",
+   "unit": "jp_junyo_cv",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-dd-hayashio",
+   "faction": "B",
+   "name": "早潮",
+   "fleet_id": "CARVDIV2",
+   "fleet_name": "第二航空战队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-dd-kagero",
+   "faction": "B",
+   "name": "阳炎",
+   "fleet_id": "CARVDIV2",
+   "fleet_name": "第二航空战队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "kondo"
+  },
+  {
+   "id": "b-cv-shokaku",
+   "faction": "B",
+   "name": "翔鹤",
+   "fleet_id": "NAGUMO",
+   "fleet_name": "机动部队本队",
+   "unit": "jp_shokaku_cv",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-cv-zuikaku",
+   "faction": "B",
+   "name": "瑞鹤",
+   "fleet_id": "NAGUMO",
+   "fleet_name": "机动部队本队",
+   "unit": "jp_zuikaku_cv",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-cvl-zuiho",
+   "faction": "B",
+   "name": "瑞凤",
+   "fleet_id": "NAGUMO",
+   "fleet_name": "机动部队本队",
+   "unit": "jp_zuiho_cvl",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-ca-kumano",
+   "faction": "B",
+   "name": "熊野",
+   "fleet_id": "NAGUMO",
+   "fleet_name": "机动部队本队",
+   "unit": "jp_mogami_ca",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-arashi",
+   "faction": "B",
+   "name": "岚",
+   "fleet_id": "NAGUMO",
+   "fleet_name": "机动部队本队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-maikaze",
+   "faction": "B",
+   "name": "舞风",
+   "fleet_id": "NAGUMO",
+   "fleet_name": "机动部队本队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-teruzuki",
+   "faction": "B",
+   "name": "照月",
+   "fleet_id": "NAGUMO",
+   "fleet_name": "机动部队本队",
+   "unit": "jp_akizuki_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-hatsukaze",
+   "faction": "B",
+   "name": "初风",
+   "fleet_id": "NAGUMO",
+   "fleet_name": "机动部队本队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-yukikaze",
+   "faction": "B",
+   "name": "雪风",
+   "fleet_id": "NAGUMO",
+   "fleet_name": "机动部队本队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-amatsukaze",
+   "faction": "B",
+   "name": "天津风",
+   "fleet_id": "NAGUMO",
+   "fleet_name": "机动部队本队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-tokitsukaze",
+   "faction": "B",
+   "name": "时津风",
+   "fleet_id": "NAGUMO",
+   "fleet_name": "机动部队本队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-hamakaze",
+   "faction": "B",
+   "name": "浜风",
+   "fleet_id": "NAGUMO",
+   "fleet_name": "机动部队本队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-bc-hiei",
+   "faction": "B",
+   "name": "比睿",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_kongo_bc",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-bc-kirishima",
+   "faction": "B",
+   "name": "雾岛",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_kongo_bc",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-ca-tone",
+   "faction": "B",
+   "name": "利根",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_tone_ca",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-ca-chikuma",
+   "faction": "B",
+   "name": "筑摩",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_tone_ca",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-ca-suzuya",
+   "faction": "B",
+   "name": "铃谷",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_mogami_ca",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-cl-nagara",
+   "faction": "B",
+   "name": "长良",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_nagara_cl",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-akigumo",
+   "faction": "B",
+   "name": "秋云",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-kazagumo",
+   "faction": "B",
+   "name": "风云",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_yugumo_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-makigumo",
+   "faction": "B",
+   "name": "卷云",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_yugumo_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-yugumo",
+   "faction": "B",
+   "name": "夕云",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_yugumo_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-urakaze",
+   "faction": "B",
+   "name": "浦风",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-tanikaze",
+   "faction": "B",
+   "name": "谷风",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-dd-isokaze",
+   "faction": "B",
+   "name": "矶风",
+   "fleet_id": "VANGUARD",
+   "fleet_name": "阿部前卫部队",
+   "unit": "jp_kagero_dd",
+   "zone_group": "nagumo"
+  },
+  {
+   "id": "b-cl-sendai",
+   "faction": "B",
+   "name": "川内",
+   "fleet_id": "TOKYO-EXPRESS",
+   "fleet_name": "东京快车增援队",
+   "unit": "jp_nagara_cl",
+   "coord": "3118",
+   "fixed": true
+  },
+  {
+   "id": "b-cl-yura",
+   "faction": "B",
+   "name": "由良",
+   "fleet_id": "TOKYO-EXPRESS",
+   "fleet_name": "东京快车增援队",
+   "unit": "jp_nagara_cl",
+   "coord": "3118",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-akatsuki",
+   "faction": "B",
+   "name": "晓",
+   "fleet_id": "TOKYO-EXPRESS",
+   "fleet_name": "东京快车增援队",
+   "unit": "jp_cargo_dd",
+   "coord": "3118",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-ikazuchi",
+   "faction": "B",
+   "name": "雷",
+   "fleet_id": "TOKYO-EXPRESS",
+   "fleet_name": "东京快车增援队",
+   "unit": "jp_cargo_dd",
+   "coord": "3118",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-shiratsuyu",
+   "faction": "B",
+   "name": "白露",
+   "fleet_id": "TOKYO-EXPRESS",
+   "fleet_name": "东京快车增援队",
+   "unit": "jp_cargo_dd",
+   "coord": "3118",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-murasame",
+   "faction": "B",
+   "name": "村雨",
+   "fleet_id": "TOKYO-EXPRESS",
+   "fleet_name": "东京快车增援队",
+   "unit": "jp_cargo_dd",
+   "coord": "3118",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-yudachi",
+   "faction": "B",
+   "name": "夕立",
+   "fleet_id": "TOKYO-EXPRESS",
+   "fleet_name": "东京快车增援队",
+   "unit": "jp_cargo_dd",
+   "coord": "3118",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-harusame",
+   "faction": "B",
+   "name": "春雨",
+   "fleet_id": "TOKYO-EXPRESS",
+   "fleet_name": "东京快车增援队",
+   "unit": "jp_cargo_dd",
+   "coord": "3118",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-samidare",
+   "faction": "B",
+   "name": "五月雨",
+   "fleet_id": "TOKYO-EXPRESS",
+   "fleet_name": "东京快车增援队",
+   "unit": "jp_cargo_dd",
+   "coord": "3118",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-shikinami",
+   "faction": "B",
+   "name": "敷波",
+   "fleet_id": "TOKYO-EXPRESS",
+   "fleet_name": "东京快车增援队",
+   "unit": "jp_cargo_dd",
+   "coord": "3118",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-uranami",
+   "faction": "B",
+   "name": "浦波",
+   "fleet_id": "TOKYO-EXPRESS",
+   "fleet_name": "东京快车增援队",
+   "unit": "jp_cargo_dd",
+   "coord": "3118",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-ayanami",
+   "faction": "B",
+   "name": "绫波",
+   "fleet_id": "TOKYO-EXPRESS",
+   "fleet_name": "东京快车增援队",
+   "unit": "jp_cargo_dd",
+   "coord": "3118",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-shirayuki",
+   "faction": "B",
+   "name": "白雪",
+   "fleet_id": "RABAUL-CONVOY",
+   "fleet_name": "拉包尔运输船队",
+   "unit": "jp_fubuki_dd",
+   "coord": "2309",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-hatsuyuki",
+   "faction": "B",
+   "name": "初雪",
+   "fleet_id": "RABAUL-CONVOY",
+   "fleet_name": "拉包尔运输船队",
+   "unit": "jp_fubuki_dd",
+   "coord": "2309",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-amagiri",
+   "faction": "B",
+   "name": "天雾",
+   "fleet_id": "RABAUL-CONVOY",
+   "fleet_name": "拉包尔运输船队",
+   "unit": "jp_fubuki_dd",
+   "coord": "2309",
+   "fixed": true
+  },
+  {
+   "id": "b-dd-mochizuki",
+   "faction": "B",
+   "name": "望月",
+   "fleet_id": "RABAUL-CONVOY",
+   "fleet_name": "拉包尔运输船队",
+   "unit": "jp_fubuki_dd",
+   "coord": "2309",
+   "fixed": true
+  },
+  {
+   "id": "b-ap-azumasan",
+   "faction": "B",
+   "name": "吾妻山丸",
+   "fleet_id": "RABAUL-CONVOY",
+   "fleet_name": "拉包尔运输船队",
+   "unit": "jp_transport",
+   "coord": "2309",
+   "fixed": true
+  },
+  {
+   "id": "b-ap-sasago",
+   "faction": "B",
+   "name": "笹子丸",
+   "fleet_id": "RABAUL-CONVOY",
+   "fleet_name": "拉包尔运输船队",
+   "unit": "jp_transport",
+   "coord": "2309",
+   "fixed": true
+  },
+  {
+   "id": "b-ap-kyushu",
+   "faction": "B",
+   "name": "九州丸",
+   "fleet_id": "RABAUL-CONVOY",
+   "fleet_name": "拉包尔运输船队",
+   "unit": "jp_transport",
+   "coord": "2309",
+   "fixed": true
+  },
+  {
+   "id": "b-ap-sado",
+   "faction": "B",
+   "name": "佐渡丸",
+   "fleet_id": "RABAUL-CONVOY",
+   "fleet_name": "拉包尔运输船队",
+   "unit": "jp_transport",
+   "coord": "2309",
+   "fixed": true
+  },
+  {
+   "id": "b-ap-kinugawa",
+   "faction": "B",
+   "name": "鬼怒川丸",
+   "fleet_id": "RABAUL-CONVOY",
+   "fleet_name": "拉包尔运输船队",
+   "unit": "jp_transport",
+   "coord": "2309",
+   "fixed": true
+  },
+  {
+   "id": "b-ap-yamaura",
+   "faction": "B",
+   "name": "山浦丸",
+   "fleet_id": "RABAUL-CONVOY",
+   "fleet_name": "拉包尔运输船队",
+   "unit": "jp_transport",
+   "coord": "2309",
+   "fixed": true
+  }
+ ],
+ "airfields": [
+  {
+   "id": "af-b-shortland",
+   "faction": "B",
+   "name": "肖特兰水上飞机基地",
+   "coord": "2815",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-b-shortland-seaplane-1",
+    "af-b-shortland-f1m-1",
+    "af-b-shortland-f1m-2",
+    "af-b-shortland-h6k-1",
+    "af-b-shortland-h8k-1",
+    "af-b-shortland-h8k-2"
+   ]
+  },
+  {
+   "id": "af-b-rekata",
+   "faction": "B",
+   "name": "莱卡塔水上飞机基地",
+   "coord": "3121",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-b-rekata-seaplane-1",
+    "af-b-rekata-seaplane-2",
+    "af-b-rekata-seaplane-3",
+    "af-b-rekata-f1m-1"
+   ]
+  },
+  {
+   "id": "af-a-tulagi",
+   "faction": "A",
+   "name": "图拉吉水上飞机基地",
+   "coord": "3525",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": []
+  },
+  {
+   "id": "af-b-deboyne",
+   "faction": "B",
+   "name": "德伯因水上飞机基地",
+   "coord": "3907",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-b-deboyne-seaplane-1",
+    "af-b-deboyne-seaplane-2"
+   ]
+  },
+  {
+   "id": "af-b-rabaul",
+   "faction": "B",
+   "name": "拉包尔机场",
+   "coord": "2208",
+   "type": "medium",
+   "runways": 2,
+   "radar": false,
+   "heavy_aa": 1,
+   "light_aa": 3,
+   "coastal": 8,
+   "aircraft": [
+    "af-b-rabaul-fighter-ace-1",
+    "af-b-rabaul-fighter-ace-2",
+    "af-b-rabaul-fighter-ace-3",
+    "af-b-rabaul-fighter-ace-4",
+    "af-b-rabaul-fighter-ace-5",
+    "af-b-rabaul-fighter-ace-6",
+    "af-b-rabaul-fighter-ace-7",
+    "af-b-rabaul-fighter-ace-8",
+    "af-b-rabaul-fighter-ace-9",
+    "af-b-rabaul-fighter-ace-10",
+    "af-b-rabaul-fighter-ace-11",
+    "af-b-rabaul-fighter-ace-12",
+    "af-b-rabaul-dive_bomber-1",
+    "af-b-rabaul-g4m-1",
+    "af-b-rabaul-g4m-2",
+    "af-b-rabaul-g4m-3",
+    "af-b-rabaul-g4m-4",
+    "af-b-rabaul-g4m-5",
+    "af-b-rabaul-g4m-6",
+    "af-b-rabaul-g4m-7",
+    "af-b-rabaul-g4m-8",
+    "af-b-rabaul-g4m-9",
+    "af-b-rabaul-g4m-10",
+    "af-b-rabaul-g4m-11",
+    "af-b-rabaul-g4m-12",
+    "af-b-rabaul-g4m-13",
+    "af-b-rabaul-g4m-14",
+    "af-b-rabaul-g4m-15",
+    "af-b-rabaul-g4m-16"
+   ]
+  },
+  {
+   "id": "af-b-rabaul-seaplane",
+   "faction": "B",
+   "name": "拉包尔水上飞机基地",
+   "coord": "2307",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-b-rabaul-seaplane-f1m-1",
+    "af-b-rabaul-seaplane-h8k-1",
+    "af-b-rabaul-seaplane-h8k-2",
+    "af-b-rabaul-seaplane-h6k-1"
+   ]
+  },
+  {
+   "id": "af-a-vila",
+   "faction": "A",
+   "name": "维拉港水上飞机基地",
+   "coord": "6044",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-a-vila-pby-1",
+    "af-a-vila-pby-2",
+    "af-a-vila-pby-3",
+    "af-a-vila-pby-4"
+   ]
+  },
+  {
+   "id": "af-b-buka",
+   "faction": "B",
+   "name": "布卡机场",
+   "coord": "2613",
+   "type": "medium",
+   "runways": 2,
+   "radar": false,
+   "heavy_aa": 2,
+   "light_aa": 8,
+   "coastal": 8,
+   "aircraft": [
+    "af-b-buka-a6m3-ace-1",
+    "af-b-buka-a6m3-ace-2",
+    "af-b-buka-a6m3-ace-3",
+    "af-b-buka-a6m3-ace-4",
+    "af-b-buka-a6m3-ace-5",
+    "af-b-buka-a6m3-ace-6",
+    "af-b-buka-a6m3-ace-7",
+    "af-b-buka-a6m3-ace-8",
+    "af-b-buka-a6m3-ace-9",
+    "af-b-buka-dive_bomber-1",
+    "af-b-buka-dive_bomber-2",
+    "af-b-buka-dive_bomber-3"
+   ]
+  },
+  {
+   "id": "af-b-tassafaronga",
+   "faction": "B",
+   "name": "塔萨法隆加",
+   "coord": "3624",
+   "type": "small",
+   "runways": 0,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 4,
+   "coastal": 0,
+   "aircraft": []
+  },
+  {
+   "id": "af-a-henderson",
+   "faction": "A",
+   "name": "亨德森机场",
+   "coord": "3725",
+   "type": "medium",
+   "runways": 2,
+   "radar": true,
+   "heavy_aa": 4,
+   "light_aa": 16,
+   "coastal": 4,
+   "aircraft": [
+    "af-a-henderson-fighter-1",
+    "af-a-henderson-fighter-2",
+    "af-a-henderson-fighter-3",
+    "af-a-henderson-fighter-4",
+    "af-a-henderson-fighter-5",
+    "af-a-henderson-fighter-6",
+    "af-a-henderson-fighter-7",
+    "af-a-henderson-fighter-8",
+    "af-a-henderson-fighter-9",
+    "af-a-henderson-fighter-10",
+    "af-a-henderson-fighter-11",
+    "af-a-henderson-p39-1",
+    "af-a-henderson-p39-2",
+    "af-a-henderson-p39-3",
+    "af-a-henderson-dive_bomber-1",
+    "af-a-henderson-dive_bomber-2",
+    "af-a-henderson-dive_bomber-3",
+    "af-a-henderson-dive_bomber-4",
+    "af-a-henderson-dive_bomber-5",
+    "af-a-henderson-dive_bomber-6",
+    "af-a-henderson-tbf-1"
+   ]
+  },
+  {
+   "id": "af-a-espiritu-santo",
+   "faction": "A",
+   "name": "埃斯皮里图桑托机场",
+   "coord": "5341",
+   "type": "large",
+   "runways": 3,
+   "radar": true,
+   "heavy_aa": 6,
+   "light_aa": 20,
+   "coastal": 8,
+   "aircraft": [
+    "af-a-espiritu-santo-b17-1",
+    "af-a-espiritu-santo-b17-2",
+    "af-a-espiritu-santo-b17-3",
+    "af-a-espiritu-santo-b17-4",
+    "af-a-espiritu-santo-b17-5",
+    "af-a-espiritu-santo-b17-6",
+    "af-a-espiritu-santo-b17-7",
+    "af-a-espiritu-santo-b17-8",
+    "af-a-espiritu-santo-b17-9",
+    "af-a-espiritu-santo-b17-10",
+    "af-a-espiritu-santo-fighter-1",
+    "af-a-espiritu-santo-fighter-2",
+    "af-a-espiritu-santo-fighter-3",
+    "af-a-espiritu-santo-fighter-4",
+    "af-a-espiritu-santo-dive_bomber-1",
+    "af-a-espiritu-santo-dive_bomber-2",
+    "af-a-espiritu-santo-dive_bomber-3",
+    "af-a-espiritu-santo-dive_bomber-4",
+    "af-a-espiritu-santo-dive_bomber-5",
+    "af-a-espiritu-santo-dive_bomber-6",
+    "af-a-espiritu-santo-dive_bomber-7",
+    "af-a-espiritu-santo-dive_bomber-8"
+   ]
+  },
+  {
+   "id": "af-a-efate",
+   "faction": "A",
+   "name": "埃法特机场",
+   "coord": "5944",
+   "type": "medium",
+   "runways": 2,
+   "radar": false,
+   "heavy_aa": 4,
+   "light_aa": 12,
+   "coastal": 8,
+   "aircraft": []
+  },
+  {
+   "id": "af-a-fiji",
+   "faction": "A",
+   "name": "斐济机场",
+   "coord": "5962",
+   "type": "large",
+   "runways": 3,
+   "radar": true,
+   "heavy_aa": 6,
+   "light_aa": 16,
+   "coastal": 8,
+   "aircraft": [
+    "af-a-fiji-fighter-1",
+    "af-a-fiji-b17-1",
+    "af-a-fiji-b25-1"
+   ]
+  },
+  {
+   "id": "af-a-fiji-seaplane",
+   "faction": "A",
+   "name": "斐济水上飞机基地",
+   "coord": "5862",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-a-fiji-seaplane-pby-1",
+    "af-a-fiji-seaplane-pby-2",
+    "af-a-fiji-seaplane-pby-3",
+    "af-a-fiji-seaplane-pby-4"
+   ]
+  },
+  {
+   "id": "af-a-noumea",
+   "faction": "A",
+   "name": "努美阿机场",
+   "coord": "7240",
+   "type": "large",
+   "runways": 3,
+   "radar": true,
+   "heavy_aa": 6,
+   "light_aa": 20,
+   "coastal": 8,
+   "aircraft": []
+  },
+  {
+   "id": "af-a-noumea-seaplane",
+   "faction": "A",
+   "name": "努美阿水上飞机基地",
+   "coord": "7239",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": []
+  },
+  {
+   "id": "af-a-plaine-des-gaiacs",
+   "faction": "A",
+   "name": "愈创木平原机场",
+   "coord": "6836",
+   "type": "medium",
+   "runways": 2,
+   "radar": false,
+   "heavy_aa": 2,
+   "light_aa": 8,
+   "coastal": 8,
+   "aircraft": [
+    "af-a-plaine-des-gaiacs-b25-1",
+    "af-a-plaine-des-gaiacs-b25-2",
+    "af-a-plaine-des-gaiacs-b26-1",
+    "af-a-plaine-des-gaiacs-fighter-1",
+    "af-a-plaine-des-gaiacs-fighter-2"
+   ]
+  },
+  {
+   "id": "af-a-ndeni",
+   "faction": "A",
+   "name": "恩德尼水上飞机基地",
+   "coord": "3937",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": []
+  },
+  {
+   "id": "af-a-luganville",
+   "faction": "A",
+   "name": "卢甘维尔水上飞机基地",
+   "coord": "5340",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-a-luganville-pby-1",
+    "af-a-luganville-pby-2",
+    "af-a-luganville-pby-3",
+    "af-a-luganville-pby-4"
+   ]
+  },
+  {
+   "id": "af-b-indispensable",
+   "faction": "B",
+   "name": "因迪斯彭瑟布水上飞机基地",
+   "coord": "4425",
+   "type": "seaplane",
+   "runways": 4,
+   "radar": false,
+   "heavy_aa": 0,
+   "light_aa": 2,
+   "coastal": 0,
+   "aircraft": [
+    "af-b-indispensable-seaplane-1"
+   ]
+  }
+ ],
+ "fleet_max_ships": 20,
+ "wind": "SE",
+ "withdraw_directions": {
+  "A": "SE",
+  "B": "NW"
+ },
+ "supply_bases": {
+  "A": [
+   "3725"
+  ],
+  "B": [
+   "3624"
+  ]
+ },
+ "deploy_zones": [
+  {
+   "faction": "A",
+   "anchor": "5246",
+   "radius": 6,
+   "group": "tf61"
+  },
+  {
+   "faction": "A",
+   "anchor": "5235",
+   "radius": 4,
+   "group": "tf64"
+  },
+  {
+   "faction": "B",
+   "anchor": "1719",
+   "radius": 4,
+   "group": "kondo"
+  },
+  {
+   "faction": "B",
+   "anchor": "2129",
+   "radius": 4,
+   "group": "nagumo"
+  }
+ ],
+ "submarines": [
+  {
+   "faction": "A",
+   "count": 12,
+   "name": "猫鲨/S级潜艇",
+   "picture": "misc/image/ship/library/USA_SS2_ship.png",
+   "move_interval": 6
+  },
+  {
+   "faction": "B",
+   "count": 18,
+   "name": "伊号潜艇",
+   "picture": "misc/image/ship/library/JAP_SS1b_ship.png",
+   "move_interval": 6
+  }
+ ],
+ "air_deployments": [
+  {
+   "id": "a-cv-enterprise-fighter-1",
+   "carrier": "a-cv-enterprise",
+   "unit": "fighter",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-2",
+   "carrier": "a-cv-enterprise",
+   "unit": "fighter",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-3",
+   "carrier": "a-cv-enterprise",
+   "unit": "fighter",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-4",
+   "carrier": "a-cv-enterprise",
+   "unit": "fighter",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-5",
+   "carrier": "a-cv-enterprise",
+   "unit": "fighter",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-6",
+   "carrier": "a-cv-enterprise",
+   "unit": "fighter",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-7",
+   "carrier": "a-cv-enterprise",
+   "unit": "fighter",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-8",
+   "carrier": "a-cv-enterprise",
+   "unit": "fighter",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-fighter-9",
+   "carrier": "a-cv-enterprise",
+   "unit": "fighter",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-1",
+   "carrier": "a-cv-enterprise",
+   "unit": "dive_bomber",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-2",
+   "carrier": "a-cv-enterprise",
+   "unit": "dive_bomber",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-3",
+   "carrier": "a-cv-enterprise",
+   "unit": "dive_bomber",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-4",
+   "carrier": "a-cv-enterprise",
+   "unit": "dive_bomber",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-5",
+   "carrier": "a-cv-enterprise",
+   "unit": "dive_bomber",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-6",
+   "carrier": "a-cv-enterprise",
+   "unit": "dive_bomber",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-7",
+   "carrier": "a-cv-enterprise",
+   "unit": "dive_bomber",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-dive_bomber-8",
+   "carrier": "a-cv-enterprise",
+   "unit": "dive_bomber",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-tbf-1",
+   "carrier": "a-cv-enterprise",
+   "unit": "tbf",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-cv-enterprise-tbf-2",
+   "carrier": "a-cv-enterprise",
+   "unit": "tbf",
+   "skill": "veteran"
+  },
+  {
+   "id": "a-bb-south-dakota-seaplane-1",
+   "carrier": "a-bb-south-dakota",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "a-ca-portland-seaplane-1",
+   "carrier": "a-ca-portland",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-1",
+   "carrier": "a-cv-hornet",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-2",
+   "carrier": "a-cv-hornet",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-3",
+   "carrier": "a-cv-hornet",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-4",
+   "carrier": "a-cv-hornet",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-5",
+   "carrier": "a-cv-hornet",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-6",
+   "carrier": "a-cv-hornet",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-7",
+   "carrier": "a-cv-hornet",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-8",
+   "carrier": "a-cv-hornet",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-fighter-9",
+   "carrier": "a-cv-hornet",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-1",
+   "carrier": "a-cv-hornet",
+   "unit": "dive_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-2",
+   "carrier": "a-cv-hornet",
+   "unit": "dive_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-3",
+   "carrier": "a-cv-hornet",
+   "unit": "dive_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-4",
+   "carrier": "a-cv-hornet",
+   "unit": "dive_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-dive_bomber-5",
+   "carrier": "a-cv-hornet",
+   "unit": "dive_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-tbf-1",
+   "carrier": "a-cv-hornet",
+   "unit": "tbf",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-tbf-2",
+   "carrier": "a-cv-hornet",
+   "unit": "tbf",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-tbf-3",
+   "carrier": "a-cv-hornet",
+   "unit": "tbf",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cv-hornet-tbf-4",
+   "carrier": "a-cv-hornet",
+   "unit": "tbf",
+   "skill": "regular"
+  },
+  {
+   "id": "a-ca-northampton-seaplane-1",
+   "carrier": "a-ca-northampton",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "a-ca-pensacola-seaplane-1",
+   "carrier": "a-ca-pensacola",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "a-bb-washington-seaplane-1",
+   "carrier": "a-bb-washington",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "a-ca-san-francisco-seaplane-1",
+   "carrier": "a-ca-san-francisco",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cl-helena-seaplane-1",
+   "carrier": "a-cl-helena",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cve-copahee-fighter-1",
+   "carrier": "a-cve-copahee",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cve-copahee-fighter-2",
+   "carrier": "a-cve-copahee",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cve-copahee-fighter-3",
+   "carrier": "a-cve-copahee",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cve-copahee-fighter-4",
+   "carrier": "a-cve-copahee",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "a-cve-copahee-fighter-5",
+   "carrier": "a-cve-copahee",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cv-shokaku-fighter-1",
+   "carrier": "b-cv-shokaku",
+   "unit": "fighter",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-fighter-2",
+   "carrier": "b-cv-shokaku",
+   "unit": "fighter",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-fighter-3",
+   "carrier": "b-cv-shokaku",
+   "unit": "fighter",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-fighter-4",
+   "carrier": "b-cv-shokaku",
+   "unit": "fighter",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-fighter-5",
+   "carrier": "b-cv-shokaku",
+   "unit": "fighter",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-dive_bomber-1",
+   "carrier": "b-cv-shokaku",
+   "unit": "dive_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-dive_bomber-2",
+   "carrier": "b-cv-shokaku",
+   "unit": "dive_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-dive_bomber-3",
+   "carrier": "b-cv-shokaku",
+   "unit": "dive_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-dive_bomber-4",
+   "carrier": "b-cv-shokaku",
+   "unit": "dive_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-dive_bomber-5",
+   "carrier": "b-cv-shokaku",
+   "unit": "dive_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-torpedo_bomber-1",
+   "carrier": "b-cv-shokaku",
+   "unit": "torpedo_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-torpedo_bomber-2",
+   "carrier": "b-cv-shokaku",
+   "unit": "torpedo_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-torpedo_bomber-3",
+   "carrier": "b-cv-shokaku",
+   "unit": "torpedo_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-shokaku-torpedo_bomber-4",
+   "carrier": "b-cv-shokaku",
+   "unit": "torpedo_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-fighter-1",
+   "carrier": "b-cv-zuikaku",
+   "unit": "fighter",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-fighter-2",
+   "carrier": "b-cv-zuikaku",
+   "unit": "fighter",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-fighter-3",
+   "carrier": "b-cv-zuikaku",
+   "unit": "fighter",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-fighter-4",
+   "carrier": "b-cv-zuikaku",
+   "unit": "fighter",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-fighter-5",
+   "carrier": "b-cv-zuikaku",
+   "unit": "fighter",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-dive_bomber-1",
+   "carrier": "b-cv-zuikaku",
+   "unit": "dive_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-dive_bomber-2",
+   "carrier": "b-cv-zuikaku",
+   "unit": "dive_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-dive_bomber-3",
+   "carrier": "b-cv-zuikaku",
+   "unit": "dive_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-dive_bomber-4",
+   "carrier": "b-cv-zuikaku",
+   "unit": "dive_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-dive_bomber-5",
+   "carrier": "b-cv-zuikaku",
+   "unit": "dive_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-dive_bomber-6",
+   "carrier": "b-cv-zuikaku",
+   "unit": "dive_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-torpedo_bomber-1",
+   "carrier": "b-cv-zuikaku",
+   "unit": "torpedo_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-torpedo_bomber-2",
+   "carrier": "b-cv-zuikaku",
+   "unit": "torpedo_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-torpedo_bomber-3",
+   "carrier": "b-cv-zuikaku",
+   "unit": "torpedo_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-torpedo_bomber-4",
+   "carrier": "b-cv-zuikaku",
+   "unit": "torpedo_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cv-zuikaku-torpedo_bomber-5",
+   "carrier": "b-cv-zuikaku",
+   "unit": "torpedo_bomber",
+   "skill": "ace"
+  },
+  {
+   "id": "b-cvl-zuiho-fighter-1",
+   "carrier": "b-cvl-zuiho",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cvl-zuiho-fighter-2",
+   "carrier": "b-cvl-zuiho",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cvl-zuiho-fighter-3",
+   "carrier": "b-cvl-zuiho",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cvl-zuiho-fighter-4",
+   "carrier": "b-cvl-zuiho",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cvl-zuiho-torpedo_bomber-1",
+   "carrier": "b-cvl-zuiho",
+   "unit": "torpedo_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cvl-zuiho-torpedo_bomber-2",
+   "carrier": "b-cvl-zuiho",
+   "unit": "torpedo_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cv-junyo-fighter-1",
+   "carrier": "b-cv-junyo",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cv-junyo-fighter-2",
+   "carrier": "b-cv-junyo",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cv-junyo-fighter-3",
+   "carrier": "b-cv-junyo",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cv-junyo-fighter-4",
+   "carrier": "b-cv-junyo",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cv-junyo-fighter-5",
+   "carrier": "b-cv-junyo",
+   "unit": "fighter",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cv-junyo-dive_bomber-1",
+   "carrier": "b-cv-junyo",
+   "unit": "dive_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cv-junyo-dive_bomber-2",
+   "carrier": "b-cv-junyo",
+   "unit": "dive_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cv-junyo-dive_bomber-3",
+   "carrier": "b-cv-junyo",
+   "unit": "dive_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cv-junyo-dive_bomber-4",
+   "carrier": "b-cv-junyo",
+   "unit": "dive_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cv-junyo-torpedo_bomber-1",
+   "carrier": "b-cv-junyo",
+   "unit": "torpedo_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "b-cv-junyo-torpedo_bomber-2",
+   "carrier": "b-cv-junyo",
+   "unit": "torpedo_bomber",
+   "skill": "regular"
+  },
+  {
+   "id": "b-bc-kongo-seaplane-1",
+   "carrier": "b-bc-kongo",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-bc-haruna-seaplane-1",
+   "carrier": "b-bc-haruna",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-ca-atago-seaplane-1",
+   "carrier": "b-ca-atago",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-ca-takao-seaplane-1",
+   "carrier": "b-ca-takao",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-ca-myoko-seaplane-1",
+   "carrier": "b-ca-myoko",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-ca-maya-seaplane-1",
+   "carrier": "b-ca-maya",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-ca-kumano-seaplane-1",
+   "carrier": "b-ca-kumano",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-bc-hiei-seaplane-1",
+   "carrier": "b-bc-hiei",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-bc-kirishima-seaplane-1",
+   "carrier": "b-bc-kirishima",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-ca-suzuya-seaplane-1",
+   "carrier": "b-ca-suzuya",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-ca-tone-seaplane-1",
+   "carrier": "b-ca-tone",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-ca-tone-seaplane-2",
+   "carrier": "b-ca-tone",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-ca-chikuma-seaplane-1",
+   "carrier": "b-ca-chikuma",
+   "unit": "seaplane",
+   "skill": "regular"
+  },
+  {
+   "id": "b-ca-chikuma-seaplane-2",
+   "carrier": "b-ca-chikuma",
+   "unit": "seaplane",
+   "skill": "regular"
+  }
+ ]
+}

@@ -49,6 +49,14 @@ const scenarios = [
     imageAlt: '1937 年 7 月试航中的约克城号航空母舰',
     imagePosition: '50% 50%',
   },
+  {
+    id: '_santa_cruz',
+    name: '圣克鲁斯 · 1942年10月（63×77）',
+    factions: { A: '美军南太平洋部队（TF61／TF64）', B: '日军联合舰队（南云·近藤）' },
+    image: '/images/enterprise-santa-cruz.jpeg',
+    imageAlt: '圣克鲁斯海战中的企业号航空母舰',
+    imagePosition: '50% 50%',
+  },
 ]
 // 阵营名跟着剧本走：以前写死成"珊瑚海剧本＝…"，开马里亚纳也显示珊瑚海的部队名。
 const current = computed(() => scenarios.find((item) => item.id === scenarioID.value) ?? scenarios[0])

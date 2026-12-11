@@ -187,6 +187,18 @@ func ScoreBreakdown(state State) map[string][]ScoreLine {
 		if objective.Kind != ObjectiveSupplies || objective.Faction == "" {
 			continue
 		}
+		if objective.PerUnitVP > 0 {
+			delivered := state.ShoreSupplies[objective.Faction+"|"+objective.Coord]
+			if delivered <= 0 {
+				continue
+			}
+			lines[objective.Faction] = append(lines[objective.Faction], ScoreLine{
+				Kind: "supply", Faction: objective.Faction, Count: delivered,
+				Text:   fmt.Sprintf("%s（%d 单位）", objectiveLabel(objective), delivered),
+				Points: float64(delivered) * objective.PerUnitVP,
+			})
+			continue
+		}
 		completed := objectiveCompleted(state, objective.Faction, objective)
 		if objective.PenaltyVP > 0 && !completed {
 			holder := OppositeFaction(objective.Faction)
@@ -233,7 +245,7 @@ func VictoryPoints(state State) map[string]float64 {
 func FinalVictoryPoints(state State) map[string]float64 {
 	scores := VictoryPoints(state)
 	for _, objective := range state.Objectives {
-		if objective.Kind != ObjectiveSupplies || objective.Faction == "" || objective.ContestedVP || objective.BonusVP || objective.PenaltyVP > 0 {
+		if objective.Kind != ObjectiveSupplies || objective.Faction == "" || objective.ContestedVP || objective.BonusVP || objective.PenaltyVP > 0 || objective.PerUnitVP > 0 {
 			continue
 		}
 		if objectiveCompleted(state, objective.Faction, objective) {

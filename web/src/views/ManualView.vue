@@ -7,6 +7,7 @@ import coralMarkdown from '../../../剧本/珊瑚海.md?raw'
 import midwayMarkdown from '../../../剧本/中途岛.md?raw'
 import marianasMarkdown from '../../../剧本/马里亚纳.md?raw'
 import marianasHistoricalMarkdown from '../../../剧本/马里亚纳历史.md?raw'
+import santaCruzMarkdown from '../../../剧本/圣克鲁斯.md?raw'
 import symmetricMarkdown from '../../../剧本/对称海域.md?raw'
 import MarkdownText from '../components/MarkdownText'
 import { blockSearchText, parseMarkdown, type MarkdownBlock } from '../markdown'
@@ -101,6 +102,15 @@ const scenarioDocuments: Record<string, ManualDocument> = {
     description: '架空对抗背景、对称部署、舰队与航空编成。',
     source: scenarioSource(symmetricMarkdown),
     reference: 'SYMMETRIC SEA SCENARIO',
+    otherPath: '/rules',
+    otherLabel: '查阅完整规则书',
+  },
+  _santa_cruz: {
+    title: '圣克鲁斯 · 1942年10月',
+    kicker: 'OPERATION BRIEF · SANTA CRUZ',
+    description: '战役背景、基地增援计分、部署、舰队与航空编成。',
+    source: scenarioSource(santaCruzMarkdown),
+    reference: 'SANTA CRUZ SCENARIO',
     otherPath: '/rules',
     otherLabel: '查阅完整规则书',
   },

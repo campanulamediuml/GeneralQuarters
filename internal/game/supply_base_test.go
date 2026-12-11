@@ -642,3 +642,44 @@ func TestAntiAirValuesStayIntegers(t *testing.T) {
 		t.Fatalf("命中后防空应按 int 截断：重 %v 轻 %v", ship.Card.HeavyAA, ship.Card.LightAA)
 	}
 }
+
+// 按单位计分的补给目标：每 1 单位物资实时换取 PerUnitVP 分，被摧毁时同步回落，终局不发阻止分也不限战略胜利。
+func TestSupplyPerUnitVP(t *testing.T) {
+	state := State{
+		Turn:     360,
+		MaxTurns: 360,
+		Units: map[string]*Unit{
+			"a-1": {ID: "a-1", Faction: "A", Coord: "0101"},
+			"b-1": {ID: "b-1", Faction: "B", Coord: "0102"},
+		},
+		ShoreSupplies: map[string]int{
+			"A|3725": 12,
+			"B|3624": 5,
+		},
+		Objectives: []Objective{
+			{ID: "us-henderson", Text: "美军增援亨德森机场", Kind: ObjectiveSupplies, Coord: "3725", Faction: "A", PerUnitVP: 1},
+			{ID: "jp-tassafaronga", Text: "日军增援塔萨法隆加", Kind: ObjectiveSupplies, Coord: "3624", Faction: "B", PerUnitVP: 1},
+			{ID: "score", Kind: ObjectiveScore},
+		},
+	}
+
+	vp := VictoryPoints(state)
+	if vp["A"] != 12 || vp["B"] != 5 {
+		t.Fatalf("实时按单位计分错误：%+v", vp)
+	}
+	finalVP := FinalVictoryPoints(state)
+	if finalVP["A"] != 12 || finalVP["B"] != 5 {
+		t.Fatalf("终局不应另发阻止分：%+v", finalVP)
+	}
+	outcome := EvaluateOutcome(state)
+	if outcome == nil || outcome.Winner != "A" || outcome.Level != VictoryLevelStrategic {
+		t.Fatalf("12:5 应判 A 方战略胜利：%+v", outcome)
+	}
+
+	// 物资被敌方炸掉后，VP 同步回落。
+	state.ShoreSupplies["A|3725"] = 8
+	vp = VictoryPoints(state)
+	if vp["A"] != 8 {
+		t.Fatalf("物资被炸掉后 VP 应实时回落为 8，实际 %v", vp["A"])
+	}
+}
