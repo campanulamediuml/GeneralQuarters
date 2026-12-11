@@ -34,9 +34,15 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 		memory.Movements = map[string]MovementIntent{}
 	}
 	orders := []game.Order{}
+	splitOrders, splitting := s.planTorpedoSquadronSplit(snapshot)
+	orders = append(orders, splitOrders...)
 	for fleetIndex, fleet := range snapshot.OwnFleets() {
 		carrier, transport, withdrawing := fleetRole(fleet)
 		if withdrawing {
+			continue
+		}
+		// 拆分当回合不给主队下航行命令：拆分立即生效，等下一回合按拆完的编成再规划。
+		if fleet.FleetID == splitting {
 			continue
 		}
 		engagement := "advantage"
@@ -59,7 +65,10 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 		}
 
 		intent, exists := memory.Movements[fleet.FleetID]
-		if s.marianasJapan() && s.assignment(fleet.FleetID).Role == "surface" && !carrier {
+		if s.marianasJapan() && !carrier && torpedoSquadronFleet(fleet) {
+			intent = s.newTorpedoSquadronIntent(snapshot, memory, fleet, fleetIndex, intent)
+			memory.Movements[fleet.FleetID] = intent
+		} else if s.marianasJapan() && s.assignment(fleet.FleetID).Role == "surface" && !carrier {
 			intent = s.newMarianasSurfaceIntent(snapshot, memory, fleet, fleetIndex, intent)
 			memory.Movements[fleet.FleetID] = intent
 		} else {
@@ -78,6 +87,9 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 			if intent.Kind == movementBeachDefense {
 				engagement = "aggressive"
 			}
+		}
+		if intent.Kind == movementTorpedoRun {
+			engagement = "aggressive"
 		}
 		if intent.Destination != "" && fleet.Coord != intent.Destination && fleet.Destination != intent.Destination {
 			orders = append(orders, game.Order{Type: "SET_AUTO_NAV", UnitID: fleet.ID, Coord: intent.Destination, Engagement: engagement})
@@ -795,13 +807,18 @@ func nearestKnownMainCarrierCoord(snapshot *Snapshot, memory *Memory, origin str
 }
 
 func (s *HeuristicStrategy) newSurfaceWithdrawIntent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, previous MovementIntent, kind MovementKind) MovementIntent {
-	assignment := s.assignment(fleet.FleetID)
+	area, areaWeight := s.assignment(fleet.FleetID).Area, 2
+	if area == "" {
+		// 不在战役分工里的舰队（拆出来的雷击队）撤向自己的水面主队。权重压过赶路的开销，
+		// 否则朝锚点走近省下的分正好被移动距离抵消，等于原地不动。
+		area, areaWeight = s.torpedoSquadronAnchor(snapshot, fleet), 4
+	}
 	threat, _ := nearestKnownMainCarrierCoord(snapshot, memory, fleet.Coord)
 	carrierCoord, carrierID := nearestFriendlyCarrierFleet(snapshot, fleet)
 	coverRadius := coverRadiusForFleet(snapshot, carrierID)
 	intent := MovementIntent{Kind: kind, ReplanTurn: snapshot.Turn + 2}
 	intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
-		score := game.Distance(coord, assignment.Area) * 2
+		score := game.Distance(coord, area) * areaWeight
 		if threat != "" {
 			score -= game.Distance(coord, threat) * 30
 		}
@@ -825,13 +842,19 @@ func surfaceApproachWindow(snapshot *Snapshot, fleet game.FleetGroup, target str
 }
 
 func dawnApproaching(snapshot *Snapshot, margin int) bool {
+	remaining, ok := turnsUntilDawn(snapshot)
+	return ok && remaining <= margin
+}
+
+// turnsUntilDawn 返回夜里距离天亮（放飞开始）还剩几回合。
+func turnsUntilDawn(snapshot *Snapshot) (int, bool) {
 	if snapshot.Clock == nil || !snapshot.Clock.Night {
-		return false
+		return 0, false
 	}
 	current, okCurrent := clockMinutes(snapshot.Clock.Time)
 	dawn, okDawn := clockMinutes(snapshot.Clock.LaunchStart)
 	if !okCurrent || !okDawn {
-		return false
+		return 0, false
 	}
 	delta := dawn - current
 	if delta <= 0 {
@@ -841,7 +864,7 @@ func dawnApproaching(snapshot *Snapshot, margin int) bool {
 	if turnMinutes <= 0 {
 		turnMinutes = 20
 	}
-	return (delta+turnMinutes-1)/turnMinutes <= margin
+	return (delta + turnMinutes - 1) / turnMinutes, true
 }
 
 func clockMinutes(value string) (int, bool) {

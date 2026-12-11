@@ -617,11 +617,13 @@ function counterHint(aircraft: AirUnit) {
   if (aircraft.damaged) return '损伤 · 必须修复后才能再次出动'
   if ((aircraft.maintenance || 0) > 0) return `检修中 · 还需${aircraft.maintenance}回合`
   if (aircraft.task_id && isStagedTask(aircraft.task_id)) return ['deck', 'ready'].includes(aircraft.status) ? '准备打击 · 甲板待命 · 选定目标后放飞' : '准备打击 · 整备待命'
+  if (aircraft.deck_cycle && aircraft.status === 'service') return '甲板热加油整备中 · 整备完当回合再次放飞'
   if (aircraft.status === 'service' && aircraft.deck_service) return '甲板整备中 · 整备完直接待发'
   if (aircraft.status === 'service' && aircraft.lift_requested) return '整备完成后提升到甲板'
   if (aircraft.status === 'service') return '整备中 · 可拖回机库'
   if (aircraft.status === 'elevator') return elevatorZone(aircraft.id) === 'deck' ? '提升中 · 即将上甲板' : '下降中 · 即将进机库'
   // 岸基没有升降机：落地就是在跑道上，下一步回机位，不存在"排队下降"。
+  if (aircraft.status === 'recovery' && aircraft.deck_cycle) return '已着舰 · 留在甲板 · 下一回合热加油整备'
   if (aircraft.status === 'recovery') return airfieldMode.value ? '已着陆 · 即将回机库' : '已着舰 · 等待升降机下降'
   if (aircraft.status === 'deck' || aircraft.status === 'ready') {
     if (airfieldMode.value) return aircraft.task_id ? '跑道待飞 · 可拖回机库取消任务' : '可拖入任务立即放飞'

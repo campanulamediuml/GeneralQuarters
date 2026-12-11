@@ -122,12 +122,6 @@ func inheritSplitFleetState(state *State, oldFleetID, newFleetID string) {
 		}
 		state.FleetStays[newFleetID] = value
 	}
-	if value, ok := state.SurpriseLock[oldFleetID]; ok {
-		if state.SurpriseLock == nil {
-			state.SurpriseLock = map[string]int{}
-		}
-		state.SurpriseLock[newFleetID] = value
-	}
 	if value, ok := state.HeadingChanged[oldFleetID]; ok {
 		if state.HeadingChanged == nil {
 			state.HeadingChanged = map[string]bool{}

@@ -1333,6 +1333,7 @@ func launchAirTask(state *State, aircraftList []*AirUnit) []EngineEvent {
 		for _, aircraft := range group {
 			aircraft.Launched = true
 			aircraft.DeckArrived = false
+			aircraft.DeckCycle = false
 			aircraft.LandingWait = false
 			aircraft.NightWarned = false
 			aircraft.Status = aircraft.TaskKind
@@ -1391,6 +1392,7 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 				fromDeck := aircraft.Status != "service"
 				aircraft.Status = "recovery"
 				aircraft.DeckService = false
+				aircraft.DeckCycle = false
 				aircraft.ServiceTurns = 0
 				aircraft.LiftRequested = false
 				if mother := state.Units[aircraft.CarrierID]; mother != nil && fromDeck {
@@ -1646,6 +1648,7 @@ func completeElevatorCycles(state *State) []EngineEvent {
 					aircraft.DeckService = false
 				} else {
 					aircraft.Status = "hangar"
+					aircraft.DeckCycle = false
 					aircraft.DeckArrived = false
 					aircraft.LandingWait = false
 					aircraft.LiftRequested = false
@@ -1921,6 +1924,7 @@ func scheduleElevators(state *State) []EngineEvent {
 		if !elevatorOperationsAvailable(carrier) {
 			continue
 		}
+		scheduleDeckCycle(*state, carrier)
 		reserved := 0
 		delayed := false
 		budget := elevatorBudget(carrier)
@@ -1930,7 +1934,8 @@ func scheduleElevators(state *State) []EngineEvent {
 			}
 			recovery := []*AirUnit{}
 			for _, aircraft := range state.Aircraft {
-				if aircraft.CarrierID == carrierID && aircraft.Status == "recovery" && !airborne(aircraft) {
+				// 留在甲板上热加油的循环算子不走升降机：它下一回合原地整备、再次放飞。
+				if aircraft.CarrierID == carrierID && aircraft.Status == "recovery" && !airborne(aircraft) && !aircraft.DeckCycle {
 					recovery = append(recovery, aircraft)
 				}
 			}
@@ -2164,9 +2169,18 @@ func AdvanceAviation(state *State) []EngineEvent {
 				if aircraft.Seaplane {
 					aircraft.Status = "ready"
 				}
-				aircraft.DeckArrived = true
+				// 甲板热加油整备完的循环算子当回合直接再次放飞，不再在甲板上多待一回合。
+				aircraft.DeckArrived = !aircraft.DeckCycle
 				aircraft.DeckService = false
 				events = append(events, EngineEvent{Type: "air_service_complete", Audience: aircraft.Faction, Text: aircraft.Model + "完成甲板加油整备，可以出击"})
+			}
+			// 甲板循环：留在甲板上的战斗机原地开始热加油整备；排不进今天的照常下降回机库。
+			if aircraft.DeckCycle && aircraft.Status == "recovery" {
+				if deckCycleViable(*state, aircraft, 0) {
+					events = append(events, restartCycledTaskOnDeck(state, aircraft)...)
+				} else {
+					aircraft.DeckCycle = false
+				}
 			}
 			// 任务循环：CAP／空中掩护／侦察降落后自动重新整备再升空（规则书 188 行）。
 			// 损伤、检修、时间窗未开都只是"等"，不算失败；母舰不可用或航程不够才结束循环。
@@ -2741,6 +2755,7 @@ func landOnCarrier(state *State, aircraft *AirUnit, carrier *Unit) {
 			aircraft.OnCycle = true
 		}
 		rememberCycleParams(aircraft, kind)
+		markDeckCycleLanding(*state, aircraft, kind)
 	}
 	aircraft.DivertAirfield = ""
 	LandAircraft(state, aircraft, carrier)
@@ -2967,6 +2982,7 @@ func VisibleAviation(state State, faction string) AviationView {
 	EnsureAviation(&state)
 	ensureReconTaskTemplates(&state)
 	view := AviationView{Carriers: []CarrierAirStatus{}, Tasks: []AirTask{}, LandingQueues: []FleetLandingQueue{}}
+	view.DeckCycle = rulesFor(state, faction).DeckCycle
 	for _, unit := range state.Units {
 		if unit.Faction != faction || unit.Deck == nil {
 			continue

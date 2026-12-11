@@ -447,7 +447,6 @@ func StartBattle(state *State) []EngineEvent {
 	}
 	state.FleetStays = map[string]string{}
 	state.FleetSessions = map[string]int{}
-	state.SurpriseLock = map[string]int{}
 	state.HeadingChanged = map[string]bool{}
 	RefreshDeckLengths(state)
 	// 潜艇从部署状态转入隐蔽巡逻：谁没摆好就随机补位，再各自掷 1d6 决定第一次巡逻的回合。

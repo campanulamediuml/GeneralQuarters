@@ -106,28 +106,140 @@ func TestMarianasUSTransportsUseDistinctObjectives(t *testing.T) {
 	}
 }
 
-func TestMarianasUSMainGroupsUseNorthSouthAxes(t *testing.T) {
+func TestMarianasUSMainGroupsScreenWesternApproach(t *testing.T) {
 	strategy, err := NewStrategy("marianas_us")
 	if err != nil {
 		t.Fatal(err)
 	}
 	snapshot := marianasUSSnapshot()
-	addMarianasCarrierFleet(snapshot, "TF58.1", "1858", 6, 2)
-	addMarianasCarrierFleet(snapshot, "TF58.2", "3258", 6, 2)
+	// 日军只从西南的 4221 出发，沿群岛西侧南下；三支主力分别到塞班西北、关岛正西、关岛以南。
+	addMarianasCarrierFleet(snapshot, "TF58.1", "1580", 6, 2)
+	addMarianasCarrierFleet(snapshot, "TF58.2", "2678", 6, 2)
+	addMarianasCarrierFleet(snapshot, "TF58.4", "1680", 6, 2)
 	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
-	orders := strategy.planMovement(snapshot, memory)
-	if len(orders) != 2 {
-		t.Fatalf("两支主力舰队都应有前出航线：%+v", orders)
+	orders := ordersOfType(strategy.planMovement(snapshot, memory), "SET_AUTO_NAV")
+	if len(orders) != 3 {
+		t.Fatalf("三支主力舰队都应有前出航线：%+v", orders)
 	}
-	northRow, _, _ := game.ParseCoord(orders[0].Coord)
-	southRow, _, _ := game.ParseCoord(orders[1].Coord)
-	if northRow >= 20 || southRow <= 30 {
-		t.Fatalf("主力舰队没有分成南北两路：%+v", orders)
+	starts := map[string]string{"tf58.1-cv": "1580", "tf58.2-cv": "2678", "tf58.4-cv": "1680"}
+	for _, order := range orders {
+		area := strategy.assignment(strings.ToUpper(strings.TrimSuffix(order.UnitID, "-cv"))).Area
+		start := starts[order.UnitID]
+		row, col, _ := game.ParseCoord(order.Coord)
+		startRow, startCol, _ := game.ParseCoord(start)
+		if game.Distance(order.Coord, area) > game.Distance(start, area)-5 || col > startCol-5 || row < startRow-1 {
+			t.Fatalf("%s 应驶向群岛西侧的 %s，实际 %s", order.UnitID, area, order.Coord)
+		}
 	}
-	left := strategy.marianasReconHeading(snapshot, memory, reconGroup{fleetID: "TF58.1", coord: "2384"})
-	right := strategy.marianasReconHeading(snapshot, memory, reconGroup{fleetID: "TF58.2", coord: "2384"})
-	if left == right {
-		t.Fatalf("南北两路不应重复搜索同一方向：%s", left)
+	for fleetID, coord := range map[string]string{"TF58.1": "2353", "TF58.2": "3555", "TF58.4": "3250"} {
+		heading := strategy.marianasReconHeading(snapshot, memory, reconGroup{fleetID: fleetID, coord: coord})
+		switch heading {
+		case "W", "SW", "NW", "S":
+		default:
+			t.Fatalf("%s 的侦察应朝日军来袭的西面，实际 %s", fleetID, heading)
+		}
+	}
+	if strategy.assignment("TF58.1").Area == strategy.assignment("TF58.4").Area {
+		t.Fatal("TF58.1 与 TF58.4 不应挤在同一个巡逻点")
+	}
+}
+
+func TestMarianasUSMainHoldsBombersForApproachingCarriers(t *testing.T) {
+	strategy, err := NewStrategy("marianas_us")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := marianasUSSnapshot()
+	addMarianasCarrierFleet(snapshot, "TF58.1", "2353", 6, 2)
+	setMarianasAircraftRange(snapshot, 18)
+	snapshot.Airfields = []game.Airfield{{ID: "saipan", Faction: "B", Coord: "2357", Type: game.AirfieldLarge, Strength: 0, MaxStrength: 15, Runways: 4}}
+	radius := strategy.fleetStrikeRadius(snapshot, "TF58.1")
+	if game.Distance("2353", "2357") > radius-2 || game.Distance("2353", "1448") <= radius-2 || game.Distance("2353", "1448") > radius+carrierHoldMargin {
+		t.Fatal("测试坐标不符合“机场在打击范围内、航母接触在范围外但已逼近”的几何前提")
+	}
+	addCarrierContact(snapshot, "JP-CV", "1448")
+	orders := ordersOfType(strategy.planStrikes(snapshot, map[string]bool{}), "LAUNCH_STRIKE")
+	if len(orders) != 1 || orders[0].Coord != "" || orders[0].TargetFleetID != "" || len(orders[0].AircraftIDs) != 6 {
+		t.Fatalf("航母接触逼近时应只编入准备打击编队，不派去压机场：%+v", orders)
+	}
+	armed := map[string]bool{}
+	for _, order := range ordersOfType(strategy.planStrikes(snapshot, map[string]bool{}), "SET_LOADOUT") {
+		for _, id := range order.AircraftIDs {
+			armed[id] = true
+		}
+	}
+	if len(armed) != len(orders[0].AircraftIDs) {
+		t.Fatalf("待命编队应整备时挂好对舰挂载：%+v", armed)
+	}
+
+	snapshot.Fleets = snapshot.Fleets[:1]
+	orders = ordersOfType(strategy.planStrikes(snapshot, map[string]bool{}), "LAUNCH_STRIKE")
+	if len(orders) != 1 || orders[0].Coord != "2357" {
+		t.Fatalf("没有航母接触时主力应照常压制机场：%+v", orders)
+	}
+	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{ID: "JP-CV", FleetID: "JP-CV", Faction: "B", Coord: "1448", ContactLevel: 2, ContactCapitals: []string{"carrier"}, ContactSize: "large"})
+	if orders = ordersOfType(strategy.planStrikes(snapshot, map[string]bool{}), "LAUNCH_STRIKE"); len(orders) != 1 || orders[0].Coord != "2357" {
+		t.Fatalf("2 级情报不足以确认航母，不应扣住轰炸机：%+v", orders)
+	}
+	if game.Distance("2353", "1339") <= radius+carrierHoldMargin {
+		t.Fatal("测试坐标不符合“航母接触远超打击范围”的几何前提")
+	}
+	snapshot.Fleets[1] = game.FleetGroup{ID: "JP-CV", FleetID: "JP-CV", Faction: "B", Coord: "1339", ContactLevel: 4, ContactCapitals: []string{"carrier"}, ContactSize: "large"}
+	if orders = ordersOfType(strategy.planStrikes(snapshot, map[string]bool{}), "LAUNCH_STRIKE"); len(orders) != 1 || orders[0].Coord != "2357" {
+		t.Fatalf("远超打击范围的航母接触还够不着，不应扣住轰炸机：%+v", orders)
+	}
+	snapshot.Fleets[1].Coord = "1950"
+	if orders = ordersOfType(strategy.planStrikes(snapshot, map[string]bool{}), "LAUNCH_STRIKE"); len(orders) != 1 || orders[0].TargetFleetID != "JP-CV" {
+		t.Fatalf("航母接触进入打击范围后应立即出击：%+v", orders)
+	}
+}
+
+func TestMarianasUSCloseSupportStillSuppressesAirfieldNearCarrierContact(t *testing.T) {
+	strategy, err := NewStrategy("marianas_us")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := marianasUSSnapshot()
+	addMarianasCarrierFleet(snapshot, "CVE1", "2353", 6, 2)
+	setMarianasAircraftRange(snapshot, 18)
+	snapshot.Airfields = []game.Airfield{{ID: "saipan", Faction: "B", Coord: "2357", Type: game.AirfieldLarge, Strength: 0, MaxStrength: 15, Runways: 4}}
+	addCarrierContact(snapshot, "JP-CV", "1448")
+	orders := ordersOfType(strategy.planStrikes(snapshot, map[string]bool{}), "LAUNCH_STRIKE")
+	if len(orders) != 1 || orders[0].Coord != "2357" {
+		t.Fatalf("压制岛屿是护航航母的本职，不受主力留手规则影响：%+v", orders)
+	}
+}
+
+func TestMarianasUSStagedStrikeWaitsAndLaunchesWhenCarrierInRange(t *testing.T) {
+	strategy, err := NewStrategy("marianas_us")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := marianasUSSnapshot()
+	carrier := addMarianasCarrierFleet(snapshot, "TF58.1", "2353", 0, 0)
+	setMarianasAircraftRange(snapshot, 18)
+	aircraft := []game.AirUnit{}
+	for index := 0; index < 6; index++ {
+		aircraft = append(aircraft, game.AirUnit{AircraftState: game.AircraftState{ID: fmt.Sprintf("TF58.1-d-%02d", index), Faction: "A", Kind: "dive_bomber", Status: "hangar", TaskID: "staged", BaseRange: 18, AntiShip: 3, AntiGround: 1, BombCapable: true, Loadout: game.LoadoutBombTank}, CarrierID: carrier.UnitID})
+	}
+	carrier.Aircraft = aircraft
+	snapshot.Aviation.Carriers[0] = carrier
+	snapshot.Aviation.Tasks = []game.AirTask{{ID: "staged", FleetID: "TF58.1", Kind: "attack", Aircraft: aircraft}}
+	snapshot.Airfields = []game.Airfield{{ID: "saipan", Faction: "B", Coord: "2357", Type: game.AirfieldLarge, Strength: 0, MaxStrength: 15, Runways: 4}}
+	addCarrierContact(snapshot, "JP-CV", "1448")
+	if orders := strategy.planCarrierStrikes(snapshot, map[string]bool{}, nil); len(orders) != 0 {
+		t.Fatalf("航母接触还在打击范围外时，待命编队应原地等待：%+v", orders)
+	}
+	snapshot.Fleets[1].Coord = "1950"
+	orders := strategy.planCarrierStrikes(snapshot, map[string]bool{}, nil)
+	if len(orders) != 1 || orders[0].Type != "SET_STRIKE_TARGET" || orders[0].TargetFleetID != "JP-CV" {
+		t.Fatalf("待命编队应在航母进入范围的那一回合直接改目标出击：%+v", orders)
+	}
+	snapshot.Fleets[1].Coord = "1448"
+	snapshot.Fleets[1].ContactStaleTurns = 3
+	orders = strategy.planCarrierStrikes(snapshot, map[string]bool{}, nil)
+	if len(orders) != 1 || orders[0].Type != "SET_STRIKE_TARGET" || orders[0].Coord != "2357" || orders[0].TargetFleetID != "" {
+		t.Fatalf("航母接触丢失后，待命编队应转去压制够得着的机场：%+v", orders)
 	}
 }
 

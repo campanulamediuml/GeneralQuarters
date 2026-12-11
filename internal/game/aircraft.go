@@ -61,6 +61,7 @@ type AircraftState struct {
 	CycleSector        int     `json:"cycle_sector"`
 	CycleTarget        string  `json:"cycle_target"`
 	CycleOptOut        bool    `json:"cycle_opt_out"`
+	DeckCycle          bool    `json:"deck_cycle"`
 	NightWarned        bool    `json:"night_warned"`
 	Disperse           bool    `json:"disperse"`
 }

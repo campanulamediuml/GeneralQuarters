@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 )
 
 func contactCoords(state State) []string {
@@ -114,6 +115,9 @@ func resolveContacts(state *State) []EngineEvent {
 			prior[coord][unit.Faction] = priorDetection(*state, unit.Faction, enemies)
 		}
 	}
+	// 上一回合就在打炮战的 hex：这一回合原本在交战的舰队不算新来者，不能突袭。
+	ongoing := state.SurfaceBattles
+	state.SurfaceBattles = map[string]bool{}
 	events := detectContacts(state)
 	for _, coord := range contactCoords(*state) {
 		members := unitsAt(*state, coord)
@@ -124,7 +128,8 @@ func resolveContacts(state *State) []EngineEvent {
 		if len(factions) < 2 {
 			continue
 		}
-		events = append(events, resolveSurfaceBattle(state, coord, factions, prior[coord])...)
+		state.SurfaceBattles[coord] = true
+		events = append(events, resolveSurfaceBattle(state, coord, factions, prior[coord], ongoing[coord])...)
 	}
 	return events
 }
@@ -140,14 +145,6 @@ func aliveUnits(state *State, units []Unit) []Unit {
 		}
 	}
 	return alive
-}
-
-func totalGunnery(members []Unit) int {
-	total := 0
-	for _, unit := range members {
-		total += unit.Card.Gunnery
-	}
-	return total
 }
 
 func maxConfusion(members []Unit) int {
@@ -215,7 +212,7 @@ func surpriseScore(state *State, faction string, members, enemies []Unit, prior 
 		}
 		if torpedoFleet {
 			score += rules.SurpriseTorpedoBonus
-			modifiers = append(modifiers, "雷击队+1")
+			modifiers = append(modifiers, fmt.Sprintf("雷击队+%d", rules.SurpriseTorpedoBonus))
 		}
 	}
 	if rules.SurpriseRadarBonus > 0 && hasSurfaceRadar(members) {
@@ -229,10 +226,6 @@ func surpriseScore(state *State, faction string, members, enemies []Unit, prior 
 	if prior {
 		score++
 		modifiers = append(modifiers, "预先发现+1")
-	}
-	if totalGunnery(members) > totalGunnery(enemies) {
-		score++
-		modifiers = append(modifiers, "火炮优势+1")
 	}
 	confusion := maxConfusion(members)
 	score -= confusion
@@ -466,9 +459,9 @@ func torpedoVolley(state *State, attackers, enemies []Unit) ([]Hit, []EngineEven
 }
 
 // positionSpeedGap 是抢到阵位所需的航速差（节）：差不到这个数就算咬住了。
-const positionSpeedGap = 3
+const positionSpeedGap = 5
 
-// fleetMovedThisTurn 判断一支舰队本回合有没有移动过（机动 vs 原地待机）。
+// fleetMovedThisTurn 判断一支舰队本回合有没有移动过：开进交战 hex 的新来者才算。
 func fleetMovedThisTurn(state *State, members []Unit) bool {
 	for _, member := range members {
 		if unit := state.Units[member.ID]; unit != nil && unit.Moved {
@@ -478,7 +471,7 @@ func fleetMovedThisTurn(state *State, members []Unit) bool {
 	return false
 }
 
-// fleetCanFormLine 判断编队能不能排成水面战列：有航母或运输船就摆不出来。
+// fleetCanFormLine 判断舰队能不能排出水面战列：有航母或运输船就压不住别人的阵位。
 func fleetCanFormLine(members []Unit) bool {
 	for _, member := range members {
 		switch member.Type {
@@ -489,8 +482,7 @@ func fleetCanFormLine(members []Unit) bool {
 	return true
 }
 
-// fleetPositionKnots 取编队里最慢那支舰队的航速：几支舰队挤在同一个 hex 时，
-// 慢的拖住全队，阵位按最慢的算。
+// fleetPositionKnots 取舰队里最慢那艘船的航速。
 func fleetPositionKnots(state State, members []Unit) int {
 	knots := -1
 	for _, member := range members {
@@ -508,176 +500,221 @@ func fleetPositionKnots(state State, members []Unit) int {
 	return knots
 }
 
-// battlePositionState 判断这次炮战里谁抢到了阵位。
-//
-// 取代旧的"原地停留 3 回合 = T 优"：停船本身不再带来任何好处，阵位只看机动和航速。
-//   - 至少有一方本回合机动（走了一格）才判定；双方都贴着不动就是正常对射；
-//   - 航速差 ≥ positionSpeedGap 节时快的一方抢到阵位，慢的一方第一轮只有一半火炮能开火；
-//   - 差距不到 3 节算咬住了，谁也没占到位；
-//   - 编队里有航母或运输船的一方摆不出战列，抢不到位；但反过来会被抢——水面编队
-//     冲进航母/运输编队照样能压对方一轮。
-//
-// 返回 (抢占方, 被压制方, 判定依据)；不满足时全为空。
-func battlePositionState(state *State, factions map[string][]Unit) (string, string, string) {
-	names := make([]string, 0, len(factions))
-	for faction := range factions {
-		names = append(names, faction)
-	}
-	if len(names) != 2 {
-		return "", "", ""
-	}
-	sort.Strings(names)
-	left, right := names[0], names[1]
-	leftMoved := fleetMovedThisTurn(state, factions[left])
-	rightMoved := fleetMovedThisTurn(state, factions[right])
-	if !leftMoved && !rightMoved {
-		return "", "", ""
-	}
-	leftKnots := fleetPositionKnots(*state, factions[left])
-	rightKnots := fleetPositionKnots(*state, factions[right])
-	describe := func(seized, crossed string, seizedKnots, crossedKnots int, crossedMoved bool) string {
-		if crossedMoved {
-			return fmt.Sprintf("%s 以 %d 节撞进 %s 的 %d 节横队", crossed, crossedKnots, seized, seizedKnots)
-		}
-		return fmt.Sprintf("%s 机动中以 %d 节压住 %s 的 %d 节", seized, seizedKnots, crossed, crossedKnots)
-	}
-	// 抢占方必须排得出战列：航母/运输编队跑得再快也抢不到位，只能被抢。
-	if leftKnots >= rightKnots+positionSpeedGap && fleetCanFormLine(factions[left]) {
-		return left, right, describe(left, right, leftKnots, rightKnots, rightMoved)
-	}
-	if rightKnots >= leftKnots+positionSpeedGap && fleetCanFormLine(factions[right]) {
-		return right, left, describe(right, left, rightKnots, leftKnots, leftMoved)
-	}
-	return "", "", ""
+// battleFleet 是同格混战里的一支参战舰队：先手骰、突袭、炮战对象、阵位和混乱都按它算。
+type battleFleet struct {
+	key     string
+	faction string
+	name    string
+	members []Unit
+	moved   bool
+	line    bool
+	knots   int
+	score   int
+	target  *battleFleet
+	half    bool
 }
 
-// surpriseLockTurns 是突袭成功后的冷却回合数：打完一轮雷击要重新装填、重整队形，
-// 一整夜的"突进去—退出来"不该隔两回合就再白拿一次先手。快船仍然能反复机动、多次
-// 接战，只是没法把鱼雷齐射刷成每两回合一次。
-const surpriseLockTurns = 6
+// alive 返回舰队里还浮在水面上的舰船数。
+func (f *battleFleet) alive(state *State) int {
+	count := 0
+	for _, member := range f.members {
+		if state.Units[member.ID] != nil {
+			count++
+		}
+	}
+	return count
+}
 
-// fleetSurpriseLocked 判断参战舰队里有谁还在突袭冷却里：刚打过硬仗的部队拿不到先手。
-func fleetSurpriseLocked(state State, members []Unit) bool {
+// battleFleetsOf 把同格一个阵营的舰船按舰队分组，按舰队 ID 排序。
+func battleFleetsOf(state *State, faction string, units []Unit) []*battleFleet {
+	order := []string{}
+	byKey := map[string]*battleFleet{}
+	for _, unit := range units {
+		key := FleetKey(&unit)
+		fleet := byKey[key]
+		if fleet == nil {
+			fleet = &battleFleet{key: key, faction: faction, name: unit.FleetName, moved: true}
+			byKey[key] = fleet
+			order = append(order, key)
+		}
+		fleet.members = append(fleet.members, unit)
+		if !unit.Moved {
+			fleet.moved = false
+		}
+	}
+	sort.Strings(order)
+	fleets := make([]*battleFleet, 0, len(order))
+	for _, key := range order {
+		fleet := byKey[key]
+		if fleet.name == "" {
+			fleet.name = fleet.members[0].Name
+		}
+		if fleet.name == "" {
+			fleet.name = key
+		}
+		fleet.line = fleetCanFormLine(fleet.members)
+		fleet.knots = fleetPositionKnots(*state, fleet.members)
+		fleets = append(fleets, fleet)
+	}
+	return fleets
+}
+
+// torpedoReady 判断舰队里是否还有能发射鱼雷的舰船：突袭的全部效果就是一轮雷击，
+// 没有鱼雷可射的舰队点数再高也不算突袭。
+func torpedoReady(state *State, members []Unit) bool {
 	for _, member := range members {
-		if state.SurpriseLock[FleetKey(&member)] > 0 {
+		unit := state.Units[member.ID]
+		if unit != nil && unit.Card.TorpedoSalvos > 0 && !EnsureDamage(unit).TorpedoDisabled {
 			return true
 		}
 	}
 	return false
 }
 
-// lockFleetSurprise 给突袭成功的舰队挂上冷却，撤掉它的"下一次突袭"。
-func lockFleetSurprise(state *State, members []Unit) {
-	if state.SurpriseLock == nil {
-		state.SurpriseLock = map[string]int{}
-	}
-	for _, member := range members {
-		state.SurpriseLock[FleetKey(&member)] = surpriseLockTurns
-	}
-}
-
-func resolveSurfaceBattle(state *State, coord string, factions map[string][]Unit, prior map[string]bool) []EngineEvent {
+// resolveSurfaceBattle 结算一个 hex 里的一轮水面混战。
+//
+// 同格每支舰队各自投先手骰（规则书 5.2 的修正）：
+//   - 双方刚碰上时（这个 hex 上一回合没有炮战），全场点数最高的舰队比点数最低的敌军舰队
+//     高出阈值（白天 4、夜间 2）就突袭成功，对那支敌军舰队齐射一轮鱼雷；
+//   - 加入已在进行的炮战时，只有本回合开进来的舰队算新来者、能突袭；没人开进来的回合不判突袭；
+//   - 每支舰队随机选一支敌军舰队作为炮战对象，并对它判阵位（与是否移动无关）：
+//     比对象慢 positionSpeedGap 节以上时，本轮只有一半火炮能开火；
+//   - 全部舰队按先手点数从高到低轮流炮击。
+func resolveSurfaceBattle(state *State, coord string, factions map[string][]Unit, prior map[string]bool, ongoing bool) []EngineEvent {
 	names := make([]string, 0, len(factions))
 	for faction := range factions {
 		names = append(names, faction)
 	}
 	sort.Strings(names)
+	if len(names) != 2 {
+		return nil
+	}
 	left, right := names[0], names[1]
 	events := []EngineEvent{}
-	surprised := ""
-	winner := ""
-	// 突袭只在接战的第一轮判一次：这一回合有人开进这个 hex，才有"先敌开火"可言。
-	// 双方已经贴在一起打了几回合还每回合重投的话，夜战雷击队会变成每轮白拿一次
-	// 鱼雷齐射（直接扣血）+ 先手炮，42 年以前尤其恶心。
-	if fleetMovedThisTurn(state, factions[left]) || fleetMovedThisTurn(state, factions[right]) {
-		leftScore, leftMods := surpriseScore(state, left, factions[left], factions[right], prior[left])
-		rightScore, rightMods := surpriseScore(state, right, factions[right], factions[left], prior[right])
-		events = append(events, EngineEvent{Type: "surprise_rolls", Audience: "all", Text: fmt.Sprintf("%s突袭判定：%s=%d（%v），%s=%d（%v）", coord, left, leftScore, leftMods, right, rightScore, rightMods)})
+	fleets := append(battleFleetsOf(state, left, factions[left]), battleFleetsOf(state, right, factions[right])...)
+	enemyShips := func(faction string) []Unit {
+		if faction == left {
+			return factions[right]
+		}
+		return factions[left]
+	}
+	// 1 先手骰
+	rolls := make([]string, 0, len(fleets))
+	for _, fleet := range fleets {
+		var mods []string
+		fleet.score, mods = surpriseScore(state, fleet.faction, fleet.members, enemyShips(fleet.faction), prior[fleet.faction])
+		rolls = append(rolls, fmt.Sprintf("%s=%d（%v）", fleet.name, fleet.score, mods))
+	}
+	events = append(events, EngineEvent{Type: "initiative_rolls", Audience: "all", Text: fmt.Sprintf("%s先手判定：%s", coord, strings.Join(rolls, "，"))})
+	sort.SliceStable(fleets, func(i, j int) bool {
+		if fleets[i].score != fleets[j].score {
+			return fleets[i].score > fleets[j].score
+		}
+		return fleets[i].key < fleets[j].key
+	})
+	// 2 突袭：对象是点数最低的敌军舰队。加入已在进行的炮战时，只有本回合开进来的舰队算新来者。
+	// 双方刚碰上的话，站着没动的一方照样能突袭。
+	fresh := func(fleet *battleFleet) bool { return !ongoing || fleet.moved }
+
+	living := func(fleet *battleFleet) []*battleFleet {
+		enemies := []*battleFleet{}
+		for _, other := range fleets {
+			if other.faction != fleet.faction && other.alive(state) > 0 {
+				enemies = append(enemies, other)
+			}
+		}
+		return enemies
+	}
+	hitShips := map[string]map[string]bool{}
+	for _, fleet := range fleets {
+		hitShips[fleet.key] = map[string]bool{}
+	}
+	surprised := (*battleFleet)(nil)
+	if len(fleets) > 0 && fresh(fleets[0]) {
+		top := fleets[0]
+		low := (*battleFleet)(nil)
+		for _, other := range fleets {
+			if other.faction == top.faction {
+				continue
+			}
+			if low == nil || other.score < low.score {
+				low = other
+			}
+		}
 		threshold := 4
 		if state.Night {
 			threshold = 2
 		}
-		blocked := ""
-		switch {
-		case leftScore-rightScore >= threshold && !fleetSurpriseLocked(*state, factions[left]):
-			winner, surprised = left, right
-		case leftScore-rightScore >= threshold:
-			blocked = left
-		case rightScore-leftScore >= threshold && !fleetSurpriseLocked(*state, factions[right]):
-			winner, surprised = right, left
-		case rightScore-leftScore >= threshold:
-			blocked = right
-		}
-		if blocked != "" {
-			events = append(events, EngineEvent{Type: "surprise_blocked", Audience: "all", Text: fmt.Sprintf("%s 抢到了先手，但刚打完一轮雷击还没重整，本轮不算突袭", blocked)})
+		if low != nil && top.score-low.score >= threshold && torpedoReady(state, top.members) {
+			surprised = low
+			events = append(events, EngineEvent{Type: "surprise", Audience: "all", Text: fmt.Sprintf("%s取得突袭优势，向%s齐射鱼雷", top.name, low.name)})
+			torpedoHits, torpedoEvents := torpedoVolley(state, top.members, low.members)
+			events = append(events, torpedoEvents...)
+			for _, hit := range torpedoHits {
+				hitShips[low.key][hit.TargetID] = true
+			}
 		}
 	}
-	hitTargets := map[string]map[string]bool{left: {}, right: {}}
-	// 接战阵位：机动中抢到对方射界死角的一方，让对方第一轮只开一半火炮。
-	seized, crossed, positionReason := battlePositionState(state, factions)
-	halfGuns := map[string]bool{}
-	if seized != "" {
-		halfGuns[crossed] = true
-		events = append(events, EngineEvent{Type: "position_seized", Audience: "all", Text: fmt.Sprintf("%s：%s 抢到阵位（%s），%s 第一轮只有一半火炮能开火", coord, seized, positionReason, crossed)})
-	}
-	takeHalf := func(faction string) bool {
-		if halfGuns[faction] {
-			halfGuns[faction] = false
-			return true
+	// 3 选炮战对象；4 每支舰队对选定的对象判阵位，和谁开进来无关。
+	for _, fleet := range fleets {
+		enemies := living(fleet)
+		if len(enemies) == 0 {
+			continue
 		}
-		return false
-	}
-	if winner != "" {
-		events = append(events, EngineEvent{Type: "surprise", Audience: "all", Text: winner + "取得突袭优势"})
-		lockFleetSurprise(state, factions[winner])
-		torpedoHits, torpedoEvents := torpedoVolley(state, factions[winner], factions[surprised])
-		events = append(events, torpedoEvents...)
-		for _, hit := range torpedoHits {
-			hitTargets[surprised][hit.TargetID] = true
+		fleet.target = enemies[0]
+		if len(enemies) > 1 {
+			fleet.target = enemies[nextUint64(&state.RNGState)%uint64(len(enemies))]
 		}
-		openingHits, openingEvents := gunneryVolley(state, factions[winner], factions[surprised], takeHalf(winner))
-		events = append(events, openingEvents...)
-		for _, hit := range openingHits {
-			hitTargets[surprised][hit.TargetID] = true
+		if fleet.target.line && fleet.target.knots-fleet.knots >= positionSpeedGap {
+			fleet.half = true
+			events = append(events, EngineEvent{Type: "position_seized", Audience: "all", Text: fmt.Sprintf("%s：%s（%d节）比%s（%d节）慢%d节以上，阵位被压住，本轮只有一半火炮能开火", coord, fleet.name, fleet.knots, fleet.target.name, fleet.target.knots, positionSpeedGap)})
 		}
 	}
-	leftHits, leftEvents := gunneryVolley(state, factions[left], factions[right], takeHalf(left))
-	rightHits, rightEvents := gunneryVolley(state, factions[right], factions[left], takeHalf(right))
-	events = append(events, leftEvents...)
-	events = append(events, rightEvents...)
-	for _, hit := range leftHits {
-		hitTargets[right][hit.TargetID] = true
-	}
-	for _, hit := range rightHits {
-		hitTargets[left][hit.TargetID] = true
-	}
-	for _, faction := range names {
-		enemy := right
-		if faction == right {
-			enemy = left
+	// 5 按先手点数轮流炮击；对象打光了就换一支还浮着的敌军舰队。
+	for _, fleet := range fleets {
+		if fleet.alive(state) == 0 {
+			continue
 		}
+		if fleet.target == nil || fleet.target.alive(state) == 0 {
+			enemies := living(fleet)
+			if len(enemies) == 0 {
+				break
+			}
+			fleet.target = enemies[nextUint64(&state.RNGState)%uint64(len(enemies))]
+		}
+		hits, volleyEvents := gunneryVolley(state, fleet.members, fleet.target.members, fleet.half)
+		events = append(events, volleyEvents...)
+		for _, hit := range hits {
+			hitShips[fleet.target.key][hit.TargetID] = true
+		}
+	}
+	// 混乱按舰队各自结算。
+	for _, fleet := range fleets {
 		delta := 1
-		if faction == surprised {
+		if fleet == surprised {
 			delta += 2
 		}
-		remaining := fleetMembers(state, FleetKey(&factions[faction][0]))
-		enemyRemaining := fleetMembers(state, FleetKey(&factions[enemy][0]))
-		if len(remaining)*2 < len(enemyRemaining) {
+		if len(hitShips[fleet.key])*2 > len(fleet.members) {
 			delta++
 		}
-		if len(hitTargets[faction])*2 > len(factions[faction]) {
-			delta++
+		if fleet.target != nil {
+			if targetAlive := fleet.target.alive(state); targetAlive == 0 {
+				delta--
+			} else if fleet.alive(state)*2 < targetAlive {
+				delta++
+			}
 		}
-		if len(enemyRemaining) == 0 {
-			delta--
-		}
-		for _, unit := range remaining {
+		for _, member := range fleet.members {
+			unit := state.Units[member.ID]
+			if unit == nil {
+				continue
+			}
 			unit.Confusion += delta
 			if unit.Confusion < 0 {
 				unit.Confusion = 0
 			}
 		}
-		events = append(events, EngineEvent{Type: "confusion", Audience: faction, Text: fmt.Sprintf("%s交战结束，混乱值变化%+d", faction, delta)})
+		events = append(events, EngineEvent{Type: "confusion", Audience: fleet.faction, Text: fmt.Sprintf("%s交战结束，混乱值变化%+d", fleet.name, delta)})
 	}
 	return events
 }

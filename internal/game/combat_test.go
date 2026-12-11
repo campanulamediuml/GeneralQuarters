@@ -2,6 +2,7 @@ package game
 
 import (
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -139,5 +140,58 @@ func TestDamageRepairsAndOrganizationConfusion(t *testing.T) {
 	AdvanceMovementCooldown(&state)
 	if unit.Damage.Fire != "" || unit.Damage.DeckDamaged || len(unit.Damage.Flooding) != 0 || unit.Confusion != 1 {
 		t.Fatalf("回合状态修复错误：%+v", unit)
+	}
+}
+
+// 水面战后的混乱必须真正写到舰船上，并且按舰队各自结算：
+// 以前取的是舰船副本，战报写着"+1"，战后混乱值却还是 0。
+func TestSurfaceBattleAppliesConfusionToEveryFleet(t *testing.T) {
+	state := &State{RNGState: 4242, Map: MapDefinition{Rows: 2, Cols: 2},
+		Contacts:      map[string]map[string]*FleetContact{},
+		Doctrines:     map[string]string{"A": "us", "B": "japan"},
+		FleetSessions: map[string]int{},
+		Units: map[string]*Unit{
+			"a-bb":  {ID: "a-bb", FleetID: "af1", FleetName: "第一战队", Name: "A战列", Type: "BB", Faction: "A", Coord: "0101", Strength: 6, MaxStrength: 6, Card: ShipCard{Gunnery: 16, DamageControl: 7}},
+			"a-trs": {ID: "a-trs", FleetID: "af2", FleetName: "运输队", Name: "A运输", Type: "TRS", Faction: "A", Coord: "0101", Strength: 2, MaxStrength: 2, Card: ShipCard{DamageControl: 5}},
+			"b-bb":  {ID: "b-bb", FleetID: "bf", FleetName: "第二战队", Name: "B战列", Type: "BB", Faction: "B", Coord: "0101", Strength: 6, MaxStrength: 6, Card: ShipCard{Gunnery: 16, DamageControl: 7}},
+		}}
+	// 被打沉的船战后已不在 state.Units 里，舰队名要先记下来。
+	fleetNames := map[string]string{}
+	for _, unit := range state.Units {
+		fleetNames[unit.FleetID] = unit.FleetName
+	}
+	deltas := map[string]int{}
+	volleys := 0
+	for _, event := range resolveContacts(state) {
+		if event.Type == "gunnery_volley" {
+			volleys++
+		}
+		if event.Type != "confusion" {
+			continue
+		}
+		for fleetID, name := range fleetNames {
+			rest, ok := strings.CutPrefix(event.Text, name+"交战结束，混乱值变化")
+			if ok {
+				delta, err := strconv.Atoi(rest)
+				if err != nil {
+					t.Fatalf("混乱战报解析失败：%q", event.Text)
+				}
+				deltas[fleetID] = delta
+			}
+		}
+	}
+	if volleys == 0 {
+		t.Fatal("测试没有打出炮战，覆盖不到混乱结算")
+	}
+	if len(deltas) != 3 {
+		t.Fatalf("同格三支舰队都该各有一条混乱战报，实际 %+v", deltas)
+	}
+	for id, unit := range state.Units {
+		if deltas[unit.FleetID] < 1 {
+			t.Fatalf("%s 所在舰队没有拿到交战混乱，战报为 %+d", id, deltas[unit.FleetID])
+		}
+		if unit.Confusion != deltas[unit.FleetID] {
+			t.Fatalf("%s 战后混乱值应为 %+d，实际 %d", id, deltas[unit.FleetID], unit.Confusion)
+		}
 	}
 }

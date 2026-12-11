@@ -35,7 +35,6 @@ func TestSplitFleetPreservesFleetLevelTimers(t *testing.T) {
 	state := submarineFixture()
 	state.FleetSessions = map[string]int{"TF-A": 2}
 	state.FleetStays = map[string]string{"TF-A": "0505"}
-	state.SurpriseLock = map[string]int{"TF-A": 4}
 	state.HeadingChanged = map[string]bool{"TF-A": true}
 	ApplySplitFleet(&state, Order{Type: "SPLIT_FLEET", UnitID: "a-ca", SplitIDs: []string{"a-dd"}})
 
@@ -45,9 +44,6 @@ func TestSplitFleetPreservesFleetLevelTimers(t *testing.T) {
 	}
 	if got := state.FleetStays[newFleetID]; got != "0505" {
 		t.Fatalf("拆分不应重置岸轰停留位置： got %q, want 0505", got)
-	}
-	if got := state.SurpriseLock[newFleetID]; got != 4 {
-		t.Fatalf("拆分不应清除突袭冷却： got %d, want 4", got)
 	}
 	if !state.HeadingChanged[newFleetID] {
 		t.Fatal("拆分不应让同一批舰船获得额外转向机会")

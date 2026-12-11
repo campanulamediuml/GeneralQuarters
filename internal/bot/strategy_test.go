@@ -296,3 +296,173 @@ func TestStrikeDoesNotFixateOnSeaplaneBase(t *testing.T) {
 		t.Fatalf("舰载主力不应反复消耗在低价值水上飞机基地：%+v", orders)
 	}
 }
+
+// 甲板热加油的阵营：新放的 CAP 保持自动循环，返航的循环 CAP 算升空途中，Bot 不按住循环开关。
+func TestDeckCycleFactionKeepsCAPCycleOn(t *testing.T) {
+	strategy := marianasStrategy(t)
+	fresh := func() (*Snapshot, []game.AirUnit) {
+		snapshot := marianasUSSnapshot()
+		carrier := addMarianasCarrierFleet(snapshot, "TF58.1", "2353", 0, 8)
+		snapshot.Aviation.DeckCycle = true
+		return snapshot, carrier.Aircraft
+	}
+	cycleOrders := func(orders []game.Order) map[string]bool {
+		result := map[string]bool{}
+		for _, order := range orders {
+			if order.Type == "SET_AIR_CYCLE" {
+				for _, id := range order.AircraftIDs {
+					result[id] = order.Cycle
+				}
+			}
+		}
+		return result
+	}
+
+	snapshot, aircraft := fresh()
+	orders := strategy.planCAP(snapshot, map[string]bool{})
+	cycles := cycleOrders(orders)
+	launched := ""
+	for _, order := range orders {
+		if order.Type == "LAUNCH_CAP" {
+			launched = order.AircraftIDs[0]
+		}
+	}
+	if launched == "" || !cycles[launched] {
+		t.Fatalf("甲板循环阵营新放的 CAP 应保持自动循环：%+v", orders)
+	}
+
+	snapshot, aircraft = fresh()
+	aircraft[0].Status, aircraft[0].TaskID, aircraft[0].TaskKind = "cap", "cap-TF58.1", "cap"
+	aircraft[0].MaxRange, aircraft[0].RemainingRange = 22, 22
+	aircraft[1].Status, aircraft[1].TaskID, aircraft[1].TaskKind = "cap", "cap-TF58.1", "cap"
+	aircraft[1].Returning, aircraft[1].OnCycle = true, true
+	aircraft[1].MaxRange, aircraft[1].RemainingRange = 22, 1
+	if orders := strategy.planCAP(snapshot, map[string]bool{}); len(orders) != 0 {
+		t.Fatalf("返航的循环 CAP 落地后在甲板上整备、很快再次升空，不应按住循环或另抽飞机：%+v", orders)
+	}
+}
+
+func TestCarrierCAPRotatesInTwoRelays(t *testing.T) {
+	strategy := marianasStrategy(t)
+	fresh := func() (*Snapshot, []game.AirUnit) {
+		snapshot := marianasUSSnapshot()
+		carrier := addMarianasCarrierFleet(snapshot, "TF58.1", "2353", 0, 8)
+		return snapshot, carrier.Aircraft
+	}
+	onStation := func(aircraft *game.AirUnit, remaining int) {
+		aircraft.Status, aircraft.TaskID, aircraft.TaskKind = "cap", "cap-TF58.1", "cap"
+		aircraft.MaxRange, aircraft.RemainingRange = 22, remaining
+	}
+	landed := func(aircraft *game.AirUnit, status string, cycle bool) {
+		aircraft.Status, aircraft.TaskID, aircraft.TaskKind = status, "cap-TF58.1", "cap"
+		aircraft.OnCycle, aircraft.MaxRange, aircraft.RemainingRange = cycle, 22, 17
+	}
+	launched := func(orders []game.Order) []string {
+		for _, order := range orders {
+			if order.Type == "LAUNCH_CAP" {
+				return order.AircraftIDs
+			}
+		}
+		return nil
+	}
+
+	snapshot, aircraft := fresh()
+	used := map[string]bool{}
+	orders := strategy.planCAP(snapshot, used)
+	if ids := launched(orders); len(ids) != 1 || ids[0] != "TF58.1-f-00" {
+		t.Fatalf("没有 CAP 在岗时先放飞第一批（一半）：%+v", orders)
+	}
+	if len(orders) != 2 || orders[1].Cycle {
+		t.Fatalf("首批放飞后由 Bot 决定它落地后何时再飞，自动循环先关掉：%+v", orders)
+	}
+	if !used["TF58.1-f-01"] || used["TF58.1-f-02"] {
+		t.Fatalf("第二批要用的战斗机应留给 CAP，其余仍可他用：used=%v f02=%v", used["TF58.1-f-01"], used["TF58.1-f-02"])
+	}
+
+	snapshot, aircraft = fresh()
+	onStation(&aircraft[0], 22)
+	if orders := strategy.planCAP(snapshot, map[string]bool{}); len(orders) != 0 {
+		t.Fatalf("第一批刚升空、续航充足时不应急着放第二批：%+v", orders)
+	}
+
+	snapshot, aircraft = fresh()
+	onStation(&aircraft[0], 13)
+	if orders := strategy.planCAP(snapshot, map[string]bool{}); len(orders) != 0 {
+		t.Fatalf("第一批续航还剩一半以上，第二批再等等：%+v", orders)
+	}
+
+	snapshot, aircraft = fresh()
+	onStation(&aircraft[0], 12)
+	used = map[string]bool{}
+	orders = strategy.planCAP(snapshot, used)
+	if ids := launched(orders); len(ids) != 1 || ids[0] != "TF58.1-f-01" {
+		t.Fatalf("第一批飞掉一半续航后应放飞第二批：%+v", orders)
+	}
+
+	snapshot, aircraft = fresh()
+	onStation(&aircraft[0], 22)
+	aircraft[1].Status, aircraft[1].TaskID, aircraft[1].TaskKind = "service", "cap-TF58.1", "cap"
+	if orders := strategy.planCAP(snapshot, map[string]bool{}); len(orders) != 0 {
+		t.Fatalf("第二批已在升空途中时不应再放：%+v", orders)
+	}
+
+	snapshot, aircraft = fresh()
+	onStation(&aircraft[0], 1)
+	aircraft[0].Returning = true
+	aircraft[0].OnCycle = true
+	used = map[string]bool{}
+	if orders := strategy.planCAP(snapshot, used); len(orders) != 0 || !used["TF58.1-f-01"] {
+		t.Fatalf("循环开着的 CAP 返航后自己会再来一轮，算作下一批，不必另抽飞机也不必下命令：%+v used=%v", orders, used["TF58.1-f-01"])
+	}
+
+	snapshot, aircraft = fresh()
+	onStation(&aircraft[0], 1)
+	aircraft[0].Returning = true
+	used = map[string]bool{}
+	orders = strategy.planCAP(snapshot, used)
+	if len(orders) != 1 || orders[0].Type != "SET_AIR_CYCLE" || !orders[0].Cycle || orders[0].AircraftIDs[0] != "TF58.1-f-00" {
+		t.Fatalf("被按住的 CAP 返航时该轮到它接班，应重新打开循环而不是卡在机库：%+v", orders)
+	}
+
+	snapshot, aircraft = fresh()
+	snapshot.Fleets[0].Members = append(snapshot.Fleets[0].Members, game.Unit{ID: "cv-2", Type: "CV", FleetID: "TF58.1", Faction: "A", Coord: "2353"})
+	for index := 0; index < 4; index++ {
+		landed(&aircraft[index], "recovery", true)
+	}
+	orders = strategy.planCAP(snapshot, map[string]bool{})
+	if len(orders) != 1 || orders[0].Cycle || len(orders[0].AircraftIDs) != 2 || orders[0].AircraftIDs[0] != "TF58.1-f-02" {
+		t.Fatalf("两批同时降落时只让一批自己再来一轮，另一批关掉循环按住：%+v", orders)
+	}
+
+	snapshot, aircraft = fresh()
+	onStation(&aircraft[0], 22)
+	landed(&aircraft[1], "recovery", true)
+	landed(&aircraft[2], "hangar", false)
+	landed(&aircraft[3], "elevator", false)
+	aircraft[3].RemainingRange = 22
+	orders = strategy.planCAP(snapshot, map[string]bool{})
+	if len(orders) != 1 || orders[0].Cycle || orders[0].AircraftIDs[0] != "TF58.1-f-01" {
+		t.Fatalf("还有一批在岗且续航充足时，落地的那批先按住；下降中的算机库、提升中的算升空途中：%+v", orders)
+	}
+
+	snapshot, aircraft = fresh()
+	snapshot.Fleets[0].Members = append(snapshot.Fleets[0].Members, game.Unit{ID: "cv-2", Type: "CV", FleetID: "TF58.1", Faction: "A", Coord: "2353"})
+	onStation(&aircraft[0], 12)
+	landed(&aircraft[1], "elevator", false)
+	used = map[string]bool{}
+	orders = strategy.planCAP(snapshot, used)
+	if len(orders) != 3 || !orders[0].Cycle || orders[0].AircraftIDs[0] != "TF58.1-f-01" || launched(orders) == nil || launched(orders)[0] != "TF58.1-f-02" || !used["TF58.1-f-03"] {
+		t.Fatalf("该接班时先放行落地的一架，缺额再用新战斗机补，再往后的一批先留着不动：orders=%+v used03=%v", orders, used["TF58.1-f-03"])
+	}
+
+	snapshot, aircraft = fresh()
+	onStation(&aircraft[0], 13)
+	aircraft[0].MaxRange = 0
+	if orders := strategy.planCAP(snapshot, map[string]bool{}); len(orders) != 0 {
+		t.Fatalf("没有满油航程时按剩余航程兜底，13 点还没到换班线：%+v", orders)
+	}
+	aircraft[0].RemainingRange = 12
+	if orders := strategy.planCAP(snapshot, map[string]bool{}); len(orders) == 0 {
+		t.Fatalf("没有满油航程时剩余航程降到备用油加 8 应换班：%+v", orders)
+	}
+}

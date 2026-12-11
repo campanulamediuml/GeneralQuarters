@@ -189,6 +189,8 @@ export interface AirUnit {
   on_cycle?: boolean
   cycle_kind?: 'cap' | 'asw' | 'cover' | 'recon'
   cycle_opt_out?: boolean
+  /** 甲板循环（美军热加油）：着舰后留在甲板上整备，不下降回机库。 */
+  deck_cycle?: boolean
   cycle_target?: string
 }
 
@@ -514,6 +516,8 @@ export interface GroundAirUnit {
   cycle_kind?: 'cap' | 'asw' | 'cover' | 'recon'
   cycle_target?: string
   cycle_opt_out?: boolean
+  /** 甲板循环（美军热加油）：着舰后留在甲板上整备，不下降回机库。 */
+  deck_cycle?: boolean
 }
 
 export interface GroundAirStatus {

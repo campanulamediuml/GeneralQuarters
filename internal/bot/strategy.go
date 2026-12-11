@@ -135,10 +135,10 @@ func profileByName(name string) (Profile, error) {
 			PatrolAreas:       map[string][]string{"A": {"1635", "2250", "3935", "3549"}},
 			TargetValues:      map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
 			FleetAssignments: map[string]FleetAssignment{
-				"TF58.1": {Role: "main", Area: "1455", SearchCenter: "1023"},
+				"TF58.1": {Role: "main", Area: "2353", SearchCenter: "4221"},
 				"TF58.2": {Role: "main", Area: "3555", SearchCenter: "4221"},
 				"TF58.3": {Role: "beach_support", Area: "2955", SearchCenter: "1023"},
-				"TF58.4": {Role: "main", Area: "1450", SearchCenter: "1023"},
+				"TF58.4": {Role: "main", Area: "3250", SearchCenter: "4221"},
 				"TF58.7": {Role: "surface_patrol", Area: "2957", SearchCenter: "1023"},
 				"CVE1":   {Role: "landing_support", Area: "2755", SearchCenter: "1023", EscortFleetID: "TRN1", Objective: "2763"},
 				"CVE2":   {Role: "landing_support", Area: "2955", SearchCenter: "1023", EscortFleetID: "TRN2", Objective: "2863"},

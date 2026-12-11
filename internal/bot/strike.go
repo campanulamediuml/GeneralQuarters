@@ -52,6 +52,10 @@ func (s *HeuristicStrategy) selectStrikeTargetFrom(snapshot *Snapshot, origin st
 }
 
 func (s *HeuristicStrategy) selectStrikeTargetForRole(snapshot *Snapshot, origin string, aircraft []game.AirUnit, role string) (strikeTarget, bool) {
+	return s.selectStrikeTargetFiltered(snapshot, origin, aircraft, role, false)
+}
+
+func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origin string, aircraft []game.AirUnit, role string, fleetsOnly bool) (strikeTarget, bool) {
 	best := strikeTarget{}
 	consider := func(candidate strikeTarget, coord string) {
 		if coord == "" {
@@ -92,6 +96,9 @@ func (s *HeuristicStrategy) selectStrikeTargetForRole(snapshot *Snapshot, origin
 			score += 15
 		}
 		consider(strikeTarget{fleet: fleet, score: score}, fleet.Coord)
+	}
+	if fleetsOnly {
+		return best, best.coord() != ""
 	}
 	if s.marianasCampaign() {
 		for _, airfield := range snapshot.Airfields {
@@ -303,13 +310,27 @@ func (s *HeuristicStrategy) planCarrierStrikes(snapshot *Snapshot, used map[stri
 			}
 		}
 		role := s.assignment(own.FleetID).Role
-		if len(available) == 0 {
-			orders = append(orders, s.retargetWaitingCarrierStrike(snapshot, own, role)...)
-			continue
+		hold := s.holdsAirfieldStrikes(snapshot, own, role)
+		task := unlaunchedStrikeTask(snapshot.Aviation.Tasks, own.FleetID)
+		if len(available) == 0 || task != nil && !airTaskHasTarget(task) {
+			retargeted := s.retargetWaitingCarrierStrike(snapshot, own, role, hold)
+			orders = append(orders, retargeted...)
+			if len(available) == 0 || len(retargeted) > 0 {
+				continue
+			}
 		}
-		target, ok := s.selectStrikeTargetForRole(snapshot, own.Coord, available, role)
+		target, ok := s.selectStrikeTargetFiltered(snapshot, own.Coord, available, role, hold)
 		coordinated := s.marianasJapan() && role == "main"
 		if !ok {
+			if hold && task == nil {
+				staged := s.stageCarrierStrike(snapshot, available)
+				for _, order := range staged {
+					for _, id := range order.AircraftIDs {
+						used[id] = true
+					}
+				}
+				orders = append(orders, staged...)
+			}
 			continue
 		}
 		distance := game.Distance(own.Coord, target.coord())
@@ -351,12 +372,63 @@ func (s *HeuristicStrategy) planCarrierStrikes(snapshot *Snapshot, used map[stri
 	return orders
 }
 
-func (s *HeuristicStrategy) retargetWaitingCarrierStrike(snapshot *Snapshot, own game.FleetGroup, role string) []game.Order {
+// carrierHoldMargin 是敌航母接触进入"打击半径加这个格数"以内时，美军主力航母不再把轰炸机
+// 派去压机场的余量：舰队一回合最多走 6 格，这个距离内的接触一两回合内就会进入打击范围。
+const carrierHoldMargin = 6
+
+// holdsAirfieldStrikes 判断美军主力航母群此刻是否该把轰炸机留在手里：打击半径外 carrierHoldMargin
+// 格以内出现了情报新鲜的敌航母接触，舰队一两回合内就能进入打击范围，这时把飞机派去压机场，
+// 等航母进入范围时正好整队不在位。
+func (s *HeuristicStrategy) holdsAirfieldStrikes(snapshot *Snapshot, own game.FleetGroup, role string) bool {
+	if s.profile.Campaign != "marianas_us" || role != "main" {
+		return false
+	}
+	limit := s.fleetStrikeRadius(snapshot, own.FleetID) + carrierHoldMargin
+	for _, fleet := range snapshot.Contacts() {
+		if fleet.ContactLevel < 3 || fleet.ContactStaleTurns > 1 || !fleetHasCarrierContact(fleet) {
+			continue
+		}
+		if game.Distance(own.Coord, fleet.Coord) <= limit {
+			return true
+		}
+	}
+	return false
+}
+
+// stageCarrierStrike 在没有可打的目标时把一批飞机编入"准备打击"：照常整备、挂对舰挂载，
+// 整备完留在机库待命，选定目标后才提升放飞。
+func (s *HeuristicStrategy) stageCarrierStrike(snapshot *Snapshot, available []game.AirUnit) []game.Order {
+	byStatus := map[string][]game.AirUnit{}
+	for _, aircraft := range available {
+		byStatus[aircraft.Status] = append(byStatus[aircraft.Status], aircraft)
+	}
+	status := carrierWaveStatus(byStatus, s.profile.MinimumStrike, false, false)
+	if status == "" {
+		return nil
+	}
+	ids := strikeIDs(byStatus[status], s.profile.MaximumStrike, escortsForStrike(byStatus[status]))
+	if len(ids) == 0 {
+		return nil
+	}
+	orders := []game.Order{{Type: "LAUNCH_STRIKE", AircraftIDs: ids}}
+	return append(orders, s.strikeLoadoutOrders(snapshot, ids, strikeTarget{})...)
+}
+
+func airTaskHasTarget(task *game.AirTask) bool {
+	for _, aircraft := range task.Aircraft {
+		if aircraft.TargetCoord != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *HeuristicStrategy) retargetWaitingCarrierStrike(snapshot *Snapshot, own game.FleetGroup, role string, fleetsOnly bool) []game.Order {
 	task := unlaunchedStrikeTask(snapshot.Aviation.Tasks, own.FleetID)
 	if task == nil || len(task.Aircraft) == 0 {
 		return nil
 	}
-	target, ok := s.selectStrikeTargetForRole(snapshot, own.Coord, task.Aircraft, role)
+	target, ok := s.selectStrikeTargetFiltered(snapshot, own.Coord, task.Aircraft, role, fleetsOnly)
 	if !ok || task.TargetCoord == target.coord() && airTaskTargetFleetID(task) == target.fleetID() {
 		return nil
 	}

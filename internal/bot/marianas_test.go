@@ -312,8 +312,13 @@ func TestMarianasMaintainsCAPAndArmsStrikeFighters(t *testing.T) {
 	caps := ordersOfType(orders, "LAUNCH_CAP")
 	loadouts := ordersOfType(orders, "SET_LOADOUT")
 	strikes := ordersOfType(orders, "LAUNCH_STRIKE")
-	if len(caps) != 1 || len(caps[0].AircraftIDs) != 2 {
-		t.Fatalf("应先保留2个CAP算子：%+v", orders)
+	if len(caps) != 1 || len(caps[0].AircraftIDs) != 1 || caps[0].AircraftIDs[0] != "TG2-f-00" {
+		t.Fatalf("CAP 分两批轮换，首批只放飞一半，剩下的战斗机留给下一批：%+v", orders)
+	}
+	for index, order := range orders {
+		if order.Type == "LAUNCH_CAP" && (orders[index+1].Type != "SET_AIR_CYCLE" || orders[index+1].Cycle) {
+			t.Fatalf("轮换的 CAP 由 Bot 掌握放飞时机，必须关闭自动循环：%+v", orders[index:index+2])
+		}
 	}
 	if len(loadouts) != 1 || loadouts[0].Loadout != string(game.LoadoutBombTank) || len(loadouts[0].AircraftIDs) != 10 {
 		t.Fatalf("对舰攻击机和剩余护航战斗机应统一挂炸弹副油箱：%+v", orders)

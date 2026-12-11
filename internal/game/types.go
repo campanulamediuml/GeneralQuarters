@@ -815,6 +815,8 @@ type AviationView struct {
 	Carriers      []CarrierAirStatus  `json:"carriers"`
 	Tasks         []AirTask           `json:"tasks"`
 	LandingQueues []FleetLandingQueue `json:"landing_queues"`
+	// DeckCycle：本阵营的 CAP／空中掩护循环走甲板热加油（落地后留在甲板上整备，不回机库）。
+	DeckCycle bool `json:"deck_cycle"`
 }
 
 type FleetLandingQueue struct {
@@ -1022,9 +1024,9 @@ type State struct {
 	EngageTried map[string]bool `json:"engage_tried"`
 	// FleetSessions 是舰队在同一 hex 的连续停留回合数：岸轰要 1 回合，运输卸载要 3 回合
 	FleetSessions map[string]int `json:"fleet_sessions"`
-	// SurpriseLock 是突袭冷却：舰队 ID → 还要等几回合才能重新取得突袭。
-	// 打完一轮雷击要重新装填、重整队形，否则快船可以"突进去-退出来"一直白拿先手。
-	SurpriseLock map[string]int `json:"surprise_lock"`
+	// SurfaceBattles 是本回合发生过水面炮战的 hex。下一回合再结算时，这些 hex 里原本就在
+	// 交战的舰队不算新来者、不能突袭，只有开进来的舰队能。
+	SurfaceBattles map[string]bool `json:"surface_battles"`
 	// ShoreSupplies 是已经卸到岸上的物资，键为 "阵营|坐标"
 	ShoreSupplies map[string]int `json:"shore_supplies"`
 	// 胜利条件（DESIGN.md 49 行）：剧本目标 + 回合上限，结算后统一判定。

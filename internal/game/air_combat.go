@@ -1498,7 +1498,11 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 	if aircraft.TaskKind == "recon" {
 		return append(riskEvents, reconRecoveredEvent(aircraft, host))
 	}
-	return append(riskEvents, EngineEvent{Type: "air_landed", Audience: aircraft.Faction, Text: strings.Join([]string{aircraft.Model, "返航", host.Name, "，等待升降机下降"}, "")})
+	landing := "，等待升降机下降"
+	if aircraft.DeckCycle {
+		landing = "，留在甲板热加油整备"
+	}
+	return append(riskEvents, EngineEvent{Type: "air_landed", Audience: aircraft.Faction, Text: strings.Join([]string{aircraft.Model, "返航", host.Name, landing}, "")})
 }
 
 func VisibleAirCombats(state State, faction string) []AirCombatReport {

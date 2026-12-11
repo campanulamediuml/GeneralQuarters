@@ -507,6 +507,7 @@ func clearCycleParams(aircraft *AirUnit) {
 	aircraft.CycleSector = 0
 	aircraft.CycleTarget = ""
 	aircraft.CyclePatrol = ""
+	aircraft.DeckCycle = false
 }
 
 // parkAircraftForNight 把舰上（未升空）的算子全部解除任务并收回机库。
@@ -533,10 +534,20 @@ func parkAircraftForNight(state *State) []EngineEvent {
 			// 甲板整备/待发的算子天黑一律回机库：第二天重新选挂载、重新整备。
 			aircraft.DeckService = false
 			aircraft.LiftRequested = false
+			aircraft.DeckCycle = false
 			parked++
 		case "hangar":
 			clearAirTask(aircraft)
 			clearCycleParams(aircraft)
+		case "recovery":
+			// 甲板上等热加油的循环算子入夜同样收工：解除任务，照常下降回机库。
+			if airborne(aircraft) || !aircraft.DeckCycle {
+				continue
+			}
+			clearAirTask(aircraft)
+			clearCycleParams(aircraft)
+			aircraft.DeckCycle = false
+			parked++
 		}
 	}
 	// 机场算子同样入夜收场：跑道晚上不开工，任务和循环都不留到第二天。

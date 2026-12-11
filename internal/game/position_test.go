@@ -7,9 +7,10 @@ import (
 
 // 接战阵位规则（取代旧的"原地停留 3 回合 = T 优"）：
 // 停船本身不再带来任何好处，阵位只看机动和航速——至少一方本回合走了一格才判定，
-// 航速差 ≥3 节时快的一方抢到阵位，慢的一方第一轮炮战只有一半火炮能开火。
+// 阵位按舰队各自判：本回合开进交战 hex 的新来者，比选定的炮战对象慢 5 节以上时，
+// 本轮炮战只有一半火炮能开火；没动的舰队不判阵位。
 //
-// 测试用的周期换算：{3} = 25 节，{3,3,3,4} = 23 节（差 2 节，咬住），{4} = 18 节。
+// 测试用的周期换算：{3} = 25 节，{3,3,3,4} = 23 节（差 2 节，咬住），{3,4} = 21 节（差 4 节，咬住），{4} = 18 节（差 7 节，抢位）。
 
 func positionState(attackerCycle, defenderCycle []int, attackerMoved, defenderMoved bool, defenderTypes []string) *State {
 	units := map[string]*Unit{}
@@ -40,86 +41,161 @@ func factionsOf(state *State) map[string][]Unit {
 	return factions
 }
 
-// 快的一方机动进入，抢到阵位。
-func TestPositionGoesToFasterMover(t *testing.T) {
-	state := positionState([]int{3}, []int{4}, true, false, []string{"BB", "CA"})
-	seized, crossed, reason := battlePositionState(state, factionsOf(state))
-	if seized != "A" || crossed != "B" {
-		t.Fatalf("25 节撞 18 节应该由 A 抢到阵位：seized=%q crossed=%q", seized, crossed)
+func positionEvents(t *testing.T, state *State) []EngineEvent {
+	t.Helper()
+	return resolveContacts(state)
+}
+
+func hasPositionFor(events []EngineEvent, fleetName string) bool {
+	for _, event := range events {
+		if event.Type == "position_seized" && strings.Contains(event.Text, fleetName+"（") {
+			return true
+		}
 	}
-	if !strings.Contains(reason, "25") || !strings.Contains(reason, "18") {
-		t.Fatalf("判定依据该带上双方航速：%q", reason)
+	return false
+}
+
+// pressedFleets 取出被压住阵位的舰队名（战报里冒号和第一个括号之间的那段）。
+func pressedFleets(events []EngineEvent) []string {
+	names := []string{}
+	for _, event := range events {
+		if event.Type != "position_seized" {
+			continue
+		}
+		rest := event.Text[strings.Index(event.Text, "：")+len("："):]
+		names = append(names, rest[:strings.Index(rest, "（")])
+	}
+	return names
+}
+
+func halfVolleysBy(events []EngineEvent, shipName string) int {
+	count := 0
+	for _, event := range events {
+		if event.Type == "gunnery_volley" && strings.HasPrefix(event.Text, shipName) && strings.Contains(event.Text, "半数火炮") {
+			count++
+		}
+	}
+	return count
+}
+
+func fullVolleysBy(events []EngineEvent, shipName string) int {
+	count := 0
+	for _, event := range events {
+		if event.Type == "gunnery_volley" && strings.HasPrefix(event.Text, shipName) && !strings.Contains(event.Text, "半数火炮") {
+			count++
+		}
+	}
+	return count
+}
+
+// 阵位和谁开进来无关：开进来的快舰队不会被压，没动的慢舰队照样被压。
+func TestFastMoverIsNotPressedByStationaryFleet(t *testing.T) {
+	state := positionState([]int{3}, []int{4}, true, false, []string{"BB", "CA"})
+	events := positionEvents(t, state)
+	if got := pressedFleets(events); len(got) != 1 || got[0] != "守方BB" {
+		t.Fatalf("没动的慢舰队该被开进来的快舰队压住，快舰队自己不会：%v", got)
+	}
+	if halfVolleysBy(events, "守方BB")+halfVolleysBy(events, "守方CA") != 2 || fullVolleysBy(events, "突击舰") != 1 {
+		t.Fatalf("只有慢舰队半数火炮：%v", events)
 	}
 }
 
-// 停船不再自动送阵位：双方都不动，哪怕已经摆了 3 回合、也早就发现了对方。
+// 双方都没动也判阵位：慢的一方照样被压，停船不再带来任何好处。
 func TestStationaryFleetNoLongerSeizesPosition(t *testing.T) {
 	state := positionState([]int{3}, []int{4}, false, false, []string{"BB", "CA"})
 	state.FleetSessions["df"] = 3
 	state.Contacts["B"] = map[string]*FleetContact{"af": {FleetID: "af", Faction: "A", Level: 2, Coord: "0101"}}
-	if seized, crossed, _ := battlePositionState(state, factionsOf(state)); seized != "" || crossed != "" {
-		t.Fatalf("没人机动时不该有阵位：seized=%q crossed=%q", seized, crossed)
+	events := positionEvents(t, state)
+	if got := pressedFleets(events); len(got) != 1 || got[0] != "守方BB" {
+		t.Fatalf("没人机动时慢舰队还是该被压住：%v", got)
 	}
 }
 
-// 慢船一头撞进横队：自己吃压制，不是抢位的一方占便宜。
+// 慢船一头撞进更快的舰队：自己吃压制，第一轮只有一半火炮。
 func TestSlowChargeGetsCrossed(t *testing.T) {
 	state := positionState([]int{4}, []int{3}, true, false, []string{"BB", "CA"})
-	seized, crossed, reason := battlePositionState(state, factionsOf(state))
-	if seized != "B" || crossed != "A" {
-		t.Fatalf("18 节撞 25 节应该由 B 抢到阵位：seized=%q crossed=%q", seized, crossed)
+	events := positionEvents(t, state)
+	if got := pressedFleets(events); len(got) != 1 || got[0] != "突击舰" {
+		t.Fatalf("18 节撞进 25 节应该只有突击舰被压住：%v", got)
 	}
-	if !strings.Contains(reason, "撞进") {
-		t.Fatalf("慢速抢入的判定依据该写明撞进横队：%q", reason)
+	if halfVolleysBy(events, "突击舰") != 1 || fullVolleysBy(events, "突击舰") != 0 {
+		t.Fatalf("被压住的突击舰该只有一次半数火炮齐射：%v", events)
+	}
+	if halfVolleysBy(events, "守方BB")+halfVolleysBy(events, "守方CA") != 0 {
+		t.Fatal("没动的守方不该被压住")
 	}
 }
 
-// 航速差不到 3 节：咬住了，谁也没占到位。
+// 航速差不到 5 节：咬住了，谁也没占到位。
 func TestCloseSpeedsCancelPosition(t *testing.T) {
-	state := positionState([]int{3}, []int{3, 3, 3, 4}, true, false, []string{"BB", "CA"})
-	if seized, crossed, _ := battlePositionState(state, factionsOf(state)); seized != "" || crossed != "" {
-		t.Fatalf("25 节对 23 节不该有阵位：seized=%q crossed=%q", seized, crossed)
+	state := positionState([]int{3}, []int{3, 3, 3, 4}, true, true, []string{"BB", "CA"})
+	if events := positionEvents(t, state); hasEvent(events, "position_seized") {
+		t.Fatalf("25 节对 23 节不该有阵位：%v", events)
+	}
+}
+
+// 差 4 节仍不到 5 节阈值：旧阈值下会抢位，现在算咬住。
+func TestFourKnotGapDoesNotSeizePosition(t *testing.T) {
+	state := positionState([]int{3}, []int{3, 4}, true, true, []string{"BB", "CA"})
+	if events := positionEvents(t, state); hasEvent(events, "position_seized") {
+		t.Fatalf("25 节对 21 节不该有阵位：%v", events)
 	}
 }
 
 // appendShip 往某个阵营里再加一艘船，共用指定周期。
 func appendShip(state *State, faction, fleetID, typ string, cycle []int) *Unit {
-	id := faction + "-" + typ
-	unit := &Unit{ID: id, FleetID: fleetID, Name: faction + typ, Type: typ, Faction: faction,
-		Coord: "0101", Strength: 6, MaxStrength: 6,
+	id := faction + "-" + fleetID + "-" + typ
+	unit := &Unit{ID: id, FleetID: fleetID, Name: id, Type: typ, Faction: faction,
+		Coord: "0101", Strength: 6, MaxStrength: 6, Moved: true,
 		Card: ShipCard{Gunnery: 16, DamageControl: 7, SpeedClass: "normal", MoveCycle: cycle}}
 	state.Units[id] = unit
 	return unit
 }
 
-// 编队里有航母或运输船：摆不出战列，抢不到位；但对方更快时照样会被抢位。
-func TestNoLineFormationCannotSeizeButCanBeCrossed(t *testing.T) {
+// 炮战对象里有航母或运输船：摆不出战列，压不住别人的阵位；
+// 但带着航母的慢舰队自己开进来，照样被压。
+func TestNoLineFormationCannotPressButCanBePressed(t *testing.T) {
 	for _, typ := range []string{"CV", "CVL", "CVE", "TRS"} {
-		// 自己更快，但编队里带了航母/运输船：抢不到位。
-		seizing := positionState([]int{3}, []int{4}, true, false, []string{"BB"})
-		appendShip(seizing, "A", "af", typ, []int{3})
-		if seized, crossed, _ := battlePositionState(seizing, factionsOf(seizing)); seized != "" || crossed != "" {
-			t.Fatalf("编队里有 %s 时不该抢到阵位：seized=%q crossed=%q", typ, seized, crossed)
+		// 慢的突击舰撞进带航母/运输船的舰队：对方压不住它。
+		blocked := positionState([]int{4}, []int{3}, true, false, []string{"BB"})
+		appendShip(blocked, "B", "df", typ, []int{3})
+		if events := positionEvents(t, blocked); hasEvent(events, "position_seized") {
+			t.Fatalf("编队里有 %s 的一方不该压住别人的阵位：%v", typ, events)
 		}
-		// 对方更快：带航母/运输船的一方还是会被穿。
-		crossedState := positionState([]int{3}, []int{4}, true, false, []string{"BB", typ})
-		if seized, crossed, _ := battlePositionState(crossedState, factionsOf(crossedState)); seized != "A" || crossed != "B" {
-			t.Fatalf("带 %s 的编队该被抢位：seized=%q crossed=%q", typ, seized, crossed)
+		// 带航母/运输船的慢舰队开进来：自己被压。
+		pressed := positionState([]int{4}, []int{3}, true, false, []string{"BB", "CA"})
+		appendShip(pressed, "A", "af", typ, []int{4})
+		if len(eventsOfType(positionEvents(t, pressed), "position_seized")) != 1 {
+			t.Fatalf("带 %s 的慢舰队开进交战 hex 该被压住阵位", typ)
 		}
 	}
 }
 
-// 抢到阵位的一方让对手第一轮只开一半火炮：16 点炮击值打成 8 次判定。
-func TestPositionHalvesCrossedFirstVolley(t *testing.T) {
-	state := positionState([]int{3}, []int{4}, true, false, []string{"BB", "CA"})
-	events := resolveContacts(state)
+// 同格的慢舰队只连累自己：25 节的战列舰队不会因为旁边有一支 12 节的运输队被压住。
+func TestSlowAllyDoesNotDragDownFastFleet(t *testing.T) {
+	state := positionState([]int{3}, []int{3}, true, true, []string{"BB"})
+	fast := appendShip(state, "A", "af", "CA", []int{3})
+	slow := appendShip(state, "A", "af2", "TRS", []int{6})
+	slow.Card.Gunnery = 0
+	events := positionEvents(t, state)
+	if got := pressedFleets(events); len(got) != 1 || got[0] != slow.Name {
+		t.Fatalf("只有 12 节的运输队该被压住，25 节的战列舰编队不该被同格慢舰队拖成慢速：%v", got)
+	}
+	if fullVolleysBy(events, "突击舰") != 1 || fullVolleysBy(events, fast.Name) != 1 {
+		t.Fatal("战列舰编队应该照常满火力开炮")
+	}
+}
 
-	hasPosition := false
+// 被压住的舰队第一轮每艘船只开一半火炮：16 点炮击值打成 8 次判定。
+// 阵位按舰队判：守方两艘船同属一支舰队，所以只有一条阵位战报。
+func TestPositionHalvesCrossedFirstVolley(t *testing.T) {
+	state := positionState([]int{3}, []int{4}, true, true, []string{"BB", "CA"})
+	events := positionEvents(t, state)
+	if got := pressedFleets(events); len(got) != 1 || got[0] != "守方BB" {
+		t.Fatalf("守方整支舰队被压住，该只有一条阵位战报：%v", got)
+	}
 	halfVolleys := 0
 	for _, event := range events {
-		if event.Type == "position_seized" {
-			hasPosition = true
-		}
 		if event.Type == "gunnery_volley" && strings.Contains(event.Text, "半数火炮") {
 			halfVolleys++
 			if !strings.Contains(event.Text, "8次判定") {
@@ -127,10 +203,6 @@ func TestPositionHalvesCrossedFirstVolley(t *testing.T) {
 			}
 		}
 	}
-	if !hasPosition {
-		t.Fatal("没有发出 position_seized 事件")
-	}
-	// 守方两艘船（BB + CA），每艘都被压住一半火炮。
 	if halfVolleys != 2 {
 		t.Fatalf("被压制方两艘船该有两次半数火炮齐射，实际 %d 次", halfVolleys)
 	}

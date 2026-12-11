@@ -162,12 +162,7 @@ func restartCycledTask(state *State, aircraft *AirUnit) []EngineEvent {
 	if taskID == "" {
 		taskID = newFlightTag(state)
 	}
-	priority := nextAirTaskPriority(state, aircraft.Faction)
-	if members := taskAircraft(*state, taskID); len(members) > 0 && members[0].Priority > 0 {
-		priority = members[0].Priority
-	} else if template := state.ReconTasks[taskID]; template != nil && template.Priority > 0 {
-		priority = template.Priority
-	}
+	priority := cycleTaskPriority(state, aircraft, taskID)
 	// 重新挂载前先清干净上一轮的任务参数：任务类型和参数在下面按 Cycle* 重设。
 	mission := MissionKind(kind)
 	clearAirTask(aircraft)
@@ -202,6 +197,135 @@ func restartCycledTask(state *State, aircraft *AirUnit) []EngineEvent {
 	}
 	applyLoadout(*state, aircraft)
 	return []EngineEvent{{Type: "air_cycle_restart", Audience: aircraft.Faction, Text: fmt.Sprintf("%s完成上一轮%s任务，重新进入机库整备准备再次出动", aircraft.Model, cycleKindName(kind))}}
+}
+
+// cycleTaskPriority 取循环任务新一轮的优先级：沿用同组其他成员或侦察模板的，否则排到队尾。
+func cycleTaskPriority(state *State, aircraft *AirUnit, taskID string) int {
+	priority := nextAirTaskPriority(state, aircraft.Faction)
+	if members := taskAircraft(*state, taskID); len(members) > 0 && members[0].Priority > 0 {
+		priority = members[0].Priority
+	} else if template := state.ReconTasks[taskID]; template != nil && template.Priority > 0 {
+		priority = template.Priority
+	}
+	return priority
+}
+
+// —— 甲板循环（美军甲板热加油）——
+//
+// 美军舰载战斗机的 CAP／空中掩护循环不回机库：着舰后留在甲板上，下一回合原地热加油整备，
+// 再下一回合直接再次放飞。日军以及美军的侦察、反潜循环照旧下降回机库，走完整的机库整备流程。
+
+// deckCyclePrepTurns 是甲板循环从开始甲板整备到再次放飞占的回合数：甲板整备 1 回合、放飞 1 回合。
+const deckCyclePrepTurns = 2
+
+// deckCycleKind 判断这类循环任务能不能留在甲板上热加油整备。
+func deckCycleKind(kind string) bool {
+	return kind == string(MissionCap) || kind == string(MissionCover)
+}
+
+// markDeckCycleLanding 在循环算子着舰时记下"留在甲板上"的意向。
+// 只是意向：甲板腾不出位置、来不及再飞一轮时由 scheduleDeckCycle 撤回。
+func markDeckCycleLanding(state State, aircraft *AirUnit, kind string) {
+	if !aircraft.OnCycle || aircraft.Seaplane || aircraft.Damaged || aircraft.Maintenance > 0 || !deckCycleKind(kind) {
+		return
+	}
+	if rulesFor(state, aircraft.Faction).DeckCycle {
+		aircraft.DeckCycle = true
+	}
+}
+
+// deckCycleViable 判断停在甲板上的循环算子此刻还能不能继续走甲板循环：
+// 循环还开着、飞机没受损、母舰能作业、天黑前来得及再飞一轮。
+// serviceIn 是距开始甲板整备还有几个回合。
+func deckCycleViable(state State, aircraft *AirUnit, serviceIn int) bool {
+	if aircraft == nil || !aircraft.DeckCycle || !aircraft.OnCycle || aircraft.Damaged || aircraft.Maintenance > 0 {
+		return false
+	}
+	if !deckCycleKind(aircraft.CycleKind) || !rulesFor(state, aircraft.Faction).DeckCycle {
+		return false
+	}
+	if !state.ServiceWindowOpen() || carrierSmallFire(state, aircraft) {
+		return false
+	}
+	if ok, _ := canRestartCycle(state, aircraft); !ok {
+		return false
+	}
+	// 甲板整备、放飞、至少一回合执勤与返航、着舰都得排在入夜之前。
+	return serviceIn+deckCyclePrepTurns+cycleSortieTurns(state, aircraft) < turnsUntilNight(state)
+}
+
+// scheduleDeckCycle 决定这艘航母甲板上等热加油的循环算子谁留下、谁让位。
+// 甲板位同时也是打击编队的提升位和返航着舰位：停着的循环算子不超过半个甲板，
+// 多出来的照常下降回机库。来不及再飞一轮或母舰不能作业的也在这里撤回。
+func scheduleDeckCycle(state State, carrier *Unit) {
+	candidates := []*AirUnit{}
+	for _, id := range sortedAirUnitIDs(state) {
+		aircraft := state.Aircraft[id]
+		if aircraft == nil || aircraft.CarrierID != carrier.ID || !aircraft.DeckCycle || airborne(aircraft) {
+			continue
+		}
+		serviceIn := 0
+		if aircraft.Status == "recovery" {
+			serviceIn = 1
+		}
+		if !deckCycleViable(state, aircraft, serviceIn) {
+			aircraft.DeckCycle = false
+			continue
+		}
+		candidates = append(candidates, aircraft)
+	}
+	yield := len(candidates) - carrier.Deck.Length/2
+	for index := 0; index < yield; index++ {
+		aircraft := candidates[index]
+		aircraft.DeckCycle = false
+		if aircraft.Status == "service" {
+			aircraft.Status = "recovery"
+			aircraft.DeckService = false
+			aircraft.ServiceTurns = 0
+		}
+	}
+}
+
+// restartCycledTaskOnDeck 让留在甲板上的循环算子原地开始甲板热加油整备。
+// 整备完成的当回合直接再次放飞，不再经过升降机、机库和甲板待命。
+func restartCycledTaskOnDeck(state *State, aircraft *AirUnit) []EngineEvent {
+	carrier := state.Units[aircraft.CarrierID]
+	kind := aircraft.CycleKind
+	taskID := aircraft.TaskID
+	if taskID == "" {
+		taskID = aircraft.CycleTaskID
+	}
+	if taskID == "" {
+		taskID = newFlightTag(state)
+	}
+	aircraft.TaskID = taskID
+	aircraft.TaskKind = kind
+	aircraft.Priority = cycleTaskPriority(state, aircraft, taskID)
+	aircraft.Status = "service"
+	aircraft.DeckService = true
+	aircraft.ServiceTurns = 0
+	aircraft.Returning = false
+	aircraft.Engaged = false
+	aircraft.Confusion = false
+	aircraft.Coord = carrier.Coord
+	aircraft.LandingWait = false
+	aircraft.CannotLand = false
+	switch MissionKind(kind) {
+	case MissionCap:
+		patrol := aircraft.CyclePatrol
+		if patrol == "" {
+			patrol = carrier.Coord
+		}
+		assignCapMission(aircraft, patrol)
+	case MissionCover:
+		assignCoverMission(aircraft, coverCycleTarget(*state, aircraft))
+		aircraft.CycleTarget = aircraft.TargetCoord
+	}
+	// 着舰后机上还是上一轮烧剩的油：按任务重新配满。
+	aircraft.LoadoutManual = false
+	aircraft.Armed = false
+	applyLoadout(*state, aircraft)
+	return []EngineEvent{{Type: "air_cycle_restart", Audience: aircraft.Faction, Text: fmt.Sprintf("%s留在甲板热加油整备，准备再次执行%s任务", aircraft.Model, cycleKindName(kind))}}
 }
 
 // coverCycleTarget 决定空中掩护编队下一轮飞到哪：优先继续掩护原掩护点上最近的友军舰队，

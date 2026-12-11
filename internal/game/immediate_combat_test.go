@@ -28,11 +28,12 @@ func TestGunneryResolvesHitsBeforeNextAttacker(t *testing.T) {
 
 func TestSurfaceBattleDoesNotSaveHitsFromSunkAttacker(t *testing.T) {
 	bb := &Unit{ID: "bb", FleetID: "A", Name: "田纳西", Type: "BB", Faction: "A", Coord: "0101", Strength: 5, MaxStrength: 5, Card: ShipCard{Gunnery: 256, DamageControl: 10}}
-	ca := &Unit{ID: "ca", FleetID: "B", Name: "摩耶", Type: "CA", Faction: "B", Coord: "0101", Strength: 1, MaxStrength: 1, Card: ShipCard{Gunnery: 9, DamageControl: 0}}
+	// 先手点数最低的舰队最后开火：重巡带着 10 点混乱，必定排在战列舰之后。
+	ca := &Unit{ID: "ca", FleetID: "B", Name: "摩耶", Type: "CA", Faction: "B", Coord: "0101", Strength: 1, MaxStrength: 1, Confusion: 10, Card: ShipCard{Gunnery: 9, DamageControl: 0}}
 	state := State{RNGState: 42, Doctrines: map[string]string{}, Units: map[string]*Unit{bb.ID: bb, ca.ID: ca}}
 	factions := map[string][]Unit{"A": {*bb}, "B": {*ca}}
 
-	events := resolveSurfaceBattle(&state, "0101", factions, map[string]bool{})
+	events := resolveSurfaceBattle(&state, "0101", factions, map[string]bool{}, false)
 	if state.Units[ca.ID] != nil {
 		t.Fatal("测试未击沉重巡，无法覆盖沉船攻击方的结算")
 	}

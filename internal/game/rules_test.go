@@ -55,7 +55,7 @@ func TestFactionRuleTablesAreLocked(t *testing.T) {
 	if jp.ElitePilotBonus != 1 || jp.EarlyWarReconBonus != 10 || jp.SurpriseEliteBonus != 1 {
 		t.Fatalf("日军精锐机组加成丢失：%+v", jp)
 	}
-	if jp.SurpriseNightBonus != 1 || jp.SurpriseTorpedoBonus != 1 {
+	if jp.SurpriseNightBonus != 1 || jp.SurpriseTorpedoBonus != 2 {
 		t.Fatalf("日军夜战/雷击队加成丢失：%+v", jp)
 	}
 	// 1944 年的美军：雷达火控惩罚消失，后期重型防空与年份加成生效。
