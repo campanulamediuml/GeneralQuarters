@@ -195,7 +195,7 @@ type ScenarioDefinition struct {
 	EntryNotice bool `json:"entry_notice,omitempty"`
 	// EntryContactLevel 让对手在进场时获得至少该等级的全部进场方舰队情报；0 表示不自动提供情报。
 	EntryContactLevel int `json:"entry_contact_level,omitempty"`
-	// WithdrawDirections 是各阵营的撤离方向（E/W/NE/…）：舰船重创脱离、运输队卸空后，
+	// WithdrawDirections 是各阵营的撤离方向（E/W/NE/…）：仅剩航母的编队或运输队卸空后，
 	// 都朝这个方向驶向地图边缘。没配的阵营退回"离开地图中心"的通用逻辑。
 	WithdrawDirections map[string]string `json:"withdraw_directions"`
 	// SupplyBases 是各阵营的补给基地（阵营 → 己方机场坐标）：运输船停在剧本指定的己方机场格，
@@ -307,7 +307,7 @@ type ShipCard struct {
 	LightAA        float64 `json:"light_aa"`
 	SurfaceRadar   bool    `json:"surface_radar"`
 	AirRadar       bool    `json:"air_radar"`
-	// FireControlRadar 是火控雷达（Mk.8 这类）：只有它给炮击 +10%，对海搜索看 SurfaceRadar。
+	// FireControlRadar 是火控雷达（Mk.8 这类）：炮击最终命中率 ×1.5（降雨/风暴下再 ×1.5），对海搜索看 SurfaceRadar。
 	// 用指针是为了区分"老存档没写"（nil → 回落到 SurfaceRadar）和"明确没有"（false）。
 	FireControlRadar *bool  `json:"fire_control_radar,omitempty"`
 	SpeedClass       string `json:"speed_class"`
@@ -630,7 +630,7 @@ type Unit struct {
 	// EffectiveSpeed 是算上进水层数之后的实际航速档位（fast/normal/slow/very_slow/disabled）。
 	// 卡面 speed_class 是设计值，玩家需要看的是"现在到底跑多快"：兵牌上的白条就按它画。
 	EffectiveSpeed string `json:"effective_speed"`
-	// Withdrawing 表示这艘船处于强制/重创撤退状态，每回合自动驶向地图边缘
+	// Withdrawing 表示这艘船处于强制撤离状态，不受玩家控制，每回合按自身航速自动驶向地图边缘
 	Withdrawing bool `json:"withdrawing"`
 	// Destination / Engagement 是自动航行的目的地与交战设置（规则书 280–283、362–370 行）。
 	// 整支舰队共用，写在队内首舰上。
@@ -661,6 +661,7 @@ type FleetGroup struct {
 	Strength     int    `json:"strength"`
 	MaxStrength  int    `json:"max_strength"`
 	Moved        bool   `json:"moved"`
+	Withdrawing  bool   `json:"withdrawing"`
 	MoveCooldown int    `json:"move_cooldown"`
 	MoveInterval int    `json:"move_interval"`
 	// MoveKnots 是按移动节奏折算出来的平均航速，面板上直接显示"约 N 节"。

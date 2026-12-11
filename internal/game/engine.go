@@ -672,6 +672,9 @@ func MovementBlocked(state State, unit *Unit) bool {
 	if unit == nil {
 		return true
 	}
+	if FleetWithdrawing(state, FleetKey(unit)) {
+		return true
+	}
 	for _, member := range state.Units {
 		if FleetKey(member) == FleetKey(unit) && (member.Moved || member.MoveCooldown > 0) {
 			return true
@@ -927,6 +930,9 @@ func ValidateOrder(state State, faction string, order Order) error {
 		if unit == nil || unit.Faction != faction {
 			return fmt.Errorf("舰队不存在或不属于当前玩家")
 		}
+		if FleetWithdrawing(state, FleetKey(unit)) {
+			return fmt.Errorf("强制撤离中的舰队不受玩家控制")
+		}
 		if FleetHasCarrier(state, FleetKey(unit)) {
 			return fmt.Errorf("含航母的舰队固定为消极避战，不能改为主动交战")
 		}
@@ -945,8 +951,14 @@ func ValidateOrder(state State, faction string, order Order) error {
 	}
 	switch order.Type {
 	case "CLEAR_MOVE":
+		if FleetWithdrawing(state, FleetKey(unit)) {
+			return fmt.Errorf("强制撤离中的舰队不受玩家控制")
+		}
 		return nil
 	case "SET_MOVE":
+		if FleetWithdrawing(state, FleetKey(unit)) {
+			return fmt.Errorf("强制撤离中的舰队不受玩家控制")
+		}
 		if unitDeploying(state, unit) {
 			// 部署阶段允许跨格拖到区内任意位置，只要地形能进。
 			for _, coord := range DeployMoves(state, unit) {
@@ -975,6 +987,9 @@ func ValidateOrder(state State, faction string, order Order) error {
 		target, ok := state.Units[order.TargetUnitID]
 		if !ok || target.Faction != faction {
 			return fmt.Errorf("目标舰队不存在或不属于当前玩家")
+		}
+		if FleetWithdrawing(state, FleetKey(unit)) || FleetWithdrawing(state, FleetKey(target)) {
+			return fmt.Errorf("强制撤离中的舰队不受玩家控制，无法整编")
 		}
 		if unit.Coord != target.Coord {
 			return fmt.Errorf("只有同一hex内的舰队可以整编")
@@ -1025,18 +1040,33 @@ func ValidateOrder(state State, faction string, order Order) error {
 
 func validateReorganization(state State, faction string, order Order) error {
 	expected := map[string]bool{}
+	withdrawingUnits := map[string]bool{}
+	withdrawingFleets := map[string]bool{}
+	controllable := 0
 	for _, unit := range state.Units {
 		if unit.Faction == faction && unit.Coord == order.Coord {
 			if InEntryDeployment(state, faction) && !IsEnteringUnit(state, unit.ID) {
 				continue
 			}
+			expected[unit.ID] = true
+			if unit.Withdrawing {
+				withdrawingUnits[unit.ID] = true
+				withdrawingFleets[FleetKey(unit)] = true
+				continue
+			}
 			if unit.Confusion > 0 {
 				return fmt.Errorf("交战后混乱的舰队无法整编")
 			}
-			expected[unit.ID] = true
+			controllable++
 		}
 	}
-	if len(expected) == 0 || len(order.Assignments) != len(expected) {
+	if len(expected) == 0 {
+		return fmt.Errorf("整编必须包含当前hex内的全部己方舰船")
+	}
+	if controllable == 0 {
+		return fmt.Errorf("强制撤离中的舰队不受玩家控制，无法整编")
+	}
+	if len(order.Assignments) != len(expected) {
 		return fmt.Errorf("整编必须包含当前hex内的全部己方舰船")
 	}
 	limit := fleetShipLimit(state)
@@ -1045,6 +1075,16 @@ func validateReorganization(state State, faction string, order Order) error {
 	for unitID, fleetID := range order.Assignments {
 		if !expected[unitID] || strings.TrimSpace(fleetID) == "" || len(fleetID) > 64 {
 			return fmt.Errorf("整编包含无效单位或舰队标识")
+		}
+		unit := state.Units[unitID]
+		if withdrawingUnits[unitID] {
+			if fleetID != FleetKey(unit) {
+				return fmt.Errorf("强制撤离中的舰队不受玩家控制，无法整编")
+			}
+			continue
+		}
+		if withdrawingFleets[fleetID] {
+			return fmt.Errorf("强制撤离中的舰队不受玩家控制，无法整编")
 		}
 		fleetSizes[fleetID]++
 		if fleetSizes[fleetID] > limit {
@@ -1055,7 +1095,7 @@ func validateReorganization(state State, faction string, order Order) error {
 			composition = &fleetComposition{}
 			compositions[fleetID] = composition
 		}
-		composition.add(state.Units[unitID].Type)
+		composition.add(unit.Type)
 	}
 	// 护航校验排在规模之后：先报最直观的"船太多"，再报缺护航。按舰队 id 排序遍历，
 	// 保证同一次提交每次报错的内容一样。
@@ -1124,7 +1164,7 @@ func ApplyImmediateMove(state *State, order Order) []EngineEvent {
 	// 立即下达的移动是"本回合规划"：冷却留到回合结算时再往下减，
 	// 否则规划移动的那一回合就会把 3 回合冷却吃掉 1 回合。
 	leader := state.Units[order.UnitID]
-	if leader == nil {
+	if leader == nil || FleetWithdrawing(*state, FleetKey(leader)) {
 		return nil
 	}
 	if MovesBlocked(*state, leader) || !fleetCanStep(*state, leader.Coord, order.Coord, FleetHasCarrier(*state, FleetKey(leader))) {
@@ -1189,9 +1229,11 @@ func applyReorganization(state *State, order Order) (string, bool) {
 	sourceFleetSet := map[string]bool{}
 	targetFleetSet := map[string]bool{}
 	for _, unitID := range unitIDs {
-		if unit := state.Units[unitID]; unit != nil {
-			sourceFleetSet[FleetKey(unit)] = true
+		unit := state.Units[unitID]
+		if unit == nil || unit.Withdrawing {
+			continue
 		}
+		sourceFleetSet[FleetKey(unit)] = true
 		targetFleetSet[order.Assignments[unitID]] = true
 	}
 	ensureReconTaskTemplates(state)
@@ -1208,7 +1250,7 @@ func applyReorganization(state *State, order Order) (string, bool) {
 	for _, unitID := range unitIDs {
 		fleetID := order.Assignments[unitID]
 		unit := state.Units[unitID]
-		if unit == nil {
+		if unit == nil || unit.Withdrawing {
 			continue
 		}
 		name := fleetNames[fleetID]
@@ -1279,8 +1321,14 @@ func ApplyImmediateOrganization(state *State, order Order) []EngineEvent {
 	if order.Type == "MERGE_FLEET" {
 		source := state.Units[order.UnitID]
 		target := state.Units[order.TargetUnitID]
+		if source == nil || target == nil {
+			return nil
+		}
 		sourceFleetID := FleetKey(source)
 		fleetID := FleetKey(target)
+		if FleetWithdrawing(*state, sourceFleetID) || FleetWithdrawing(*state, fleetID) {
+			return nil
+		}
 		ensureReconTaskTemplates(state)
 		for _, unit := range state.Units {
 			if unit.Faction == source.Faction && unit.Coord == source.Coord && FleetKey(unit) == FleetKey(source) {
@@ -1391,6 +1439,9 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 		}
 		sourceFleetID := FleetKey(source)
 		fleetID := FleetKey(target)
+		if FleetWithdrawing(*state, sourceFleetID) || FleetWithdrawing(*state, fleetID) {
+			continue
+		}
 		ensureReconTaskTemplates(state)
 		for _, unit := range state.Units {
 			if unit.Faction == source.Faction && unit.Coord == source.Coord && FleetKey(unit) == FleetKey(source) {
@@ -1407,7 +1458,7 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 			continue
 		}
 		leader, ok := state.Units[order.UnitID]
-		if !ok || !fleetCanStep(*state, leader.Coord, order.Coord, FleetHasCarrier(*state, FleetKey(leader))) {
+		if !ok || FleetWithdrawing(*state, FleetKey(leader)) || !fleetCanStep(*state, leader.Coord, order.Coord, FleetHasCarrier(*state, FleetKey(leader))) {
 			continue
 		}
 		for _, unit := range state.Units {
@@ -1787,6 +1838,7 @@ func VisibleFleets(state State, faction string) []FleetGroup {
 			fleet.Strength += unit.Strength
 			fleet.MaxStrength += unit.MaxStrength
 			fleet.Moved = fleet.Moved || unit.Moved
+			fleet.Withdrawing = fleet.Withdrawing || unit.Withdrawing
 			if unit.ContactLevel > fleet.ContactLevel {
 				fleet.ContactLevel = unit.ContactLevel
 				fleet.ContactStaleTurns = unit.ContactStaleTurns

@@ -665,6 +665,9 @@ func validateLoadoutOrder(state State, faction string, order Order) error {
 		if aircraft == nil || aircraft.Faction != faction {
 			return fmt.Errorf("航空算子不存在或不属于当前玩家")
 		}
+		if ship := state.Units[aircraft.CarrierID]; ship != nil && FleetWithdrawing(state, FleetKey(ship)) {
+			return fmt.Errorf("强制撤离中的舰队不受玩家控制")
+		}
 		if aircraft.Launched || airborne(aircraft) {
 			return fmt.Errorf("已经升空的算子不能更换挂载")
 		}

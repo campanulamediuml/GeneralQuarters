@@ -142,11 +142,22 @@ func TestGunneryChanceModifiers(t *testing.T) {
 	if got := gunneryChance(state, attacker, bb, []Unit{*bb}); math.Abs(got-25) > 0.01 {
 		t.Fatalf("BB 打 BB 基础 25%%，实际 %.1f", got)
 	}
-	// 对海雷达 +10
+	// 火控雷达：晴天最终 ×1.5（25 × 1.5 = 37.5）
 	attacker.Card.SurfaceRadar = true
-	if got := gunneryChance(state, attacker, bb, []Unit{*bb}); math.Abs(got-35) > 0.01 {
-		t.Fatalf("对海雷达应 +10%%：期望 35，实际 %.1f", got)
+	if got := gunneryChance(state, attacker, bb, []Unit{*bb}); math.Abs(got-37.5) > 0.01 {
+		t.Fatalf("晴天火控雷达应 ×1.5：期望 37.5，实际 %.2f", got)
 	}
+	// 降雨下火控雷达再 ×1.5：(25 - 5) × 1.5 × 1.5 = 45
+	state.Map = MapDefinition{Cells: []MapCell{{Coord: "0101", Weather: "rain"}}}
+	if got := gunneryChance(state, attacker, bb, []Unit{*bb}); math.Abs(got-45) > 0.01 {
+		t.Fatalf("降雨下火控雷达应 ×2.25：期望 45，实际 %.2f", got)
+	}
+	// 风暴下火控雷达再 ×1.5：(25 - 10) × 1.5 × 1.5 = 33.75
+	state.Map = MapDefinition{Cells: []MapCell{{Coord: "0101", Weather: "storm"}}}
+	if got := gunneryChance(state, attacker, bb, []Unit{*bb}); math.Abs(got-33.75) > 0.01 {
+		t.Fatalf("风暴下火控雷达应 ×2.25：期望 33.75，实际 %.2f", got)
+	}
+	state.Map = MapDefinition{}
 	attacker.Card.SurfaceRadar = false
 	// 目标燃烧 +10
 	burning := *bb
@@ -154,26 +165,22 @@ func TestGunneryChanceModifiers(t *testing.T) {
 	if got := gunneryChance(state, attacker, &burning, []Unit{burning}); math.Abs(got-35) > 0.01 {
 		t.Fatalf("目标燃烧应 +10%%：期望 35，实际 %.1f", got)
 	}
-	// 表里 BB=行0 在最上、DD=行5 在最下。规则书惩罚的是"靠下的单位攻击上方"，
-	// 所以 BB 打 DD（目标在下方）没有惩罚，仍是 25%。
+	// 舰种大小不影响命中率（穿深与破甲限制在伤害表与直击概率里结算）。
 	if got := gunneryChance(state, attacker, dd, []Unit{*dd}); math.Abs(got-25) > 0.01 {
-		t.Fatalf("以大打小不应有惩罚：期望 25，实际 %.1f", got)
+		t.Fatalf("以大打小不应有命中修正：期望 25，实际 %.1f", got)
 	}
-	// 反过来：DD(行5) 打 BB(行0)，目标在攻击者上方 5 行 → 螳臂当车 -15。
 	ddAttacker := &Unit{ID: "d2", Faction: "A", Type: "DD", FleetID: "fa2", Coord: "0101", Card: ShipCard{Gunnery: 7}}
-	if got := gunneryChance(state, ddAttacker, bb, []Unit{*bb}); math.Abs(got-10) > 0.01 {
-		t.Fatalf("DD 打 BB 应 -15%%：期望 10，实际 %.1f", got)
+	if got := gunneryChance(state, ddAttacker, bb, []Unit{*bb}); math.Abs(got-25) > 0.01 {
+		t.Fatalf("DD 打 BB 不应有命中惩罚：期望 25，实际 %.1f", got)
 	}
-	// CA(行3) 打 BB(行0)：上方 3 行 → 力不从心 -10。
 	caAttacker := &Unit{ID: "c2", Faction: "A", Type: "CA", FleetID: "fa3", Coord: "0101", Card: ShipCard{Gunnery: 6}}
-	if got := gunneryChance(state, caAttacker, bb, []Unit{*bb}); math.Abs(got-15) > 0.01 {
-		t.Fatalf("CA 打 BB 应 -10%%：期望 15，实际 %.1f", got)
+	if got := gunneryChance(state, caAttacker, bb, []Unit{*bb}); math.Abs(got-25) > 0.01 {
+		t.Fatalf("CA 打 BB 不应有命中惩罚：期望 25，实际 %.1f", got)
 	}
-	// CL(行4) 打 CA(行3)：上方 1 行 → 以小博大 -5。
 	ca := &Unit{ID: "ca", Faction: "B", Type: "CA", FleetID: "fb2", Coord: "0101", Card: ShipCard{SpeedClass: "normal"}}
 	clAttacker := &Unit{ID: "l2", Faction: "A", Type: "CL", FleetID: "fa4", Coord: "0101", Card: ShipCard{Gunnery: 5}}
-	if got := gunneryChance(state, clAttacker, ca, []Unit{*ca}); math.Abs(got-20) > 0.01 {
-		t.Fatalf("CL 打 CA 应 -5%%：期望 20，实际 %.1f", got)
+	if got := gunneryChance(state, clAttacker, ca, []Unit{*ca}); math.Abs(got-25) > 0.01 {
+		t.Fatalf("CL 打 CA 不应有命中惩罚：期望 25，实际 %.1f", got)
 	}
 	// 降雨 -5
 	state.Map = MapDefinition{Cells: []MapCell{{Coord: "0101", Weather: "rain"}}}

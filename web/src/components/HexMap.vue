@@ -864,8 +864,12 @@ function startDrag(unit: FleetGroup, event: PointerEvent) {
   }
   if (unit.faction !== props.playerFaction || (event.pointerType === 'mouse' && event.button !== 0)) return
   event.preventDefault()
-  // 冷却中的舰队拖了也没用，之前是完全静默——玩家只会觉得"拖不动"。这里直接说明原因。
+  // 强制撤离中或冷却中的舰队拖了也没用，直接说明原因。
   if (!canPlanMove(unit)) {
+    if (unit.withdrawing) {
+      emit('notice', `${unit.name}正在强制撤离，不受玩家控制`)
+      return
+    }
     const cooldown = unit.move_cooldown || 0
     emit('notice', cooldown > 0 ? `${unit.name}还要 ${cooldown} 回合才能再次移动` : '这支舰队本回合无法移动')
     return

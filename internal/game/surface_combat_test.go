@@ -42,44 +42,30 @@ func TestSurfaceGunneryBaseRate(t *testing.T) {
 }
 
 // 规则书 310–312 行：靠下的单位打上方的单位要受罚，方向必须是单向的。
-func TestSurfaceGunneryRowPenaltyIsDirectional(t *testing.T) {
+func TestSurfaceGunneryHasNoShipTypePenalty(t *testing.T) {
 	state := State{Map: MapDefinition{}, Doctrines: map[string]string{"A": "us", "B": "japan"}}
 	mk := func(id, typ, fleet string) *Unit {
 		return &Unit{ID: id, Faction: "A", Type: typ, FleetID: fleet, Coord: "0101",
 			Strength: 6, MaxStrength: 6, Card: ShipCard{Gunnery: 10}}
 	}
-	bb := mk("bb", "BB", "f-bb")
-	bc := mk("bc", "BC", "f-bc")
-	ca := mk("ca", "CA", "f-ca")
-	cl := mk("cl", "CL", "f-cl")
-	dd := mk("dd", "DD", "f-dd")
-	trs := mk("trs", "TRS", "f-trs")
-
-	// BB 在最上，打谁都没有惩罚。
-	for name, target := range map[string]*Unit{"BB": bb, "BC": bc, "CA": ca, "CL": cl, "DD": dd, "TRS": trs} {
-		if got := gunneryChance(state, bb, target, []Unit{*target}); math.Abs(got-25) > 0.01 {
-			t.Fatalf("BB 打 %s（目标在下方）不应有惩罚，实际 %.1f", name, got)
+	units := []*Unit{
+		mk("bb", "BB", "f-bb"),
+		mk("bc", "BC", "f-bc"),
+		mk("ca", "CA", "f-ca"),
+		mk("cl", "CL", "f-cl"),
+		mk("dd", "DD", "f-dd"),
+		mk("trs", "TRS", "f-trs"),
+	}
+	for _, attacker := range units {
+		for _, target := range units {
+			if got := gunneryChance(state, attacker, target, []Unit{*target}); math.Abs(got-25) > 0.01 {
+				t.Fatalf("%s 打 %s 不应有舰种命中修正，实际 %.1f", attacker.Type, target.Type, got)
+			}
 		}
-	}
-	// 靠下的单位打上方：CL→CA 上方 1 行 -5；CL→BB 上方 4 行 -15。
-	if got := gunneryChance(state, cl, ca, []Unit{*ca}); math.Abs(got-20) > 0.01 {
-		t.Fatalf("CL 打 CA（上方1行）应 -5%%：期望 20，实际 %.1f", got)
-	}
-	if got := gunneryChance(state, cl, bb, []Unit{*bb}); math.Abs(got-10) > 0.01 {
-		t.Fatalf("CL 打 BB（上方4行）应 -15%%：期望 10，实际 %.1f", got)
-	}
-	// 相邻两行 -5，隔 2~3 行 -10。CA=行3、BC=行1，相差 2 行 → -10 → 15。
-	if got := gunneryChance(state, ca, bc, []Unit{*bc}); math.Abs(got-15) > 0.01 {
-		t.Fatalf("CA 打 BC（上方2行）应 -10%%：期望 15，实际 %.1f", got)
-	}
-	// TRS 在最下，打 BB 上方 6 行 -15。
-	if got := gunneryChance(state, trs, bb, []Unit{*bb}); math.Abs(got-10) > 0.01 {
-		t.Fatalf("TRS 打 BB 应 -15%%：期望 10，实际 %.1f", got)
 	}
 }
 
-// 有惩罚时，实测命中率也要真的下降（不只是公式返回 10）。
-func TestSurfaceGunneryPenaltyAffectsActualHits(t *testing.T) {
+func TestSurfaceGunneryActualHitsUnaffectedByShipSize(t *testing.T) {
 	state := State{Map: MapDefinition{}, Doctrines: map[string]string{"A": "us", "B": "japan"}, RNGState: 777}
 	cl := &Unit{ID: "cl", Faction: "A", Type: "CL", FleetID: "fa", Coord: "0101",
 		Strength: 6, MaxStrength: 6, Card: ShipCard{Gunnery: 20, SpeedClass: "normal"}}
@@ -87,14 +73,14 @@ func TestSurfaceGunneryPenaltyAffectsActualHits(t *testing.T) {
 		Strength: 6, MaxStrength: 6, Card: ShipCard{SpeedClass: "normal", DamageControl: 10}}
 	dd := &Unit{ID: "dd", Faction: "B", Type: "DD", FleetID: "fb", Coord: "0101",
 		Strength: 6, MaxStrength: 6, Card: ShipCard{SpeedClass: "normal", DamageControl: 10}}
-	upstream := volleyHitRate(t, &state, cl, bb, 3000)   // 打上方：受罚
-	downstream := volleyHitRate(t, &state, cl, dd, 3000) // 打下方：不受罚
-	if !(upstream < downstream-0.05) {
-		t.Fatalf("打上方的实际命中率应明显低于打下方：上方 %.3f vs 下方 %.3f", upstream, downstream)
+	vsBB := volleyHitRate(t, &state, cl, bb, 3000)
+	vsDD := volleyHitRate(t, &state, cl, dd, 3000)
+	if math.Abs(vsBB-0.25) > 0.03 || math.Abs(vsDD-0.25) > 0.03 {
+		t.Fatalf("CL 打 BB 与打 DD 的实测命中率都应接近 25%%：打BB %.3f vs 打DD %.3f", vsBB, vsDD)
 	}
 }
 
-// 对海雷达 +10、水机侦察 +10、目标燃烧 +10，实测都要真的加上去。
+// 火控雷达晴天最终 ×1.5（25% → 37.5%），降雨下再 ×1.5（20% → 45%），实测命中率都要跟上。
 func TestSurfaceGunneryBonusesAffectActualHits(t *testing.T) {
 	state := State{Map: MapDefinition{}, Doctrines: map[string]string{"A": "us", "B": "japan"}, RNGState: 999}
 	attacker := &Unit{ID: "a", Faction: "A", Type: "BB", FleetID: "fa", Coord: "0101",
@@ -104,8 +90,13 @@ func TestSurfaceGunneryBonusesAffectActualHits(t *testing.T) {
 	base := volleyHitRate(t, &state, attacker, target, 2500)
 	attacker.Card.SurfaceRadar = true
 	withRadar := volleyHitRate(t, &state, attacker, target, 2500)
-	if math.Abs((withRadar-base)-0.10) > 0.03 {
-		t.Fatalf("对海雷达应 +10%%：%.3f → %.3f", base, withRadar)
+	if math.Abs((withRadar-base)-0.125) > 0.03 {
+		t.Fatalf("晴天火控雷达应 ×1.5（约 +12.5%%）：%.3f → %.3f", base, withRadar)
+	}
+	state.Map = MapDefinition{Cells: []MapCell{{Coord: "0101", Weather: "rain"}}}
+	withRadarRain := volleyHitRate(t, &state, attacker, target, 2500)
+	if math.Abs(withRadarRain-0.45) > 0.03 {
+		t.Fatalf("降雨下火控雷达应 ×2.25（约 45%%）：实际 %.3f", withRadarRain)
 	}
 }
 

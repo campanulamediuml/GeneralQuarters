@@ -24,6 +24,9 @@ func validateSplitFleet(state State, faction string, order Order) error {
 	if unit == nil || unit.Faction != faction {
 		return fmt.Errorf("舰队不存在或不属于当前玩家")
 	}
+	if FleetWithdrawing(state, FleetKey(unit)) {
+		return fmt.Errorf("强制撤离中的舰队不受玩家控制，无法拆分")
+	}
 	if len(order.SplitIDs) == 0 {
 		return fmt.Errorf("先选择要拆出的舰船")
 	}
@@ -49,7 +52,7 @@ func validateSplitFleet(state State, faction string, order Order) error {
 // 不挂移动锁、不改冷却/停留计时，两队都按原计划行动。
 func ApplySplitFleet(state *State, order Order) []EngineEvent {
 	leader := state.Units[order.UnitID]
-	if leader == nil {
+	if leader == nil || FleetWithdrawing(*state, FleetKey(leader)) {
 		return nil
 	}
 	oldFleetID := FleetKey(leader)

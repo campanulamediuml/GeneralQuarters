@@ -2,37 +2,10 @@ package game
 
 import "testing"
 
-// 规则书 392–400 行：损失 80% 生命值 / 失去动力 / 起火燃烧 = 重创（进水、倾斜不算），
-// 重创舰带走一艘护航舰（DD → CL → CA → BB）脱离主队，航向地图边缘。
-func TestCrippledShipDetachesWithEscort(t *testing.T) {
-	state := sandboxState(t)
-	damaged := state.Units["a-bb-01"]
-	EnsureDamage(damaged).Disabled = true // 失去动力
-	for _, unit := range state.Units {
-		if FleetKey(unit) == "TG-A" && unit.Faction == "A" && unit.ID != damaged.ID && unit.Type != "DD" {
-			continue
-		}
-	}
-	events := resolveDetachments(&state)
-	if len(events) != 1 || events[0].Type != "unit_detached" {
-		t.Fatalf("没有产生重创脱离事件：%+v", events)
-	}
-	if !damaged.Withdrawing || damaged.FleetID == "TG-A" {
-		t.Fatalf("重创舰没有脱离主队：%+v", damaged)
-	}
-	escort := state.Units["a-dd-01"]
-	if escort == nil || !escort.Withdrawing || escort.FleetID != damaged.FleetID {
-		t.Fatalf("没有按 DD 优先带走护航舰：%+v", escort)
-	}
-	// 主队仍有战列舰，不应整队撤退。
-	if state.Units["a-bb-02"].Withdrawing {
-		t.Fatal("主队仍有战力时不该强制撤退")
-	}
-}
-
-// 主队只剩航母时整个主队强制撤退（规则书 402 行）。
+// 主队只剩航母时整个主队强制撤退（规则书 6.1 节）。
 func TestFleetWithOnlyCarriersForcesWithdrawal(t *testing.T) {
 	state := sandboxState(t)
+	state.Units["a2-cv-01"].Destination = "0202"
 	removable := []string{}
 	for id, unit := range state.Units {
 		if FleetKey(unit) == "TG-A-CV" && unit.Type != "CV" {
@@ -54,6 +27,9 @@ func TestFleetWithOnlyCarriersForcesWithdrawal(t *testing.T) {
 	}
 	if !state.Units["a2-cv-01"].Withdrawing {
 		t.Fatal("航母应当进入撤退状态")
+	}
+	if state.Units["a2-cv-01"].Destination != "" {
+		t.Fatalf("强制撤离时应清除原有自动航行目的地：%q", state.Units["a2-cv-01"].Destination)
 	}
 }
 
@@ -240,24 +216,139 @@ func addTransport(t *testing.T, state *State, id, coord string) {
 	}
 }
 
-// 重创舰脱离一次后，不应在后续回合被重复摘下。
-func TestCrippledShipDetachesOnlyOnce(t *testing.T) {
+func TestWithdrawingFleetRejectsPlayerControl(t *testing.T) {
 	state := sandboxState(t)
-	unit := state.Units["a-bb-01"]
-	EnsureDamage(unit).Disabled = true // 失去动力
+	carrier := state.Units["a2-cv-01"]
+	for id, unit := range state.Units {
+		if FleetKey(unit) == "TG-A-CV" && unit.Type != "CV" {
+			delete(state.Units, id)
+		}
+	}
 	resolveDetachments(&state)
-	firstFleet := state.Units["a-bb-01"].FleetID
-	if !state.Units["a-bb-01"].Withdrawing {
-		t.Fatal("重创舰应进入撤离状态")
+	if !carrier.Withdrawing {
+		t.Fatal("仅剩航母的编队应进入强制撤离")
 	}
-	firstName := state.Units["a-bb-01"].FleetName
-	for i := 0; i < 3; i++ {
-		resolveDetachments(&state)
+
+	// LegalMoves 必须为空，VisibleFleets 应暴露 withdrawing=true。
+	if moves := LegalMoves(state, carrier); len(moves) != 0 {
+		t.Fatalf("强制撤离舰队不应有合法手动移动格：%v", moves)
 	}
-	if state.Units["a-bb-01"].FleetID != firstFleet {
-		t.Fatalf("重创舰不应被反复脱队：%s → %s", firstFleet, state.Units["a-bb-01"].FleetID)
+	foundFleet := false
+	for _, fleet := range VisibleFleets(state, "A") {
+		if fleet.FleetID == FleetKey(carrier) {
+			foundFleet = true
+			if !fleet.Withdrawing {
+				t.Fatal("VisibleFleets 应标记撤离舰队 withdrawing=true")
+			}
+		}
 	}
-	if state.Units["a-bb-01"].FleetName != firstName {
-		t.Fatalf("舰队名不应反复拼接：%q → %q", firstName, state.Units["a-bb-01"].FleetName)
+	if !foundFleet {
+		t.Fatal("VisibleFleets 中找不到强制撤离舰队")
+	}
+
+	neighbor := ""
+	for _, coord := range Neighbors(carrier.Coord) {
+		if fleetCanStep(state, carrier.Coord, coord, true) {
+			neighbor = coord
+			break
+		}
+	}
+	if neighbor == "" {
+		t.Fatal("找不到相邻可通行水域")
+	}
+
+	// 把另一支正常舰队放到同格，用于测合并与整编。
+	normal := state.Units["a-bb-01"]
+	normalFleetID := FleetKey(normal)
+	for _, unit := range state.Units {
+		if FleetKey(unit) == normalFleetID {
+			unit.Coord = carrier.Coord
+		}
+	}
+
+	// 找一架该撤离航母机库里的战斗机测舰载航空与换挂载。
+	var fighter *AirUnit
+	for _, air := range state.Aircraft {
+		if air.CarrierID == carrier.ID && air.Kind == "fighter" {
+			fighter = air
+			break
+		}
+	}
+	if fighter == nil {
+		t.Fatal("找不到撤离航母上的战斗机")
+	}
+
+	rejected := []struct {
+		name  string
+		order Order
+	}{
+		{name: "SET_MOVE", order: Order{Type: "SET_MOVE", UnitID: carrier.ID, Coord: neighbor}},
+		{name: "CLEAR_MOVE", order: Order{Type: "CLEAR_MOVE", UnitID: carrier.ID}},
+		{name: "SET_AUTO_NAV", order: Order{Type: "SET_AUTO_NAV", UnitID: carrier.ID, Coord: neighbor}},
+		{name: "SET_ENGAGEMENT", order: Order{Type: "SET_ENGAGEMENT", UnitID: carrier.ID, Engagement: "avoid"}},
+		{name: "SET_HEADING", order: Order{Type: "SET_HEADING", UnitID: carrier.ID, Heading: "W"}},
+		{name: "SPLIT_FLEET", order: Order{Type: "SPLIT_FLEET", UnitID: carrier.ID, SplitIDs: []string{carrier.ID}}},
+		{name: "MERGE_FLEET_SRC", order: Order{Type: "MERGE_FLEET", UnitID: carrier.ID, TargetUnitID: normal.ID}},
+		{name: "MERGE_FLEET_DST", order: Order{Type: "MERGE_FLEET", UnitID: normal.ID, TargetUnitID: carrier.ID}},
+		{name: "LIFT_TO_DECK", order: Order{Type: "LIFT_TO_DECK", AircraftID: fighter.ID}},
+		{name: "LAUNCH_CAP", order: Order{Type: "LAUNCH_CAP", AircraftID: fighter.ID}},
+		{name: "SET_LOADOUT", order: Order{Type: "SET_LOADOUT", AircraftID: fighter.ID, Loadout: string(LoadoutTank)}},
+	}
+	for _, tc := range rejected {
+		if err := ValidateOrder(state, "A", tc.order); err == nil {
+			t.Fatalf("%s 应拒绝强制撤离中的舰队", tc.name)
+		}
+	}
+
+	// 同格整编：试图把撤离航母并入正常舰队必须拒绝。
+	badAssign := map[string]string{}
+	for _, unit := range state.Units {
+		if unit.Faction == "A" && unit.Coord == carrier.Coord {
+			badAssign[unit.ID] = normalFleetID
+		}
+	}
+	if err := ValidateOrder(state, "A", Order{Type: "REORGANIZE_HEX", Coord: carrier.Coord, Assignments: badAssign}); err == nil {
+		t.Fatal("REORGANIZE_HEX 不应允许把强制撤离舰并入正常舰队")
+	}
+
+	// 同格整编：保持撤离航母不动，仅整编同格其他正常舰队应允许，且撤离航母不受影响也不被加锁。
+	keepAssign := map[string]string{}
+	for _, unit := range state.Units {
+		if unit.Faction == "A" && unit.Coord == carrier.Coord {
+			if unit.Withdrawing {
+				keepAssign[unit.ID] = FleetKey(unit)
+			} else {
+				keepAssign[unit.ID] = normalFleetID
+			}
+		}
+	}
+	carrier.MoveCooldown = 0
+	if err := ValidateOrder(state, "A", Order{Type: "REORGANIZE_HEX", Coord: carrier.Coord, Assignments: keepAssign}); err != nil {
+		t.Fatalf("同格正常舰队整编不应被路过的撤离舰阻断：%v", err)
+	}
+	ApplyImmediateOrganization(&state, Order{Type: "REORGANIZE_HEX", Coord: carrier.Coord, Assignments: keepAssign})
+	if carrier.MoveCooldown != 0 || !carrier.Withdrawing {
+		t.Fatalf("同格正常舰队整编不应改写撤离舰状态：cooldown=%d withdrawing=%v", carrier.MoveCooldown, carrier.Withdrawing)
+	}
+
+	// 若同格只有撤离舰队，REORGANIZE_HEX 应拒绝。
+	for id, unit := range state.Units {
+		if unit.Faction == "A" && unit.Coord == carrier.Coord && !unit.Withdrawing {
+			delete(state.Units, id)
+		}
+	}
+	onlyWithdraw := map[string]string{carrier.ID: FleetKey(carrier)}
+	if err := ValidateOrder(state, "A", Order{Type: "REORGANIZE_HEX", Coord: carrier.Coord, Assignments: onlyWithdraw}); err == nil {
+		t.Fatal("仅含撤离舰队的 hex 不应允许 REORGANIZE_HEX")
+	}
+
+	// 兜底执行层：即使强行写入 Destination 或绕过 ValidateOrder 调结算，自动航行和手动移动都不会执行。
+	originCoord := carrier.Coord
+	carrier.Destination = neighbor
+	if events := resolveAutoNavigation(&state); len(events) != 0 || carrier.Coord != originCoord {
+		t.Fatalf("强制撤离舰队不应执行自动航行：coord=%s events=%+v", carrier.Coord, events)
+	}
+	if events := ApplyImmediateMove(&state, Order{Type: "SET_MOVE", UnitID: carrier.ID, Coord: neighbor}); len(events) != 0 || carrier.Coord != originCoord {
+		t.Fatalf("强制撤离舰队不应执行立即移动：coord=%s events=%+v", carrier.Coord, events)
 	}
 }

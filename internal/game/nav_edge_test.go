@@ -85,8 +85,8 @@ func TestDetachedFleetKeepsItsOwnDestination(t *testing.T) {
 	if FleetDestination(state, FleetKey(unit)) != "0205" {
 		t.Fatal("目的地未设置")
 	}
-	// 模拟重创脱离：换 fleet id
-	unit.FleetID = "TG-A-detach-1"
+	// 模拟拆分出新舰队：换 fleet id
+	unit.FleetID = "TG-A-split-1"
 	if FleetDestination(state, FleetKey(unit)) != "0205" {
 		t.Fatalf("脱离后应保留自己的目的地，实际 %q", FleetDestination(state, FleetKey(unit)))
 	}

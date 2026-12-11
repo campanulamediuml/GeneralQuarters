@@ -63,7 +63,7 @@ export function damageTitles(unit: Unit): string[] {
   if (markers.tilt) titles.push(damage.flooding?.length ? `进水倾斜（进水 ${damage.flooding.length} 层）` : '舰体倾斜')
   if (markers.oilLeak) titles.push('漏油')
   // 兵牌上不画雷达图标，但悬停时要能看出来：两条雷达损坏互相独立。
-  if (damage.fire_control_radar_disabled) titles.push('火控雷达损坏（炮击无 +10%）')
+  if (damage.fire_control_radar_disabled) titles.push('火控雷达损坏（炮击无 ×1.5 加成）')
   if (damage.surface_radar_disabled) titles.push('对海搜索雷达损坏（无突袭加成）')
   if (damage.air_radar_disabled) titles.push('对空搜索雷达损坏')
   if (markers.sunk) titles.push('沉没')

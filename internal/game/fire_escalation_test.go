@@ -70,7 +70,7 @@ func TestDeckDamageFailedDCTPersists(t *testing.T) {
 	}
 }
 
-// TestCarrierNeverWithdraws 航母不因重创自动脱离：掉 80% 强度、起火燃烧、失去动力都留在场上。
+// TestCarrierNeverWithdraws 航母不因受损自动脱离：掉 80% 强度、起火燃烧、失去动力都留在场上。
 func TestCarrierNeverWithdraws(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["a2-cv-01"]
@@ -81,22 +81,19 @@ func TestCarrierNeverWithdraws(t *testing.T) {
 	damage := EnsureDamage(carrier)
 	damage.Fire = "burning"
 	damage.Disabled = true
-	if unitCrippled(carrier) {
-		t.Fatal("航母不应被判定为需要脱离的重创舰")
-	}
 	resolveDetachments(&state)
 	if state.Units["a2-cv-01"].Withdrawing {
 		t.Fatal("航母不应进入撤离状态")
 	}
 }
 
-// TestNonCarrierStillWithdrawsWithBurning 非航母起火燃烧仍然按规则重创脱离。
-func TestNonCarrierStillWithdrawsWithBurning(t *testing.T) {
+// TestNonCarrierDoesNotWithdrawWithBurning 非航母起火燃烧也不会自动脱离主队。
+func TestNonCarrierDoesNotWithdrawWithBurning(t *testing.T) {
 	state := sandboxState(t)
 	unit := state.Units["a-bb-01"]
 	EnsureDamage(unit).Fire = "burning"
 	resolveDetachments(&state)
-	if !state.Units["a-bb-01"].Withdrawing {
-		t.Fatal("战列舰起火燃烧应强制脱离")
+	if state.Units["a-bb-01"].Withdrawing {
+		t.Fatal("非航母起火燃烧不应强制脱离")
 	}
 }

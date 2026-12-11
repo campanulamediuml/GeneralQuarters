@@ -12,24 +12,24 @@ func TestFireControlAndSearchRadarDamageAreSeparate(t *testing.T) {
 		return attacker, target, state
 	}
 
-	// 基准：BB 打 CA，25 + 10（对海雷达）= 35。
+	// 基准：BB 打 CA，晴天 25 × 1.5（火控雷达）= 37.5。
 	attacker, target, state := build()
-	if chance := gunneryChance(state, attacker, target, []Unit{*target}); chance != 35 {
-		t.Fatalf("基准命中率 %.1f，期望 35", chance)
+	if chance := gunneryChance(state, attacker, target, []Unit{*target}); chance != 37.5 {
+		t.Fatalf("基准命中率 %.2f，期望 37.5", chance)
 	}
 
 	// 火控雷达损坏：炮击加成消失。
 	attacker, target, state = build()
 	EnsureDamage(attacker).FireControlRadarDisabled = true
 	if chance := gunneryChance(state, attacker, target, []Unit{*target}); chance != 25 {
-		t.Fatalf("火控雷达损坏后命中率 %.1f，期望 25", chance)
+		t.Fatalf("火控雷达损坏后命中率 %.2f，期望 25", chance)
 	}
 
 	// 搜索雷达损坏：命中率不变。
 	attacker, target, state = build()
 	EnsureDamage(attacker).SurfaceRadarDisabled = true
-	if chance := gunneryChance(state, attacker, target, []Unit{*target}); chance != 35 {
-		t.Fatalf("搜索雷达损坏后命中率 %.1f，期望 35（不该影响炮击）", chance)
+	if chance := gunneryChance(state, attacker, target, []Unit{*target}); chance != 37.5 {
+		t.Fatalf("搜索雷达损坏后命中率 %.2f，期望 37.5（不该影响炮击）", chance)
 	}
 
 	// 突袭判定：搜索雷达损坏后舰队不再算"有对海雷达"。

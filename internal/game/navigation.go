@@ -96,6 +96,9 @@ func validateNavOrder(state State, faction string, order Order) error {
 	if unit == nil || unit.Faction != faction {
 		return fmt.Errorf("舰队不存在或不属于当前玩家")
 	}
+	if FleetWithdrawing(state, FleetKey(unit)) {
+		return fmt.Errorf("强制撤离中的舰队不受玩家控制")
+	}
 	// 空坐标 = 取消自动航行。以前这里直接报"请选择目的地"，
 	// 于是取消按钮永远发不出去（ApplyNavOrder 明明已经处理了空坐标的情况）。
 	if order.Coord == "" {
@@ -117,7 +120,7 @@ func validateNavOrder(state State, faction string, order Order) error {
 // ApplyNavOrder 设置或取消舰队的自动航行目的地。
 func ApplyNavOrder(state *State, order Order) []EngineEvent {
 	leader := fleetNavLeader(state, FleetKey(state.Units[order.UnitID]))
-	if leader == nil {
+	if leader == nil || FleetWithdrawing(*state, FleetKey(leader)) {
 		return nil
 	}
 	for _, unit := range state.Units {
@@ -136,7 +139,7 @@ func ApplyNavOrder(state *State, order Order) []EngineEvent {
 // ApplyEngagementOrder 只修改交战设置，不影响已设置的目的地。
 func ApplyEngagementOrder(state *State, order Order) []EngineEvent {
 	leader := fleetNavLeader(state, FleetKey(state.Units[order.UnitID]))
-	if leader == nil {
+	if leader == nil || FleetWithdrawing(*state, FleetKey(leader)) {
 		return nil
 	}
 	setting := NormalizeEngagementSetting(EngagementSetting(order.Engagement))
@@ -277,7 +280,7 @@ func resolveAutoNavigation(state *State) []EngineEvent {
 	sort.Strings(ids)
 	for _, fleetID := range ids {
 		leader := fleetNavLeader(state, fleetID)
-		if leader == nil || MovementBlocked(*state, leader) {
+		if leader == nil || FleetWithdrawing(*state, fleetID) || MovementBlocked(*state, leader) {
 			continue
 		}
 		next, reason := autoNavStep(state, leader)

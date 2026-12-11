@@ -7,78 +7,19 @@ import (
 	"strings"
 )
 
-// —— 重创脱离（规则书 392–403 行）——
+// —— 强制撤离（规则书 6.1 节）——
 
-// unitCrippled 判断一艘船是否被重创：损失 80% 以上生命值、失去动力、起火燃烧三条之一。
-//
-// 进水层数与倾斜不单独参与判定——它们每回合都能修（修完自动恢复航速档位），
-// 只有"进水层数超过损管值"那一下已经把动力打没了，才会通过 Disabled 这条触发。
-//
-// "起火燃烧"(burning) 和 "小型火灾"(small) 是两种不同的损伤，不能混为一谈：
-//   - 小型火灾封锁受损回合及下一回合的航空作业、岸轰和卸载，再下一回合开始扑灭；
-//   - 起火燃烧每回合损管判定，可能弃船，才构成重创（规则书 398、433 行）。
-//
-// 之前用 Fire != "" 判断，结果一颗炸弹引燃的小火就让满血航母强制脱离战场。
-func unitCrippled(unit *Unit) bool {
-	if unit == nil {
-		return false
+// FleetWithdrawing 判断一支舰队是否处于强制撤离状态（不受玩家控制）。
+func FleetWithdrawing(state State, fleetID string) bool {
+	for _, unit := range state.Units {
+		if unit != nil && FleetKey(unit) == fleetID && unit.Withdrawing {
+			return true
+		}
 	}
-	// 航母不自行脱离：航母是整场战斗的核心，退出等于直接交权；打不动就留在场上当靶子，
-	// 要么继续打、要么被打沉，不会被"重创"状态自动带下场。护航舰陪着撤离的是其他舰种。
-	if IsCarrier(unit) {
-		return false
-	}
-	if unit.MaxStrength > 0 && (unit.MaxStrength-unit.Strength)*5 >= unit.MaxStrength*4 {
-		return true
-	}
-	damage := EnsureDamage(unit)
-	return damage.Disabled || damage.Fire == "burning"
+	return false
 }
 
-// escortPriority 是重创舰带走护航舰的选择顺序：DD → CL → CA → BB，同一类型里多艘由控制方选择。
-// 控制方选择在引擎里退化为"选第一艘"（按 ID 排序），保证结算可复现。
-func escortPriority(unitType string) int {
-	switch unitType {
-	case "DD":
-		return 0
-	case "CL":
-		return 1
-	case "CA":
-		return 2
-	case "BB":
-		return 3
-	}
-	return 99
-}
-
-// pickEscort 从主队里挑一艘护航舰跟着重创舰撤出：跳过航母、重创舰本身和已经重创的船。
-func pickEscort(state State, fleetID, excludeID string) *Unit {
-	candidates := []*Unit{}
-	for _, id := range sortedUnitIDs(state.Units) {
-		unit := state.Units[id]
-		if unit == nil || FleetKey(unit) != fleetID || unit.ID == excludeID || unitCrippled(unit) {
-			continue
-		}
-		if escortPriority(unit.Type) >= 99 {
-			continue
-		}
-		candidates = append(candidates, unit)
-	}
-	if len(candidates) == 0 {
-		return nil
-	}
-	sort.SliceStable(candidates, func(i, j int) bool {
-		left, right := escortPriority(candidates[i].Type), escortPriority(candidates[j].Type)
-		if left == right {
-			return candidates[i].ID < candidates[j].ID
-		}
-		return left < right
-	})
-	return candidates[0]
-}
-
-// resolveDetachments 结算重创脱离：
-// 重创舰带走一艘护航舰组成退避队，航向地图边缘；如果主队只剩航母，整个主队强制撤退。
+// resolveDetachments 结算强制撤离：主队只剩航母时，整个主队强制撤离。
 func resolveDetachments(state *State) []EngineEvent {
 	events := []EngineEvent{}
 	fleetIDs := map[string]bool{}
@@ -95,49 +36,7 @@ func resolveDetachments(state *State) []EngineEvent {
 		if len(members) == 0 {
 			continue
 		}
-		crippled := []*Unit{}
-		healthy := []*Unit{}
-		for _, member := range members {
-			unit := state.Units[member.ID]
-			if unit == nil {
-				continue
-			}
-			// 已经脱离过一次的舰船不再重复脱离：否则每回合都会把它再摘出去一次，
-			// 舰队名会滚成"第一战列舰队·脱离·脱离·脱离…"，并且不断产生新的空壳舰队。
-			if unit.Withdrawing {
-				continue
-			}
-			if unitCrippled(unit) {
-				crippled = append(crippled, unit)
-			} else {
-				healthy = append(healthy, unit)
-			}
-		}
-		// "主队只剩航母就无法继续由玩家控制"这条规则与有没有重创舰无关（规则书 402 行），
-		// 所以即使本回合没有重创舰也要检查。
-		if len(crippled) == 0 {
-			events = append(events, forceCarrierOnlyWithdrawal(state, fleetID, fleetMembers(state, fleetID))...)
-			continue
-		}
-		sort.Slice(crippled, func(i, j int) bool { return crippled[i].ID < crippled[j].ID })
-		for index, unit := range crippled {
-			detachID := fmt.Sprintf("%s-detach-%d", fleetID, index+1)
-			escort := pickEscort(*state, fleetID, unit.ID)
-			unit.FleetID = detachID
-			unit.FleetName = unit.FleetName + "·脱离"
-			unit.Withdrawing = true
-			text := fmt.Sprintf("%s重创脱离主队，航向地图边缘撤离", unit.Name)
-			if escort != nil {
-				escort.FleetID = detachID
-				escort.FleetName = unit.FleetName
-				escort.Withdrawing = true
-				text = fmt.Sprintf("%s重创脱离主队，由%s护航，航向地图边缘撤离", unit.Name, escort.Name)
-			}
-			clearFleetStay(state, detachID)
-			events = append(events, EngineEvent{Type: "unit_detached", Audience: unit.Faction, Text: text})
-		}
-		// 主队只剩航母：整个主队无法继续由玩家控制，直接强制撤退。
-		events = append(events, forceCarrierOnlyWithdrawal(state, fleetID, fleetMembers(state, fleetID))...)
+		events = append(events, forceCarrierOnlyWithdrawal(state, fleetID, members)...)
 	}
 	return events
 }
@@ -172,6 +71,7 @@ func forceCarrierOnlyWithdrawal(state *State, fleetID string, remaining []Unit) 
 		}
 		unit.FleetID = withdrawID
 		unit.Withdrawing = true
+		unit.Destination = ""
 	}
 	clearFleetStay(state, withdrawID)
 	return []EngineEvent{{Type: "fleet_forced_withdraw", Audience: remaining[0].Faction, Text: fmt.Sprintf("%s只剩航母，失去控制，强制撤退", remaining[0].FleetName)}}
@@ -190,7 +90,7 @@ func atMapEdge(gameMap MapDefinition, coord string) bool {
 //
 // 以前撤离方向只看舰艏朝向，再用"离地图中心最近"来挑下一格——等于把退避队往地图中间送，
 // 永远走不到边缘。现在改成剧本按阵营配方向：马里亚纳是美军往东（地图最东边是太平洋）、
-// 日军往西（回帕劳/特鲁克一侧），运输队卸空和重创脱离共用同一条撤离走廊。
+// 日军往西（回帕劳/特鲁克一侧），仅剩航母的编队和卸空后的运输队共用同一条撤离走廊。
 // 没配方向的剧本退回"离开地图中心"的通用逻辑，至少保证越走越远。
 
 // withdrawAxisFor 返回该阵营的撤离方向向量；剧本没配或写错时返回 false。
@@ -702,6 +602,7 @@ func resolveUnloading(state *State) []EngineEvent {
 			ship := state.Units[member.ID]
 			if ship != nil {
 				ship.Withdrawing = true
+				ship.Destination = ""
 			}
 		}
 		events = append(events, EngineEvent{Type: "fleet_ordered_withdraw", Audience: unit.Faction, Text: fmt.Sprintf("%s卸载完毕，全体撤离战场", unit.FleetName)})

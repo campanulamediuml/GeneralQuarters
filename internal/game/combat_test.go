@@ -17,17 +17,15 @@ func TestGunneryWeightsAndModifiers(t *testing.T) {
 	state := State{Map: MapDefinition{Cells: []MapCell{{Coord: "0101", Weather: "rain"}}}, Units: map[string]*Unit{"a": attacker, "b": target}, Aircraft: map[string]*AirUnit{
 		"scout": {AircraftState: AircraftState{ID: "scout", Seaplane: true, Status: "recon"}, CarrierID: "a"},
 	}}
-	// BB(行0) 打 CA(行3)：目标在下方，不触发"以小博大"惩罚。
-	// 25 + 10(雷达) + 10(水机) + 10(燃烧) - 5(降雨) = 50。
-	if chance := gunneryChance(state, attacker, target, []Unit{*target}); chance != 50 {
+	// (25 + 10(水机) + 10(燃烧) - 5(降雨)) × 1.5(火控) × 1.5(降雨再乘) = 90。
+	if chance := gunneryChance(state, attacker, target, []Unit{*target}); chance != 90 {
 		t.Fatalf("雷达、水机、燃烧和天气修正错误：%.1f", chance)
 	}
-	// DD(行5) 打 CA(行3)：目标在上方 2 行 → "力不从心" -10。
-	// 25 + 10(水机) + 10(燃烧) - 10(上方2行) - 5(降雨) = 30。
+	// 无火控雷达时只按加减修正：25 + 10(水机) + 10(燃烧) - 5(降雨) = 40。
 	attacker.Type = "DD"
 	attacker.Card.SurfaceRadar = false
-	if chance := gunneryChance(state, attacker, target, []Unit{*target}); chance != 30 {
-		t.Fatalf("舰种修正错误：%.1f", chance)
+	if chance := gunneryChance(state, attacker, target, []Unit{*target}); chance != 40 {
+		t.Fatalf("舰种不应引入命中惩罚：%.1f", chance)
 	}
 }
 

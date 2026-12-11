@@ -126,6 +126,9 @@ func RefreshDeckLengths(state *State) {
 
 // SetFleetHeading 调整一条舰队（整队）的朝向，每回合每支舰队只能调整一次。
 func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
+	if FleetWithdrawing(*state, fleetID) {
+		return nil
+	}
 	heading = strings.ToUpper(strings.TrimSpace(heading))
 	if _, ok := windHeadingAngle(heading); !ok {
 		return nil
@@ -217,6 +220,9 @@ func validateHeadingOrder(state State, faction string, order Order) error {
 	unit, ok := state.Units[order.UnitID]
 	if !ok || unit.Faction != faction {
 		return fmt.Errorf("单位不存在或不属于当前玩家")
+	}
+	if FleetWithdrawing(state, FleetKey(unit)) {
+		return fmt.Errorf("强制撤离中的舰队不受玩家控制")
 	}
 	if _, ok := windHeadingAngle(order.Heading); !ok {
 		return fmt.Errorf("朝向必须是E、SE、SW、W、NW或NE")

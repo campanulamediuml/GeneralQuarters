@@ -169,7 +169,7 @@ func hasSurfaceRadar(members []Unit) bool {
 }
 
 // hasFireControlRadar 判断开火舰船的火控雷达是否还能给炮击加成。
-// 搜索雷达损坏不影响命中率，只有火控雷达损坏才扣掉这 10%。
+// 搜索雷达损坏不影响命中率，只有火控雷达损坏才失去命中系数加成。
 func hasFireControlRadar(unit *Unit) bool {
 	if EnsureDamage(unit).FireControlRadarDisabled {
 		return false
@@ -306,30 +306,14 @@ func seaplaneSpotting(state State, attacker *Unit) bool {
 
 func gunneryChance(state State, attacker, target *Unit, enemies []Unit) float64 {
 	chance := 25.0
-	if hasFireControlRadar(attacker) {
-		chance += 10
-	}
 	if seaplaneSpotting(state, attacker) {
 		chance += 10
 	}
 	if EnsureDamage(target).Fire == "burning" {
 		chance += 10
 	}
-	// 规则书 310–312 行："表中靠下的单位攻击上方 1 行 / 2~3 行 / 超过 3 行"分别 -5 / -10 / -15。
-	// 表里行号越大越靠下（BB=0 … TRS=6），所以"目标在攻击者上方几行"= 目标行 - 攻击者行。
-	// 之前写成 攻击者行 - 目标行，BB(0) 打 DD(5) 得到 -5，三个正数分支全部落空，
-	// 于是"以小博大/力不从心/螳臂当车"从来没生效过——统计测试抓到的就是这个。
-	// 行号越大越靠下，所以"目标在攻击者上方"= 攻击者行号 > 目标行号。
-	upward := targetRow(attacker.Type) - targetRow(target.Type)
-	switch {
-	case upward == 1:
-		chance -= 5
-	case upward >= 2 && upward <= 3:
-		chance -= 10
-	case upward > 3:
-		chance -= 15
-	}
-	switch weatherAt(state.Map, target.Coord) {
+	weather := weatherAt(state.Map, target.Coord)
+	switch weather {
 	case "rain":
 		chance -= 5
 	case "storm":
@@ -338,6 +322,15 @@ func gunneryChance(state State, attacker, target *Unit, enemies []Unit) float64 
 	confusionDifference := maxConfusion(fleetMembers(&state, FleetKey(attacker))) - maxConfusion(enemies)
 	if confusionDifference > 0 {
 		chance -= 5 * float64(confusionDifference)
+	}
+	if chance < 0 {
+		chance = 0
+	}
+	if hasFireControlRadar(attacker) {
+		chance *= 1.5
+		if weather == "rain" || weather == "storm" {
+			chance *= 1.5
+		}
 	}
 	return math.Max(0, math.Min(100, chance))
 }

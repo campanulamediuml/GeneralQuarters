@@ -9,6 +9,7 @@ export interface FleetGroup extends Unit {
   move_knots?: number
   move_cycle?: number[]
   move_cooldown?: number
+  withdrawing?: boolean
   confusion?: number
   contact_level?: 1 | 2 | 3 | 4
   contact_size?: 'small' | 'medium' | 'large'

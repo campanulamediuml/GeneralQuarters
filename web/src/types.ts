@@ -91,6 +91,7 @@ export interface Unit {
   coord: string
   heading?: 'E' | 'SE' | 'SW' | 'W' | 'NW' | 'NE'
   moved?: boolean
+  withdrawing?: boolean
   move_cooldown?: number
   confusion?: number
   contact_level?: 1 | 2 | 3 | 4

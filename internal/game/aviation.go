@@ -301,6 +301,9 @@ func validateCarrierTransferDestination(state State, aircraftList []*AirUnit, ca
 		return nil
 	}
 	if targetFleetID != "" {
+		if FleetWithdrawing(state, targetFleetID) {
+			return fmt.Errorf("目标舰队正在强制撤离，无法转场降落")
+		}
 		for _, aircraft := range aircraftList {
 			if aircraft != nil && aircraft.Seaplane {
 				return fmt.Errorf("水上飞机不能转场到航母，只能选择己方水上飞机基地")
@@ -362,12 +365,37 @@ func validateCarrierTransferRange(state State, aircraftList []*AirUnit, carrier 
 	return nil
 }
 
+func validateAirCarrierNotWithdrawing(state State, order Order, aircraftList []*AirUnit, carrier *Unit) error {
+	if order.Type == "RECOVER_AIR" {
+		return nil
+	}
+	allowAirborne := order.Type == "SET_STRIKE_TARGET" || order.Type == "SET_STRIKE_DISPERSION" || (order.Type == "SET_AIR_CYCLE" && !order.Cycle)
+	if !allowAirborne && carrier != nil && FleetWithdrawing(state, FleetKey(carrier)) {
+		return fmt.Errorf("强制撤离中的舰队不受玩家控制")
+	}
+	for _, aircraft := range aircraftList {
+		if aircraft == nil {
+			continue
+		}
+		if allowAirborne && airborne(aircraft) {
+			continue
+		}
+		if ship := state.Units[aircraft.CarrierID]; ship != nil && FleetWithdrawing(state, FleetKey(ship)) {
+			return fmt.Errorf("强制撤离中的舰队不受玩家控制")
+		}
+	}
+	return nil
+}
+
 func ValidateAirOrder(state State, faction string, order Order) error {
 	if !state.ServiceWindowOpen() && nightBlockedAirOrder(order.Type) {
 		return fmt.Errorf("夜间无法执行航空任务")
 	}
 	aircraftList, carrier, err := aircraftForOrder(state, faction, order)
 	if err != nil {
+		return err
+	}
+	if err := validateAirCarrierNotWithdrawing(state, order, aircraftList, carrier); err != nil {
 		return err
 	}
 	switch order.Type {
@@ -711,6 +739,9 @@ func launchTimeBlockReason(state State) string {
 func launchBlockReason(state State, carrier *Unit) string {
 	if carrier == nil || carrier.Deck == nil || carrier.Deck.Length <= 0 {
 		return "没有可用飞行甲板"
+	}
+	if carrier.Withdrawing || FleetWithdrawing(state, FleetKey(carrier)) {
+		return "正在强制撤离，无法起飞"
 	}
 	damage := EnsureDamage(carrier)
 	switch {
