@@ -30,4 +30,10 @@ func TestBotProfileSelectsMarianasStrategies(t *testing.T) {
 	if got := botProfile("_midway", "A"); got != "midway_us" {
 		t.Fatalf("中途岛美军应使用专用策略 midway_us，实际 %s", got)
 	}
+	if got := botProfile("_santa_cruz", "A"); got != "santa_cruz_us" {
+		t.Fatalf("圣克鲁斯美军应使用专用策略 santa_cruz_us，实际 %s", got)
+	}
+	if got := botProfile("_santa_cruz", "B"); got != "default" {
+		t.Fatalf("圣克鲁斯日军当前应回退默认策略 default，实际 %s", got)
+	}
 }

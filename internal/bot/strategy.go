@@ -90,6 +90,7 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 		orders = append(orders, s.planCAP(snapshot, used)...)
 		orders = append(orders, s.planSurfaceCover(snapshot, memory, used)...)
 		orders = append(orders, s.planCoralJapanTransfers(snapshot, used)...)
+		orders = append(orders, s.planSantaCruzUSTransfers(snapshot, used)...)
 		orders = append(orders, s.planStrikesWithMemory(snapshot, used, memory)...)
 		orders = append(orders, s.planCoralUSTransfers(snapshot, used)...)
 	} else {
@@ -175,6 +176,28 @@ func profileByName(name string) (Profile, error) {
 			FleetAssignments: map[string]FleetAssignment{
 				"TF16": {Role: "main", Area: "1660", SearchCenter: "2442", Objective: "2458"},
 				"TF17": {Role: "main", Area: "1760", SearchCenter: "2442", Objective: "2458"},
+			},
+		}, nil
+	case "santa_cruz_us":
+		return Profile{
+			Name: "santa_cruz_us", Campaign: "santa_cruz_us",
+			ReconGroups: 16, CAPPerCarrier: 3, MinimumStrike: 3, MaximumStrike: 28,
+			NightSafetyMargin: 6, OpposingStrikeRadius: 10, StrikeRangeMargin: 0, BomberReconLimit: 2, NightSeaplaneRecon: true,
+			SearchHeadings: map[string][]string{"A": {"NW", "NE", "W"}},
+			OperatingAreas: map[string]string{"A": "3538"},
+			PatrolAreas: map[string][]string{"A": {
+				"3220", "3423", "2916", "2221",
+				"2624", "2431", "2834", "3235",
+			}},
+			ObjectiveAreas: map[string]string{"A": "3725"},
+			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+			FleetAssignments: map[string]FleetAssignment{
+				"TF16":       {Role: "main", Area: "4644", SearchCenter: "2633", Objective: "3725"},
+				"TF17":       {Role: "main", Area: "4645", SearchCenter: "2633", Objective: "3725"},
+				"TF64":       {Role: "surface_raider", Area: "4833", SearchCenter: "3121", Objective: "3725"},
+				"TF-COPAHEE": {Role: "ferry_carrier", Area: "4935", SearchCenter: "3535", Objective: "3725"},
+				"TF62.4":     {Role: "transport", Area: "3725", Objective: "3725"},
+				"TF-CONVOY":  {Role: "transport", Area: "3725", Objective: "3725"},
 			},
 		}, nil
 	case "default":

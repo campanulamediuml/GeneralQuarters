@@ -131,6 +131,9 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 		if s.assignment(fleetID).Role == "escort_carrier" && desired > 1 {
 			desired = 1
 		}
+		if s.santaCruzUS() && s.assignment(fleetID).Role == "ferry_carrier" {
+			desired = 0
+		}
 		missing := desired - watch.onStation - watch.upSoon
 		budget := 0
 		if missing > 0 && watch.relayDue() {
@@ -256,6 +259,8 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 			if key.owner == midwayEasternAirfieldID {
 				desiredGroundCAP = 4
 			}
+		} else if s.santaCruzUS() {
+			desiredGroundCAP = santaCruzUSGroundCAPDesired(key.owner)
 		}
 		missing := desiredGroundCAP - groundCurrent[key.owner]
 		if missing <= 0 {
@@ -316,6 +321,9 @@ func planExistingCycles(snapshot *Snapshot) []game.Order {
 	}
 	for _, task := range snapshot.GroundTasks {
 		if task.Kind != "cap" && task.Kind != "recon" {
+			continue
+		}
+		if task.Kind == "recon" && len(task.Aircraft) > 0 && task.Aircraft[0].SectorWidth > 0 && task.Aircraft[0].SectorWidth < 120 {
 			continue
 		}
 		ids := []string{}

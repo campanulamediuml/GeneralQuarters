@@ -99,6 +99,8 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 			score = s.midwayJapanFleetTargetScore(origin, role, fleet)
 		} else if s.midwayUS() {
 			score = s.midwayUSFleetTargetScore(snapshot, role, fleet)
+		} else if s.santaCruzUS() {
+			score = s.santaCruzUSFleetTargetScore(snapshot, origin, role, fleet)
 		}
 		if fleet.ContactSize == "large" {
 			score += 15
@@ -133,6 +135,12 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 	}
 	for _, airfield := range snapshot.Airfields {
 		if airfield.Faction == snapshot.Faction() || airfield.Coord == "" || airfield.Type == game.AirfieldSeaplane {
+			continue
+		}
+		if s.santaCruzUS() {
+			if score, ok := santaCruzUSEnemyAirfieldTargetScore(snapshot, airfield, role); ok {
+				consider(strikeTarget{airfield: airfield, score: score}, airfield.Coord)
+			}
 			continue
 		}
 		if (s.coralUS() || s.midwayUS()) && role == "main" {
@@ -351,6 +359,9 @@ func (s *HeuristicStrategy) planCarrierStrikes(snapshot *Snapshot, used map[stri
 			}
 		}
 		role := s.assignment(own.FleetID).Role
+		if s.santaCruzUS() && role == "ferry_carrier" {
+			continue
+		}
 		hold := s.holdsAirfieldStrikes(snapshot, memory, own, role)
 		task := unlaunchedStrikeTask(snapshot.Aviation.Tasks, own.FleetID)
 		if len(available) == 0 || task != nil && !airTaskHasTarget(task) {
@@ -433,6 +444,9 @@ func (s *HeuristicStrategy) holdsAirfieldStrikes(snapshot *Snapshot, memory *Mem
 	if s.midwayUS() && role == "main" {
 		return s.midwayUSMainHoldsAirfieldStrikes(snapshot)
 	}
+	if s.santaCruzUS() && role == "main" {
+		return s.santaCruzUSMainHoldsAirfieldStrikes(snapshot)
+	}
 	if s.profile.Campaign != "marianas_us" || role != "main" {
 		return false
 	}
@@ -451,7 +465,7 @@ func (s *HeuristicStrategy) holdsAirfieldStrikes(snapshot *Snapshot, memory *Mem
 // stageCarrierStrike 在没有可打的目标时把一批飞机编入"准备打击"：照常整备、挂对舰挂载，
 // 整备完留在机库待命，选定目标后才提升放飞。
 func (s *HeuristicStrategy) stageCarrierStrike(snapshot *Snapshot, available []game.AirUnit) []game.Order {
-	if s.coralUS() || s.midwayUS() {
+	if s.coralUS() || s.midwayUS() || s.santaCruzUS() {
 		available = filterLongRangeStageAircraft(available)
 	}
 	byStatus := map[string][]game.AirUnit{}
@@ -463,7 +477,7 @@ func (s *HeuristicStrategy) stageCarrierStrike(snapshot *Snapshot, available []g
 		return nil
 	}
 	maximum := s.profile.MaximumStrike
-	if s.coralUS() || s.midwayUS() {
+	if s.coralUS() || s.midwayUS() || s.santaCruzUS() {
 		maximum = len(byStatus[status])
 	}
 	escorts := escortsForStrike(byStatus[status])
@@ -471,7 +485,7 @@ func (s *HeuristicStrategy) stageCarrierStrike(snapshot *Snapshot, available []g
 		// 4 CV 总甲板容量为 8+8+6+6=28：控制单波约 22 攻击机 + 6 零战护航 = 28 架，既保持足以击穿美军联防 CAP 的饱和火力，又避免超甲板盘旋烧油。
 		maximum = minInt(22, s.profile.MaximumStrike)
 		escorts = minInt(6, maxInt(3, minInt(maximum, attackerCount(byStatus[status]))/3))
-	} else if s.midwayUS() {
+	} else if s.midwayUS() || s.santaCruzUS() {
 		maximum = minInt(14, len(byStatus[status]))
 		escorts = minInt(4, maxInt(2, minInt(maximum, attackerCount(byStatus[status]))/3))
 	}
@@ -501,7 +515,7 @@ func (s *HeuristicStrategy) retargetWaitingCarrierStrike(snapshot *Snapshot, own
 	if !ok || task.TargetCoord == target.coord() && airTaskTargetFleetID(task) == target.fleetID() {
 		return nil
 	}
-	if s.coralUS() || s.midwayUS() {
+	if s.coralUS() || s.midwayUS() || s.santaCruzUS() {
 		distance := game.Distance(own.Coord, target.coord())
 		for _, aircraft := range task.Aircraft {
 			if aircraft.Kind != "fighter" && !s.strikeRangeAllows(aircraft, distance, target.kind()) {
@@ -550,13 +564,13 @@ func (s *HeuristicStrategy) prepareCarrierStrike(snapshot *Snapshot, candidate c
 		} else {
 			escorts = minInt(6, maxInt(3, attackerCount(byStatus[status])/3))
 		}
-	} else if (s.coralUS() || s.midwayUS()) && s.assignment(own.FleetID).Role == "main" {
+	} else if (s.coralUS() || s.midwayUS() || s.santaCruzUS()) && s.assignment(own.FleetID).Role == "main" {
 		escorts = minInt(4, maxInt(2, attackerCount(byStatus[status])/3))
 	}
 	maximum := s.profile.MaximumStrike
 	if s.marianasJapan() || (s.coralJapan() || s.coralUS()) && s.assignment(own.FleetID).Role == "main" {
 		maximum = len(byStatus[status])
-	} else if s.midwayUS() && s.assignment(own.FleetID).Role == "main" {
+	} else if (s.midwayUS() || s.santaCruzUS()) && s.assignment(own.FleetID).Role == "main" {
 		// 美军单甲板齐放上限（每 CV 约 6 攻击机 + 2 护航 = 8 甲板容量，避免超甲板盘旋烧油）
 		maximum = minInt(14, len(byStatus[status]))
 	} else if s.midwayJapan() && s.assignment(own.FleetID).Role == "main" {
@@ -650,7 +664,7 @@ func (s *HeuristicStrategy) planGroundStrikes(snapshot *Snapshot, used map[strin
 		role := ""
 		if s.marianasCampaign() {
 			role = "objective"
-		} else if s.coralUS() || s.coralJapan() || s.midwayUS() {
+		} else if s.coralUS() || s.coralJapan() || s.midwayUS() || s.santaCruzUS() {
 			role = "ground"
 		}
 		target, ok := s.selectStrikeTargetForRole(snapshot, coords[key], available, role)
@@ -679,6 +693,19 @@ func (s *HeuristicStrategy) planGroundStrikes(snapshot *Snapshot, used map[strin
 			}
 			if fighters := fighterCount(candidates); fighters > 0 {
 				escorts = min(3, fighters)
+			}
+		} else if s.santaCruzUS() {
+			if coords[key] == santaCruzSantoCoord {
+				// 桑托 B-17 远程 24 hex 打卡：2 架即可出击，不拖战斗机护航。
+				minimum = 2
+				escorts = 0
+			} else {
+				if (target.fleet.FleetID != "" && fleetHasTransport(target.fleet)) || target.airfield.Coord == santaCruzTassafarongaCoord {
+					minimum = 2
+				}
+				if fighters := fighterCount(candidates); fighters > 0 {
+					escorts = min(3, fighters)
+				}
 			}
 		}
 		if target.supplyClearance {

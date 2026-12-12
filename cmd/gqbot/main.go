@@ -18,7 +18,7 @@ func main() {
 	token := flag.String("token", os.Getenv("GQ_ROOM_TOKEN"), "新对局的房间token；恢复时留空")
 	faction := flag.String("faction", "A", "阵营A或B")
 	name := flag.String("name", "GQ Bot", "玩家名称")
-	profile := flag.String("profile", "coral", "策略变体：coral、coral_japan、coral_us、midway_japan、midway_us、default、marianas_japan或marianas_us")
+	profile := flag.String("profile", "coral", "策略变体：coral、coral_japan、coral_us、midway_japan、midway_us、santa_cruz_us、default、marianas_japan或marianas_us")
 	turnLimit := flag.Int("turn-limit", 0, "最多决策多少个回合，0为不限")
 	flag.Parse()
 	if *stateDir == "" {
