@@ -66,7 +66,7 @@ func TestMidwayUSDelaysEntryUntilMidwayRadarDetectsFirstWave(t *testing.T) {
 	}
 }
 
-func TestMidwayUSEntryDeploymentFlanksNagumoWith1HexCAPFormation(t *testing.T) {
+func TestMidwayUSEntryDeploymentFlanksNagumoWithDispersedFormation(t *testing.T) {
 	strategy := midwayUSStrategy(t)
 	legalMoves := []string{}
 	for row := 8; row <= 40; row++ {
@@ -82,7 +82,7 @@ func TestMidwayUSEntryDeploymentFlanksNagumoWith1HexCAPFormation(t *testing.T) {
 		Entry:   Entry{Deploying: true},
 		Fleets: []game.FleetGroup{
 			{ID: "a-cv-enterprise", FleetID: "TF16", Faction: "A", Coord: "2470", LegalMoves: legalMoves},
-			{ID: "a-cv-yorktown", FleetID: "TF17", Faction: "A", Coord: "2471", LegalMoves: legalMoves},
+			{ID: "a-cv-yorktown", FleetID: "TF17", Faction: "A", Coord: "2474", LegalMoves: legalMoves},
 			{FleetID: "KIDO_BUTAI", Faction: "B", Coord: "1842", ContactLevel: 3, ContactStaleTurns: 0, ContactCapitals: []string{"carrier", "carrier", "carrier", "carrier"}},
 		},
 	}
@@ -109,8 +109,8 @@ func TestMidwayUSEntryDeploymentFlanksNagumoWith1HexCAPFormation(t *testing.T) {
 	if dist := game.Distance(tf16, "1842"); dist < 5 || dist > 7 {
 		t.Fatalf("TF16 伏击点应卡在距南云 5–7 hex，实际 %s（距离 %d）", tf16, dist)
 	}
-	if gap := game.Distance(tf16, tf17); gap != 1 {
-		t.Fatalf("TF17 应精准贴靠 TF16 相邻 1 hex 共享联防 CAP 伞，实际 %s vs %s（距离 %d）", tf16, tf17, gap)
+	if gap := game.Distance(tf16, tf17); gap < midwayUSMinCarrierDeployGap || gap > 5 {
+		t.Fatalf("TF17 应遵循 1942 分散部署规则与 TF16 保持 3–5 hex 间距，实际 %s vs %s（距离 %d）", tf16, tf17, gap)
 	}
 }
 

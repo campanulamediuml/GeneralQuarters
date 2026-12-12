@@ -2,6 +2,7 @@ package game
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -471,5 +472,83 @@ func TestMidwayDeploymentZoneGroups(t *testing.T) {
 	}
 	if !seen["north"] || !seen["south"] || !seen["kondo-north"] || !seen["kondo-south"] {
 		t.Fatalf("40个种子未覆盖南云与近藤的南北部署区：%v", seen)
+	}
+}
+
+func TestMidwayUSCarrierFleetsMustDeployDispersed(t *testing.T) {
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_midway")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scenario.DeployMinCarrierDistance["A"] != 3 {
+		t.Fatalf("中途岛美军应配置最小 3 hex 分散部署距离，实际 %+v", scenario.DeployMinCarrierDistance)
+	}
+	for seed := uint64(1); seed <= 25; seed++ {
+		state, err := NewState(scenario, gameMap, catalog, seed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tf16 := state.ReserveUnits["a-cv-enterprise"]
+		tf17 := state.ReserveUnits["a-cv-yorktown"]
+		if tf16 == nil || tf17 == nil {
+			t.Fatalf("种子%d美军待命航母缺失", seed)
+		}
+		if d := Distance(tf16.Coord, tf17.Coord); d < 3 {
+			t.Fatalf("种子%d初始分配的 TF16(%s) 与 TF17(%s) 间距 %d < 3", seed, tf16.Coord, tf17.Coord, d)
+		}
+	}
+
+	state, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	StartBattle(&state)
+	BeginEntryDeployment(&state, "A")
+	tf16 := state.Units["a-cv-enterprise"]
+	tf17 := state.Units["a-cv-yorktown"]
+
+	// DeployMoves 必须过滤掉距 TF16 < 3 的所有格位（既不能同格也不能相邻 1–2 格）
+	for _, coord := range DeployMoves(state, tf17) {
+		if d := Distance(coord, tf16.Coord); d < 3 {
+			t.Fatalf("TF17 DeployMoves 不应包含距 TF16(%s) 仅 %d hex 的格位 %s", tf16.Coord, d, coord)
+		}
+	}
+
+	// 强制把 TF17 拖到 TF16 同格或相邻 1 hex 必须被 ValidateOrder 明确拒绝
+	if err := ValidateOrder(state, "A", Order{Type: "SET_MOVE", UnitID: tf17.ID, Coord: tf16.Coord}); err == nil {
+		t.Fatal("不应允许把 TF17 部署到 TF16 同一格")
+	}
+	for _, neighbor := range Neighbors(tf16.Coord) {
+		if Distance(neighbor, "2458") <= 16 && neighbor != "2458" && neighbor != "2459" {
+			err := ValidateOrder(state, "A", Order{Type: "SET_MOVE", UnitID: tf17.ID, Coord: neighbor})
+			if err == nil || !strings.Contains(err.Error(), "分散部署") {
+				t.Fatalf("贴邻 TF16 的部署应返回分散部署拒绝，实际：%v", err)
+			}
+			break
+		}
+	}
+
+	// 进场期间把 TF16 拆成两支含航母编队后停在同一格，未拉开前不能 CONFIRM_ENTRY
+	split := Order{Type: "SPLIT_FLEET", UnitID: tf16.ID, SplitIDs: []string{"a-cv-hornet", "a-dd-phelps", "a-dd-worden"}}
+	if err := ValidateOrder(state, "A", split); err != nil {
+		t.Fatalf("进场拆出大黄蜂分队应合法：%v", err)
+	}
+	ApplySplitFleet(&state, split)
+	if err := ValidateOrder(state, "A", Order{Type: "CONFIRM_ENTRY"}); err == nil || !strings.Contains(err.Error(), "分散部署") {
+		t.Fatalf("两支航母编队停在同格时不应允许 CONFIRM_ENTRY，实际：%v", err)
+	}
+
+	// 把新拆出的大黄蜂分队拖到合法分散位置（距 TF16 与 TF17 均 >= 3 hex）后，CONFIRM_ENTRY 恢复允许
+	hornet := state.Units["a-cv-hornet"]
+	hornetMoves := DeployMoves(state, hornet)
+	if len(hornetMoves) == 0 {
+		t.Fatal("大黄蜂分队应有可用的分散部署格")
+	}
+	if err := ValidateOrder(state, "A", Order{Type: "SET_MOVE", UnitID: hornet.ID, Coord: hornetMoves[0]}); err != nil {
+		t.Fatalf("把大黄蜂分队移到合法分散格失败：%v", err)
+	}
+	ApplyDeployMove(&state, Order{Type: "SET_MOVE", UnitID: hornet.ID, Coord: hornetMoves[0]})
+	if err := ValidateOrder(state, "A", Order{Type: "CONFIRM_ENTRY"}); err != nil {
+		t.Fatalf("所有航母编队均拉开 >= 3 hex 后应允许 CONFIRM_ENTRY：%v", err)
 	}
 }

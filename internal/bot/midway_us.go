@@ -8,13 +8,14 @@ import (
 )
 
 const (
-	midwayUSDefaultTF16Coord = "1660"
-	midwayUSDefaultTF17Coord = "1760"
-	midwayUSPreserveAnchor   = "2474"
-	midwayUSSafeStandoff     = 12
-	midwayUSPreserveStandoff = 14
-	midwayUSFallbackEntry    = 125
-	midwayUSPreserveTurn     = 155
+	midwayUSDefaultTF16Coord    = "1660"
+	midwayUSDefaultTF17Coord    = "1960"
+	midwayUSMinCarrierDeployGap = 3
+	midwayUSPreserveAnchor      = "2474"
+	midwayUSSafeStandoff        = 12
+	midwayUSPreserveStandoff    = 14
+	midwayUSFallbackEntry       = 125
+	midwayUSPreserveTurn        = 180
 )
 
 var midwayUSMainPatrolWaypoints = []string{"1761", "3161", "2066", "2866"}
@@ -103,12 +104,47 @@ func midwayUSKnownMainCarrier(snapshot *Snapshot, memory *Memory) (estimatedCont
 			consider(id, estimateContactCoord(contact, snapshot.Turn), stale, contact.ContactCapitals)
 		}
 	}
+	// 2. 找不到 3 级航母接触时（例如雷达刚发现第一波、PBY 刚报出 2 级大型舰队），
+	//    用最新的 2 级大型编队接触作为伏击锚点，避免退回 11 hex 外的默认出生格错失 Day 2 伏击窗口。
+	if best.id == "" {
+		considerLevel2 := func(id, coord string, stale int, size string) {
+			if id == "" || coord == "" || stale > 3 || id == "TANAKA" {
+				return
+			}
+			dist := game.Distance(coord, midwayIslandCoord)
+			if dist > 16 {
+				return
+			}
+			score := 100 - stale*25 - dist*3
+			if size == "large" {
+				score += 120
+			}
+			if score > bestScore || (score == bestScore && id < best.id) {
+				best = estimatedContact{id: id, coord: coord, stale: stale, value: 100}
+				bestScore = score
+			}
+		}
+		for _, contact := range snapshot.Contacts() {
+			if contact.ContactLevel == 2 {
+				considerLevel2(contact.FleetID, contact.Coord, contact.ContactStaleTurns, contact.ContactSize)
+			}
+		}
+		if memory != nil {
+			for id, contact := range memory.Contacts {
+				if seen[id] || contact.ContactLevel != 2 {
+					continue
+				}
+				stale := maxInt(0, snapshot.Turn-contact.LastSeenTurn)
+				considerLevel2(id, estimateContactCoord(contact, snapshot.Turn), stale, contact.ContactSize)
+			}
+		}
+	}
 	return best, best.id != ""
 }
 
-// planMidwayUSEntryDeployment 在战斗中进场部署时，根据最新南云坐标动态挑选部署区（2458 周围 16 hex）内的最佳伏击格：
-//   - TF16（企业+大黄蜂）落在距南云 7 hex 的东偏北/南侧翼格位（避开所有敌舰 5 hex 外，与中途岛形成钳形）；
-//   - TF17（约克城）精准落在 TF16 相邻 1 hex 格位，立刻构成双队 9 架 F4F 热加油联防 CAP 伞。
+// planMidwayUSEntryDeployment 在战斗中进场部署时，按 1942 年美军分散编队原则在部署区（2458 周围 16 hex）内挑选最佳伏击格：
+//   - TF16（企业+大黄蜂）落在距南云 6–7 hex、避开日军主侦察方向的侧翼真空格位；
+//   - TF17（约克城）与 TF16 保持至少 3 hex 分散间距（独立防空、不能贴邻 1 hex 共享 CAP），同样压向侧翼真空形成双编队钳形伏击。
 func (s *HeuristicStrategy) planMidwayUSEntryDeployment(snapshot *Snapshot, memory *Memory) []game.Order {
 	fleets := snapshot.OwnFleets()
 	sort.Slice(fleets, func(i, j int) bool { return fleets[i].FleetID < fleets[j].FleetID })
@@ -128,6 +164,23 @@ func (s *HeuristicStrategy) planMidwayUSEntryDeployment(snapshot *Snapshot, memo
 	}
 	dirHeat, reconCoords := midwayUSNagumoReconCoverage(snapshot, memory, target.coord)
 
+	// TF16 先移动后，TF16 原本所在格周围的格子将对 TF17 解锁，因此把两支同区航母编队的合法格并集作为 TF17 候选池（再严格过滤距 TF16 新位 >= 3 hex）。
+	zonePoolSet := map[string]bool{}
+	zonePool := []string{}
+	for _, fleet := range fleets {
+		for _, coord := range fleet.LegalMoves {
+			if !zonePoolSet[coord] {
+				zonePoolSet[coord] = true
+				zonePool = append(zonePool, coord)
+			}
+		}
+		if fleet.Coord != "" && !zonePoolSet[fleet.Coord] {
+			zonePoolSet[fleet.Coord] = true
+			zonePool = append(zonePool, fleet.Coord)
+		}
+	}
+	sort.Strings(zonePool)
+
 	orders := []game.Order{}
 	placed := map[string]string{}
 	for _, fleet := range fleets {
@@ -136,7 +189,7 @@ func (s *HeuristicStrategy) planMidwayUSEntryDeployment(snapshot *Snapshot, memo
 		}
 		bestCoord := ""
 		if fleet.FleetID == "TF17" && placed["TF16"] != "" {
-			bestCoord = pickMidwayUSTF17Coord(fleet.LegalMoves, placed["TF16"], target.coord, hasTarget, enemyCoords, dirHeat, reconCoords)
+			bestCoord = pickMidwayUSTF17Coord(zonePool, placed["TF16"], target.coord, hasTarget, enemyCoords, dirHeat, reconCoords)
 		} else {
 			bestCoord = pickMidwayUSTF16Coord(fleet.LegalMoves, target.coord, hasTarget, enemyCoords, placed, dirHeat, reconCoords)
 		}
@@ -359,11 +412,11 @@ func pickMidwayUSTF16Coord(legalMoves []string, targetCoord string, hasTarget bo
 func pickMidwayUSTF17Coord(legalMoves []string, leaderCoord, targetCoord string, hasTarget bool, enemyCoords []string, dirHeat map[string]int, reconCoords []string) string {
 	best, bestScore := "", int(^uint(0)>>1)
 	for _, coord := range legalMoves {
-		if coord == leaderCoord {
+		gap := game.Distance(coord, leaderCoord)
+		if gap < midwayUSMinCarrierDeployGap {
 			continue
 		}
-		gap := game.Distance(coord, leaderCoord)
-		score := absInt(gap-1) * 150
+		score := absInt(gap-midwayUSMinCarrierDeployGap) * 70
 		if hasTarget {
 			distTarget := game.Distance(coord, targetCoord)
 			score += absInt(distTarget-6) * 25
@@ -473,7 +526,7 @@ func (s *HeuristicStrategy) newMidwayUSMainCarrierIntent(snapshot *Snapshot, mem
 		return s.newCoralUSWithdrawIntent(snapshot, fleet, previous, threats, midwayUSPreserveStandoff, midwayUSPreserveAnchor, leaderDest)
 	}
 
-	// 3. 副队航母（TF17 约克城）紧贴领队（TF16 企业+大黄蜂）相邻 1 hex，维持 9 架 F4F 热加油联防 CAP 伞。
+	// 3. 副队航母（TF17 约克城）遵循 1942 分散协同思路：与领队（TF16）保持 2–4 hex 独立编队协同，不再强行贴死 1 hex。
 	leaderDest := s.midwayUSLeaderAnchor(snapshot, memory, fleet.FleetID, false)
 	if leaderDest != "" {
 		kind := movementManeuver
@@ -487,7 +540,11 @@ func (s *HeuristicStrategy) newMidwayUSMainCarrierIntent(snapshot *Snapshot, mem
 			TargetFleetID: contact.id,
 			ReplanTurn:    snapshot.Turn + 1,
 			Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
-				score := coralUSPartnerFormationPenalty(coord, leaderDest)
+				gap := game.Distance(coord, leaderDest)
+				score := absInt(gap-3) * 35
+				if gap < 2 {
+					score += (2 - gap) * 180
+				}
 				if contact.id != "" {
 					if nightOps(snapshot) {
 						if dist := game.Distance(coord, contact.coord); dist < 6 {
@@ -840,10 +897,10 @@ func midwayUSAdvantagePreserve(snapshot *Snapshot, memory *Memory) bool {
 	}
 	ownVP := snapshot.Scores[snapshot.Faction()]
 	enemyVP := snapshot.Scores[game.OppositeFaction(snapshot.Faction())]
-	if ownVP >= 35.0 && ownVP >= enemyVP+25.0 {
+	if ownVP >= 55.0 && ownVP >= enemyVP+35.0 {
 		return true
 	}
-	if snapshot.Turn >= midwayUSPreserveTurn && ownVP >= enemyVP+12.0 {
+	if snapshot.Turn >= midwayUSPreserveTurn && ownVP >= 35.0 && ownVP >= enemyVP+20.0 {
 		return true
 	}
 	return false

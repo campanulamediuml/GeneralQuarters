@@ -195,6 +195,8 @@ type ScenarioDefinition struct {
 	EntryNotice bool `json:"entry_notice,omitempty"`
 	// EntryContactLevel 让对手在进场时获得至少该等级的全部进场方舰队情报；0 表示不自动提供情报。
 	EntryContactLevel int `json:"entry_contact_level,omitempty"`
+	// DeployMinCarrierDistance 限制某阵营在开局/进场部署时，任意两支含航母编队之间的最小六边形距离（0 = 不限）。
+	DeployMinCarrierDistance map[string]int `json:"deploy_min_carrier_distance,omitempty"`
 	// WithdrawDirections 是各阵营的撤离方向（E/W/NE/…）：仅剩航母的编队或运输队卸空后，
 	// 都朝这个方向驶向地图边缘。没配的阵营退回"离开地图中心"的通用逻辑。
 	WithdrawDirections map[string]string `json:"withdraw_directions"`
@@ -1075,6 +1077,8 @@ type State struct {
 	// EntryContactLevel 是进场后提供给对手的最低情报等级，沿用该等级的稳定位置误差。
 	EntryContactLevel   int             `json:"entry_contact_level,omitempty"`
 	PendingEntryNotices map[string]bool `json:"pending_entry_notices,omitempty"`
+	// DeployMinCarrierDistance 是开局/进场部署时，各阵营含航母编队之间必须保持的最小六边形距离。
+	DeployMinCarrierDistance map[string]int `json:"deploy_min_carrier_distance,omitempty"`
 	// Outcome 是当前对局结果：为空表示仍在进行。
 	Outcome     *GameOutcome      `json:"outcome"`
 	RNGState    uint64            `json:"rng_state"`

@@ -132,9 +132,10 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		// 舰队规模上限跟剧本走：马里亚纳的航母特混大队开局就 29 艘，按默认 20 艘根本编不回去。
 		FleetMaxShips:      scenario.FleetMaxShips,
 		UnloadInterval:     scenario.UnloadInterval,
-		EntryNotice:        scenario.EntryNotice,
-		EntryContactLevel:  scenario.EntryContactLevel,
-		WithdrawDirections: scenario.WithdrawDirections,
+		EntryNotice:              scenario.EntryNotice,
+		EntryContactLevel:        scenario.EntryContactLevel,
+		DeployMinCarrierDistance: scenario.DeployMinCarrierDistance,
+		WithdrawDirections:       scenario.WithdrawDirections,
 		SupplyBases:        scenario.SupplyBases,
 		// 天气刷新间隔以前漏拷进状态，导致生产环境天气系统从来没跑起来（只有测试里
 		// 手动设过 WeatherTurns）。这里补上，新房间开局就能铺云。
@@ -255,10 +256,35 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 			if home, exists := fleetHomes[fleetID]; exists && home.Coord != "" {
 				coord = home.Coord
 			} else if len(zoneCandidates) > 0 {
+				minCarrierDist := 0
+				if carrierFleet && scenario.DeployMinCarrierDistance != nil {
+					minCarrierDist = scenario.DeployMinCarrierDistance[deployment.Faction]
+				}
+				tooCloseToCarrier := func(candidate string) bool {
+					if minCarrierDist <= 0 {
+						return false
+					}
+					for otherFleetID, otherHome := range fleetHomes {
+						if otherFleetID == fleetID || otherHome.Faction != deployment.Faction || otherHome.Coord == "" || !fleetCarrier[otherFleetID] {
+							continue
+						}
+						if Distance(candidate, otherHome.Coord) < minCarrierDist {
+							return true
+						}
+					}
+					return false
+				}
 				available := make([]string, 0, len(zoneCandidates))
 				for _, candidate := range zoneCandidates {
-					if !spawnUsed[candidate] {
+					if !spawnUsed[candidate] && !tooCloseToCarrier(candidate) {
 						available = append(available, candidate)
+					}
+				}
+				if len(available) == 0 && minCarrierDist > 0 {
+					for _, candidate := range zoneCandidates {
+						if !tooCloseToCarrier(candidate) {
+							available = append(available, candidate)
+						}
 					}
 				}
 				if len(available) == 0 {
@@ -966,6 +992,9 @@ func ValidateOrder(state State, faction string, order Order) error {
 					return nil
 				}
 			}
+			if deployCoordViolatesCarrierSpacing(state, unit, order.Coord) {
+				return fmt.Errorf("分散部署限制：己方航母编队在部署时须相互保持至少%d hex距离", deployMinCarrierDistance(state, unit.Faction))
+			}
 			return fmt.Errorf("部署阶段只能把舰队放在部署区内")
 		}
 		if MovementBlocked(state, unit) {
@@ -999,6 +1028,9 @@ func ValidateOrder(state State, faction string, order Order) error {
 		}
 		if InEntryDeployment(state, faction) && !IsEnteringUnit(state, target.ID) {
 			return fmt.Errorf("只能与本次进场的舰队整编")
+		}
+		if (InDeployPhase(state) || InEntryDeployment(state, faction)) && deployMinCarrierDistance(state, faction) > 0 && FleetHasCarrier(state, FleetKey(unit)) && FleetHasCarrier(state, FleetKey(target)) {
+			return fmt.Errorf("分散部署限制：部署阶段不能合并两支航母编队")
 		}
 		if FleetConfusion(state, FleetKey(unit)) > 0 || FleetConfusion(state, FleetKey(target)) > 0 {
 			return fmt.Errorf("交战后混乱的舰队无法整编")

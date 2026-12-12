@@ -278,6 +278,91 @@ func validateConfirmEntry(state State, faction string) error {
 	if !InEntryDeployment(state, faction) {
 		return fmt.Errorf("当前没有正在部署的进场舰队")
 	}
+	return ValidateDeploySpacing(state, faction)
+}
+
+func deployMinCarrierDistance(state State, faction string) int {
+	if state.DeployMinCarrierDistance == nil {
+		return 0
+	}
+	return state.DeployMinCarrierDistance[faction]
+}
+
+func deployCarrierFleets(state State, faction string) map[string]struct {
+	coord string
+	name  string
+} {
+	fleets := map[string]struct {
+		coord string
+		name  string
+	}{}
+	for _, unit := range state.Units {
+		if unit == nil || unit.Faction != faction || unit.Strength <= 0 || !isCarrierType(unit.Type) {
+			continue
+		}
+		fleetID := FleetKey(unit)
+		if _, exists := fleets[fleetID]; exists {
+			continue
+		}
+		name := unit.FleetName
+		if name == "" {
+			name = fleetID
+		}
+		fleets[fleetID] = struct {
+			coord string
+			name  string
+		}{coord: unit.Coord, name: name}
+	}
+	return fleets
+}
+
+func deployCoordViolatesCarrierSpacing(state State, unit *Unit, coord string) bool {
+	if unit == nil {
+		return false
+	}
+	minDist := deployMinCarrierDistance(state, unit.Faction)
+	if minDist <= 0 {
+		return false
+	}
+	fleetID := FleetKey(unit)
+	if !IsCarrier(unit) && !FleetHasCarrier(state, fleetID) {
+		return false
+	}
+	for otherID, info := range deployCarrierFleets(state, unit.Faction) {
+		if otherID == fleetID || info.coord == "" {
+			continue
+		}
+		if Distance(coord, info.coord) < minDist {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidateDeploySpacing 检查某阵营所有含航母编队是否满足剧本要求的最小分散部署间距。
+func ValidateDeploySpacing(state State, faction string) error {
+	minDist := deployMinCarrierDistance(state, faction)
+	if minDist <= 0 {
+		return nil
+	}
+	fleets := deployCarrierFleets(state, faction)
+	ids := make([]string, 0, len(fleets))
+	for id := range fleets {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for i := 0; i < len(ids); i++ {
+		left := fleets[ids[i]]
+		for j := i + 1; j < len(ids); j++ {
+			right := fleets[ids[j]]
+			if left.coord == "" || right.coord == "" {
+				continue
+			}
+			if d := Distance(left.coord, right.coord); d < minDist {
+				return fmt.Errorf("分散部署限制：己方航母编队间距须至少 %d hex（当前 %s 与 %s 仅相距 %d hex）", minDist, left.name, right.name, d)
+			}
+		}
+	}
 	return nil
 }
 
@@ -382,6 +467,9 @@ func DeployMoves(state State, unit *Unit) []string {
 	for _, zone := range zones {
 		for _, coord := range DeployZoneCoords(state, zone, carrierFleet) {
 			if !seen[coord] {
+				if carrierFleet && deployCoordViolatesCarrierSpacing(state, unit, coord) {
+					continue
+				}
 				moves = append(moves, coord)
 				seen[coord] = true
 			}

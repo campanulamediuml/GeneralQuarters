@@ -1148,6 +1148,9 @@ func (s *Server) doReady(msg roomMsg) roomReply {
 		if remaining := game.UndeployedSubmarines(room.State, player.Faction); remaining > 0 {
 			return roomError(http.StatusBadRequest, fmt.Sprintf("还有%d艘潜艇没有部署：先摆好再点「部署完毕」", remaining))
 		}
+		if err := game.ValidateDeploySpacing(room.State, player.Faction); err != nil {
+			return roomError(http.StatusBadRequest, err.Error())
+		}
 	}
 	if err := s.store.SetReady(ctx, player.ID, request.Ready); err != nil {
 		return roomError(http.StatusInternalServerError, "准备状态保存失败")

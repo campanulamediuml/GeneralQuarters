@@ -13,6 +13,9 @@
  "fleet_max_ships": 23,
  "entry_notice": true,
  "entry_contact_level": 1,
+ "deploy_min_carrier_distance": {
+  "A": 3
+ },
  "wind": "E",
  "doctrines": {
   "A": "us",
