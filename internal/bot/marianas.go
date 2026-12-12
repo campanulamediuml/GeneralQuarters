@@ -18,10 +18,22 @@ func (s *HeuristicStrategy) assignment(fleetID string) FleetAssignment {
 	return s.profile.FleetAssignments[fleetID]
 }
 
-func fleetHasTransport(fleet game.FleetGroup) bool {
+func fleetHasDedicatedTransport(fleet game.FleetGroup) bool {
 	for _, member := range fleet.Members {
 		kind := strings.ToUpper(member.Type)
 		if strings.Contains(kind, "TR") || kind == "AP" || kind == "AK" {
+			return true
+		}
+	}
+	return false
+}
+
+func fleetHasTransport(fleet game.FleetGroup) bool {
+	if fleetHasDedicatedTransport(fleet) {
+		return true
+	}
+	for _, member := range fleet.Members {
+		if member.Card.Cargo > 0 {
 			return true
 		}
 	}

@@ -371,3 +371,113 @@ func TestSantaCruzUSFullScenarioSimulationZeroRejections(t *testing.T) {
 		t.Fatalf("斐济 PBY 未能前推，实际 %d", fijiPBYTransfers)
 	}
 }
+
+func TestSantaCruzUSHendersonPrioritizesTokyoExpressAndTF64AvoidsNightTorpedoTrap(t *testing.T) {
+	strategy := santaCruzUSStrategy(t)
+	snapshot := santaCruzUSSnapshot()
+	snapshot.Airfields = []game.Airfield{
+		{ID: santaCruzHendersonAirfieldID, Faction: "A", Coord: santaCruzHendersonCoord, Type: game.AirfieldMedium, Runways: 2, Strength: 10},
+		{ID: santaCruzTassafarongaID, Faction: "B", Coord: santaCruzTassafarongaCoord, Type: game.AirfieldMedium, Runways: 0, Strength: 0},
+	}
+	snapshot.EnemyBaseSupplies[santaCruzTassafarongaCoord] = 8
+	snapshot.GroundAircraft = []game.AirUnit{
+		{
+			AircraftState: game.AircraftState{
+				ID: "af-a-henderson-sbd-1", DefinitionID: "dive_bomber", Faction: "A",
+				Kind: "dive_bomber", Status: "ready", BaseRange: 13, AntiShip: 2, AntiGround: 2, BombCapable: true,
+			},
+			CarrierID: santaCruzHendersonAirfieldID,
+		},
+		{
+			AircraftState: game.AircraftState{
+				ID: "af-a-henderson-sbd-2", DefinitionID: "dive_bomber", Faction: "A",
+				Kind: "dive_bomber", Status: "ready", BaseRange: 13, AntiShip: 2, AntiGround: 2, BombCapable: true,
+			},
+			CarrierID: santaCruzHendersonAirfieldID,
+		},
+	}
+
+	tokyoLvl4 := game.FleetGroup{
+		ID: "b-cl-sendai", FleetID: "TOKYO-EXPRESS", Faction: "B", Coord: "3220", ContactLevel: 4,
+		Members: []game.Unit{
+			{ID: "b-cl-sendai", Type: "CL", Faction: "B", Coord: "3220", Strength: 2},
+			{ID: "b-dd-akatsuki", Type: "DD", Faction: "B", Coord: "3220", Strength: 1, Card: game.ShipCard{Cargo: 1}},
+			{ID: "b-dd-ikazuchi", Type: "DD", Faction: "B", Coord: "3220", Strength: 1, Card: game.ShipCard{Cargo: 1}},
+		},
+	}
+	kondo := game.FleetGroup{
+		ID: "b-bb-kongo", FleetID: "KONDO", Faction: "B", Coord: "3123", ContactLevel: 4,
+		ContactCapitals: []string{"battleship"},
+		Members: []game.Unit{
+			{ID: "b-bb-kongo", Type: "BB", Faction: "B", Coord: "3123", Strength: 4},
+		},
+	}
+	snapshot.Fleets = []game.FleetGroup{kondo, tokyoLvl4}
+
+	// 1. 4 级带货东京快车：亨德森 2 架 SBD 应优先出击东京快车，压过战列舰和塔萨法隆加物资。
+	orders := strategy.planGroundStrikes(snapshot, map[string]bool{})
+	if len(orders) != 1 || orders[0].Type != "LAUNCH_STRIKE" || orders[0].Coord != "3220" {
+		t.Fatalf("4 级带货东京快车应被亨德森 2 架 SBD 优先空袭，实际指令：%+v", orders)
+	}
+
+	// 2. 3 级接触（无 Cargo 字段）且逼近瓜岛的 CL+DD 东京快车：同样应压过战列舰和塔萨法隆加物资。
+	tokyoLvl3 := game.FleetGroup{
+		ID: "contact-TOKYO-EXPRESS-01", FleetID: "TOKYO-EXPRESS", Faction: "B", Coord: "3321", ContactLevel: 3,
+		Members: []game.Unit{
+			{ID: "contact-TOKYO-EXPRESS-01", Type: "CL", Faction: "B", Coord: "3321"},
+			{ID: "contact-TOKYO-EXPRESS-02", Type: "DD", Faction: "B", Coord: "3321"},
+			{ID: "contact-TOKYO-EXPRESS-03", Type: "DD", Faction: "B", Coord: "3321"},
+		},
+	}
+	snapshot.Fleets = []game.FleetGroup{kondo, tokyoLvl3}
+	orders = strategy.planGroundStrikes(snapshot, map[string]bool{})
+	if len(orders) != 1 || orders[0].Type != "LAUNCH_STRIKE" || orders[0].Coord != "3321" {
+		t.Fatalf("3 级逼近瓜岛的东京快车应被亨德森优先空袭，实际指令：%+v", orders)
+	}
+
+	// 3. 4 级确认已卸空货物的东京快车：不再触发 2 架快反门槛；补足 4 架 SBD 后应优先转打战列舰，不再追空船。
+	tokyoEmpty := tokyoLvl4
+	tokyoEmpty.Members = []game.Unit{
+		{ID: "b-cl-sendai", Type: "CL", Faction: "B", Coord: "3220", Strength: 2},
+		{ID: "b-dd-akatsuki", Type: "DD", Faction: "B", Coord: "3220", Strength: 1},
+		{ID: "b-dd-ikazuchi", Type: "DD", Faction: "B", Coord: "3220", Strength: 1},
+	}
+	snapshot.Fleets = []game.FleetGroup{kondo, tokyoEmpty}
+	if orders = strategy.planGroundStrikes(snapshot, map[string]bool{}); len(orders) != 0 {
+		t.Fatalf("4 级卸空货的东京快车不应再触发 2 架快反门槛去砸战列舰/空船，实际指令：%+v", orders)
+	}
+	snapshot.GroundAircraft = append(snapshot.GroundAircraft,
+		game.AirUnit{
+			AircraftState: game.AircraftState{
+				ID: "af-a-henderson-sbd-3", DefinitionID: "dive_bomber", Faction: "A",
+				Kind: "dive_bomber", Status: "ready", BaseRange: 13, AntiShip: 2, AntiGround: 2, BombCapable: true,
+			},
+			CarrierID: santaCruzHendersonAirfieldID,
+		},
+		game.AirUnit{
+			AircraftState: game.AircraftState{
+				ID: "af-a-henderson-sbd-4", DefinitionID: "dive_bomber", Faction: "A",
+				Kind: "dive_bomber", Status: "ready", BaseRange: 13, AntiShip: 2, AntiGround: 2, BombCapable: true,
+			},
+			CarrierID: santaCruzHendersonAirfieldID,
+		},
+	)
+	orders = strategy.planGroundStrikes(snapshot, map[string]bool{})
+	if len(orders) != 1 || orders[0].Coord != "3123" {
+		t.Fatalf("4 级确认卸空货的东京快车不应压过战列舰，实际指令：%+v", orders)
+	}
+
+	// 4. 夜间 TF64 华盛顿仍不得主动去撞纯 CL+DD 东京快车（避免吃夜间鱼雷突袭）；白天落单则允许拦截。
+	snapshot.Fleets = []game.FleetGroup{tokyoLvl4}
+	tf64 := game.FleetGroup{
+		ID: "a-bb-washington", FleetID: "TF64", Faction: "A", Coord: "3927",
+		Members: []game.Unit{{ID: "a-bb-washington", Type: "BB", FleetID: "TF64", Faction: "A", Coord: "3927", Strength: 5}},
+	}
+	if target, ok := bestSantaCruzUSTF64Target(snapshot, nil, tf64); !ok || target.id != "TOKYO-EXPRESS" {
+		t.Fatalf("白天 TF64 华盛顿应能拦截瓜岛周边的东京快车，实际：ok=%v target=%+v", ok, target)
+	}
+	snapshot.Clock = &Clock{Night: true, ServiceOpen: false, LaunchOpen: false, NightInTurns: 0, TurnMinutes: 20}
+	if target, ok := bestSantaCruzUSTF64Target(snapshot, nil, tf64); ok {
+		t.Fatalf("夜间 TF64 华盛顿不应主动去撞纯 CL+DD 东京快车吃雷击突袭，实际锁定：%+v", target)
+	}
+}

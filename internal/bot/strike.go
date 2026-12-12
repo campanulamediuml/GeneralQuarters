@@ -714,7 +714,7 @@ func (s *HeuristicStrategy) planGroundStrikes(snapshot *Snapshot, used map[strin
 				minimum = 2
 				escorts = 0
 			} else {
-				if (target.fleet.FleetID != "" && fleetHasTransport(target.fleet)) || target.airfield.Coord == santaCruzTassafarongaCoord {
+				if (target.fleet.FleetID != "" && santaCruzUSSupplyThreatContact(target.fleet)) || target.airfield.Coord == santaCruzTassafarongaCoord {
 					minimum = 2
 				}
 				if fighters := fighterCount(candidates); fighters > 0 {

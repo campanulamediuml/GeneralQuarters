@@ -694,18 +694,19 @@ func bestSantaCruzUSTF64Target(snapshot *Snapshot, memory *Memory, fleet game.Fl
 		if santaCruzUSTF64HeavyEnemyAt(snapshot, contact.Coord) {
 			continue
 		}
-		isTransport := fleetHasTransport(contact)
+		isDedicatedTransport := fleetHasDedicatedTransport(contact)
 		hasBB := fleetHasCapitalContact(contact, "battleship")
 		hasCA := fleetHasCapitalContact(contact, "heavy_cruiser")
 		// 专职屠杀运输船队（RABAUL-CONVOY 等），其次截杀闯近瓜岛的无主力掩护轻型编队；
-		// 绝不主动找近藤/阿部战列舰队硬碰硬，夜间也避免硬撞满编驱逐雷击队吃鱼雷突袭。
+		// 绝不主动找近藤/阿部战列舰队硬碰硬，夜间也避免硬撞满编驱逐雷击队（含东京快车）吃鱼雷突袭。
 		if hasBB || countCapitalKind(contact.ContactCapitals, "heavy_cruiser") >= 2 {
 			continue
 		}
-		if !isTransport && night && !hasCA {
-			// 纯轻巡/驱逐编队夜间鱼雷突袭极危险，夜间专注杀运输船和清塔萨法隆加。
+		if !isDedicatedTransport && night && !hasCA {
+			// 纯轻巡/驱逐编队夜间鱼雷突袭极危险，夜间专注杀慢速运输船和清塔萨法隆加。
 			continue
 		}
+		isTransport := isDedicatedTransport || santaCruzUSFastTransportContact(contact)
 		distGuadalcanal := game.Distance(contact.Coord, santaCruzHendersonCoord)
 		distSelf := game.Distance(fleet.Coord, contact.Coord)
 		maxGuadalcanal := 12
@@ -718,8 +719,10 @@ func bestSantaCruzUSTF64Target(snapshot *Snapshot, memory *Memory, fleet game.Fl
 			continue
 		}
 		score := 400 - distGuadalcanal*15 - distSelf*8
-		if isTransport {
+		if isDedicatedTransport {
 			score += 900
+		} else if isTransport {
+			score += 650
 		}
 		if score > bestScore || (score == bestScore && contact.FleetID < best.id) {
 			best = estimatedContact{id: contact.FleetID, coord: contact.Coord, stale: contact.ContactStaleTurns, value: score}
@@ -791,17 +794,58 @@ func bestSantaCruzUSMainTarget(snapshot *Snapshot, memory *Memory, fleet game.Fl
 	return best
 }
 
+// santaCruzUSFastTransportContact 识别逼近瓜岛的高速鼠运输编队（东京快车）：
+//   - 情报 4 级：非专用运输船但成员携带物资（Card.Cargo > 0），货卸空后自动不再视为高优运输目标；
+//   - 情报 3 级：尚看不到货舱，若为不含 CV/BB/CA 的 CL/DD 集群（≥3 艘且含 DD）并逼近塔萨法隆加 ≤14 hex，按疑似东京快车优先打击。
+func santaCruzUSFastTransportContact(fleet game.FleetGroup) bool {
+	if fleetHasDedicatedTransport(fleet) {
+		return false
+	}
+	if fleet.ContactLevel >= 4 {
+		return fleetHasTransport(fleet)
+	}
+	if fleet.ContactLevel < 3 || fleet.Coord == "" {
+		return false
+	}
+	if fleetHasCarrierContact(fleet) || fleetHasCapitalContact(fleet, "battleship") || fleetHasCapitalContact(fleet, "heavy_cruiser") {
+		return false
+	}
+	if game.Distance(fleet.Coord, santaCruzTassafarongaCoord) > 14 {
+		return false
+	}
+	if len(fleet.Members) < 3 {
+		return false
+	}
+	hasDD := false
+	for _, member := range fleet.Members {
+		switch strings.ToUpper(member.Type) {
+		case "DD":
+			hasDD = true
+		case "CL":
+		default:
+			return false
+		}
+	}
+	return hasDD
+}
+
+func santaCruzUSSupplyThreatContact(fleet game.FleetGroup) bool {
+	return fleetHasTransport(fleet) || santaCruzUSFastTransportContact(fleet)
+}
+
 func (s *HeuristicStrategy) santaCruzUSFleetTargetScore(snapshot *Snapshot, origin, role string, fleet game.FleetGroup) int {
 	score := 20 + fleet.ContactLevel*12 - fleet.ContactStaleTurns*12
 	for _, capital := range fleet.ContactCapitals {
 		score += s.profile.TargetValues[capital]
 	}
-	hasTransport := fleetHasTransport(fleet)
+	hasDedicatedTransport := fleetHasDedicatedTransport(fleet)
+	hasFastTransport := santaCruzUSFastTransportContact(fleet)
+	hasSupplyThreat := hasDedicatedTransport || hasFastTransport
 	hasCarrier := fleetHasCarrierContact(fleet)
 	hasBattleship := fleetHasCapitalContact(fleet, "battleship")
 
 	if role == "ground" {
-		// 桑托 B-17 远程打卡：优先打敌主力航母消耗零战和甲板，其次打战列舰和运输船队。
+		// 桑托 B-17 远程打卡：优先打敌主力航母消耗零战和甲板，其次打战列舰和运输船队/东京快车。
 		if origin == santaCruzSantoCoord {
 			if hasCarrier {
 				return 3600000 + score
@@ -809,14 +853,17 @@ func (s *HeuristicStrategy) santaCruzUSFleetTargetScore(snapshot *Snapshot, orig
 			if hasBattleship {
 				return 2800000 + score
 			}
-			if hasTransport {
+			if hasSupplyThreat {
 				return 2600000 + score
 			}
 			return 1800000 + score
 		}
-		// 亨德森岸基航空兵：优先砸逼近瓜岛的东京快车 / 拉包尔运输队，其次砸敌航母与战列舰。
-		if hasTransport {
-			return 3900000 + score + maxInt(0, 16-game.Distance(fleet.Coord, santaCruzTassafarongaCoord))*25
+		// 亨德森岸基航空兵：优先砸逼近瓜岛的拉包尔运输队与东京快车（鼠运输），其次砸敌航母与战列舰。
+		if hasDedicatedTransport {
+			return 3950000 + score + maxInt(0, 16-game.Distance(fleet.Coord, santaCruzTassafarongaCoord))*25
+		}
+		if hasFastTransport {
+			return 3850000 + score + maxInt(0, 16-game.Distance(fleet.Coord, santaCruzTassafarongaCoord))*25
 		}
 		if hasCarrier {
 			return 3200000 + score
@@ -831,13 +878,13 @@ func (s *HeuristicStrategy) santaCruzUSFleetTargetScore(snapshot *Snapshot, orig
 	if hasCarrier {
 		return 3600000 + score
 	}
-	if hasTransport && game.Distance(fleet.Coord, santaCruzTassafarongaCoord) <= 10 {
+	if hasSupplyThreat && game.Distance(fleet.Coord, santaCruzTassafarongaCoord) <= 10 {
 		return 3000000 + score
 	}
 	if hasBattleship {
 		return 2300000 + score
 	}
-	if hasTransport {
+	if hasSupplyThreat {
 		return 2100000 + score
 	}
 	return 1200000 + score
