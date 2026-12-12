@@ -20,6 +20,10 @@ type Strategy interface {
 	Plan(*Snapshot, *Memory) []game.Order
 }
 
+type EntryPlanner interface {
+	ShouldEnter(*Snapshot, *Memory) bool
+}
+
 type Config struct {
 	CLIPath   string
 	Server    string
@@ -91,10 +95,17 @@ func (r *Runner) Run(ctx context.Context) error {
 			continue
 		}
 		if snapshot.Entry.Available && !snapshot.Entry.Deploying && !snapshot.Entry.Locked {
-			if err := r.execute(ctx, game.Order{Type: "BEGIN_ENTRY"}); err != nil {
-				return err
+			shouldEnter := true
+			if planner, ok := r.config.Strategy.(EntryPlanner); ok {
+				r.memory.Update(snapshot)
+				shouldEnter = planner.ShouldEnter(snapshot, r.memory)
 			}
-			continue
+			if shouldEnter {
+				if err := r.execute(ctx, game.Order{Type: "BEGIN_ENTRY"}); err != nil {
+					return err
+				}
+				continue
+			}
 		}
 		orders := r.config.Strategy.Plan(snapshot, r.memory)
 		if snapshot.Entry.Locked {

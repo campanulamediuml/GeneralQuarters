@@ -74,11 +74,11 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 					memory.Movements[fleet.FleetID] = intent
 				}
 			}
-			if !exists || !routeActive && (snapshot.Turn >= intent.ReplanTurn || intent.Destination == "" || s.supportThreatChanged(snapshot, memory, fleet, intent) || s.coralThreatChanged(snapshot, memory, fleet, carrier, intent) || s.coralUSThreatChanged(snapshot, memory, fleet, carrier, intent)) {
+			if !exists || !routeActive && (snapshot.Turn >= intent.ReplanTurn || intent.Destination == "" || s.supportThreatChanged(snapshot, memory, fleet, intent) || s.coralThreatChanged(snapshot, memory, fleet, carrier, intent) || s.coralUSThreatChanged(snapshot, memory, fleet, carrier, intent) || s.midwayJapanThreatChanged(snapshot, memory, fleet, carrier, intent) || s.midwayUSThreatChanged(snapshot, memory, fleet, carrier, intent)) {
 				intent = s.newMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, intent)
 				memory.Movements[fleet.FleetID] = intent
 			}
-			if intent.Kind == movementBeachDefense || (s.coralUS() && intent.Kind == movementNightIntercept) {
+			if intent.Kind == movementBeachDefense || ((s.coralUS() || s.midwayCampaign()) && intent.Kind == movementNightIntercept) {
 				engagement = "aggressive"
 			}
 		}
@@ -101,6 +101,12 @@ func (s *HeuristicStrategy) newMovementIntent(snapshot *Snapshot, memory *Memory
 	}
 	if s.coralUS() {
 		return s.newCoralUSMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, previous)
+	}
+	if s.midwayJapan() {
+		return s.newMidwayJapanMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, previous)
+	}
+	if s.midwayUS() {
+		return s.newMidwayUSMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, previous)
 	}
 	contact := bestMovementContact(snapshot, memory, fleet)
 	intent := MovementIntent{ReplanTurn: snapshot.Turn + 5}

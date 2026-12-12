@@ -1,20 +1,29 @@
 package bot
 
 import (
+	"encoding/json"
 	"sort"
 
 	"generalquarters/internal/game"
 )
 
 const (
-	coralUSMoresbyCoord    = "1611"
-	coralUSCairnsCoord     = "3707"
-	coralUSTownsvilleCoord = "4410"
-	coralUSRaiderHoldCoord = "2119"
-	coralUSLaeCoord        = "0910"
+	coralUSMoresbyCoord       = "1611"
+	coralUSCairnsCoord        = "3707"
+	coralUSTownsvilleCoord    = "4410"
+	coralUSRaiderHoldCoord    = "2216"
+	coralUSRaiderTransitCoord = "3124"
+	coralUSLaeCoord           = "0910"
 )
 
-var coralUSMainPatrolWaypoints = []string{"2420", "2220", "2324", "2526"}
+var coralUSMainPatrolWaypoints = []string{"2820", "3022", "2618", "3124"}
+
+const (
+	coralUSPreserveAnchor     = "3820"
+	coralUSSafeStandoff       = 12
+	coralUSPreserveStandoff   = 14
+	coralUSPreserveCommitTurn = 210
+)
 
 func coralUSPartnerFormationPenalty(coord, partnerCoord string) int {
 	if partnerCoord == "" {
@@ -41,15 +50,25 @@ func (s *HeuristicStrategy) coralUSThreatChanged(snapshot *Snapshot, memory *Mem
 		return false
 	}
 	assignment := s.assignment(fleet.FleetID)
-	if assignment.Role == "surface_raider" {
-		if snapshot.EnemyShoreSupplies[coralUSMoresbyCoord] > 0 && intent.Kind != movementNightIntercept {
+	if assignment.Role == "surface_raider" || !carrier {
+		threats := coralUSCarrierThreats(snapshot, memory)
+		if snapshot.EnemyShoreSupplies[coralUSMoresbyCoord] > 0 && coralUSRaiderCanIntercept(snapshot, fleet, coralUSMoresbyCoord, threats, true) && intent.Kind != movementNightIntercept {
 			return true
 		}
-		if _, ok := bestCoralUSRaiderTarget(snapshot, memory, fleet); ok && intent.Kind != movementNightIntercept {
+		if target, ok := bestCoralUSRaiderTarget(snapshot, memory, fleet); ok && coralUSRaiderCanIntercept(snapshot, fleet, target.coord, threats, false) && intent.Kind != movementNightIntercept {
 			return true
 		}
 		if !nightOps(snapshot) {
-			for _, threat := range coralUSCarrierThreats(snapshot, memory) {
+			if intent.Kind == movementNightIntercept {
+				urgent := snapshot.EnemyShoreSupplies[coralUSMoresbyCoord] > 0 || (intent.Destination != "" && game.Distance(intent.Destination, coralUSMoresbyCoord) <= 6)
+				if !urgent || !coralUSRaiderCanIntercept(snapshot, fleet, intent.Destination, threats, snapshot.EnemyShoreSupplies[coralUSMoresbyCoord] > 0) {
+					return true
+				}
+			}
+			if coralUSSurfaceUnderAirThreat(snapshot, fleet) && intent.Kind != movementWithdraw {
+				return true
+			}
+			for _, threat := range threats {
 				if game.Distance(fleet.Coord, threat.coord) <= s.profile.OpposingStrikeRadius && intent.Kind != movementWithdraw {
 					return true
 				}
@@ -57,10 +76,17 @@ func (s *HeuristicStrategy) coralUSThreatChanged(snapshot *Snapshot, memory *Mem
 		}
 		return false
 	}
-	if !carrier {
-		return false
-	}
 	threats := coralUSCarrierThreats(snapshot, memory)
+	preserve := coralUSAdvantagePreserve(snapshot, memory) || coralUSCarrierShouldPreserveSelf(snapshot, fleet) || (!nightOps(snapshot) && coralUSUnderBlindAirAttack(snapshot, fleet, threats))
+	if preserve && intent.Kind != movementWithdraw {
+		return true
+	}
+	if !preserve && intent.Kind == movementWithdraw {
+		// 原本在撤退/保全，但莫尔兹比突发危机（滩头物资或 6DS 闯近）时立刻中断撤退北上救火。
+		if snapshot.EnemyShoreSupplies[coralUSMoresbyCoord] > 0 || coralUSTransportThreatensMoresby(snapshot, memory) {
+			return true
+		}
+	}
 	if intent.Kind == movementPatrol && (len(threats) > 0 || snapshot.EnemyShoreSupplies[coralUSMoresbyCoord] > 0) {
 		return true
 	}
@@ -70,8 +96,10 @@ func (s *HeuristicStrategy) coralUSThreatChanged(snapshot *Snapshot, memory *Mem
 		}
 	}
 	if !nightOps(snapshot) && len(threats) > 0 {
-		if intent.Kind == movementPatrol || intent.Kind == movementWithdraw {
-			return true
+		for _, threat := range threats {
+			if game.Distance(fleet.Coord, threat.coord) <= coralUSSafeStandoff && intent.Kind != movementWithdraw {
+				return true
+			}
 		}
 	}
 	if nightOps(snapshot) && len(threats) > 0 {
@@ -92,7 +120,7 @@ func (s *HeuristicStrategy) newCoralUSMovementIntent(snapshot *Snapshot, memory 
 	if carrier {
 		return s.newCoralUSMainCarrierIntent(snapshot, memory, fleet, fleetIndex, previous)
 	}
-	return s.newCoralUSSurfaceRaiderIntent(snapshot, memory, fleet, previous)
+	return s.newCoralUSEscortSurvivorIntent(snapshot, memory, fleet, previous)
 }
 
 func (s *HeuristicStrategy) newCoralUSMainCarrierIntent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, fleetIndex int, previous MovementIntent) MovementIntent {
@@ -100,40 +128,38 @@ func (s *HeuristicStrategy) newCoralUSMainCarrierIntent(snapshot *Snapshot, memo
 	if radius <= 0 {
 		radius = 8
 	}
-	leaderDest := s.coralUSLeaderAnchor(snapshot, memory, fleet.FleetID)
 	threats := coralUSCarrierThreats(snapshot, memory)
 	contact := bestCoralUSMainTarget(snapshot, memory, fleet)
-	lowStrength := coralUSCarrierCriticallyDamaged(fleet)
-	hasAttackers := coralUSCarrierHasAttackers(snapshot, fleet.FleetID)
+	selfPreserve := coralUSCarrierShouldPreserveSelf(snapshot, fleet)
+	advantagePreserve := coralUSAdvantagePreserve(snapshot, memory)
 
-	// 残血或已打光攻击机的单艘航母不再往前硬贴敌航母，拉开到敌机射程外保全 VP。
-	if (lowStrength || !hasAttackers) && len(threats) > 0 {
-		safe := maxInt(s.profile.OpposingStrikeRadius+2, 12)
-		return MovementIntent{
-			Kind:          movementWithdraw,
-			TargetFleetID: threats[0].id,
-			ReplanTurn:    snapshot.Turn + 2,
-			Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
-				score := game.Distance(coord, "3045") * 2
-				for _, threat := range threats {
-					if distance := game.Distance(coord, threat.coord); distance < safe {
-						score += (safe - distance) * 500
-					}
-				}
-				return score
-			}),
-		}
+	// 1. 单舰重创/攻击机打残：立刻脱离敌航母打击圈保全 22–24 VP，绝不硬撑送沉。
+	if selfPreserve {
+		safe := maxInt(s.profile.OpposingStrikeRadius+3, 13)
+		return s.newCoralUSWithdrawIntent(snapshot, fleet, previous, threats, safe, coralUSPreserveAnchor, "")
 	}
 
-	// 副队航母（TF17）在领队（TF11）存活且有明确航向时，直接紧贴领队目标相邻 1 hex 齐头并进，
-	// 既保证两舰全速同行绝不互拖后腿，又稳稳维持 1 hex 邻格 6 架 F4F 联防 CAP 伞。
-	if leaderDest != "" && !lowStrength && hasAttackers {
+	// 1.5 盲区预警：白天被雷达截获来袭敌方攻击波、或己方航母刚掉血却看不到敌航母（正单方面挨盲打），
+	// 立刻向西南己方视野安全区拉断接触，绝不傻站原地挨第二波。
+	if !nightOps(snapshot) && coralUSUnderBlindAirAttack(snapshot, fleet, threats) {
+		return s.newCoralUSWithdrawIntent(snapshot, fleet, previous, threats, coralUSSafeStandoff, coralUSPreserveAnchor, "")
+	}
+
+	// 2. 战略底线稳固且已取得明显优势（或进入中后期收官）：优势撤退保全航母，把防港交给岸基 + TF44 + 潜艇。
+	if advantagePreserve {
+		leaderDest := s.coralUSLeaderAnchor(snapshot, memory, fleet.FleetID, true)
+		return s.newCoralUSWithdrawIntent(snapshot, fleet, previous, threats, coralUSPreserveStandoff, coralUSPreserveAnchor, leaderDest)
+	}
+
+	// 3. 副队航母（TF17）在领队（TF11）健康且有明确航向时，紧贴领队目标相邻 1 hex 齐头并进，
+	// 维持双舰 6 架 F4F 热加油联防 CAP 伞，避免单舰落单被吃。
+	leaderDest := s.coralUSLeaderAnchor(snapshot, memory, fleet.FleetID, false)
+	if leaderDest != "" {
 		kind := movementManeuver
-		if contact.id != "" {
-			kind = movementApproach
-		}
-		if nightOps(snapshot) && contact.id != "" {
-			kind = movementApproach
+		if memory != nil {
+			if leaderIntent, ok := memory.Movements["TF11"]; ok && leaderIntent.Kind != "" {
+				kind = leaderIntent.Kind
+			}
 		}
 		return MovementIntent{
 			Kind:          kind,
@@ -155,15 +181,155 @@ func (s *HeuristicStrategy) newCoralUSMainCarrierIntent(snapshot *Snapshot, memo
 		}
 	}
 
+	healthyUSCarriers := coralUSHealthyCarrierCount(snapshot)
+	moresbyCrisis := snapshot.EnemyShoreSupplies[coralUSMoresbyCoord] > 0 || coralUSTransportThreatensMoresby(snapshot, memory)
+
 	if contact.id != "" {
 		distance := game.Distance(fleet.Coord, contact.coord)
-		if nightOps(snapshot) {
-			// 珊瑚海日军主力无战列舰：夜间保持 >= 6 hex 避开 CA/DD 鱼雷夜战，
-			// 同时主动压近到 6–7 hex，确保拂晓开窗时即使 MO 刚起速后撤仍稳稳落在 SBD 8 hex 射程内。
-			desired := 6
-			if !contact.isCarrier {
-				desired = 5
+		if contact.isCarrier {
+			enemyCarriers := contact.carrierCount
+			if enemyCarriers <= 0 {
+				enemyCarriers = 1
 			}
+			// 兵力处于绝对劣势（我方仅剩 1 艘健康航母面对满编 2 CV 主力）：不硬拼，拉出打击圈改为机会主义游击。
+			if healthyUSCarriers < enemyCarriers && !moresbyCrisis {
+				if distance <= radius && !nightOps(snapshot) && carrierStrikeActive(snapshot, fleet.FleetID) && distance >= 5 {
+					return MovementIntent{
+						Kind:          movementManeuver,
+						TargetFleetID: contact.id,
+						Destination:   fleet.Coord,
+						ReplanTurn:    snapshot.Turn + 1,
+					}
+				}
+				return s.newCoralUSWithdrawIntent(snapshot, fleet, previous, threats, coralUSSafeStandoff, coralUSPreserveAnchor, "")
+			}
+
+			if nightOps(snapshot) {
+				// 夜间是美军打破 MO 10 hex 放风筝优势的最佳窗口：
+				// 双舰健康时夜间保持 >= 6 hex 防夜战雷击，同时前压到 6–7 hex，争取拂晓先手齐射。
+				desired := 6
+				return MovementIntent{
+					Kind:          movementApproach,
+					TargetFleetID: contact.id,
+					ReplanTurn:    snapshot.Turn + 1,
+					Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+						score := absInt(game.Distance(coord, contact.coord)-desired) * 16
+						for _, threat := range threats {
+							if threatDist := game.Distance(coord, threat.coord); threatDist < 6 {
+								score += (6 - threatDist) * 700
+							}
+						}
+						return score
+					}),
+				}
+			}
+
+			// 白天已在有效 SBD 射程内（<= 8 hex）：稳住放飞/收完这一波，把握换血窗口。
+			if distance <= radius && distance >= 5 {
+				if carrierStrikeActive(snapshot, fleet.FleetID) {
+					return MovementIntent{
+						Kind:          movementManeuver,
+						TargetFleetID: contact.id,
+						Destination:   fleet.Coord,
+						ReplanTurn:    snapshot.Turn + 1,
+					}
+				}
+				desired := minInt(radius, 7)
+				return MovementIntent{
+					Kind:          movementManeuver,
+					TargetFleetID: contact.id,
+					ReplanTurn:    snapshot.Turn + 1,
+					Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+						score := absInt(game.Distance(coord, contact.coord)-desired) * 16
+						if d := game.Distance(coord, contact.coord); d < 5 {
+							score += (5 - d) * 400
+						}
+						return score
+					}),
+				}
+			}
+
+			// 白天处于 MO 射程外或放风筝区（> 8 hex）：
+			// 只在兵力占优（如 2 CV 抓 1 CV 祥凤/残编 MO）或临近黄昏准备入夜贴脸时前压；
+			// 面对满编双航母 MO 绝不白天从 10–12 hex 硬冲白吃长程风筝，果断拉出 12+ hex 脱离等机会。
+			duskWindow := snapshot.Clock != nil && snapshot.Clock.NightInTurns >= 0 && snapshot.Clock.NightInTurns <= 8
+			favorableDayPursuit := healthyUSCarriers > enemyCarriers || duskWindow
+			if !favorableDayPursuit && distance <= coralUSSafeStandoff+2 {
+				return s.newCoralUSWithdrawIntent(snapshot, fleet, previous, threats, coralUSSafeStandoff, coralUSPreserveAnchor, "")
+			}
+			if !favorableDayPursuit {
+				// 敌主力航母还在远端：保持谨慎警戒巡逻，不主动往 MO 射程里撞。
+				waypoint := s.coralUSPatrolWaypoint(snapshot)
+				return MovementIntent{
+					Kind:       movementPatrol,
+					ReplanTurn: snapshot.Turn + 2,
+					Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+						score := game.Distance(coord, waypoint) * 10
+						for _, threat := range threats {
+							if d := game.Distance(coord, threat.coord); d < coralUSSafeStandoff {
+								score += (coralUSSafeStandoff - d) * 450
+							}
+						}
+						return score
+					}),
+				}
+			}
+
+			// 兵力占优（抓祥凤/残编 MO）或黄昏贴脸窗口：坚决推进至 6–7 hex 吃掉目标。
+			desired := 6
+			if distance > radius && contact.stale <= 1 && distance <= radius+10 {
+				if flank, ok := s.newCarrierFlankIntent(snapshot, fleet, fleetIndex, contact.toEstimated(), desired, 5, radius+4); ok {
+					return flank
+				}
+			}
+			return MovementIntent{
+				Kind:          movementApproach,
+				TargetFleetID: contact.id,
+				ReplanTurn:    snapshot.Turn + 1,
+				Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+					score := absInt(game.Distance(coord, contact.coord)-desired) * 16
+					if d := game.Distance(coord, contact.coord); d < 5 {
+						score += (5 - d) * 400
+					}
+					return score
+				}),
+			}
+		}
+
+		// 未提级到 3 级的不明接触（无法确认是否含满编双航母）：
+		// 白天绝不盲冲进 10 hex 挨伏击，先在外围保持安全距离，等侦察机窄扇区提级确认身份后再决定是否接战。
+		if !contact.confirmed {
+			if !nightOps(snapshot) && distance <= coralUSSafeStandoff+1 {
+				return s.newCoralUSWithdrawIntent(snapshot, fleet, previous, threats, coralUSSafeStandoff, coralUSPatrolFallback(snapshot), "")
+			}
+			waypoint := s.coralUSPatrolWaypoint(snapshot)
+			return MovementIntent{
+				Kind:       movementPatrol,
+				ReplanTurn: snapshot.Turn + 2,
+				Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+					score := game.Distance(coord, waypoint) * 10
+					if !nightOps(snapshot) {
+						for _, threat := range threats {
+							if d := game.Distance(coord, threat.coord); d < coralUSSafeStandoff {
+								score += (coralUSSafeStandoff - d) * 450
+							}
+						}
+					} else if d := game.Distance(coord, contact.coord); d < 8 {
+						score += (8 - d) * 500
+					}
+					return score
+				}),
+			}
+		}
+
+		// 非航母目标（6DS 运输队等软柿子）：
+		// 只要不撞进 MO 白天 10 hex 掩护圈（或莫尔兹比告急必须硬救），坚决推进到 SBD 射程内吃掉！
+		if !nightOps(snapshot) && !moresbyCrisis && coralUSCoordThreatenedByMajorCarrier(snapshot, memory, contact.coord, s.profile.OpposingStrikeRadius) {
+			// 目标躲在满编 MO 伞下：先在外侧等待机会，不为了几艘运输船把航母送进 MO 嘴里。
+			return s.newCoralUSWithdrawIntent(snapshot, fleet, previous, threats, coralUSSafeStandoff, coralUSPatrolFallback(snapshot), "")
+		}
+		if nightOps(snapshot) {
+			desired := 5
 			return MovementIntent{
 				Kind:          movementApproach,
 				TargetFleetID: contact.id,
@@ -179,8 +345,6 @@ func (s *HeuristicStrategy) newCoralUSMainCarrierIntent(snapshot *Snapshot, memo
 				}),
 			}
 		}
-
-		// 白天有已编组/在空打击波且在射程内，尽量原地稳住方便收放。
 		if distance <= radius && carrierStrikeActive(snapshot, fleet.FleetID) && distance >= 5 {
 			return MovementIntent{
 				Kind:          movementManeuver,
@@ -189,15 +353,7 @@ func (s *HeuristicStrategy) newCoralUSMainCarrierIntent(snapshot *Snapshot, memo
 				ReplanTurn:    snapshot.Turn + 1,
 			}
 		}
-
-		// 白天面对 10 hex 放风筝的 MO，后退只会被同速敌航母一直追着在 10 hex 白嫖；
-		// 正确破局是依靠双舰 1 hex 邻格 6 架 F4F 联防 CAP 伞顶住先手，趁敌舰放飞/回收停船窗口坚决压进 6–7 hex 打穿敌甲板。
-		desired := 6
-		if distance > radius && contact.stale <= 1 && distance <= radius+10 {
-			if flank, ok := s.newCarrierFlankIntent(snapshot, fleet, fleetIndex, contact.toEstimated(), desired, 5, radius+4); ok {
-				return flank
-			}
-		}
+		desired := minInt(radius, 7)
 		kind := movementManeuver
 		if distance > radius {
 			kind = movementApproach
@@ -208,8 +364,18 @@ func (s *HeuristicStrategy) newCoralUSMainCarrierIntent(snapshot *Snapshot, memo
 			ReplanTurn:    snapshot.Turn + 1,
 			Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
 				score := absInt(game.Distance(coord, contact.coord)-desired) * 16
-				if distanceToTarget := game.Distance(coord, contact.coord); distanceToTarget < 5 {
-					score += (5 - distanceToTarget) * 400
+				if d := game.Distance(coord, contact.coord); d < 5 {
+					score += (5 - d) * 400
+				}
+				if !moresbyCrisis {
+					for _, threat := range threats {
+						if threat.id == contact.id {
+							continue
+						}
+						if td := game.Distance(coord, threat.coord); td < coralUSSafeStandoff {
+							score += (coralUSSafeStandoff - td) * 350
+						}
+					}
 				}
 				return score
 			}),
@@ -233,9 +399,48 @@ func (s *HeuristicStrategy) newCoralUSMainCarrierIntent(snapshot *Snapshot, memo
 		Kind:       movementPatrol,
 		ReplanTurn: snapshot.Turn + 4,
 		Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
-			return game.Distance(coord, waypoint) * 10
+			score := game.Distance(coord, waypoint) * 10
+			if !nightOps(snapshot) {
+				for _, threat := range threats {
+					if d := game.Distance(coord, threat.coord); d < coralUSSafeStandoff {
+						score += (coralUSSafeStandoff - d) * 450
+					}
+				}
+			}
+			return score
 		}),
 	}
+}
+
+func (s *HeuristicStrategy) newCoralUSWithdrawIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent, threats []estimatedContact, safe int, anchor string, partnerDest string) MovementIntent {
+	targetID := ""
+	if len(threats) > 0 {
+		targetID = threats[0].id
+	}
+	if anchor == "" {
+		anchor = coralUSPreserveAnchor
+	}
+	return MovementIntent{
+		Kind:          movementWithdraw,
+		TargetFleetID: targetID,
+		ReplanTurn:    snapshot.Turn + 2,
+		Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+			score := game.Distance(coord, anchor) * 6
+			if partnerDest != "" {
+				score += coralUSPartnerFormationPenalty(coord, partnerDest)
+			}
+			for _, threat := range threats {
+				if distance := game.Distance(coord, threat.coord); distance < safe {
+					score += (safe - distance) * 550
+				}
+			}
+			return score
+		}),
+	}
+}
+
+func coralUSPatrolFallback(snapshot *Snapshot) string {
+	return coralUSMainPatrolWaypoints[(snapshot.Turn/14)%len(coralUSMainPatrolWaypoints)]
 }
 
 func (s *HeuristicStrategy) newCoralUSSurfaceRaiderIntent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
@@ -253,8 +458,8 @@ func (s *HeuristicStrategy) newCoralUSSurfaceRaiderIntent(snapshot *Snapshot, me
 		return false
 	}
 
-	// 1. 莫尔兹比已有日军滩头物资：夜间或无敌航母威慑时直接冲进 1611 炮击清滩。
-	if snapshot.EnemyShoreSupplies[coralUSMoresbyCoord] > 0 && !carrierThreatNear(coralUSMoresbyCoord, s.profile.OpposingStrikeRadius) {
+	// 1. 莫尔兹比已有日军滩头物资：夜间或无敌航母/空中威慑时直接冲进 1611 炮击清滩。
+	if snapshot.EnemyShoreSupplies[coralUSMoresbyCoord] > 0 && coralUSRaiderCanIntercept(snapshot, fleet, coralUSMoresbyCoord, threats, true) {
 		return MovementIntent{
 			Kind:        movementNightIntercept,
 			Objective:   coralUSMoresbyCoord,
@@ -263,8 +468,8 @@ func (s *HeuristicStrategy) newCoralUSSurfaceRaiderIntent(snapshot *Snapshot, me
 		}
 	}
 
-	// 2. 发现逼近莫尔兹比的日军运输队/无航母舰队：夜间或无敌航母压制时高速拦截歼灭。
-	if target, ok := bestCoralUSRaiderTarget(snapshot, memory, fleet); ok && !carrierThreatNear(target.coord, s.profile.OpposingStrikeRadius) {
+	// 2. 昼伏夜出 + 限距突袭：夜间拦截逼近莫尔兹比 10 hex 内的 6DS；白天仅在敌人已贴近 1611（<= 6 hex）且无空中/航母威胁时救火。
+	if target, ok := bestCoralUSRaiderTarget(snapshot, memory, fleet); ok && coralUSRaiderCanIntercept(snapshot, fleet, target.coord, threats, false) {
 		return MovementIntent{
 			Kind:          movementNightIntercept,
 			TargetFleetID: target.id,
@@ -273,21 +478,25 @@ func (s *HeuristicStrategy) newCoralUSSurfaceRaiderIntent(snapshot *Snapshot, me
 		}
 	}
 
-	// 3. 白天若日军航母逼近至射程内，拉远回避或靠拢己方主力航母借 CAP。
-	if !night && len(threats) > 0 && carrierThreatNear(fleet.Coord, s.profile.OpposingStrikeRadius) {
+	// 3. 白天若日军航母逼近至射程内，或雷达发现来袭敌机/近距敌侦察机（已被盯上），立刻拉远回避或靠拢己方航母借 CAP。
+	if !night && ((len(threats) > 0 && carrierThreatNear(fleet.Coord, s.profile.OpposingStrikeRadius)) || coralUSSurfaceUnderAirThreat(snapshot, fleet)) {
 		carrierCoord := nearestFriendlyCarrier(snapshot, fleet)
+		targetID := ""
+		if len(threats) > 0 {
+			targetID = threats[0].id
+		}
 		return MovementIntent{
 			Kind:          movementWithdraw,
-			TargetFleetID: threats[0].id,
+			TargetFleetID: targetID,
 			ReplanTurn:    snapshot.Turn + 2,
 			Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
-				score := game.Distance(coord, coralUSRaiderHoldCoord) * 4
+				score := game.Distance(coord, coralUSPreserveAnchor) * 6
 				if carrierCoord != "" {
-					score += absInt(game.Distance(coord, carrierCoord)-1) * 20
+					score += absInt(game.Distance(coord, carrierCoord)-1) * 18
 				}
 				for _, threat := range threats {
-					if dist := game.Distance(coord, threat.coord); dist <= s.profile.OpposingStrikeRadius+1 {
-						score += (s.profile.OpposingStrikeRadius + 2 - dist) * 400
+					if dist := game.Distance(coord, threat.coord); dist <= s.profile.OpposingStrikeRadius+2 {
+						score += (s.profile.OpposingStrikeRadius + 3 - dist) * 450
 					}
 				}
 				return score
@@ -295,17 +504,21 @@ func (s *HeuristicStrategy) newCoralUSSurfaceRaiderIntent(snapshot *Snapshot, me
 		}
 	}
 
-	// 4. 平时在莫尔兹比外海西南要冲（2119）待命，随时可以一晚切入 1611 截杀 6DS 或清滩。
+	// 4. 开局先绕西南安全外线（3124）避开 MO 首日东线 10 hex 盲区，再进驻莫尔兹比西南门户（2216）待命。
+	holdCoord := coralUSRaiderHoldCoord
+	if snapshot.Turn < 34 {
+		holdCoord = coralUSRaiderTransitCoord
+	}
 	return MovementIntent{
 		Kind:       movementPatrol,
-		Objective:  coralUSRaiderHoldCoord,
+		Objective:  holdCoord,
 		ReplanTurn: snapshot.Turn + 3,
 		Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
-			score := game.Distance(coord, coralUSRaiderHoldCoord) * 10
+			score := game.Distance(coord, holdCoord) * 10
 			if !night {
 				for _, threat := range threats {
-					if dist := game.Distance(coord, threat.coord); dist <= s.profile.OpposingStrikeRadius {
-						score += (s.profile.OpposingStrikeRadius + 1 - dist) * 350
+					if dist := game.Distance(coord, threat.coord); dist <= s.profile.OpposingStrikeRadius+1 {
+						score += (s.profile.OpposingStrikeRadius + 2 - dist) * 400
 					}
 				}
 			}
@@ -314,12 +527,88 @@ func (s *HeuristicStrategy) newCoralUSSurfaceRaiderIntent(snapshot *Snapshot, me
 	}
 }
 
+// newCoralUSEscortSurvivorIntent 处理失去航母的原主力护卫队（如列克星敦沉没后的 TF11 巡洋/驱逐舰队）：
+// 优先贴靠仍存活的己方航母借 CAP 防空并继续护航，绝不白天单枪匹马暴露在 MO 射程内白送 14 VP；
+// 仅在夜间或莫尔兹比突发滩头/6DS 危机且无敌航母威慑时出击截杀。
+func (s *HeuristicStrategy) newCoralUSEscortSurvivorIntent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
+	threats := coralUSCarrierThreats(snapshot, memory)
+	night := nightOps(snapshot)
+	carrierThreatNear := func(coord string, limit int) bool {
+		if night {
+			return false
+		}
+		for _, threat := range threats {
+			if game.Distance(coord, threat.coord) <= limit {
+				return true
+			}
+		}
+		return false
+	}
+	if snapshot.EnemyShoreSupplies[coralUSMoresbyCoord] > 0 && coralUSRaiderCanIntercept(snapshot, fleet, coralUSMoresbyCoord, threats, true) {
+		return MovementIntent{
+			Kind:        movementNightIntercept,
+			Objective:   coralUSMoresbyCoord,
+			Destination: coralUSMoresbyCoord,
+			ReplanTurn:  snapshot.Turn + 1,
+		}
+	}
+	if target, ok := bestCoralUSRaiderTarget(snapshot, memory, fleet); ok && coralUSRaiderCanIntercept(snapshot, fleet, target.coord, threats, false) {
+		return MovementIntent{
+			Kind:          movementNightIntercept,
+			TargetFleetID: target.id,
+			Destination:   target.coord,
+			ReplanTurn:    snapshot.Turn + 1,
+		}
+	}
+
+	carrierCoord := nearestFriendlyCarrier(snapshot, fleet)
+	if carrierCoord != "" {
+		// 跟随仍存活的己方航母（保持 1 hex 共享 F4F CAP 伞），随航母一并保全或出击。
+		targetCoord := carrierCoord
+		if memory != nil {
+			for _, own := range snapshot.OwnFleets() {
+				ownCarrier, _, withdrawing := fleetRole(own)
+				if !ownCarrier || withdrawing {
+					continue
+				}
+				if intent, ok := memory.Movements[own.FleetID]; ok && intent.Destination != "" {
+					targetCoord = intent.Destination
+					break
+				}
+			}
+		}
+		kind := movementEscort
+		if !night && (coralUSSurfaceUnderAirThreat(snapshot, fleet) || carrierThreatNear(fleet.Coord, s.profile.OpposingStrikeRadius)) {
+			kind = movementWithdraw
+		}
+		return MovementIntent{
+			Kind:       kind,
+			Objective:  targetCoord,
+			ReplanTurn: snapshot.Turn + 1,
+			Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+				score := coralUSPartnerFormationPenalty(coord, targetCoord)
+				if !night {
+					for _, threat := range threats {
+						if dist := game.Distance(coord, threat.coord); dist <= s.profile.OpposingStrikeRadius+1 {
+							score += (s.profile.OpposingStrikeRadius + 2 - dist) * 450
+						}
+					}
+				}
+				return score
+			}),
+		}
+	}
+	return s.newCoralUSSurfaceRaiderIntent(snapshot, memory, fleet, previous)
+}
+
 type coralUSTarget struct {
-	id        string
-	coord     string
-	stale     int
-	value     int
-	isCarrier bool
+	id           string
+	coord        string
+	stale        int
+	value        int
+	isCarrier    bool
+	carrierCount int
+	confirmed    bool
 }
 
 func (t coralUSTarget) toEstimated() estimatedContact {
@@ -339,31 +628,36 @@ func bestCoralUSMainTarget(snapshot *Snapshot, memory *Memory, fleet game.FleetG
 		if level == 2 && stale > 3 {
 			return
 		}
-		hasCarrier := false
+		carrierCount := 0
 		value := level * 40
 		for _, kind := range capitals {
 			switch kind {
 			case "carrier":
-				hasCarrier = true
-				value += 320
+				carrierCount++
+				value += 300
 			case "battleship":
 				value += 140
 			case "heavy_cruiser":
 				value += 55
 			}
 		}
+		hasCarrier := carrierCount > 0
+		// 机会主义偏好：孤立的单艘航母（祥凤/残编 MO）且远离满编双航母主力时，优先吃掉软柿子。
+		if carrierCount == 1 && !coralUSCoordThreatenedByMajorCarrier(snapshot, memory, coord, 10) {
+			value += 260
+		}
 		if hasTransport {
-			value += 240
+			value += 340
 			if game.Distance(coord, coralUSMoresbyCoord) <= 10 {
-				value += 220
+				value += 360
 			}
 		}
 		if level >= 3 && !hasCarrier && !hasTransport && stale > 2 {
 			return
 		}
-		score := value*10 - stale*25 - game.Distance(fleet.Coord, coord)*4
+		score := value*10 - stale*25 - game.Distance(fleet.Coord, coord)*6
 		if score > bestScore || (score == bestScore && id < best.id) {
-			best = coralUSTarget{id: id, coord: coord, stale: stale, value: value, isCarrier: hasCarrier}
+			best = coralUSTarget{id: id, coord: coord, stale: stale, value: value, isCarrier: hasCarrier, carrierCount: carrierCount, confirmed: level >= 3}
 			bestScore = score
 		}
 	}
@@ -384,6 +678,89 @@ func bestCoralUSMainTarget(snapshot *Snapshot, memory *Memory, fleet game.FleetG
 	return best
 }
 
+func coralUSTransportThreatensMoresby(snapshot *Snapshot, memory *Memory) bool {
+	for _, contact := range snapshot.Contacts() {
+		if contact.Coord == "" || contact.ContactLevel < 3 || contact.ContactStaleTurns > 2 || fleetHasCarrierContact(contact) {
+			continue
+		}
+		if fleetHasTransport(contact) && game.Distance(contact.Coord, coralUSMoresbyCoord) <= 11 {
+			return true
+		}
+	}
+	return false
+}
+
+func coralUSCoordThreatenedByMajorCarrier(snapshot *Snapshot, memory *Memory, coord string, radius int) bool {
+	for _, contact := range snapshot.Contacts() {
+		if contact.Coord == "" || contact.ContactLevel < 3 || contact.ContactStaleTurns > 1 {
+			continue
+		}
+		if countCapitalKind(contact.ContactCapitals, "carrier") >= 2 && game.Distance(coord, contact.Coord) <= radius {
+			return true
+		}
+	}
+	if memory != nil {
+		for _, contact := range memory.Contacts {
+			stale := snapshot.Turn - contact.LastSeenTurn
+			if contact.Coord == "" || contact.ContactLevel < 3 || stale < 0 || stale > 3 {
+				continue
+			}
+			if countCapitalKind(contact.ContactCapitals, "carrier") >= 2 {
+				est := estimateContactCoord(contact, snapshot.Turn)
+				if game.Distance(coord, est) <= radius {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// coralUSAdvantagePreserve 判断是否已达成“战略安全 + 明显优势/收官保全”条件：
+// 珊瑚海美军只要守住莫尔兹比港，终局自动获得 +20 保港 VP，且列克星敦(22)+约克城(24)=46 VP 极其昂贵。
+// 一旦战果已换赚或中后期局势稳固，航母直接南撤保全，把防港任务交给岸基机群、TF44 与潜艇。
+func coralUSAdvantagePreserve(snapshot *Snapshot, memory *Memory) bool {
+	if snapshot.EnemyShoreSupplies[coralUSMoresbyCoord] > 0 {
+		return false
+	}
+	if coralUSTransportThreatensMoresby(snapshot, memory) {
+		return false
+	}
+	ownCombatVP := 0.0
+	enemyVP := 0.0
+	if snapshot.Scores != nil {
+		ownCombatVP = snapshot.Scores[snapshot.Faction()]
+		enemyVP = snapshot.Scores[game.OppositeFaction(snapshot.Faction())]
+	}
+	projectedOwnVP := ownCombatVP + 20.0
+	if ownCombatVP >= 12.0 && ownCombatVP >= enemyVP+6.0 {
+		return true
+	}
+	if ownCombatVP >= 15.0 && projectedOwnVP >= enemyVP*1.45 {
+		return true
+	}
+	if snapshot.Turn >= coralUSPreserveCommitTurn && projectedOwnVP >= enemyVP*1.35 {
+		return true
+	}
+	return false
+}
+
+func coralUSHealthyCarrierCount(snapshot *Snapshot) int {
+	count := 0
+	for _, own := range snapshot.OwnFleets() {
+		carrier, _, withdrawing := fleetRole(own)
+		if !carrier || withdrawing || coralUSCarrierShouldPreserveSelf(snapshot, own) {
+			continue
+		}
+		for index := range own.Members {
+			if game.IsCarrier(&own.Members[index]) && own.Members[index].Strength > 0 {
+				count++
+			}
+		}
+	}
+	return count
+}
+
 func bestCoralUSTransportContact(snapshot *Snapshot, memory *Memory) (estimatedContact, bool) {
 	best := estimatedContact{}
 	bestDist := 999
@@ -402,6 +779,28 @@ func bestCoralUSTransportContact(snapshot *Snapshot, memory *Memory) (estimatedC
 	return best, best.id != ""
 }
 
+func coralUSRaiderCanIntercept(snapshot *Snapshot, fleet game.FleetGroup, targetCoord string, threats []estimatedContact, beachCrisis bool) bool {
+	if targetCoord == "" {
+		return false
+	}
+	if nightOps(snapshot) {
+		return true
+	}
+	// 白天默认不出击远追（岸基轰炸机负责中远程消耗）；仅当莫尔兹比已有滩头物资，或敌舰已贴到 1611 家门口 6 hex 内时紧急救火。
+	if !beachCrisis && game.Distance(targetCoord, coralUSMoresbyCoord) > 6 {
+		return false
+	}
+	if coralUSSurfaceUnderAirThreat(snapshot, fleet) {
+		return false
+	}
+	for _, threat := range threats {
+		if game.Distance(targetCoord, threat.coord) <= 10 || game.Distance(fleet.Coord, threat.coord) <= 10 {
+			return false
+		}
+	}
+	return true
+}
+
 func bestCoralUSRaiderTarget(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup) (estimatedContact, bool) {
 	best := estimatedContact{}
 	bestScore := -1 << 30
@@ -410,14 +809,17 @@ func bestCoralUSRaiderTarget(snapshot *Snapshot, memory *Memory, fleet game.Flee
 			continue
 		}
 		distMoresby := game.Distance(contact.Coord, coralUSMoresbyCoord)
-		if !fleetHasTransport(contact) && distMoresby > 10 {
+		distSelf := game.Distance(fleet.Coord, contact.Coord)
+		// 严格限距：只拦截已闯过德伯因、进入莫尔兹比 10 hex 威胁区且距我方 10 hex 内（一晚能摸到）的目标，
+		// 绝不跨半张图去追拉包尔 0923 或德伯因 1623 的运输队。
+		if distMoresby > 10 || distSelf > 10 {
 			continue
 		}
 		// 避免白天/夜间拿 2 CA 1 CL 去硬撞 6S 4 重巡（如果带航母已在上面排除）；只抓运输队或已逼近 1611 的敌舰。
 		if !fleetHasTransport(contact) && countCapitalKind(contact.ContactCapitals, "heavy_cruiser") >= 3 {
 			continue
 		}
-		score := 400 - distMoresby*15 - game.Distance(fleet.Coord, contact.Coord)*6
+		score := 400 - distMoresby*15 - distSelf*6
 		if fleetHasTransport(contact) {
 			score += 300
 		}
@@ -440,12 +842,26 @@ func countCapitalKind(capitals []string, target string) int {
 }
 
 func coralUSCarrierThreats(snapshot *Snapshot, memory *Memory) []estimatedContact {
-	return coralCarrierThreats(snapshot, memory)
+	result := coralCarrierThreats(snapshot, memory)
+	seen := map[string]bool{}
+	for _, item := range result {
+		seen[item.id] = true
+	}
+	// 谨慎态势感知：白天对尚未提级到 3 级的新鲜不明接触（1–2 级）也视为潜在航母威胁，
+	// 避免盲区一头撞进 MO 10 hex 先手打击圈，待 B-17/PBY/SBD 提级确认是软目标后再出击。
+	for _, contact := range snapshot.Contacts() {
+		if seen[contact.FleetID] || contact.Coord == "" || contact.ContactLevel < 1 || contact.ContactLevel >= 3 || contact.ContactStaleTurns > 1 {
+			continue
+		}
+		seen[contact.FleetID] = true
+		result = append(result, estimatedContact{id: contact.FleetID, coord: contact.Coord, stale: contact.ContactStaleTurns, value: 80})
+	}
+	return result
 }
 
 // coralUSLeaderAnchor 让副队航母（TF17）在领队（TF11）完好时读取领队当回合的新目的地，
 // 同回合全速齐头并进至相邻 1 hex，避免双方互相按旧坐标牵制。
-func (s *HeuristicStrategy) coralUSLeaderAnchor(snapshot *Snapshot, memory *Memory, fleetID string) string {
+func (s *HeuristicStrategy) coralUSLeaderAnchor(snapshot *Snapshot, memory *Memory, fleetID string, allowPreserve bool) string {
 	if fleetID == "TF11" {
 		return ""
 	}
@@ -454,7 +870,7 @@ func (s *HeuristicStrategy) coralUSLeaderAnchor(snapshot *Snapshot, memory *Memo
 			continue
 		}
 		carrier, _, withdrawing := fleetRole(own)
-		if !carrier || withdrawing || coralUSCarrierCriticallyDamaged(own) {
+		if !carrier || withdrawing || (!allowPreserve && coralUSCarrierShouldPreserveSelf(snapshot, own)) {
 			return ""
 		}
 		if memory != nil {
@@ -468,11 +884,140 @@ func (s *HeuristicStrategy) coralUSLeaderAnchor(snapshot *Snapshot, memory *Memo
 }
 
 func (s *HeuristicStrategy) coralUSPatrolWaypoint(snapshot *Snapshot) string {
-	// 开局先朝珊瑚海中部偏西（2834 -> 2426）推进，保持在莫尔兹比 B-17 侦察与打击支援圈内。
-	if snapshot.Turn < 20 {
-		return "2834"
+	// 开局直接向西切入珊瑚海西侧己方视野主场（莫尔兹比 B-17 + 鲍恩 PBY 双重覆盖区），
+	// 远离图拉吉 H6K 与 MO 首日东线 10 hex 盲区伏击圈，同时贴近莫尔兹比航道随时拦截 6DS/6S。
+	if snapshot.Turn < 30 {
+		return "3222"
 	}
 	return coralUSMainPatrolWaypoints[(snapshot.Turn/14)%len(coralUSMainPatrolWaypoints)]
+}
+
+func coralUSEnemyAirContacts(snapshot *Snapshot) []game.AirContact {
+	if len(snapshot.EnemyAir) == 0 || string(snapshot.EnemyAir) == "null" {
+		return nil
+	}
+	var contacts []game.AirContact
+	if err := json.Unmarshal(snapshot.EnemyAir, &contacts); err != nil {
+		return nil
+	}
+	result := make([]game.AirContact, 0, len(contacts))
+	for _, contact := range contacts {
+		if contact.Count > 0 && (contact.Kind == "attack" || contact.Kind == "recon") {
+			result = append(result, contact)
+		}
+	}
+	return result
+}
+
+func coralUSSurfaceUnderAirThreat(snapshot *Snapshot, fleet game.FleetGroup) bool {
+	for _, air := range coralUSEnemyAirContacts(snapshot) {
+		if air.Kind == "attack" {
+			if air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 4 {
+				return true
+			}
+			if air.TargetCoord != "" && game.Distance(fleet.Coord, air.TargetCoord) <= 2 {
+				return true
+			}
+		}
+		if air.Kind == "recon" && air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 4 {
+			return true
+		}
+	}
+	return false
+}
+
+// coralUSUnderBlindAirAttack 判断航母白天是否正在“看不见敌航母却暴露在空袭/侦察之下”的盲区劣势中：
+// 1) 雷达/目视截获敌方攻击波逼近本舰队 4 hex 内（或目标 2 hex 内）；
+// 2) 发现敌方侦察机（recon）进入本舰队 3 hex 以内（已被点亮，1–3 回合内可能遭长程风筝打击）；
+// 3) 无任何敌航母接触却已吃伤掉血。
+// 若我方 8 hex 内已有可还手的 3 级敌航母则不撤退，直接按接战逻辑处理。
+func coralUSUnderBlindAirAttack(snapshot *Snapshot, fleet game.FleetGroup, threats []estimatedContact) bool {
+	hasStrikeableCarrier := false
+	for _, contact := range snapshot.Contacts() {
+		if contact.Coord != "" && contact.ContactLevel >= 3 && contact.ContactStaleTurns <= 1 && fleetHasCarrierContact(contact) && game.Distance(fleet.Coord, contact.Coord) <= 8 {
+			hasStrikeableCarrier = true
+			break
+		}
+	}
+	if hasStrikeableCarrier {
+		return false
+	}
+	for _, air := range coralUSEnemyAirContacts(snapshot) {
+		if air.Kind == "attack" {
+			if air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 4 {
+				return true
+			}
+			if air.TargetCoord != "" && game.Distance(fleet.Coord, air.TargetCoord) <= 2 {
+				return true
+			}
+		}
+		if air.Kind == "recon" && air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 3 {
+			return true
+		}
+	}
+	if len(threats) == 0 {
+		for index := range fleet.Members {
+			member := &fleet.Members[index]
+			if game.IsCarrier(member) && member.MaxStrength > 0 && member.Strength < member.MaxStrength {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func coralUSOppositeHeading(heading string) string {
+	switch heading {
+	case "NE":
+		return "SW"
+	case "E":
+		return "W"
+	case "SE":
+		return "NW"
+	case "SW":
+		return "NE"
+	case "W":
+		return "E"
+	case "NW":
+		return "SE"
+	default:
+		return ""
+	}
+}
+
+// coralUSInferredAirThreatHeading 根据雷达/目视截获的敌方攻击波或近距侦察机反推敌航母所在方位：
+// 返航编队航向直接指向敌方母舰，出击/前飞编队的反航向指向来向；用于派 60° 窄扇区反搜。
+func coralUSInferredAirThreatHeading(snapshot *Snapshot, origin string) string {
+	bestHeading := ""
+	bestScore := -1 << 30
+	for _, air := range coralUSEnemyAirContacts(snapshot) {
+		if air.Coord == "" || air.Heading == "" {
+			continue
+		}
+		dist := game.Distance(origin, air.Coord)
+		if dist > 8 {
+			continue
+		}
+		inferred := air.Heading
+		if !air.Returning {
+			inferred = coralUSOppositeHeading(air.Heading)
+		}
+		if inferred == "" {
+			continue
+		}
+		score := 100 - dist*8
+		if air.Kind == "attack" {
+			score += 60
+		}
+		if air.Returning {
+			score += 30
+		}
+		if score > bestScore {
+			bestScore = score
+			bestHeading = inferred
+		}
+	}
+	return bestHeading
 }
 
 func coralUSCarrierCriticallyDamaged(fleet game.FleetGroup) bool {
@@ -481,7 +1026,9 @@ func coralUSCarrierCriticallyDamaged(fleet game.FleetGroup) bool {
 		member := &fleet.Members[index]
 		if game.IsCarrier(member) {
 			hasCV = true
-			if member.Strength > 1 {
+			damagedHalf := member.MaxStrength >= 4 && member.Strength <= 2
+			crippled := member.Damage != nil && (member.Damage.DeckDestroyed || member.Damage.Disabled)
+			if member.Strength > 1 && !damagedHalf && !crippled {
 				return false
 			}
 		}
@@ -489,19 +1036,27 @@ func coralUSCarrierCriticallyDamaged(fleet game.FleetGroup) bool {
 	return hasCV
 }
 
-func coralUSCarrierHasAttackers(snapshot *Snapshot, fleetID string) bool {
+func coralUSCarrierAttackerCount(snapshot *Snapshot, fleetID string) int {
 	fleetByCarrier := carrierFleets(snapshot)
+	count := 0
 	for _, carrier := range snapshot.Aviation.Carriers {
 		if !carrierAvailable(carrier) || fleetByCarrier[carrier.UnitID] != fleetID {
 			continue
 		}
 		for _, aircraft := range carrier.Aircraft {
 			if !aircraft.Damaged && (aircraft.Kind == "dive_bomber" || aircraft.Kind == "torpedo_bomber") {
-				return true
+				count++
 			}
 		}
 	}
-	return false
+	return count
+}
+
+func coralUSCarrierShouldPreserveSelf(snapshot *Snapshot, fleet game.FleetGroup) bool {
+	if coralUSCarrierCriticallyDamaged(fleet) {
+		return true
+	}
+	return coralUSCarrierAttackerCount(snapshot, fleet.FleetID) <= 3
 }
 
 func (s *HeuristicStrategy) coralUSFleetTargetScore(snapshot *Snapshot, role string, fleet game.FleetGroup) int {
@@ -827,6 +1382,9 @@ func coralUSFleetHasCarrierSBD(snapshot *Snapshot, fleetID string) bool {
 }
 
 func coralUSHasUpgradeOrStaleContact(snapshot *Snapshot, memory *Memory) bool {
+	if len(coralUSEnemyAirContacts(snapshot)) > 0 {
+		return true
+	}
 	for _, contact := range snapshot.Contacts() {
 		if contact.Coord == "" || contact.ContactLevel == 0 {
 			continue
@@ -937,11 +1495,32 @@ func (s *HeuristicStrategy) coralUSReconSector(snapshot *Snapshot, memory *Memor
 		}
 	}
 
+	// 若未发现敌航母但雷达/目视截获了敌方攻击波或近距侦察机，按其来向/返航航向打 60° 窄扇区反搜敌航母。
+	if !source.ground {
+		if inferred := coralUSInferredAirThreatHeading(snapshot, source.coord); inferred != "" && !stringInSlice(inferred, existing) {
+			return inferred, 60
+		}
+	}
+
 	// 无过期/低级接触时：
 	// - 莫尔兹比固定覆盖 E 与 SE；
 	// - 航母按自身经度动态覆盖日军主力来向（东线扫 NW/NE，中/西线扫 NE/E 与 NW），不浪费扇区朝南/陆地飞。
 	if source.ground && source.id == "af-a-moresby" {
 		for _, heading := range []string{"E", "SE"} {
+			if !stringInSlice(heading, existing) {
+				return heading, 120
+			}
+		}
+	}
+	if source.ground && source.id == "af-a-bowen" {
+		for _, heading := range []string{"NE", "NW"} {
+			if !stringInSlice(heading, existing) {
+				return heading, 120
+			}
+		}
+	}
+	if source.ground && source.id == "af-a-vila" {
+		for _, heading := range []string{"NW", "W"} {
 			if !stringInSlice(heading, existing) {
 				return heading, 120
 			}

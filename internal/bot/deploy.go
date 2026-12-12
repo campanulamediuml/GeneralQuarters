@@ -7,6 +7,13 @@ import (
 )
 
 func (s *HeuristicStrategy) planDeployment(snapshot *Snapshot) []game.Order {
+	return s.planDeploymentWithMemory(snapshot, nil)
+}
+
+func (s *HeuristicStrategy) planDeploymentWithMemory(snapshot *Snapshot, memory *Memory) []game.Order {
+	if s.midwayUS() && snapshot.Entry.Deploying {
+		return s.planMidwayUSEntryDeployment(snapshot, memory)
+	}
 	orders := []game.Order{}
 	used := map[string]bool{}
 	fleets := snapshot.OwnFleets()
@@ -18,6 +25,9 @@ func (s *HeuristicStrategy) planDeployment(snapshot *Snapshot) []game.Order {
 		}
 		orders = append(orders, game.Order{Type: "SET_MOVE", UnitID: fleet.ID, Coord: coord})
 		used[coord] = true
+	}
+	if snapshot.Phase != game.PhaseDeploy {
+		return orders
 	}
 	candidates := s.submarineDeploymentCoords(snapshot)
 	undeployed := []game.Submarine{}

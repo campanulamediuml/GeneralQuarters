@@ -48,13 +48,20 @@ func NewStrategy(name string) (*HeuristicStrategy, error) {
 
 func (s *HeuristicStrategy) Name() string { return s.profile.Name }
 
+func (s *HeuristicStrategy) ShouldEnter(snapshot *Snapshot, memory *Memory) bool {
+	if s.midwayUS() {
+		return s.midwayUSShouldEnter(snapshot, memory)
+	}
+	return true
+}
+
 func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Order {
 	memory.Update(snapshot)
 	updateObjectiveEstimates(snapshot, memory)
 	memory.MarkTargeted(snapshot.Aviation.Tasks)
 	if snapshot.Phase == game.PhaseDeploy || snapshot.Entry.Deploying {
 		memory.Rationale = "部署编队，并按战役计划布置潜艇巡逻线"
-		orders := s.planDeployment(snapshot)
+		orders := s.planDeploymentWithMemory(snapshot, memory)
 		if snapshot.Entry.Deploying {
 			orders = append(orders, game.Order{Type: "CONFIRM_ENTRY"})
 		}
@@ -82,6 +89,7 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 	if s.usesCampaignDoctrine() {
 		orders = append(orders, s.planCAP(snapshot, used)...)
 		orders = append(orders, s.planSurfaceCover(snapshot, memory, used)...)
+		orders = append(orders, s.planCoralJapanTransfers(snapshot, used)...)
 		orders = append(orders, s.planStrikesWithMemory(snapshot, used, memory)...)
 		orders = append(orders, s.planCoralUSTransfers(snapshot, used)...)
 	} else {
@@ -130,9 +138,43 @@ func profileByName(name string) (Profile, error) {
 			ObjectiveAreas: map[string]string{"A": "1611"},
 			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
 			FleetAssignments: map[string]FleetAssignment{
-				"TF17": {Role: "main", Area: "3238", SearchCenter: "2028", Objective: "1611"},
-				"TF11": {Role: "main", Area: "3238", SearchCenter: "2232", Objective: "1611"},
-				"TF44": {Role: "surface_raider", Area: "2119", SearchCenter: "1922", Objective: "1611"},
+				"TF17": {Role: "main", Area: "3638", SearchCenter: "2028", Objective: "1611"},
+				"TF11": {Role: "main", Area: "3638", SearchCenter: "2232", Objective: "1611"},
+				"TF44": {Role: "surface_raider", Area: "3634", SearchCenter: "1922", Objective: "1611"},
+			},
+		}, nil
+	case "midway_japan":
+		return Profile{
+			Name: "midway_japan", Campaign: "midway_japan",
+			ReconGroups: 12, CAPPerCarrier: 3, MinimumStrike: 3, MaximumStrike: 22,
+			NightSafetyMargin: 6, OpposingStrikeRadius: 8, StrikeRangeMargin: 0, NightSeaplaneRecon: false,
+			SearchHeadings: map[string][]string{"B": {"E", "NE", "SE"}},
+			OperatingAreas: map[string]string{"B": "2446"},
+			PatrolAreas:    map[string][]string{"B": {"1862", "2466", "3062"}},
+			ObjectiveAreas: map[string]string{"B": "2458"},
+			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+			FleetAssignments: map[string]FleetAssignment{
+				"KIDO_BUTAI": {Role: "main", Area: "2458", SearchCenter: "2462", Objective: "2458"},
+				"KONDO":      {Role: "escort_carrier", Area: "2458", SearchCenter: "2458", EscortFleetID: "TANAKA", Objective: "2458"},
+				"TANAKA":     {Role: "transport", Area: "2458", Objective: "2458"},
+			},
+		}, nil
+	case "midway_us":
+		return Profile{
+			Name: "midway_us", Campaign: "midway_us",
+			ReconGroups: 12, CAPPerCarrier: 3, MinimumStrike: 3, MaximumStrike: 32,
+			NightSafetyMargin: 6, OpposingStrikeRadius: 10, StrikeRangeMargin: 0, BomberReconLimit: 2, NightSeaplaneRecon: true,
+			SearchHeadings: map[string][]string{"A": {"W", "NW", "SW"}},
+			OperatingAreas: map[string]string{"A": "1660"},
+			PatrolAreas: map[string][]string{"A": {
+				"1942", "2443", "2942", "1646", "2147", "2747",
+				"3246", "1851", "2451", "3051", "2154", "2754",
+			}},
+			ObjectiveAreas: map[string]string{"A": "2458"},
+			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+			FleetAssignments: map[string]FleetAssignment{
+				"TF16": {Role: "main", Area: "1660", SearchCenter: "2442", Objective: "2458"},
+				"TF17": {Role: "main", Area: "1760", SearchCenter: "2442", Objective: "2458"},
 			},
 		}, nil
 	case "default":

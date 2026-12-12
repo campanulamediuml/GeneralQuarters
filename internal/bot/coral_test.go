@@ -321,6 +321,7 @@ func snapshotFromEngineState(state game.State, faction string) *Snapshot {
 	jsonCopy(game.EntryDeploymentView(state, faction), &entry)
 	var airfields []game.Airfield
 	jsonCopy(game.VisibleAirfields(state, faction), &airfields)
+	enemyAirBytes, _ := json.Marshal(game.VisibleEnemyAir(state, faction))
 	return &Snapshot{
 		Summary: Summary{
 			Turn:       state.Turn,
@@ -346,6 +347,7 @@ func snapshotFromEngineState(state game.State, faction string) *Snapshot {
 		Clock:              clock,
 		DeployZone:         deployZone,
 		Entry:              entry,
+		EnemyAir:           enemyAirBytes,
 		RadioUsed:          game.VisibleRadioUsage(state, faction),
 	}
 }
@@ -367,8 +369,12 @@ func applyBotOrderInSim(state *game.State, faction string, order game.Order) err
 		game.ApplySubDeploy(state, order)
 	case "SPLIT_FLEET":
 		game.ApplySplitFleet(state, order)
+	case "BEGIN_ENTRY":
+		game.BeginEntryDeployment(state, faction)
+	case "CONFIRM_ENTRY":
+		game.ConfirmEntryDeployment(state, faction)
 	case "SET_MOVE":
-		if state.Phase == game.PhaseDeploy {
+		if state.Phase == game.PhaseDeploy || game.InEntryDeployment(*state, faction) {
 			game.ApplyDeployMove(state, order)
 		}
 	case "LAUNCH_CAP", "LAUNCH_ASW", "LAUNCH_RECON", "LAUNCH_STRIKE", "LAUNCH_COVER", "LAUNCH_TRANSFER", "PREPARE_AIR", "LIFT_TO_DECK", "RETURN_TO_HANGAR", "RECOVER_AIR", "PRIORITIZE_AIR_TASK", "SET_STRIKE_TARGET", "SET_STRIKE_DISPERSION", "ARM_AIR", "SET_AIR_CYCLE":
@@ -381,6 +387,108 @@ func applyBotOrderInSim(state *game.State, faction string, order game.Order) err
 		game.ApplyImmediateOrganization(state, order)
 	}
 	return nil
+}
+
+func TestCoralJapanRabaulTransfersToLaeAndLaePrioritizesMoresbyWithFullEscort(t *testing.T) {
+	strategy := coralJapanStrategy(t)
+	snapshot := coralJapanSnapshot()
+	snapshot.Airfields = []game.Airfield{
+		{ID: "af-a-moresby", Faction: "A", Name: "莫尔兹比港机场", Coord: "1611", Type: game.AirfieldLarge, Runways: 3, Strength: 10},
+		{ID: "af-b-rabaul", Faction: "B", Name: "拉包尔机场", Coord: "0224", Type: game.AirfieldMedium, Runways: 2, Strength: 10},
+		{ID: "af-b-lae", Faction: "B", Name: "莱城机场", Coord: "0910", Type: game.AirfieldMedium, Runways: 2, Strength: 10},
+	}
+	for i := 1; i <= 5; i++ {
+		snapshot.GroundAircraft = append(snapshot.GroundAircraft, game.AirUnit{
+			AircraftState: game.AircraftState{
+				ID: fmt.Sprintf("rabaul-a6m-%d", i), DefinitionID: "a6m", Faction: "B",
+				Kind: "fighter", Status: "hangar", BaseRange: 32, AirCombat: 3,
+			},
+			CarrierID: "af-b-rabaul",
+		})
+		snapshot.GroundAircraft = append(snapshot.GroundAircraft, game.AirUnit{
+			AircraftState: game.AircraftState{
+				ID: fmt.Sprintf("lae-g4m-%d", i), DefinitionID: "g4m", Faction: "B",
+				Kind: "torpedo_bomber", Status: "hangar", BaseRange: 40, AntiShip: 2, AntiGround: 2, BombCapable: true, TorpedoCapable: true,
+			},
+			CarrierID: "af-b-lae",
+		})
+	}
+	for i := 1; i <= 5; i++ {
+		snapshot.GroundAircraft = append(snapshot.GroundAircraft, game.AirUnit{
+			AircraftState: game.AircraftState{
+				ID: fmt.Sprintf("lae-a6m-%d", i), DefinitionID: "a6m", Faction: "B",
+				Kind: "fighter", Status: "hangar", BaseRange: 32, AirCombat: 3,
+			},
+			CarrierID: "af-b-lae",
+		})
+	}
+	// 场上存在外围美军巡洋舰接触和 24 hex 外的远海美军航母接触：莱城陆攻不应被分心，应继续全力砸莫尔兹比
+	snapshot.Fleets = append(snapshot.Fleets,
+		game.FleetGroup{ID: "tf44-ca", FleetID: "TF44", Faction: "A", Coord: "2216", ContactLevel: 3, ContactStaleTurns: 0, ContactCapitals: []string{"heavy_cruiser"}},
+		game.FleetGroup{ID: "tf17-cv", FleetID: "TF17", Faction: "A", Coord: "3220", ContactLevel: 3, ContactStaleTurns: 0, ContactCapitals: []string{"carrier"}},
+	)
+
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	orders := strategy.Plan(snapshot, memory)
+
+	for _, capOrder := range ordersOfType(orders, "LAUNCH_CAP") {
+		for _, id := range capOrder.AircraftIDs {
+			if id[:6] == "rabaul" {
+				t.Fatalf("莱城健康时拉包尔不应留守本地 CAP，应前推支援莱城：%+v", capOrder)
+			}
+		}
+	}
+	transfers := ordersOfType(orders, "LAUNCH_TRANSFER")
+	if len(transfers) == 0 || transfers[0].Coord != "0910" {
+		t.Fatalf("拉包尔零战/陆攻应转场前推合流到莱城 0910，实际 %+v", transfers)
+	}
+	strikes := ordersOfType(orders, "LAUNCH_STRIKE")
+	if len(strikes) != 1 || strikes[0].Coord != "1611" {
+		t.Fatalf("莫尔兹比未压瘫时莱城陆攻应全力集火 1611 而非去追外围水面舰，实际 %+v", strikes)
+	}
+	escortCount := 0
+	for _, id := range strikes[0].AircraftIDs {
+		if len(id) >= 7 && id[:7] == "lae-a6m" {
+			escortCount++
+		}
+	}
+	if escortCount != 4 {
+		t.Fatalf("莱城留 1 架 CAP 后其余 4 架零战应全部护航陆攻强攻莫尔兹比，实际 %d 架：%v", escortCount, strikes[0].AircraftIDs)
+	}
+}
+
+func TestCoralJapanMainAdvancesToSuppressMoresbyWhenUSCarriersAvoid(t *testing.T) {
+	strategy := coralJapanStrategy(t)
+	snapshot := coralJapanSnapshot()
+	snapshot.Turn = 145
+	addCoralCarrierFleet(snapshot, "MO", "2118", 5, 6, 8)
+	snapshot.Airfields = []game.Airfield{
+		{ID: "af-a-moresby", Faction: "A", Name: "莫尔兹比港机场", Coord: "1611", Type: game.AirfieldLarge, Runways: 3, Strength: 10},
+		{ID: "af-b-lae", Faction: "B", Name: "莱城机场", Coord: "0910", Type: game.AirfieldMedium, Runways: 2, Strength: 10},
+	}
+	for i := 0; i < 4; i++ {
+		snapshot.GroundAircraft = append(snapshot.GroundAircraft, game.AirUnit{
+			AircraftState: game.AircraftState{
+				ID: fmt.Sprintf("lae-g4m-%d", i), DefinitionID: "g4m", Faction: "B",
+				Kind: "torpedo_bomber", Status: "hangar", BaseRange: 40, AntiShip: 2, AntiGround: 2, BombCapable: true,
+			},
+			CarrierID: "af-b-lae",
+		})
+	}
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	orders := strategy.Plan(snapshot, memory)
+	moHitMoresby := false
+	for _, strike := range ordersOfType(orders, "LAUNCH_STRIKE") {
+		if len(strike.AircraftIDs) > 0 && strike.AircraftIDs[0][:2] == "MO" && strike.Coord == "1611" {
+			moHitMoresby = true
+		}
+	}
+	if !moHitMoresby {
+		t.Fatalf("第 145 回合美军航母隐身避战且莫尔兹比仍活跃时，MO 应出动舰载机协助压制 1611，实际 %+v", ordersOfType(orders, "LAUNCH_STRIKE"))
+	}
+	if memory.Movements["MO"].Kind != movementSupport || memory.Movements["MO"].Objective != "1611" {
+		t.Fatalf("美军航母隐身且莫尔兹比活跃时，MO 应转入压制莫尔兹比阵位，实际 %+v", memory.Movements["MO"])
+	}
 }
 
 func TestCoralJapanFullScenarioExecution(t *testing.T) {

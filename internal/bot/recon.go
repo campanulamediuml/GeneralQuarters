@@ -29,6 +29,12 @@ func (s *HeuristicStrategy) planRecon(snapshot *Snapshot, memory *Memory, used m
 	if s.coralUS() {
 		return s.planCoralUSRecon(snapshot, memory, used)
 	}
+	if s.midwayJapan() {
+		return s.planMidwayJapanRecon(snapshot, memory, used)
+	}
+	if s.midwayUS() {
+		return s.planMidwayUSRecon(snapshot, memory, used)
+	}
 	nightSeaplanes := s.marianasJapan() && s.profile.NightSeaplaneRecon && !serviceOpen(snapshot)
 	if !serviceOpen(snapshot) && !nightSeaplanes {
 		return nil
@@ -240,19 +246,65 @@ func marianasReconSources(snapshot *Snapshot, used map[string]bool) []marianasRe
 
 func marianasActiveReconHeadings(snapshot *Snapshot) map[string][]string {
 	result := map[string][]string{}
-	for _, tasks := range [][]game.AirTask{snapshot.Aviation.Tasks, snapshot.GroundTasks} {
-		for _, task := range tasks {
-			if task.Kind != "recon" || task.Retired || len(task.Aircraft) == 0 {
+	seenTask := map[string]bool{}
+	fleetByCarrier := carrierFleets(snapshot)
+	aircraftActiveInRecon := func(aircraft game.AirUnit) bool {
+		if aircraft.TaskKind != "recon" || aircraft.TaskID == "" {
+			return false
+		}
+		return aircraft.Status != "hangar" && aircraft.Status != "elevator"
+	}
+	for _, task := range snapshot.Aviation.Tasks {
+		if task.Kind != "recon" || len(task.Aircraft) == 0 {
+			continue
+		}
+		active := !task.Retired
+		if !active {
+			for _, aircraft := range task.Aircraft {
+				if aircraftActiveInRecon(aircraft) {
+					active = true
+					break
+				}
+			}
+		}
+		if !active {
+			continue
+		}
+		source := task.FleetID
+		if source == "" {
+			source = fleetByCarrier[task.CarrierID]
+		}
+		if source == "" {
+			source = task.Aircraft[0].OriginFleetID
+		}
+		if source == "" {
+			source = task.CarrierID
+		}
+		seenTask[task.ID] = true
+		result[source] = append(result[source], task.Aircraft[0].Heading)
+	}
+	for _, task := range snapshot.GroundTasks {
+		if task.Kind != "recon" || task.Retired || len(task.Aircraft) == 0 {
+			continue
+		}
+		source := task.CarrierID
+		if source == "" {
+			source = task.FleetID
+		}
+		seenTask[task.ID] = true
+		result[source] = append(result[source], task.Aircraft[0].Heading)
+	}
+	for _, carrier := range snapshot.Aviation.Carriers {
+		fleetID := fleetByCarrier[carrier.UnitID]
+		if fleetID == "" {
+			continue
+		}
+		for _, aircraft := range carrier.Aircraft {
+			if !aircraftActiveInRecon(aircraft) || seenTask[aircraft.TaskID] {
 				continue
 			}
-			source := task.FleetID
-			if source == "" {
-				source = task.CarrierID
-			}
-			if source == "" {
-				source = task.Aircraft[0].OriginFleetID
-			}
-			result[source] = append(result[source], task.Aircraft[0].Heading)
+			seenTask[aircraft.TaskID] = true
+			result[fleetID] = append(result[fleetID], aircraft.Heading)
 		}
 	}
 	return result

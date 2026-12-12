@@ -245,6 +245,17 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 			if key.owner == "af-a-moresby" {
 				desiredGroundCAP = 4
 			}
+		} else if s.coralJapan() {
+			if key.owner == "af-b-rabaul" && coralJapanLaeHealthy(snapshot) {
+				continue
+			}
+			if key.owner == "af-b-lae" {
+				desiredGroundCAP = 1
+			}
+		} else if s.midwayUS() {
+			if key.owner == midwayEasternAirfieldID {
+				desiredGroundCAP = 4
+			}
 		}
 		missing := desiredGroundCAP - groundCurrent[key.owner]
 		if missing <= 0 {
@@ -288,6 +299,9 @@ func planExistingCycles(snapshot *Snapshot) []game.Order {
 	orders := []game.Order{}
 	for _, task := range snapshot.Aviation.Tasks {
 		if task.Kind != "cap" && task.Kind != "recon" {
+			continue
+		}
+		if task.Kind == "recon" && len(task.Aircraft) > 0 && task.Aircraft[0].SectorWidth > 0 && task.Aircraft[0].SectorWidth < 120 {
 			continue
 		}
 		ids := []string{}

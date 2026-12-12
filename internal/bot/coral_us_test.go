@@ -320,6 +320,205 @@ func TestCoralUSCruiserSOCJoinsExistingSBDReconTaskWithoutConsumingSlot(t *testi
 	}
 }
 
+func TestCoralUSDaytimeRefusesToChaseFullStrengthKitingMO(t *testing.T) {
+	strategy := coralUSStrategy(t)
+	snapshot := coralUSSnapshot()
+	addCoralUSCarrierFleet(snapshot, "TF11", "2626", 9, 3, 5)
+	addCoralUSCarrierFleet(snapshot, "TF17", "2625", 9, 3, 4)
+	// 白天距离 10 hex 的满编双航母 MO（我方打不到、对方正好放风筝）
+	addEnemyCarrierContactForUS(snapshot, "MO", "2636")
+
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	orders := strategy.planMovement(snapshot, memory)
+	navs := ordersOfType(orders, "SET_AUTO_NAV")
+	if len(navs) != 2 {
+		t.Fatalf("双航母应同步做出规避移动，实际 %+v", navs)
+	}
+	if memory.Movements["TF11"].Kind != movementWithdraw {
+		t.Fatalf("白天 10 hex 面对满编双航母 MO 不应硬冲吃风筝，期望 withdraw，实际 %+v", memory.Movements["TF11"])
+	}
+	for _, nav := range navs {
+		if dist := game.Distance(nav.Coord, "2636"); dist < 12 {
+			t.Fatalf("白天规避目标 %s 距 MO 仅 %d hex，应拉出 12 hex 以上脱离打击圈", nav.Coord, dist)
+		}
+	}
+
+	// 若目标换成孤立单航母 6S（祥凤），2 CV 打 1 CVL 占优时应坚决压进吃掉
+	snapshot2 := coralUSSnapshot()
+	addCoralUSCarrierFleet(snapshot2, "TF11", "2626", 9, 3, 5)
+	addCoralUSCarrierFleet(snapshot2, "TF17", "2625", 9, 3, 4)
+	snapshot2.Fleets = append(snapshot2.Fleets, game.FleetGroup{
+		ID: "6s-cvl", FleetID: "6S", Faction: "B", Coord: "2020",
+		ContactLevel: 3, ContactStaleTurns: 0, ContactCapitals: []string{"carrier", "heavy_cruiser"}, ContactSize: "medium",
+	})
+	memory2 := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	_ = strategy.planMovement(snapshot2, memory2)
+	if memory2.Movements["TF11"].Kind != movementApproach || game.Distance(memory2.Movements["TF11"].Destination, "2020") > 8 {
+		t.Fatalf("面对孤立单航母 6S 时双航母应果断前压打击，实际 %+v", memory2.Movements["TF11"])
+	}
+}
+
+func TestCoralUSAdvantagePreserveWithdrawsAndResumesOnMoresbyCrisis(t *testing.T) {
+	strategy := coralUSStrategy(t)
+	snapshot := coralUSSnapshot()
+	snapshot.Scores = map[string]float64{"A": 18, "B": 4}
+	addCoralUSCarrierFleet(snapshot, "TF11", "2628", 9, 3, 5)
+	addCoralUSCarrierFleet(snapshot, "TF17", "2627", 9, 3, 4)
+	// MO 就在 7 hex 附近，但美军战果已经明显领先且莫尔兹比安全 -> 优势撤退保全
+	addEnemyCarrierContactForUS(snapshot, "MO", "2635")
+
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	_ = strategy.planMovement(snapshot, memory)
+	if memory.Movements["TF11"].Kind != movementWithdraw || memory.Movements["TF17"].Kind != movementWithdraw {
+		t.Fatalf("明显领先且莫尔兹比安全时双航母应转入优势撤退保全，实际 TF11=%+v TF17=%+v", memory.Movements["TF11"], memory.Movements["TF17"])
+	}
+	if dist := game.Distance(memory.Movements["TF11"].Destination, "2635"); dist < 12 {
+		t.Fatalf("优势撤退目标 %s 应明显拉开距 MO 的距离（>= 12 hex），实际 %d", memory.Movements["TF11"].Destination, dist)
+	}
+
+	// 一旦莫尔兹比出现滩头物资，立刻中止保全模式北上救火
+	snapshot.Turn = 41
+	snapshot.EnemyShoreSupplies["1611"] = 4
+	snapshot.Fleets = snapshot.Fleets[:2] // 清除 MO 接触，专看救火响应
+	_ = strategy.planMovement(snapshot, memory)
+	if memory.Movements["TF11"].Kind == movementWithdraw {
+		t.Fatalf("莫尔兹比出现日军滩头物资时应立刻中止保全撤退北上清滩，实际 %+v", memory.Movements["TF11"])
+	}
+}
+
+func TestCoralUSHalfStrengthCarrierPreservesSelfAndSoloCVAvoidsTwoCV(t *testing.T) {
+	strategy := coralUSStrategy(t)
+	snapshot := coralUSSnapshot()
+	snapshot.Clock = &Clock{ServiceOpen: false, LaunchOpen: false, Night: true, NightInTurns: -1, TurnMinutes: 20}
+	addCoralUSCarrierFleet(snapshot, "TF11", "2628", 9, 3, 5)
+	addCoralUSCarrierFleet(snapshot, "TF17", "2627", 9, 3, 4)
+	// 列克星敦 4 血掉到 2 血（半血重创）
+	snapshot.Fleets[0].Members[0].MaxStrength = 4
+	snapshot.Fleets[0].Members[0].Strength = 2
+	addEnemyCarrierContactForUS(snapshot, "MO", "2638")
+
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	_ = strategy.planMovement(snapshot, memory)
+	if memory.Movements["TF11"].Kind != movementWithdraw {
+		t.Fatalf("列克星敦掉至半血 2/4 时应立刻提前止损脱离，实际 %+v", memory.Movements["TF11"])
+	}
+	if memory.Movements["TF17"].Kind != movementWithdraw {
+		t.Fatalf("仅剩单艘健康约克城面对满编双航母 MO 时，不应夜间 1 打 2 硬刚，实际 %+v", memory.Movements["TF17"])
+	}
+}
+
+func TestCoralUSBlindAirAttackEvadesWithoutEnemyCarrierContact(t *testing.T) {
+	strategy := coralUSStrategy(t)
+	snapshot := coralUSSnapshot()
+	addCoralUSCarrierFleet(snapshot, "TF11", "3028", 9, 3, 5)
+	addCoralUSCarrierFleet(snapshot, "TF17", "3027", 9, 3, 4)
+	// 没有看到任何敌航母接触，但雷达发现来袭敌机群逼近 TF11 2 hex 内
+	snapshot.EnemyAir = []byte(`[{"task_id":"jp-atk-1","faction":"B","kind":"attack","count":18,"coord":"2829","heading":"SW","target_coord":"3028","detected_by":"radar"}]`)
+
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	_ = strategy.planMovement(snapshot, memory)
+	if memory.Movements["TF11"].Kind != movementWithdraw {
+		t.Fatalf("雷达发现来袭敌方攻击波且看不到可还手的敌航母时，TF11 应立即撤退脱离盲区，实际 %+v", memory.Movements["TF11"])
+	}
+}
+
+func TestCoralUSEnemyReconTriggersEvasionAndCounterSearch(t *testing.T) {
+	strategy := coralUSStrategy(t)
+	snapshot := coralUSSnapshot()
+	addCoralUSCarrierFleet(snapshot, "TF11", "3028", 9, 3, 5)
+	addCoralUSCarrierFleet(snapshot, "TF17", "3027", 9, 3, 4)
+	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{
+		ID: "a-ca-06", FleetID: "TF44", Faction: "A", Coord: "2620",
+		Members: []game.Unit{{ID: "a-ca-06", Type: "CA", FleetID: "TF44", Faction: "A", Coord: "2620"}}, MoveKnots: 30,
+	})
+	// 雷达截获敌方侦察机逼近 TF11（距离 2）并向 SW 飞来（说明敌母舰/来向在 NE）
+	snapshot.EnemyAir = []byte(`[{"task_id":"jp-rec-1","faction":"B","kind":"recon","count":2,"coord":"2829","heading":"SW","detected_by":"radar"}]`)
+
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	orders := strategy.Plan(snapshot, memory)
+	if memory.Movements["TF11"].Kind != movementWithdraw {
+		t.Fatalf("敌方侦察机贴脸 2 hex 且无敌航母视野时，TF11 应立即撤退规避，实际 %+v", memory.Movements["TF11"])
+	}
+	foundCounterRecon := false
+	for _, order := range ordersOfType(orders, "LAUNCH_RECON") {
+		if order.Heading == "NE" && order.SectorWidth == 60 {
+			foundCounterRecon = true
+			break
+		}
+	}
+	if !foundCounterRecon {
+		t.Fatalf("截获向 SW 飞来的敌侦察机时，应沿反航向 NE 派出 60° 窄扇区反搜，实际侦察命令：%+v", ordersOfType(orders, "LAUNCH_RECON"))
+	}
+
+	// TF44 若被敌侦察机贴脸 3 hex 内也应主动规避
+	snapshot.EnemyAir = []byte(`[{"task_id":"jp-rec-2","faction":"B","kind":"recon","count":1,"coord":"2421","heading":"SW","detected_by":"radar"}]`)
+	memory2 := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	_ = strategy.planMovement(snapshot, memory2)
+	if memory2.Movements["TF44"].Kind != movementWithdraw {
+		t.Fatalf("TF44 被敌方侦察机逼近 3 hex 内时应主动规避，实际 %+v", memory2.Movements["TF44"])
+	}
+}
+
+func TestCoralUSCarrierlessEscortSticksWithSurvivingCarrierAndTF44UsesSouthTransit(t *testing.T) {
+	strategy := coralUSStrategy(t)
+	snapshot := coralUSSnapshot()
+	snapshot.Turn = 10
+	// TF11 已失去航母，只剩重巡；TF17 航母仍在 3226；TF44 在部署区 3442
+	snapshot.Fleets = append(snapshot.Fleets,
+		game.FleetGroup{
+			ID: "a-ca-01", FleetID: "TF11", Faction: "A", Coord: "3026",
+			Members: []game.Unit{{ID: "a-ca-01", Type: "CA", FleetID: "TF11", Faction: "A", Coord: "3026"}}, MoveKnots: 30,
+		},
+		game.FleetGroup{
+			ID: "a-ca-06", FleetID: "TF44", Faction: "A", Coord: "3442",
+			Members: []game.Unit{{ID: "a-ca-06", Type: "CA", FleetID: "TF44", Faction: "A", Coord: "3442"}}, MoveKnots: 30,
+		},
+	)
+	addCoralUSCarrierFleet(snapshot, "TF17", "3226", 9, 3, 4)
+
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	_ = strategy.planMovement(snapshot, memory)
+	if memory.Movements["TF11"].Kind != movementEscort {
+		t.Fatalf("失去航母的 TF11 巡洋护卫队在白天应靠拢存活航母借 CAP，实际 %+v", memory.Movements["TF11"])
+	}
+	if memory.Movements["TF44"].Objective != coralUSRaiderTransitCoord {
+		t.Fatalf("TF44 开局前 34 回合应先经西南外线 %s 绕行避开 MO 伏击圈，实际 %+v", coralUSRaiderTransitCoord, memory.Movements["TF44"])
+	}
+}
+
+func TestCoralUSRaiderStaysHiddenInDayAndStrikesAtNight(t *testing.T) {
+	strategy := coralUSStrategy(t)
+	ca := game.Unit{ID: "a-ca-06", Type: "CA", FleetID: "TF44", Faction: "A", Coord: "2216"}
+
+	// 1. 白天 6DS 远在德伯因 1623（距莫尔兹比 12+ hex）：TF44 绝不跨半张图硬冲送头
+	snapshot := coralUSSnapshot()
+	snapshot.Fleets = []game.FleetGroup{
+		{ID: "a-ca-06", FleetID: "TF44", Faction: "A", Coord: "2216", Members: []game.Unit{ca}, MoveKnots: 30},
+		{ID: "b-6ds-trs-01", FleetID: "6DS", Faction: "B", Coord: "1623", ContactLevel: 3, ContactStaleTurns: 0, Members: []game.Unit{{ID: "b-6ds-trs-01", Type: "TRS"}}},
+	}
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	_ = strategy.planMovement(snapshot, memory)
+	if memory.Movements["TF44"].Kind == movementNightIntercept {
+		t.Fatalf("6DS 远在德伯因 1623 时 TF44 不应远距出击，实际 %+v", memory.Movements["TF44"])
+	}
+
+	// 2. 白天 6DS 位于 1919（距莫尔兹比 8 hex，尚未贴到 6 hex 家门口）：白天先潜伏不盲冲
+	snapshot.Fleets[1].Coord = "1919"
+	memory2 := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	_ = strategy.planMovement(snapshot, memory2)
+	if memory2.Movements["TF44"].Kind == movementNightIntercept {
+		t.Fatalf("白天 6DS 尚未贴近莫尔兹比 6 hex 内时，TF44 应昼伏待机而非送头，实际 %+v", memory2.Movements["TF44"])
+	}
+
+	// 3. 入夜后同样位于 1919 的 6DS：TF44 立刻高速夜袭拦截
+	snapshot.Clock = &Clock{ServiceOpen: false, LaunchOpen: false, Night: true, NightInTurns: -1, TurnMinutes: 20}
+	memory3 := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	navs := ordersOfType(strategy.planMovement(snapshot, memory3), "SET_AUTO_NAV")
+	if len(navs) != 1 || navs[0].Coord != "1919" || navs[0].Engagement != "aggressive" {
+		t.Fatalf("夜间 6DS 闯入莫尔兹比 10 hex 内时 TF44 应高速夜袭拦截，实际 %+v", navs)
+	}
+}
+
 func TestCoralUSVsCoralJapanFullScenarioMatchup(t *testing.T) {
 	scenario, gameMap, catalog, err := game.LoadScenario("../../content", "_coral_real")
 	if err != nil {

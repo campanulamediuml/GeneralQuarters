@@ -16,7 +16,7 @@ func (s *HeuristicStrategy) planSurfaceCover(snapshot *Snapshot, memory *Memory,
 	if !serviceOpen(snapshot) || snapshot.Clock != nil && snapshot.Clock.Night {
 		return nil
 	}
-	if s.coralJapan() {
+	if s.coralJapan() || s.midwayJapan() {
 		return s.planEscortCarrierCover(snapshot, used)
 	}
 	if !s.marianasJapan() {

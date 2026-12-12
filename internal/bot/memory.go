@@ -78,13 +78,22 @@ type ObjectiveMemory struct {
 	LastTransportTurn  int `json:"last_transport_turn,omitempty"`
 }
 
+type EnemyReconSighting struct {
+	TaskID       string `json:"task_id"`
+	Coord        string `json:"coord"`
+	Heading      string `json:"heading"`
+	Returning    bool   `json:"returning,omitempty"`
+	LastSeenTurn int    `json:"last_seen_turn"`
+}
+
 type Memory struct {
-	Contacts    map[string]ContactMemory   `json:"contacts"`
-	Movements   map[string]MovementIntent  `json:"movements"`
-	Objectives  map[string]ObjectiveMemory `json:"objectives,omitempty"`
-	ReconOffset int                        `json:"recon_offset"`
-	StrikePlan  *CoordinatedStrikePlan     `json:"strike_plan,omitempty"`
-	Rationale   string                     `json:"rationale,omitempty"`
+	Contacts    map[string]ContactMemory      `json:"contacts"`
+	Movements   map[string]MovementIntent     `json:"movements"`
+	Objectives  map[string]ObjectiveMemory    `json:"objectives,omitempty"`
+	EnemyRecons map[string]EnemyReconSighting `json:"enemy_recons,omitempty"`
+	ReconOffset int                           `json:"recon_offset"`
+	StrikePlan  *CoordinatedStrikePlan        `json:"strike_plan,omitempty"`
+	Rationale   string                        `json:"rationale,omitempty"`
 }
 
 func loadMemory(stateDir string) (*Memory, error) {
@@ -107,6 +116,9 @@ func loadMemory(stateDir string) (*Memory, error) {
 	}
 	if memory.Objectives == nil {
 		memory.Objectives = map[string]ObjectiveMemory{}
+	}
+	if memory.EnemyRecons == nil {
+		memory.EnemyRecons = map[string]EnemyReconSighting{}
 	}
 	return memory, nil
 }
@@ -171,6 +183,26 @@ func (m *Memory) Update(snapshot *Snapshot) {
 			state.LastTransportTurn = 0
 		}
 		m.Objectives[objective.ID] = state
+	}
+	if m.EnemyRecons == nil {
+		m.EnemyRecons = map[string]EnemyReconSighting{}
+	}
+	for _, air := range coralUSEnemyAirContacts(snapshot) {
+		if air.Kind != "recon" || air.TaskID == "" || air.Coord == "" {
+			continue
+		}
+		m.EnemyRecons[air.TaskID] = EnemyReconSighting{
+			TaskID:       air.TaskID,
+			Coord:        air.Coord,
+			Heading:      air.Heading,
+			Returning:    air.Returning,
+			LastSeenTurn: snapshot.Turn,
+		}
+	}
+	for id, sighting := range m.EnemyRecons {
+		if snapshot.Turn-sighting.LastSeenTurn > 18 {
+			delete(m.EnemyRecons, id)
+		}
 	}
 }
 
