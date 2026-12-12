@@ -23,6 +23,7 @@ type Profile struct {
 	MaximumStrike        int
 	NightSafetyMargin    int
 	OpposingStrikeRadius int
+	StrikeRangeMargin    int
 	BomberReconLimit     int
 	NightSeaplaneRecon   bool
 	SearchHeadings       map[string][]string
@@ -78,10 +79,11 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 	used := map[string]bool{}
 	orders := s.planMovement(snapshot, memory)
 	orders = append(orders, s.planRecon(snapshot, memory, used)...)
-	if s.marianasCampaign() {
+	if s.usesCampaignDoctrine() {
 		orders = append(orders, s.planCAP(snapshot, used)...)
 		orders = append(orders, s.planSurfaceCover(snapshot, memory, used)...)
 		orders = append(orders, s.planStrikesWithMemory(snapshot, used, memory)...)
+		orders = append(orders, s.planCoralUSTransfers(snapshot, used)...)
 	} else {
 		orders = append(orders, s.planStrikesWithMemory(snapshot, used, memory)...)
 		orders = append(orders, s.planCAP(snapshot, used)...)
@@ -101,6 +103,38 @@ func profileByName(name string) (Profile, error) {
 			ObjectiveAreas: map[string]string{"A": "2230", "B": "1611"},
 			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
 		}, nil
+	case "coral_japan":
+		return Profile{
+			Name: "coral_japan", Campaign: "coral_japan",
+			ReconGroups: 12, CAPPerCarrier: 2, MinimumStrike: 3, MaximumStrike: 24,
+			NightSafetyMargin: 6, OpposingStrikeRadius: 8, StrikeRangeMargin: 0, NightSeaplaneRecon: true,
+			SearchHeadings: map[string][]string{"B": {"SE", "SW", "W"}},
+			OperatingAreas: map[string]string{"B": "2232"},
+			PatrolAreas:    map[string][]string{"B": {"2536", "2732", "2326", "2840"}},
+			ObjectiveAreas: map[string]string{"B": "1611"},
+			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+			FleetAssignments: map[string]FleetAssignment{
+				"MO":  {Role: "main", Area: "2232", SearchCenter: "2840"},
+				"6S":  {Role: "escort_carrier", Area: "1424", SearchCenter: "2424", EscortFleetID: "6DS", Objective: "1611"},
+				"6DS": {Role: "transport", Area: "1611", Objective: "1611"},
+			},
+		}, nil
+	case "coral_us":
+		return Profile{
+			Name: "coral_us", Campaign: "coral_us",
+			ReconGroups: 12, CAPPerCarrier: 3, MinimumStrike: 3, MaximumStrike: 24,
+			NightSafetyMargin: 6, OpposingStrikeRadius: 10, StrikeRangeMargin: 0, BomberReconLimit: 2, NightSeaplaneRecon: true,
+			SearchHeadings: map[string][]string{"A": {"NW", "NE", "E", "W"}},
+			OperatingAreas: map[string]string{"A": "2420"},
+			PatrolAreas:    map[string][]string{"A": {"2022", "2119", "2226", "2430", "1818", "2020"}},
+			ObjectiveAreas: map[string]string{"A": "1611"},
+			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+			FleetAssignments: map[string]FleetAssignment{
+				"TF17": {Role: "main", Area: "3238", SearchCenter: "2028", Objective: "1611"},
+				"TF11": {Role: "main", Area: "3238", SearchCenter: "2232", Objective: "1611"},
+				"TF44": {Role: "surface_raider", Area: "2119", SearchCenter: "1922", Objective: "1611"},
+			},
+		}, nil
 	case "default":
 		return Profile{
 			Name: "default", ReconGroups: 6, CAPPerCarrier: 2, MinimumStrike: 2, MaximumStrike: 12,
@@ -112,7 +146,7 @@ func profileByName(name string) (Profile, error) {
 		return Profile{
 			Name: "marianas_japan", Campaign: "marianas_japan",
 			ReconGroups: 14, CAPPerCarrier: 2, MinimumStrike: 3, MaximumStrike: 24,
-			NightSafetyMargin: 8, OpposingStrikeRadius: 9, BomberReconLimit: 2, NightSeaplaneRecon: true,
+			NightSafetyMargin: 8, OpposingStrikeRadius: 9, StrikeRangeMargin: 2, BomberReconLimit: 2, NightSeaplaneRecon: true,
 			SearchHeadings: map[string][]string{"B": {"E", "NE", "SE"}},
 			OperatingAreas: map[string]string{"B": "2555"},
 			PatrolAreas:    map[string][]string{"B": {"1850", "2052", "3550", "3452"}},
@@ -129,7 +163,7 @@ func profileByName(name string) (Profile, error) {
 		return Profile{
 			Name: "marianas_us", Campaign: "marianas_us",
 			ReconGroups: 12, CAPPerCarrier: 2, MinimumStrike: 3, MaximumStrike: 24,
-			NightSafetyMargin: 8,
+			NightSafetyMargin: 8, StrikeRangeMargin: 2,
 			SearchHeadings:    map[string][]string{"A": {"W", "NW", "SW"}},
 			OperatingAreas:    map[string]string{"A": "2555"},
 			PatrolAreas:       map[string][]string{"A": {"1635", "2250", "3935", "3549"}},

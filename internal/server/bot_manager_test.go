@@ -18,7 +18,10 @@ func TestBotProfileSelectsMarianasStrategies(t *testing.T) {
 			t.Fatalf("历史马里亚纳 %s 应使用专用策略 %s，实际 %s", faction, want, got)
 		}
 	}
-	if got := botProfile("_coral_real", "B"); got != "coral" {
-		t.Fatalf("珊瑚海策略回归：%s", got)
+	if got := botProfile("_coral_real", "B"); got != "coral_japan" {
+		t.Fatalf("珊瑚海日军应使用专用策略 coral_japan，实际 %s", got)
+	}
+	if got := botProfile("_coral_real", "A"); got != "coral_us" {
+		t.Fatalf("珊瑚海美军应使用专用策略 coral_us，实际 %s", got)
 	}
 }

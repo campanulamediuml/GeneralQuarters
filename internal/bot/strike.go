@@ -79,7 +79,7 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 		if fleet.Coord == "" || fleet.ContactLevel < 1 || fleet.ContactStaleTurns > 4 || (fleet.ContactLevel == 1 && fleet.ContactStaleTurns > 1) {
 			continue
 		}
-		if s.marianasCampaign() && (fleet.ContactLevel < 3 || fleet.ContactStaleTurns > 1) {
+		if s.usesCampaignDoctrine() && (fleet.ContactLevel < 3 || fleet.ContactStaleTurns > 1) {
 			continue
 		}
 		score := 20 + fleet.ContactLevel*12 - fleet.ContactStaleTurns*12
@@ -91,6 +91,10 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 		}
 		if s.marianasCampaign() {
 			score = s.marianasFleetTargetScore(snapshot, role, fleet)
+		} else if s.coralJapan() {
+			score = s.coralFleetTargetScore(fleet)
+		} else if s.coralUS() {
+			score = s.coralUSFleetTargetScore(snapshot, role, fleet)
 		}
 		if fleet.ContactSize == "large" {
 			score += 15
@@ -100,13 +104,13 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 	if fleetsOnly {
 		return best, best.coord() != ""
 	}
-	if s.marianasCampaign() {
+	if s.marianasCampaign() || s.coralUS() {
 		for _, airfield := range snapshot.Airfields {
 			if airfield.Faction != snapshot.Faction() || snapshot.EnemyShoreSupplies[airfield.Coord] <= 0 {
 				continue
 			}
 			score := 10000 + snapshot.EnemyShoreSupplies[airfield.Coord]*10
-			if s.marianasJapan() {
+			if s.marianasJapan() || s.coralUS() {
 				score += 4000000
 			}
 			for _, objective := range snapshot.Objectives {
@@ -127,8 +131,19 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 		if airfield.Faction == snapshot.Faction() || airfield.Coord == "" || airfield.Type == game.AirfieldSeaplane {
 			continue
 		}
+		if s.coralUS() && role == "main" {
+			continue
+		}
 		if s.marianasCampaign() {
 			if airfield.Strength < -5 {
+				continue
+			}
+		} else if s.coralJapan() {
+			if airfield.Strength <= -5 {
+				continue
+			}
+		} else if s.coralUS() {
+			if airfield.Strength <= -2 {
 				continue
 			}
 		} else if (airfield.Runways <= 0 || airfield.Strength < 0) && snapshot.EnemyBaseSupplies[airfield.Coord] <= 0 {
@@ -380,6 +395,12 @@ const carrierHoldMargin = 6
 // 格以内出现了情报新鲜的敌航母接触，舰队一两回合内就能进入打击范围，这时把飞机派去压机场，
 // 等航母进入范围时正好整队不在位。
 func (s *HeuristicStrategy) holdsAirfieldStrikes(snapshot *Snapshot, own game.FleetGroup, role string) bool {
+	if s.coralJapan() && role == "main" {
+		return s.coralMainHoldsAirfieldStrikes(snapshot)
+	}
+	if s.coralUS() && role == "main" {
+		return s.coralUSMainHoldsAirfieldStrikes(snapshot)
+	}
 	if s.profile.Campaign != "marianas_us" || role != "main" {
 		return false
 	}
@@ -398,6 +419,9 @@ func (s *HeuristicStrategy) holdsAirfieldStrikes(snapshot *Snapshot, own game.Fl
 // stageCarrierStrike 在没有可打的目标时把一批飞机编入"准备打击"：照常整备、挂对舰挂载，
 // 整备完留在机库待命，选定目标后才提升放飞。
 func (s *HeuristicStrategy) stageCarrierStrike(snapshot *Snapshot, available []game.AirUnit) []game.Order {
+	if s.coralUS() {
+		available = filterLongRangeStageAircraft(available)
+	}
 	byStatus := map[string][]game.AirUnit{}
 	for _, aircraft := range available {
 		byStatus[aircraft.Status] = append(byStatus[aircraft.Status], aircraft)
@@ -406,7 +430,11 @@ func (s *HeuristicStrategy) stageCarrierStrike(snapshot *Snapshot, available []g
 	if status == "" {
 		return nil
 	}
-	ids := strikeIDs(byStatus[status], s.profile.MaximumStrike, escortsForStrike(byStatus[status]))
+	maximum := s.profile.MaximumStrike
+	if s.coralUS() {
+		maximum = len(byStatus[status])
+	}
+	ids := strikeIDs(byStatus[status], maximum, escortsForStrike(byStatus[status]))
 	if len(ids) == 0 {
 		return nil
 	}
@@ -432,6 +460,14 @@ func (s *HeuristicStrategy) retargetWaitingCarrierStrike(snapshot *Snapshot, own
 	if !ok || task.TargetCoord == target.coord() && airTaskTargetFleetID(task) == target.fleetID() {
 		return nil
 	}
+	if s.coralUS() {
+		distance := game.Distance(own.Coord, target.coord())
+		for _, aircraft := range task.Aircraft {
+			if aircraft.Kind != "fighter" && !s.strikeRangeAllows(aircraft, distance, target.kind()) {
+				return nil
+			}
+		}
+	}
 	ids := []string{}
 	for _, aircraft := range task.Aircraft {
 		ids = append(ids, aircraft.ID)
@@ -455,7 +491,7 @@ func (s *HeuristicStrategy) prepareCarrierStrike(snapshot *Snapshot, candidate c
 	}
 	task := unlaunchedStrikeTask(snapshot.Aviation.Tasks, own.FleetID)
 	status := largestCarrierStrikeStatus(byStatus, minimum)
-	if s.marianasCampaign() {
+	if s.usesCampaignDoctrine() {
 		status = carrierWaveStatus(byStatus, minimum, task != nil, target.supplyClearance)
 	}
 	if status == "" {
@@ -465,15 +501,17 @@ func (s *HeuristicStrategy) prepareCarrierStrike(snapshot *Snapshot, candidate c
 	if target.supplyClearance {
 		escorts = 0
 	}
-	if candidate.coordinated {
+	if candidate.coordinated || s.coralJapan() && s.assignment(own.FleetID).Role == "main" {
 		escorts = minInt(6, maxInt(2, attackerCount(byStatus[status])/3))
+	} else if s.coralUS() && s.assignment(own.FleetID).Role == "main" {
+		escorts = minInt(5, maxInt(2, attackerCount(byStatus[status])/3))
 	}
 	maximum := s.profile.MaximumStrike
-	if s.marianasJapan() {
+	if s.marianasJapan() || (s.coralJapan() || s.coralUS()) && s.assignment(own.FleetID).Role == "main" {
 		maximum = len(byStatus[status])
 	}
 	ids := strikeIDs(byStatus[status], maximum, escorts)
-	if s.marianasCampaign() {
+	if s.usesCampaignDoctrine() {
 		ids = capReadyLaunch(snapshot, status, ids)
 	}
 	preparation := 0
@@ -553,6 +591,8 @@ func (s *HeuristicStrategy) planGroundStrikes(snapshot *Snapshot, used map[strin
 		role := ""
 		if s.marianasCampaign() {
 			role = "objective"
+		} else if s.coralUS() {
+			role = "ground"
 		}
 		target, ok := s.selectStrikeTargetForRole(snapshot, coords[key], available, role)
 		if !ok {
@@ -574,7 +614,11 @@ func (s *HeuristicStrategy) planGroundStrikes(snapshot *Snapshot, used map[strin
 		if attackerCount(candidates) < minimum {
 			continue
 		}
-		ids := strikeIDs(candidates, s.profile.MaximumStrike, escorts)
+		maximum := s.profile.MaximumStrike
+		if maximum+escorts > 20 {
+			maximum = maxInt(1, 20-escorts)
+		}
+		ids := strikeIDs(candidates, maximum, escorts)
 		status := available[0].Status
 		airfieldID := candidates[0].CarrierID
 		task := unlaunchedStrikeTask(snapshot.GroundTasks, airfieldID)
@@ -702,7 +746,7 @@ func (s *HeuristicStrategy) waveNightSafeAfter(snapshot *Snapshot, distance int,
 		margin = 5
 	}
 	extra := 0
-	if s.marianasCampaign() {
+	if s.usesCampaignDoctrine() {
 		extra = carrierWaveExtraTurns(snapshot, task, ids)
 	}
 	flightTurns := (distance + 1) / 2
@@ -778,7 +822,7 @@ func (s *HeuristicStrategy) strikeAssignmentOrders(snapshot *Snapshot, ids []str
 }
 
 func (s *HeuristicStrategy) strikeLoadoutOrders(snapshot *Snapshot, ids []string, target strikeTarget) []game.Order {
-	if !s.marianasCampaign() {
+	if !s.usesCampaignDoctrine() {
 		return nil
 	}
 	selected := map[string]bool{}
@@ -930,7 +974,7 @@ func (s *HeuristicStrategy) strikeRangeAllows(aircraft game.AirUnit, distance in
 	if !rangeAllows(aircraft, distance, target) {
 		return false
 	}
-	if !s.marianasCampaign() {
+	if !s.usesCampaignDoctrine() || s.profile.StrikeRangeMargin <= 0 {
 		return true
 	}
 	loadout, ok := botStrikeLoadout(aircraft, target)
@@ -938,7 +982,7 @@ func (s *HeuristicStrategy) strikeRangeAllows(aircraft game.AirUnit, distance in
 		return false
 	}
 	radius := game.SortieRangeForTask(aircraft.BaseRange, loadout, "attack") / 2
-	return distance <= maxInt(1, radius-2)
+	return distance <= maxInt(1, radius-s.profile.StrikeRangeMargin)
 }
 
 func rangeAllows(aircraft game.AirUnit, distance int, target game.StrikeTarget) bool {

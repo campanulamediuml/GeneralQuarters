@@ -13,7 +13,13 @@ type surfaceCoverGroup struct {
 }
 
 func (s *HeuristicStrategy) planSurfaceCover(snapshot *Snapshot, memory *Memory, used map[string]bool) []game.Order {
-	if !s.marianasJapan() || !serviceOpen(snapshot) || snapshot.Clock != nil && snapshot.Clock.Night {
+	if !serviceOpen(snapshot) || snapshot.Clock != nil && snapshot.Clock.Night {
+		return nil
+	}
+	if s.coralJapan() {
+		return s.planEscortCarrierCover(snapshot, used)
+	}
+	if !s.marianasJapan() {
 		return nil
 	}
 	var protected *game.FleetGroup
@@ -105,4 +111,97 @@ func (s *HeuristicStrategy) planSurfaceCover(snapshot *Snapshot, memory *Memory,
 		return orders
 	}
 	return nil
+}
+
+func (s *HeuristicStrategy) planEscortCarrierCover(snapshot *Snapshot, used map[string]bool) []game.Order {
+	fleetByCarrier := carrierFleets(snapshot)
+	ownByID := map[string]game.FleetGroup{}
+	for _, fleet := range snapshot.OwnFleets() {
+		ownByID[fleet.FleetID] = fleet
+	}
+	orders := []game.Order{}
+	for _, escortCarrier := range snapshot.OwnFleets() {
+		assignment := s.assignment(escortCarrier.FleetID)
+		if assignment.Role != "escort_carrier" || assignment.EscortFleetID == "" {
+			continue
+		}
+		protected, ok := ownByID[assignment.EscortFleetID]
+		if !ok {
+			continue
+		}
+		if _, _, withdrawing := fleetRole(protected); withdrawing {
+			continue
+		}
+		protectedIDs := map[string]bool{}
+		for _, member := range protected.Members {
+			protectedIDs[member.ID] = true
+		}
+		current := 0
+		for _, tasks := range [][]game.AirTask{snapshot.Aviation.Tasks, snapshot.GroundTasks} {
+			for _, task := range tasks {
+				if task.Kind != "cover" || task.Retired {
+					continue
+				}
+				for _, aircraft := range task.Aircraft {
+					if protectedIDs[aircraft.CoverUnitID] || task.TargetCoord == protected.Coord {
+						current++
+					}
+				}
+			}
+		}
+		missing := 2 - current
+		if missing <= 0 {
+			continue
+		}
+		distance := game.Distance(escortCarrier.Coord, protected.Coord)
+		groups := map[capKey][]game.AirUnit{}
+		for _, carrier := range snapshot.Aviation.Carriers {
+			if !carrierAvailable(carrier) || fleetByCarrier[carrier.UnitID] != escortCarrier.FleetID {
+				continue
+			}
+			for _, aircraft := range carrier.Aircraft {
+				if aircraft.Kind != "fighter" || used[aircraft.ID] || aircraft.TaskID != "" || aircraft.Damaged || aircraft.Maintenance > 0 || !assignableStatus(aircraft.Status) {
+					continue
+				}
+				rangeWithTank := game.SortieRangeForTask(aircraft.BaseRange, game.LoadoutTank, "cover")
+				if distance > rangeWithTank/2-2 || !s.waveNightSafe(snapshot, distance, nil, nil) {
+					continue
+				}
+				key := capKey{owner: escortCarrier.FleetID, definition: aircraft.DefinitionID, status: aircraft.Status}
+				groups[key] = append(groups[key], aircraft)
+			}
+		}
+		keys := capKeysFor(groups, escortCarrier.FleetID)
+		sort.SliceStable(keys, func(i, j int) bool {
+			left := groups[keys[i]][0]
+			right := groups[keys[j]][0]
+			if left.AirCombat != right.AirCombat {
+				return left.AirCombat > right.AirCombat
+			}
+			if left.BaseRange != right.BaseRange {
+				return left.BaseRange > right.BaseRange
+			}
+			return keys[i].status < keys[j].status
+		})
+		for _, key := range keys {
+			if missing <= 0 {
+				break
+			}
+			aircraft := groups[key]
+			if len(aircraft) > missing {
+				aircraft = aircraft[:missing]
+			}
+			ids := carrierIDs(aircraft)
+			orders = append(orders,
+				game.Order{Type: "LAUNCH_COVER", AircraftIDs: ids, Coord: protected.Coord},
+				game.Order{Type: "SET_AIR_CYCLE", AircraftIDs: ids, Cycle: true},
+			)
+			reserveReadyLaunches(snapshot, ids)
+			for _, id := range ids {
+				used[id] = true
+			}
+			missing -= len(ids)
+		}
+	}
+	return orders
 }

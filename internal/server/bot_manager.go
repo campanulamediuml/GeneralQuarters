@@ -202,7 +202,10 @@ func (m *botManager) storeQuery(ctx context.Context) ([]botPlayer, error) {
 
 func botProfile(scenario, faction string) string {
 	if scenario == "_coral_real" {
-		return "coral"
+		if faction == "B" {
+			return "coral_japan"
+		}
+		return "coral_us"
 	}
 	if scenario == "_marianas" || scenario == "_marianas_historical" {
 		if faction == "B" {

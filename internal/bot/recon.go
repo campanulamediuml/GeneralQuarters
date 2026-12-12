@@ -23,6 +23,12 @@ func (s *HeuristicStrategy) planRecon(snapshot *Snapshot, memory *Memory, used m
 	if s.marianasCampaign() {
 		return s.planMarianasRecon(snapshot, memory, used)
 	}
+	if s.coralJapan() {
+		return s.planCoralJapanRecon(snapshot, memory, used)
+	}
+	if s.coralUS() {
+		return s.planCoralUSRecon(snapshot, memory, used)
+	}
 	nightSeaplanes := s.marianasJapan() && s.profile.NightSeaplaneRecon && !serviceOpen(snapshot)
 	if !serviceOpen(snapshot) && !nightSeaplanes {
 		return nil

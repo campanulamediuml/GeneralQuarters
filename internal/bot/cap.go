@@ -128,6 +128,9 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 	for _, fleetID := range fleetIDs {
 		watch := watches[fleetID]
 		desired := carrierCounts[fleetID] * s.profile.CAPPerCarrier
+		if s.assignment(fleetID).Role == "escort_carrier" && desired > 1 {
+			desired = 1
+		}
 		missing := desired - watch.onStation - watch.upSoon
 		budget := 0
 		if missing > 0 && watch.relayDue() {
@@ -215,8 +218,35 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 		key := capKey{owner: aircraft.CarrierID, definition: aircraft.DefinitionID, status: aircraft.Status}
 		groundGroups[key] = append(groundGroups[key], aircraft)
 	}
-	for key, aircraft := range groundGroups {
-		missing := 2 - groundCurrent[key.owner]
+	groundKeys := make([]capKey, 0, len(groundGroups))
+	for key := range groundGroups {
+		groundKeys = append(groundKeys, key)
+	}
+	sort.Slice(groundKeys, func(i, j int) bool {
+		if groundKeys[i].owner != groundKeys[j].owner {
+			return groundKeys[i].owner < groundKeys[j].owner
+		}
+		left, right := groundGroups[groundKeys[i]][0], groundGroups[groundKeys[j]][0]
+		if left.AirCombat != right.AirCombat {
+			return left.AirCombat > right.AirCombat
+		}
+		if groundKeys[i].definition != groundKeys[j].definition {
+			return groundKeys[i].definition < groundKeys[j].definition
+		}
+		return groundKeys[i].status < groundKeys[j].status
+	})
+	for _, key := range groundKeys {
+		aircraft := groundGroups[key]
+		desiredGroundCAP := 2
+		if s.coralUS() {
+			if key.owner == "af-a-townsville" {
+				continue
+			}
+			if key.owner == "af-a-moresby" {
+				desiredGroundCAP = 4
+			}
+		}
+		missing := desiredGroundCAP - groundCurrent[key.owner]
 		if missing <= 0 {
 			continue
 		}
