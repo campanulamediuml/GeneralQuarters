@@ -15,6 +15,7 @@ type Scenario struct {
 }
 
 type Summary struct {
+	Revision   int64             `json:"revision"`
 	RoomID     string            `json:"room_id"`
 	Status     string            `json:"status"`
 	Turn       int               `json:"turn"`
@@ -76,58 +77,72 @@ type Snapshot struct {
 }
 
 type sectionResult struct {
-	Items json.RawMessage `json:"items"`
-	Value json.RawMessage `json:"value"`
+	Revision int64           `json:"revision"`
+	Items    json.RawMessage `json:"items"`
+	Value    json.RawMessage `json:"value"`
 }
 
 func loadSnapshot(ctx context.Context, client *cliClient) (*Snapshot, error) {
-	var snapshot Snapshot
-	if err := client.call(ctx, "gq_state", map[string]any{}, &snapshot.Summary); err != nil {
-		return nil, err
-	}
-	sections := []struct {
-		name   string
-		target any
-	}{
-		{"map", &snapshot.Map},
-		{"fleets", &snapshot.Fleets},
-		{"aviation", &snapshot.Aviation},
-		{"airfields", &snapshot.Airfields},
-		{"ground_aircraft", &snapshot.GroundAircraft},
-		{"ground_air", &snapshot.GroundAir},
-		{"ground_tasks", &snapshot.GroundTasks},
-		{"submarines", &snapshot.Submarines},
-		{"shore_supplies", &snapshot.ShoreSupplies},
-		{"enemy_shore_supplies", &snapshot.EnemyShoreSupplies},
-		{"base_supplies", &snapshot.BaseSupplies},
-		{"enemy_base_supplies", &snapshot.EnemyBaseSupplies},
-		{"scores", &snapshot.Scores},
-		{"clock", &snapshot.Clock},
-		{"deploy_zone", &snapshot.DeployZone},
-		{"entry", &snapshot.Entry},
-		{"enemy_air", &snapshot.EnemyAir},
-	}
-	for _, section := range sections {
-		if err := loadSection(ctx, client, section.name, section.target); err != nil {
-			return nil, fmt.Errorf("读取%s：%w", section.name, err)
+	const maxAttempts = 16
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		var snapshot Snapshot
+		if err := client.call(ctx, "gq_state", map[string]any{}, &snapshot.Summary); err != nil {
+			return nil, err
+		}
+		baseRevision := snapshot.Revision
+		sections := []struct {
+			name   string
+			target any
+		}{
+			{"map", &snapshot.Map},
+			{"fleets", &snapshot.Fleets},
+			{"aviation", &snapshot.Aviation},
+			{"airfields", &snapshot.Airfields},
+			{"ground_aircraft", &snapshot.GroundAircraft},
+			{"ground_air", &snapshot.GroundAir},
+			{"ground_tasks", &snapshot.GroundTasks},
+			{"submarines", &snapshot.Submarines},
+			{"shore_supplies", &snapshot.ShoreSupplies},
+			{"enemy_shore_supplies", &snapshot.EnemyShoreSupplies},
+			{"base_supplies", &snapshot.BaseSupplies},
+			{"enemy_base_supplies", &snapshot.EnemyBaseSupplies},
+			{"scores", &snapshot.Scores},
+			{"clock", &snapshot.Clock},
+			{"deploy_zone", &snapshot.DeployZone},
+			{"entry", &snapshot.Entry},
+			{"enemy_air", &snapshot.EnemyAir},
+		}
+		torn := false
+		for _, section := range sections {
+			revision, err := loadSection(ctx, client, section.name, section.target)
+			if err != nil {
+				return nil, fmt.Errorf("读取%s：%w", section.name, err)
+			}
+			if baseRevision > 0 && revision > 0 && revision != baseRevision {
+				torn = true
+				break
+			}
+		}
+		if !torn {
+			return &snapshot, nil
 		}
 	}
-	return &snapshot, nil
+	return nil, fmt.Errorf("快照持续变更，未能读取一致版本")
 }
 
-func loadSection(ctx context.Context, client *cliClient, name string, target any) error {
+func loadSection(ctx context.Context, client *cliClient, name string, target any) (int64, error) {
 	var result sectionResult
 	if err := client.call(ctx, "gq_state", map[string]any{"section": name}, &result); err != nil {
-		return err
+		return 0, err
 	}
 	raw := result.Items
 	if len(raw) == 0 {
 		raw = result.Value
 	}
 	if len(raw) == 0 || string(raw) == "null" {
-		return nil
+		return result.Revision, nil
 	}
-	return json.Unmarshal(raw, target)
+	return result.Revision, json.Unmarshal(raw, target)
 }
 
 func (s *Snapshot) Faction() string { return s.You.Faction }

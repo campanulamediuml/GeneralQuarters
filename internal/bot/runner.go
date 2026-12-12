@@ -75,7 +75,11 @@ func (r *Runner) Run(ctx context.Context) error {
 	if err := r.restoreOrJoin(ctx); err != nil {
 		return err
 	}
-	lastDecision := ""
+	return r.runLoop(ctx)
+}
+
+func (r *Runner) runLoop(ctx context.Context) error {
+	lastReadyTurnKey := ""
 	for {
 		snapshot, err := loadSnapshot(ctx, r.client)
 		if err != nil {
@@ -85,10 +89,10 @@ func (r *Runner) Run(ctx context.Context) error {
 			r.record(DecisionLog{Time: time.Now(), Turn: snapshot.Turn, Phase: snapshot.Phase, Note: "对局结束"})
 			return nil
 		}
-		key := fmt.Sprintf("%s/%d/deploying=%t/locked=%t", snapshot.Phase, snapshot.Turn, snapshot.Entry.Deploying, snapshot.Entry.Locked)
+		turnKey := fmt.Sprintf("%s/%d", snapshot.Phase, snapshot.Turn)
+		key := fmt.Sprintf("%s/deploying=%t/locked=%t", turnKey, snapshot.Entry.Deploying, snapshot.Entry.Locked)
 		r.decisionKey = key
-		if snapshot.You.Ready || key == lastDecision {
-			lastDecision = key
+		if snapshot.You.Ready || turnKey == lastReadyTurnKey {
 			if err := r.wait(ctx); err != nil {
 				return err
 			}
@@ -101,7 +105,18 @@ func (r *Runner) Run(ctx context.Context) error {
 				shouldEnter = planner.ShouldEnter(snapshot, r.memory)
 			}
 			if shouldEnter {
+				baseRevision := snapshot.Revision
 				if err := r.execute(ctx, game.Order{Type: "BEGIN_ENTRY"}); err != nil {
+					return err
+				}
+				if err := r.waitForSnapshot(ctx, func(next *Snapshot) bool {
+					return next.Outcome != nil ||
+						next.Turn != snapshot.Turn ||
+						next.Phase != snapshot.Phase ||
+						next.Entry.Deploying ||
+						next.Entry.Locked ||
+						(baseRevision > 0 && next.Revision > baseRevision && !next.Entry.Available)
+				}); err != nil {
 					return err
 				}
 				continue
@@ -130,7 +145,7 @@ func (r *Runner) Run(ctx context.Context) error {
 		if err := r.memory.save(r.config.StateDir); err != nil {
 			return err
 		}
-		lastDecision = key
+		lastReadyTurnKey = turnKey
 		if r.config.TurnLimit > 0 && r.decisions >= r.config.TurnLimit {
 			return nil
 		}
@@ -164,6 +179,21 @@ func (r *Runner) restoreOrJoin(ctx context.Context) error {
 func (r *Runner) wait(ctx context.Context) error {
 	var result any
 	return r.client.call(ctx, "gq_wait", map[string]any{"timeout_ms": 30000}, &result)
+}
+
+func (r *Runner) waitForSnapshot(ctx context.Context, ready func(*Snapshot) bool) error {
+	for {
+		snapshot, err := loadSnapshot(ctx, r.client)
+		if err != nil {
+			return err
+		}
+		if ready(snapshot) {
+			return nil
+		}
+		if err := r.wait(ctx); err != nil {
+			return err
+		}
+	}
 }
 
 func (r *Runner) execute(ctx context.Context, order game.Order) error {
