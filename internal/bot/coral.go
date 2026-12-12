@@ -22,12 +22,15 @@ func (s *HeuristicStrategy) coralJapan() bool {
 }
 
 func (s *HeuristicStrategy) usesCampaignDoctrine() bool {
-	return s.marianasCampaign() || s.coralJapan() || s.coralUS() || s.midwayCampaign() || s.santaCruzUS()
+	return s.marianasCampaign() || s.coralJapan() || s.coralUS() || s.midwayCampaign() || s.santaCruzCampaign()
 }
 
 func (s *HeuristicStrategy) transportDestination(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup) string {
 	if s.santaCruzUS() {
 		return s.santaCruzUSTransportDestination(snapshot, memory, fleet)
+	}
+	if s.santaCruzJapan() {
+		return s.santaCruzJapanTransportDestination(snapshot, memory, fleet)
 	}
 	destination := s.profile.ObjectiveAreas[snapshot.Faction()]
 	if assignment := s.assignment(fleet.FleetID); assignment.Area != "" {

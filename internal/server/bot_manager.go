@@ -214,10 +214,10 @@ func botProfile(scenario, faction string) string {
 		return "midway_us"
 	}
 	if scenario == "_santa_cruz" {
-		if faction == "A" {
-			return "santa_cruz_us"
+		if faction == "B" {
+			return "santa_cruz_japan"
 		}
-		return "default"
+		return "santa_cruz_us"
 	}
 	if scenario == "_marianas" || scenario == "_marianas_historical" {
 		if faction == "B" {

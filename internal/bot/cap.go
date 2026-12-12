@@ -261,6 +261,8 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 			}
 		} else if s.santaCruzUS() {
 			desiredGroundCAP = santaCruzUSGroundCAPDesired(key.owner)
+		} else if s.santaCruzJapan() {
+			desiredGroundCAP = santaCruzJapanGroundCAPDesired(key.owner)
 		}
 		missing := desiredGroundCAP - groundCurrent[key.owner]
 		if missing <= 0 {

@@ -101,6 +101,8 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 			score = s.midwayUSFleetTargetScore(snapshot, role, fleet)
 		} else if s.santaCruzUS() {
 			score = s.santaCruzUSFleetTargetScore(snapshot, origin, role, fleet)
+		} else if s.santaCruzJapan() {
+			score = s.santaCruzJapanFleetTargetScore(snapshot, origin, role, fleet)
 		}
 		if fleet.ContactSize == "large" {
 			score += 15
@@ -139,6 +141,12 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 		}
 		if s.santaCruzUS() {
 			if score, ok := santaCruzUSEnemyAirfieldTargetScore(snapshot, airfield, role); ok {
+				consider(strikeTarget{airfield: airfield, score: score}, airfield.Coord)
+			}
+			continue
+		}
+		if s.santaCruzJapan() {
+			if score, ok := santaCruzJapanEnemyAirfieldTargetScore(snapshot, airfield, role); ok {
 				consider(strikeTarget{airfield: airfield, score: score}, airfield.Coord)
 			}
 			continue
@@ -447,6 +455,9 @@ func (s *HeuristicStrategy) holdsAirfieldStrikes(snapshot *Snapshot, memory *Mem
 	if s.santaCruzUS() && role == "main" {
 		return s.santaCruzUSMainHoldsAirfieldStrikes(snapshot)
 	}
+	if s.santaCruzJapan() && (role == "main" || role == "carrier_div2") {
+		return s.santaCruzJapanMainHoldsAirfieldStrikes(snapshot)
+	}
 	if s.profile.Campaign != "marianas_us" || role != "main" {
 		return false
 	}
@@ -556,7 +567,7 @@ func (s *HeuristicStrategy) prepareCarrierStrike(snapshot *Snapshot, candidate c
 	if target.supplyClearance {
 		escorts = 0
 	}
-	if candidate.coordinated || s.coralJapan() && s.assignment(own.FleetID).Role == "main" {
+	if candidate.coordinated || (s.coralJapan() || s.santaCruzJapan()) && (s.assignment(own.FleetID).Role == "main" || s.assignment(own.FleetID).Role == "carrier_div2") {
 		escorts = minInt(6, maxInt(2, attackerCount(byStatus[status])/3))
 	} else if s.midwayJapan() && s.assignment(own.FleetID).Role == "main" {
 		if target.airfield.ID != "" {
@@ -570,6 +581,9 @@ func (s *HeuristicStrategy) prepareCarrierStrike(snapshot *Snapshot, candidate c
 	maximum := s.profile.MaximumStrike
 	if s.marianasJapan() || (s.coralJapan() || s.coralUS()) && s.assignment(own.FleetID).Role == "main" {
 		maximum = len(byStatus[status])
+	} else if s.santaCruzJapan() && (s.assignment(own.FleetID).Role == "main" || s.assignment(own.FleetID).Role == "carrier_div2") {
+		// 翔鹤+瑞鹤+瑞凤三舰甲板总容量 8+8+4=20，控制单波 <= 18 攻击机 + 6 护航，既饱和打击又不盘旋烧油
+		maximum = minInt(18, len(byStatus[status]))
 	} else if (s.midwayUS() || s.santaCruzUS()) && s.assignment(own.FleetID).Role == "main" {
 		// 美军单甲板齐放上限（每 CV 约 6 攻击机 + 2 护航 = 8 甲板容量，避免超甲板盘旋烧油）
 		maximum = minInt(14, len(byStatus[status]))
@@ -664,7 +678,7 @@ func (s *HeuristicStrategy) planGroundStrikes(snapshot *Snapshot, used map[strin
 		role := ""
 		if s.marianasCampaign() {
 			role = "objective"
-		} else if s.coralUS() || s.coralJapan() || s.midwayUS() || s.santaCruzUS() {
+		} else if s.coralUS() || s.coralJapan() || s.midwayUS() || s.santaCruzCampaign() {
 			role = "ground"
 		}
 		target, ok := s.selectStrikeTargetForRole(snapshot, coords[key], available, role)
@@ -706,6 +720,14 @@ func (s *HeuristicStrategy) planGroundStrikes(snapshot *Snapshot, used map[strin
 				if fighters := fighterCount(candidates); fighters > 0 {
 					escorts = min(3, fighters)
 				}
+			}
+		} else if s.santaCruzJapan() {
+			// 布卡/拉包尔 G4M 陆攻压制亨德森或反舰：2 架起飞，配最多 6 架精锐零战护航压制亨德森 F4F！
+			if target.airfield.Coord == santaCruzHendersonCoord || (target.fleet.FleetID != "" && fleetHasTransport(target.fleet)) {
+				minimum = 2
+			}
+			if fighters := fighterCount(candidates); fighters > 0 {
+				escorts = min(6, fighters)
 			}
 		}
 		if target.supplyClearance {

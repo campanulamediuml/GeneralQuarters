@@ -91,6 +91,7 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 		orders = append(orders, s.planSurfaceCover(snapshot, memory, used)...)
 		orders = append(orders, s.planCoralJapanTransfers(snapshot, used)...)
 		orders = append(orders, s.planSantaCruzUSTransfers(snapshot, used)...)
+		orders = append(orders, s.planSantaCruzJapanTransfers(snapshot, used)...)
 		orders = append(orders, s.planStrikesWithMemory(snapshot, used, memory)...)
 		orders = append(orders, s.planCoralUSTransfers(snapshot, used)...)
 	} else {
@@ -198,6 +199,28 @@ func profileByName(name string) (Profile, error) {
 				"TF-COPAHEE": {Role: "ferry_carrier", Area: "4935", SearchCenter: "3535", Objective: "3725"},
 				"TF62.4":     {Role: "transport", Area: "3725", Objective: "3725"},
 				"TF-CONVOY":  {Role: "transport", Area: "3725", Objective: "3725"},
+			},
+		}, nil
+	case "santa_cruz_japan":
+		return Profile{
+			Name: "santa_cruz_japan", Campaign: "santa_cruz_japan",
+			ReconGroups: 16, CAPPerCarrier: 2, MinimumStrike: 3, MaximumStrike: 26,
+			NightSafetyMargin: 6, OpposingStrikeRadius: 9, StrikeRangeMargin: 0, BomberReconLimit: 2, NightSeaplaneRecon: true,
+			SearchHeadings: map[string][]string{"B": {"SE", "SW", "E"}},
+			OperatingAreas: map[string]string{"B": "2634"},
+			PatrolAreas: map[string][]string{"B": {
+				"4340", "4038", "3736", "3538", "4643",
+				"4533", "4229", "4028", "3927", "4735",
+			}},
+			ObjectiveAreas: map[string]string{"B": "3624"},
+			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+			FleetAssignments: map[string]FleetAssignment{
+				"NAGUMO":        {Role: "main", Area: "1731", SearchCenter: "3937", Objective: "3725"},
+				"CARVDIV2":      {Role: "carrier_div2", Area: "1222", SearchCenter: "3937", Objective: "3725"},
+				"VANGUARD":      {Role: "vanguard", Area: "1729", SearchCenter: "3937", Objective: "3725"},
+				"KONDO":         {Role: "kondo", Area: "1321", SearchCenter: "3725", Objective: "3725"},
+				"TOKYO-EXPRESS": {Role: "transport", Area: "3624", Objective: "3624"},
+				"RABAUL-CONVOY": {Role: "transport", Area: "3624", Objective: "3624"},
 			},
 		}, nil
 	case "default":

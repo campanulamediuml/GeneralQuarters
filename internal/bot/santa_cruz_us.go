@@ -34,8 +34,8 @@ const (
 	santaCruzCopaheeStageCoord = "4935"
 	santaCruzCopaheeSafeCoord  = "5239"
 
-	santaCruzTF64HoldCoord        = "3927"
-	santaCruzTF64SafeCoord        = "4230"
+	santaCruzTF64HoldCoord        = "4331"
+	santaCruzTF64SafeCoord        = "4633"
 	santaCruzTransportHoldCoord   = "4229"
 	santaCruzTransportSafeCoord   = "5441"
 	santaCruzPreserveAnchor       = "5046"
@@ -67,12 +67,18 @@ func (s *HeuristicStrategy) santaCruzUSTransportDestination(snapshot *Snapshot, 
 	if !santaCruzFleetHasCargo(fleet) {
 		return santaCruzTransportSafeCoord
 	}
-	threats := coralUSCarrierThreats(snapshot, memory)
+	// 只按已确认的敌航母（coralCarrierThreats）规避，不被瓜岛周边近藤/东京快车的 1–2 级不明接触吓得一直不敢进港。
+	threats := coralCarrierThreats(snapshot, memory)
 	night := nightOps(snapshot)
-	// 白天若敌主力航母逼近亨德森或己方船队 11 hex 内，先暂避东南，入夜或安全后再冲进 3725 卸货。
+	inPort := fleet.Coord == santaCruzHendersonCoord
+	// 白天若确认的敌航母逼近至打击圈内，先暂避东南（已在港卸货时仅在敌航母压近 <= 8 hex 才中断卸货）。
 	if !night {
+		limit := 10
+		if inPort {
+			limit = 8
+		}
 		for _, threat := range threats {
-			if game.Distance(fleet.Coord, threat.coord) <= 11 || game.Distance(santaCruzHendersonCoord, threat.coord) <= 10 {
+			if game.Distance(fleet.Coord, threat.coord) <= limit || game.Distance(santaCruzHendersonCoord, threat.coord) <= limit {
 				return s.scoredMovementDestination(snapshot, fleet, MovementIntent{}, func(coord string) int {
 					score := game.Distance(coord, santaCruzTransportHoldCoord) * 8
 					for _, t := range threats {
@@ -85,16 +91,13 @@ func (s *HeuristicStrategy) santaCruzUSTransportDestination(snapshot *Snapshot, 
 			}
 		}
 	}
-	// 若强敌水面舰队（含战列舰或 >= 3 重巡）正堵在亨德森 4 hex 内，先避让，等 TF64 或空袭清道再进港。
+	// 若强敌水面舰队（含战列舰或 >= 2 重巡）正贴脸逼近亨德森 <= 3 hex，先避让，避免白送整支船队。
 	for _, contact := range snapshot.Contacts() {
 		if contact.Coord == "" || contact.ContactLevel < 3 || contact.ContactStaleTurns > 1 {
 			continue
 		}
 		heavy := fleetHasCapitalContact(contact, "battleship") || countCapitalKind(contact.ContactCapitals, "heavy_cruiser") >= 2
-		if heavy && game.Distance(contact.Coord, santaCruzHendersonCoord) <= 4 {
-			if fleet.Coord == santaCruzHendersonCoord {
-				return santaCruzTransportHoldCoord
-			}
+		if heavy && game.Distance(contact.Coord, santaCruzHendersonCoord) <= 3 {
 			return santaCruzTransportHoldCoord
 		}
 	}
@@ -165,6 +168,14 @@ func (s *HeuristicStrategy) santaCruzUSThreatChanged(snapshot *Snapshot, memory 
 
 func (s *HeuristicStrategy) newSantaCruzUSMovementIntent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, fleetIndex int, carrier bool, previous MovementIntent) MovementIntent {
 	assignment := s.assignment(fleet.FleetID)
+	if assignment.Role == "transport" {
+		return MovementIntent{
+			Kind:        movementSupport,
+			Objective:   santaCruzHendersonCoord,
+			Destination: s.santaCruzUSTransportDestination(snapshot, memory, fleet),
+			ReplanTurn:  snapshot.Turn + 1,
+		}
+	}
 	if assignment.Role == "ferry_carrier" {
 		return s.newSantaCruzUSCopaheeIntent(snapshot, memory, fleet, previous)
 	}
@@ -341,10 +352,10 @@ func (s *HeuristicStrategy) newSantaCruzUSMainCarrierIntent(snapshot *Snapshot, 
 				}
 			}
 
-			// 白天 10–13 hex：若是单艘落单航母（隼鹰/瑞凤）或我方健康航母不落下风或临近黄昏，坚决侧翼追击抓航母；
-			// 面对完整 3+ 航母南云主力时，白天不在 10–12 hex 白吃风筝，拉出 12 hex 等入夜贴脸抓死。
+			// 白天 9–13 hex：双航母健康时（含南达科他 + 3 CLAA 强防空圈与双舰 6 F4F 热加油联防 CAP）敢于侧翼抢进 8 hex 与南云换血抓航母！
+			// 仅当美军只剩 1 艘健康航母面对多艘敌航母时才白天拉开避战。
 			duskWindow := snapshot.Clock != nil && snapshot.Clock.NightInTurns >= 0 && snapshot.Clock.NightInTurns <= 10
-			favorableDayPursuit := enemyCarriers <= 1 || healthyUSCarriers >= enemyCarriers || duskWindow
+			favorableDayPursuit := enemyCarriers <= 1 || healthyUSCarriers >= 2 || duskWindow
 			if !favorableDayPursuit && distance <= santaCruzSafeStandoff+2 {
 				return s.newCoralUSWithdrawIntent(snapshot, fleet, previous, threats, santaCruzSafeStandoff, santaCruzPreserveAnchor, "")
 			}
@@ -621,14 +632,44 @@ func santaCruzUSAdvantagePreserve(snapshot *Snapshot) bool {
 	return ownVP >= 75.0 && ownVP >= enemyVP+45.0
 }
 
+func santaCruzUSTF64HeavyEnemyAt(snapshot *Snapshot, coord string) bool {
+	if coord == "" {
+		return false
+	}
+	totalShips := 0
+	enemyCapitals := 0
+	for _, contact := range snapshot.Contacts() {
+		if contact.Coord == "" || contact.ContactLevel < 2 || contact.ContactStaleTurns > 2 {
+			continue
+		}
+		if game.Distance(contact.Coord, coord) > 1 {
+			continue
+		}
+		if len(contact.Members) > 0 {
+			totalShips += len(contact.Members)
+		} else if contact.ContactSize == "large" {
+			totalShips += 12
+		} else {
+			totalShips += 6
+		}
+		enemyCapitals += countCapitalKind(contact.ContactCapitals, "battleship") * 2
+		enemyCapitals += countCapitalKind(contact.ContactCapitals, "heavy_cruiser")
+	}
+	// 避开日军重兵集群（如近藤+阿部 2+ BB 或多队叠格 >= 18 艘大集群），绝不拿华盛顿单队硬送。
+	return totalShips >= 18 || enemyCapitals >= 4
+}
+
 func santaCruzUSTF64CanIntercept(snapshot *Snapshot, fleet game.FleetGroup, targetCoord string, threats []estimatedContact, baseRaid bool) bool {
 	if targetCoord == "" {
+		return false
+	}
+	if santaCruzUSTF64HeavyEnemyAt(snapshot, targetCoord) {
 		return false
 	}
 	if nightOps(snapshot) {
 		return true
 	}
-	if !baseRaid && game.Distance(targetCoord, santaCruzHendersonCoord) > 6 {
+	if !baseRaid && game.Distance(targetCoord, santaCruzHendersonCoord) > 8 {
 		return false
 	}
 	if coralUSSurfaceUnderAirThreat(snapshot, fleet) {
@@ -645,21 +686,40 @@ func santaCruzUSTF64CanIntercept(snapshot *Snapshot, fleet game.FleetGroup, targ
 func bestSantaCruzUSTF64Target(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup) (estimatedContact, bool) {
 	best := estimatedContact{}
 	bestScore := -1 << 30
+	night := nightOps(snapshot)
 	for _, contact := range snapshot.Contacts() {
 		if contact.Coord == "" || contact.ContactLevel < 3 || contact.ContactStaleTurns > 2 || fleetHasCarrierContact(contact) {
 			continue
 		}
-		distGuadalcanal := game.Distance(contact.Coord, santaCruzHendersonCoord)
-		distSelf := game.Distance(fleet.Coord, contact.Coord)
-		if distGuadalcanal > 9 || distSelf > 11 {
+		if santaCruzUSTF64HeavyEnemyAt(snapshot, contact.Coord) {
 			continue
 		}
-		score := 400 - distGuadalcanal*15 - distSelf*6
-		if fleetHasTransport(contact) {
-			score += 360
+		isTransport := fleetHasTransport(contact)
+		hasBB := fleetHasCapitalContact(contact, "battleship")
+		hasCA := fleetHasCapitalContact(contact, "heavy_cruiser")
+		// 专职屠杀运输船队（RABAUL-CONVOY 等），其次截杀闯近瓜岛的无主力掩护轻型编队；
+		// 绝不主动找近藤/阿部战列舰队硬碰硬，夜间也避免硬撞满编驱逐雷击队吃鱼雷突袭。
+		if hasBB || countCapitalKind(contact.ContactCapitals, "heavy_cruiser") >= 2 {
+			continue
 		}
-		if fleetHasCapitalContact(contact, "battleship") {
-			score += 180
+		if !isTransport && night && !hasCA {
+			// 纯轻巡/驱逐编队夜间鱼雷突袭极危险，夜间专注杀运输船和清塔萨法隆加。
+			continue
+		}
+		distGuadalcanal := game.Distance(contact.Coord, santaCruzHendersonCoord)
+		distSelf := game.Distance(fleet.Coord, contact.Coord)
+		maxGuadalcanal := 12
+		maxSelf := 14
+		if !isTransport {
+			maxGuadalcanal = 7
+			maxSelf = 9
+		}
+		if distGuadalcanal > maxGuadalcanal || distSelf > maxSelf {
+			continue
+		}
+		score := 400 - distGuadalcanal*15 - distSelf*8
+		if isTransport {
+			score += 900
 		}
 		if score > bestScore || (score == bestScore && contact.FleetID < best.id) {
 			best = estimatedContact{id: contact.FleetID, coord: contact.Coord, stale: contact.ContactStaleTurns, value: score}
@@ -1673,7 +1733,7 @@ func (s *HeuristicStrategy) planSantaCruzUSTransfers(snapshot *Snapshot, used ma
 
 func santaCruzUSGroundCAPDesired(airfieldID string) int {
 	if airfieldID == santaCruzHendersonAirfieldID {
-		return 4
+		return 6
 	}
 	// 后方基地（桑托/斐济/愈创木平原等）不起 CAP，所有战斗机留作跳板转场支援前线和主力航母。
 	return 0

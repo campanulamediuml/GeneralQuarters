@@ -74,11 +74,11 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 					memory.Movements[fleet.FleetID] = intent
 				}
 			}
-			if !exists || !routeActive && (snapshot.Turn >= intent.ReplanTurn || intent.Destination == "" || s.supportThreatChanged(snapshot, memory, fleet, intent) || s.coralThreatChanged(snapshot, memory, fleet, carrier, intent) || s.coralUSThreatChanged(snapshot, memory, fleet, carrier, intent) || s.midwayJapanThreatChanged(snapshot, memory, fleet, carrier, intent) || s.midwayUSThreatChanged(snapshot, memory, fleet, carrier, intent) || s.santaCruzUSThreatChanged(snapshot, memory, fleet, carrier, intent)) {
+			if !exists || !routeActive && (snapshot.Turn >= intent.ReplanTurn || intent.Destination == "" || s.supportThreatChanged(snapshot, memory, fleet, intent) || s.coralThreatChanged(snapshot, memory, fleet, carrier, intent) || s.coralUSThreatChanged(snapshot, memory, fleet, carrier, intent) || s.midwayJapanThreatChanged(snapshot, memory, fleet, carrier, intent) || s.midwayUSThreatChanged(snapshot, memory, fleet, carrier, intent) || s.santaCruzUSThreatChanged(snapshot, memory, fleet, carrier, intent) || s.santaCruzJapanThreatChanged(snapshot, memory, fleet, carrier, intent)) {
 				intent = s.newMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, intent)
 				memory.Movements[fleet.FleetID] = intent
 			}
-			if intent.Kind == movementBeachDefense || ((s.coralUS() || s.midwayCampaign() || s.santaCruzUS()) && intent.Kind == movementNightIntercept) {
+			if intent.Kind == movementBeachDefense || ((s.coralUS() || s.midwayCampaign() || s.santaCruzCampaign()) && intent.Kind == movementNightIntercept) {
 				engagement = "aggressive"
 			}
 		}
@@ -110,6 +110,9 @@ func (s *HeuristicStrategy) newMovementIntent(snapshot *Snapshot, memory *Memory
 	}
 	if s.santaCruzUS() {
 		return s.newSantaCruzUSMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, previous)
+	}
+	if s.santaCruzJapan() {
+		return s.newSantaCruzJapanMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, previous)
 	}
 	contact := bestMovementContact(snapshot, memory, fleet)
 	intent := MovementIntent{ReplanTurn: snapshot.Turn + 5}
