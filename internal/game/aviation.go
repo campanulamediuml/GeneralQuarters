@@ -1065,6 +1065,7 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 					sector = order.SectorWidth
 				}
 				assignReconMission(member, heading, sector)
+				member.ReconRadius = ReconRadiusFor(*state, *member)
 			}
 		}
 	}
@@ -1129,7 +1130,7 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 				mismatch = append(mismatch, entry)
 			}
 		}
-		if reason := loadoutTaskMismatch(aircraft.Kind, string(kind), taskTargetKind(*state, aircraft), aircraft.Loadout); reason != "" {
+		if reason := loadoutTaskMismatchFor(*state, aircraft.Faction, aircraft.Kind, string(kind), taskTargetKind(*state, aircraft), aircraft.Loadout); reason != "" {
 			aircraft.ServiceTurns = prevServiceTurns
 			aircraft.Armed = prevArmed
 			entry := aircraft.Model + "：" + reason
@@ -1142,6 +1143,9 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 		// 按任务换挂载：转场加航程、鱼雷机挂鱼雷、水平轰炸挂炸弹（规则书 43–63 行）。
 		// 目标 hex 上有可攻击机场即视为对地攻击（含己方机场清滩，影响默认挂载选择）。
 		applyLoadout(*state, aircraft)
+		if kind == MissionRecon {
+			aircraft.ReconRadius = ReconRadiusFor(*state, *aircraft)
+		}
 		// 挂载没被任务改掉、而且本来就整备完了：沿用它，直接从提升开始。
 		if wasReady && aircraft.Loadout == prevLoadout && !aircraft.Damaged && aircraft.Maintenance == 0 {
 			aircraft.ServiceTurns = 1
@@ -3047,7 +3051,7 @@ func VisibleAviation(state State, faction string) AviationView {
 			}
 			projection := *aircraft
 			if canSearch(projection) {
-				projection.ReconRadiusLimit = ReconRadiusLimit(projection)
+				projection.ReconRadiusLimit = ReconRadiusFor(state, projection)
 			}
 			// 挂载选项和当前挂载的中文名都由服务端算好下发（机型能力 ∩ 这条船的补给），前端只渲染。
 			projection = withLoadoutView(projection, unit.Card.Supply)

@@ -1281,6 +1281,133 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 	return events
 }
 
+func canTriggerArmedReconStrike(state State, aircraft *AirUnit) bool {
+	if aircraft == nil || aircraft.Returning || aircraft.Bombed || aircraft.Damaged || aircraft.Maintenance > 0 {
+		return false
+	}
+	if !canArmedDiveBomberRecon(state, aircraft.Faction, aircraft.Kind, aircraft.Loadout) {
+		return false
+	}
+	return EffectiveAntiShip(aircraft.Kind, aircraft.Loadout, aircraft.AntiShip) > 0
+}
+
+func canTriggerArmedGroundReconStrike(state State, aircraft *AirfieldAirUnit) bool {
+	if aircraft == nil || aircraft.Returning || aircraft.Bombed || aircraft.Damaged || aircraft.Maintenance > 0 {
+		return false
+	}
+	if !canArmedDiveBomberRecon(state, aircraft.Faction, aircraft.Kind, aircraft.Loadout) {
+		return false
+	}
+	return EffectiveAntiShip(aircraft.Kind, aircraft.Loadout, aircraft.AntiShip) > 0
+}
+
+// resolveArmedReconStrike 结算美军带弹侦察俯冲轰炸机在正常续航耗尽返航前的突袭：
+// 跳过前段 CAP 拦截与舰队重防空，直接走 进场轻防空 → 俯冲投弹 → 撤离轻防空 → 撤离单次 CAP 截击。
+func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID string) []EngineEvent {
+	if !operationalAircraft(state, aircraft) || !canTriggerArmedReconStrike(*state, aircraft) {
+		return nil
+	}
+	coord := aircraft.Coord
+	ships := []Unit{}
+	for _, unit := range unitsAt(*state, coord) {
+		if unit.Faction == aircraft.Faction {
+			continue
+		}
+		if targetFleetID != "" && FleetKey(&unit) != targetFleetID {
+			continue
+		}
+		ships = append(ships, unit)
+	}
+	if len(ships) == 0 {
+		return nil
+	}
+	fleetID := FleetKey(&ships[0])
+	raiseContactToMax(state, aircraft.Faction, fleetID, ships)
+
+	restoreDefenders := projectDefendingGroundAir(state, ships[0].Faction, coord, 1)
+	defer restoreDefenders()
+	groups := strikeCAPGroups(*state, ships[0].Faction, coord)
+	defenders := []*AirUnit{}
+	for _, group := range groups {
+		defenders = append(defenders, group...)
+	}
+
+	attackers := []*AirUnit{aircraft}
+	attackerModels, attackerPictures := aircraftModelCards(attackers)
+	report := AirCombatReport{
+		Coord:            coord,
+		AttackerFaction:  aircraft.Faction,
+		DefenderFaction:  ships[0].Faction,
+		AttackerModels:   attackerModels,
+		AttackerPictures: attackerPictures,
+		AttackerCount:    1,
+		Bombers:          []AirHitDetail{{Attacker: aircraft.ID, Model: aircraft.Model}},
+		DefenderCount:    len(defenders),
+		Ships:            shipCards(ships),
+		Target:           string(StrikeTargetGroup),
+		TargetName:       "混合舰队",
+		Turn:             state.Turn,
+	}
+	report.DefenderModels, report.DefenderPictures = aircraftModelCards(defenders)
+	if len(ships) == 1 {
+		report.Target = string(StrikeTargetShip)
+		report.TargetName = ships[0].Name
+	}
+
+	events := []EngineEvent{{
+		Type:     "armed_recon_strike",
+		Audience: aircraft.Faction,
+		Text:     fmt.Sprintf("%s在%s返航前对%s发动带弹侦察俯冲突袭", aircraft.Model, coord, report.TargetName),
+	}}
+	// 跳过前段 CAP 与舰队重防空：resolveBombingWave 内部按序结算进场轻防空 → 俯冲投弹 → 撤离轻防空。
+	events = append(events, resolveBombingWave(state, attackers, ships, false, false, &report)...)
+	// 投弹并穿过撤离轻防空后，才吃一次撤离阶段 CAP 截击。
+	if len(defenders) > 0 && operationalAircraft(state, aircraft) {
+		events = append(events, resolveWithdrawalDogfight(state, attackers, defenders, &report)...)
+	}
+
+	attackersRemaining := len(activeAircraft(state, attackers))
+	capRemaining := len(activeAircraft(state, defenders)) > 0
+	report.ID = fmt.Sprintf("air-combat-%x", nextUint64(&state.RNGState))
+	switch {
+	case attackersRemaining == 0:
+		report.Winner = report.DefenderFaction
+	case !capRemaining:
+		report.Winner = report.AttackerFaction
+	case report.AttackerLosses > report.DefenderLosses:
+		report.Winner = report.DefenderFaction
+	case report.AttackerLosses == report.DefenderLosses:
+		report.Winner = "draw"
+	default:
+		report.Winner = report.AttackerFaction
+	}
+	fleetHits := 0
+	for _, unit := range ships {
+		if state.Units[unit.ID] == nil || state.Units[unit.ID].Strength < unit.Strength {
+			fleetHits++
+		}
+	}
+	report.ShipsHit = fleetHits
+	if report.DefenderCount > 0 {
+		report.Summary = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），撤离遭CAP截击（攻击方%s，CAP%s）",
+			coord, report.TargetName, report.AAHits, report.BombAttempts, report.StrikeHits, fleetHits, airLossText(&report, true), airLossText(&report, false))
+	} else {
+		report.Summary = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），攻击方%s",
+			coord, report.TargetName, report.AAHits, report.BombAttempts, report.StrikeHits, fleetHits, airLossText(&report, true))
+	}
+	state.AirCombats = append(state.AirCombats, report)
+	if len(state.AirCombats) > 20 {
+		state.AirCombats = state.AirCombats[len(state.AirCombats)-20:]
+	}
+	events = append(events, EngineEvent{Type: "air_combat_resolved", Audience: "all", Text: report.Summary})
+	if state.Aircraft[aircraft.ID] != nil {
+		aircraft.Returning = true
+		aircraft.OpportunityAttack = false
+		aircraft.TrackingFleetID = ""
+	}
+	return events
+}
+
 func aircraftModelsFromNames(models []string) []string {
 	seen := map[string]bool{}
 	result := []string{}

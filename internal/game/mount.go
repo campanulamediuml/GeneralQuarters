@@ -714,6 +714,9 @@ func ApplyLoadoutOrder(state *State, order Order) []EngineEvent {
 				continue
 			}
 			armGroundAircraft(ground, loadout)
+			if ground.TaskKind == "recon" {
+				ground.ReconRadius = GroundReconRadiusFor(*state, ground)
+			}
 			count++
 			continue
 		}
@@ -725,6 +728,9 @@ func ApplyLoadoutOrder(state *State, order Order) []EngineEvent {
 			continue
 		}
 		armAircraft(aircraft, loadout)
+		if aircraft.TaskKind == "recon" {
+			aircraft.ReconRadius = ReconRadiusFor(*state, *aircraft)
+		}
 		count++
 	}
 	if count == 0 {
@@ -944,6 +950,13 @@ func loadoutTaskMismatch(kind, taskKind string, targetKind StrikeTarget, loadout
 	return ""
 }
 
+func loadoutTaskMismatchFor(state State, faction, kind, taskKind string, targetKind StrikeTarget, loadout Loadout) string {
+	if taskKind == "recon" && canArmedDiveBomberRecon(state, faction, kind, loadout) {
+		return ""
+	}
+	return loadoutTaskMismatch(kind, taskKind, targetKind, loadout)
+}
+
 // strikeLoadoutMismatch 判断舰载机的挂载是否干不了当前任务。
 func strikeLoadoutMismatch(state State, aircraft *AirUnit) string {
 	if aircraft == nil {
@@ -953,7 +966,7 @@ func strikeLoadoutMismatch(state State, aircraft *AirUnit) string {
 	if aircraft.TaskKind == "attack" {
 		targetKind = strikeTargetKind(state, aircraft)
 	}
-	return loadoutTaskMismatch(aircraft.Kind, aircraft.TaskKind, targetKind, aircraft.Loadout)
+	return loadoutTaskMismatchFor(state, aircraft.Faction, aircraft.Kind, aircraft.TaskKind, targetKind, aircraft.Loadout)
 }
 
 // groundTaskTargetKind 返回岸基算子当前任务的目标类型：只有攻击任务区分对舰/对地。
@@ -971,7 +984,7 @@ func groundStrikeLoadoutMismatch(state State, aircraft *AirfieldAirUnit) string 
 	if aircraft == nil {
 		return ""
 	}
-	return loadoutTaskMismatch(aircraft.Kind, aircraft.TaskKind, groundTaskTargetKind(state, aircraft), aircraft.Loadout)
+	return loadoutTaskMismatchFor(state, aircraft.Faction, aircraft.Kind, aircraft.TaskKind, groundTaskTargetKind(state, aircraft), aircraft.Loadout)
 }
 
 // strikeLoadoutMismatchModels 收集编队里挂载干不了当前任务的"机型：原因"，去重排序。

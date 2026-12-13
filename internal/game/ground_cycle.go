@@ -19,6 +19,7 @@ func rememberGroundCycleParams(aircraft *AirfieldAirUnit, kind string) {
 	aircraft.CycleHeading = aircraft.Heading
 	aircraft.CycleSector = aircraft.SectorWidth
 	aircraft.CycleTarget = aircraft.TargetCoord
+	aircraft.CycleLoadout = aircraft.Loadout
 }
 
 // enableGroundTaskCycle 打开循环并记住参数（新编任务、玩家点开、无线电改令）。
@@ -180,6 +181,12 @@ func restartCycledGroundTask(state *State, aircraft *AirfieldAirUnit) []EngineEv
 	case MissionRecon:
 		assignGroundReconMission(aircraft, aircraft.CycleHeading, aircraft.CycleSector)
 	}
-	applyGroundLoadout(*state, aircraft)
+	if MissionKind(kind) == MissionRecon && canArmedDiveBomberRecon(*state, aircraft.Faction, aircraft.Kind, aircraft.CycleLoadout) {
+		applyGroundLoadoutChoice(aircraft, LoadoutBombTank)
+		aircraft.LoadoutManual = true
+		aircraft.ReconRadius = GroundReconRadiusFor(*state, aircraft)
+	} else {
+		applyGroundLoadout(*state, aircraft)
+	}
 	return []EngineEvent{{Type: "air_cycle_restart", Audience: aircraft.Faction, Text: fmt.Sprintf("%s完成上一轮%s任务，回到%s重新整备，准备再次出动", aircraft.Model, cycleKindName(kind), airfield.Name)}}
 }

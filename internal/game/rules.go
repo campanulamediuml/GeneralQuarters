@@ -72,6 +72,9 @@ type FactionRules struct {
 	// DeckCycle：CAP／空中掩护的循环算子着舰后留在甲板上热加油整备，下一回合直接再次放飞；
 	// 关闭时一律下降回机库，走机库整备→提升→甲板待命→放飞的完整流程。
 	DeckCycle bool
+	// ArmedDiveBomberRecon：美军特色带弹侦察，俯冲轰炸机可挂炸弹（副油箱）执行扇面侦察，
+	// 跟踪敌舰队至正常续航耗尽返航前俯冲投弹（跳过前段 CAP 与重防空，投弹后仅吃撤离轻防空与单次撤离 CAP）。
+	ArmedDiveBomberRecon bool
 
 	// 水面战先手（突袭）判定里的阵营加成，单位是点数。
 	SurpriseEliteBonus   int
@@ -155,6 +158,7 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.FleetLightAAMerge = true
 		// 美军舰队航母的甲板停车与热加油：值班的战斗机落下来就在甲板上加油挂弹，不回机库。
 		rules.DeckCycle = true
+		rules.ArmedDiveBomberRecon = true
 		rules.SurpriseRadarBonus = 1
 		if year > 0 && year < 1944 {
 			rules.EarlyRadarPenalty = 20

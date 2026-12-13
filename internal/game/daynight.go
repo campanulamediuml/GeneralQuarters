@@ -506,6 +506,7 @@ func clearCycleParams(aircraft *AirUnit) {
 	aircraft.CycleHeading = ""
 	aircraft.CycleSector = 0
 	aircraft.CycleTarget = ""
+	aircraft.CycleLoadout = LoadoutNone
 	aircraft.CyclePatrol = ""
 	aircraft.DeckCycle = false
 }

@@ -173,7 +173,9 @@ func VisibleGroundAir(state State, faction string) []AirfieldAirStatus {
 		}
 		for _, aircraftID := range sortedGroundAirIDs(state, airfield.ID) {
 			aircraft := state.GroundAir[aircraftID]
-			status.Aircraft = append(status.Aircraft, withLoadoutAttackGround(*aircraft))
+			projected := *aircraft
+			projected.ReconRadiusLimit = GroundReconRadiusFor(state, aircraft)
+			status.Aircraft = append(status.Aircraft, withLoadoutAttackGround(projected))
 			if !airborne(aircraft) {
 				status.HangarUsed++
 			}
@@ -1621,7 +1623,7 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 					mismatch = append(mismatch, entry)
 				}
 			}
-			if reason := loadoutTaskMismatch(aircraft.Kind, string(kind), groundTaskTargetKind(*state, aircraft), aircraft.Loadout); reason != "" {
+			if reason := loadoutTaskMismatchFor(*state, aircraft.Faction, aircraft.Kind, string(kind), groundTaskTargetKind(*state, aircraft), aircraft.Loadout); reason != "" {
 				entry := aircraft.Model + "：" + reason
 				if !seenMismatch[entry] {
 					seenMismatch[entry] = true
@@ -1633,6 +1635,9 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 			previousLoadout := aircraft.Loadout
 			prepared := aircraft.Loadout != LoadoutNone && !aircraft.Damaged && aircraft.Maintenance == 0 && (aircraft.Status == "deck" || aircraft.Status == "ready" || (aircraft.Status == "hangar" && aircraft.LoadoutManual))
 			applyGroundLoadout(*state, aircraft)
+			if kind == MissionRecon {
+				aircraft.ReconRadius = GroundReconRadiusFor(*state, aircraft)
+			}
 			loadoutChanged := previousLoadout != aircraft.Loadout
 			if loadoutChanged && previousLoadout != LoadoutNone {
 				// 已经挂弹的飞机换挂载（含转场自动换副油箱）必须重新整备 1 回合。
@@ -2264,6 +2269,50 @@ func projectGroundTaskIntoAircraft(state *State, taskID string) func() {
 	}
 }
 
+// projectGroundAircraftIntoAircraft 把单架机场算子临时投影成舰载机算子，用于单机带弹侦察突袭结算。
+func projectGroundAircraftIntoAircraft(state *State, aircraft *AirfieldAirUnit) (*AirUnit, func()) {
+	if aircraft == nil {
+		return nil, func() {}
+	}
+	snapReturning := aircraft.Returning
+	unit := groundAirUnit(*state, aircraft)
+	copied := unit
+	state.Aircraft[aircraft.ID] = &copied
+	return &copied, func() {
+		original := state.GroundAir[copied.ID]
+		if original == nil {
+			delete(state.Aircraft, copied.ID)
+			return
+		}
+		if state.Aircraft[copied.ID] == nil {
+			delete(state.GroundAir, copied.ID)
+			return
+		}
+		original.Damaged = original.Damaged || copied.Damaged
+		original.Returning = copied.Returning || snapReturning
+		original.OpportunityAttack = copied.OpportunityAttack
+		original.Strength = copied.Strength
+		original.Maintenance = copied.Maintenance
+		original.Bombed = copied.Bombed
+		original.TankDropped = copied.TankDropped
+		original.WarnedIntercept = copied.WarnedIntercept
+		original.Loadout = copied.Loadout
+		original.Fuel = copied.Fuel
+		original.RemainingRange = copied.ReportedRange()
+		original.TrackingFleetID = copied.TrackingFleetID
+		delete(state.Aircraft, copied.ID)
+	}
+}
+
+func resolveGroundArmedReconStrike(state *State, aircraft *AirfieldAirUnit, targetFleetID string) []EngineEvent {
+	projected, restore := projectGroundAircraftIntoAircraft(state, aircraft)
+	defer restore()
+	if projected == nil {
+		return nil
+	}
+	return resolveArmedReconStrike(state, projected, targetFleetID)
+}
+
 // nextGroundFlightCoord 是空军版寻路：与 nextFlightCoord 相同，只是没有母舰时按"纯水面舰队"通行。
 func nextGroundFlightCoord(state State, aircraft *AirfieldAirUnit, from, target string) string {
 	return nextFlightCoord(state, aircraft, target)
@@ -2569,9 +2618,23 @@ func advanceGroundRecon(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
 				aircraft.Spend(1)
 			}
 			if aircraft.Range() <= airfieldRtbDistance(*state, aircraft) {
+				trackedFleetID := aircraft.TrackingFleetID
+				struck := false
+				if aircraft.Coord == target && canTriggerArmedGroundReconStrike(*state, aircraft) {
+					strikeEvents := resolveGroundArmedReconStrike(state, aircraft, trackedFleetID)
+					events = append(events, strikeEvents...)
+					struck = len(strikeEvents) > 0
+					if state.GroundAir[aircraft.ID] == nil {
+						return events
+					}
+				}
 				aircraft.TrackingFleetID = ""
 				aircraft.Returning = true
-				return append(events, EngineEvent{Type: "recon_returning", Audience: aircraft.Faction, Text: aircraft.Model + "燃料达到返航余量，停止跟踪并返航"})
+				text := aircraft.Model + "燃料达到返航余量，停止跟踪并返航"
+				if struck {
+					text = aircraft.Model + "完成带弹侦察突袭，返航"
+				}
+				return append(events, EngineEvent{Type: "recon_returning", Audience: aircraft.Faction, Text: text})
 			}
 			if aircraft.Coord != target {
 				return events
@@ -2985,7 +3048,7 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 		TaskID:   aircraft.TaskID, TaskKind: aircraft.TaskKind, Priority: aircraft.Priority,
 		Coord: aircraft.Coord, OriginCoord: aircraft.OriginCoord, TargetCoord: aircraft.TargetCoord, TargetFleetID: aircraft.TargetFleetID, Heading: aircraft.Heading,
 		SectorWidth: aircraft.SectorWidth, ReconRadius: aircraft.ReconRadius, ReconDistance: aircraft.ReconDistance,
-		ReconRadiusLimit: aircraft.ReconRadiusLimit, Returning: aircraft.Returning, OpportunityAttack: aircraft.OpportunityAttack, TrackingFleetID: aircraft.TrackingFleetID,
+		ReconRadiusLimit: GroundReconRadiusFor(state, aircraft), Returning: aircraft.Returning, OpportunityAttack: aircraft.OpportunityAttack, TrackingFleetID: aircraft.TrackingFleetID,
 		Damaged: aircraft.Damaged, Maintenance: aircraft.Maintenance,
 		// 挂载与航程账面也要投影：机库里的陆基机同样能换挂载，
 		// 少了这几个字段前端只能显示一个空的下拉框和"未配置"。

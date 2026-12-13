@@ -50,6 +50,7 @@ func rememberCycleParams(aircraft *AirUnit, kind string) {
 	aircraft.CycleHeading = aircraft.Heading
 	aircraft.CycleSector = aircraft.SectorWidth
 	aircraft.CycleTarget = aircraft.TargetCoord
+	aircraft.CycleLoadout = aircraft.Loadout
 	aircraft.CyclePatrol = aircraft.PatrolCoord
 }
 
@@ -120,7 +121,10 @@ func cycleSortieTurns(state State, aircraft *AirUnit) int {
 	probe.ReconDistance = 0
 	probe.TrackingFleetID = ""
 	// 侦察半径只有"机型上限"这一个来源，落地被 clearAirTask 清成 0 也不用另存一份。
-	probe.ReconRadius = ReconRadiusLimit(*aircraft)
+	if aircraft.CycleKind == "recon" && canArmedDiveBomberRecon(state, aircraft.Faction, aircraft.Kind, aircraft.CycleLoadout) {
+		probe.Loadout = LoadoutBombTank
+	}
+	probe.ReconRadius = ReconRadiusFor(state, probe)
 	if probe.Status == "cover" {
 		probe.TargetCoord = coverCycleTarget(state, aircraft)
 	}
@@ -195,7 +199,13 @@ func restartCycledTask(state *State, aircraft *AirUnit) []EngineEvent {
 	case MissionASW:
 		assignAswMission(aircraft, carrier.Coord)
 	}
-	applyLoadout(*state, aircraft)
+	if mission == MissionRecon && canArmedDiveBomberRecon(*state, aircraft.Faction, aircraft.Kind, aircraft.CycleLoadout) {
+		applyLoadoutChoice(aircraft, LoadoutBombTank)
+		aircraft.LoadoutManual = true
+		aircraft.ReconRadius = ReconRadiusFor(*state, *aircraft)
+	} else {
+		applyLoadout(*state, aircraft)
+	}
 	return []EngineEvent{{Type: "air_cycle_restart", Audience: aircraft.Faction, Text: fmt.Sprintf("%s完成上一轮%s任务，重新进入机库整备准备再次出动", aircraft.Model, cycleKindName(kind))}}
 }
 

@@ -37,6 +37,25 @@ func ReconRadiusLimit(aircraft AirUnit) int {
 	return limit
 }
 
+func canArmedDiveBomberRecon(state State, faction, kind string, loadout Loadout) bool {
+	return rulesFor(state, faction).ArmedDiveBomberRecon && kind == "dive_bomber" && loadout == LoadoutBombTank
+}
+
+func ReconRadiusFor(state State, aircraft AirUnit) int {
+	if canArmedDiveBomberRecon(state, aircraft.Faction, aircraft.Kind, aircraft.Loadout) {
+		base := aircraft.BaseRange
+		if base <= 0 {
+			base = aircraft.MaxRange
+		}
+		limit := SortieBaseRange(base, LoadoutBombTank) / 2
+		if limit < 1 {
+			return 1
+		}
+		return limit
+	}
+	return ReconRadiusLimit(aircraft)
+}
+
 // GroundReconRadius 是机场侦察机的固定搜索半径。
 // 侦察半径不开放设置：命令里没有这个字段，一律取机型上限，
 // 免得同一型飞机因为外部传入的数字不同而飞出两种距离。
@@ -51,6 +70,24 @@ func GroundReconRadius(aircraft *AirfieldAirUnit) int {
 		return aircraft.MaxRange / 2
 	}
 	return 1
+}
+
+func GroundReconRadiusFor(state State, aircraft *AirfieldAirUnit) int {
+	if aircraft == nil {
+		return 1
+	}
+	if canArmedDiveBomberRecon(state, aircraft.Faction, aircraft.Kind, aircraft.Loadout) {
+		base := aircraft.BaseRange
+		if base <= 0 {
+			base = aircraft.MaxRange
+		}
+		limit := SortieBaseRange(base, LoadoutBombTank) / 2
+		if limit < 1 {
+			return 1
+		}
+		return limit
+	}
+	return GroundReconRadius(aircraft)
 }
 
 type sectorPoint struct {
@@ -316,9 +353,23 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 				aircraft.Spend(1)
 			}
 			if aircraft.Range() <= Distance(aircraft.Coord, carrier.Coord) {
+				trackedFleetID := aircraft.TrackingFleetID
+				struck := false
+				if aircraft.Coord == target && canTriggerArmedReconStrike(*state, aircraft) {
+					strikeEvents := resolveArmedReconStrike(state, aircraft, trackedFleetID)
+					events = append(events, strikeEvents...)
+					struck = len(strikeEvents) > 0
+					if state.Aircraft[aircraft.ID] == nil {
+						return events
+					}
+				}
 				aircraft.TrackingFleetID = ""
 				aircraft.Returning = true
-				events = append(events, EngineEvent{Type: "recon_returning", Audience: aircraft.Faction, Text: aircraft.Model + "燃料达到返航余量，停止跟踪并返航"})
+				text := aircraft.Model + "燃料达到返航余量，停止跟踪并返航"
+				if struck {
+					text = aircraft.Model + "完成带弹侦察突袭，返航"
+				}
+				events = append(events, EngineEvent{Type: "recon_returning", Audience: aircraft.Faction, Text: text})
 				return events
 			}
 			if aircraft.Coord != target {

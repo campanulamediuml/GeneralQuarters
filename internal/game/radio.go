@@ -387,6 +387,7 @@ func retaskRadio(state *State, faction string, order Order, carrierMembers []*Ai
 				aircraft.Status = "recon"
 				// 侦察半径不可设置：命令里没有这个字段，一律按机型上限。
 				assignReconMission(aircraft, order.Heading, order.SectorWidth)
+				aircraft.ReconRadius = ReconRadiusFor(*state, *aircraft)
 				disarmTaskCycle(aircraft)
 				aircraft.TargetCoord = ""
 			default:
@@ -412,6 +413,7 @@ func retaskRadio(state *State, faction string, order Order, carrierMembers []*Ai
 			aircraft.Status = "recon"
 			// 侦察半径不可设置：命令里没有这个字段，一律按机型上限。
 			assignGroundReconMission(aircraft, order.Heading, order.SectorWidth)
+			aircraft.ReconRadius = GroundReconRadiusFor(*state, aircraft)
 			aircraft.TargetCoord = ""
 		default:
 			aircraft.TaskKind = string(MissionStrike)

@@ -60,6 +60,7 @@ type AircraftState struct {
 	CycleHeading       string  `json:"cycle_heading"`
 	CycleSector        int     `json:"cycle_sector"`
 	CycleTarget        string  `json:"cycle_target"`
+	CycleLoadout       Loadout `json:"cycle_loadout"`
 	CycleOptOut        bool    `json:"cycle_opt_out"`
 	DeckCycle          bool    `json:"deck_cycle"`
 	NightWarned        bool    `json:"night_warned"`
