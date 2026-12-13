@@ -11817,7 +11817,7 @@
    "picture_mode": "image",
    "kind": "dive_bomber",
    "strength": 2,
-   "range": 13,
+   "range": 14,
    "air_combat": 1,
    "anti_ship": 2,
    "anti_ground": 2,
