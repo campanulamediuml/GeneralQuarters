@@ -481,3 +481,74 @@ func TestSantaCruzUSHendersonPrioritizesTokyoExpressAndTF64AvoidsNightTorpedoTra
 		t.Fatalf("夜间 TF64 华盛顿不应主动去撞纯 CL+DD 东京快车吃雷击突袭，实际锁定：%+v", target)
 	}
 }
+
+func TestSantaCruzUSVilaTransfersPBYAndTF64IgnoresReconAndMainAmbushesEastOfSantaCruz(t *testing.T) {
+	strategy := santaCruzUSStrategy(t)
+	snapshot := santaCruzUSSnapshot()
+	snapshot.Airfields = []game.Airfield{
+		{ID: santaCruzNdeniAirfieldID, Faction: "A", Coord: santaCruzNdeniCoord, Type: game.AirfieldSeaplane, Runways: 4, Strength: 20},
+		{ID: santaCruzLuganvilleAirfieldID, Faction: "A", Coord: santaCruzLuganvilleCoord, Type: game.AirfieldSeaplane, Runways: 4, Strength: 20},
+		{ID: santaCruzVilaAirfieldID, Faction: "A", Coord: santaCruzVilaCoord, Type: game.AirfieldSeaplane, Runways: 4, Strength: 20},
+	}
+	for i := 1; i <= 4; i++ {
+		snapshot.GroundAircraft = append(snapshot.GroundAircraft, game.AirUnit{
+			AircraftState: game.AircraftState{
+				ID: fmt.Sprintf("af-a-vila-pby-%d", i), DefinitionID: "pby", Faction: "A",
+				Kind: "recon", Status: "hangar", BaseRange: 40, Seaplane: true, AirfieldOnly: true,
+			},
+			CarrierID: santaCruzVilaAirfieldID,
+		})
+	}
+
+	// 1. 维拉港 4 架 PBY 不应原地放飞侦察，而是对半分拆 2 架转恩德尼(3937) + 2 架转卢甘维尔(5340)。
+	used := map[string]bool{}
+	reconOrders := strategy.planSantaCruzUSRecon(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, used)
+	if len(reconOrders) != 0 {
+		t.Fatalf("维拉港 PBY 应留给转场前推，不应在 6044 原地起飞侦察：%+v", reconOrders)
+	}
+	transferOrders := strategy.planSantaCruzUSTransfers(snapshot, used)
+	toNdeni, toLuganville := 0, 0
+	for _, order := range transferOrders {
+		if order.Type != "LAUNCH_TRANSFER" {
+			continue
+		}
+		if order.Coord == santaCruzNdeniCoord {
+			toNdeni += len(order.AircraftIDs)
+		}
+		if order.Coord == santaCruzLuganvilleCoord {
+			toLuganville += len(order.AircraftIDs)
+		}
+	}
+	if toNdeni != 2 || toLuganville != 2 {
+		t.Fatalf("维拉港 4 架 PBY 应按 2+2 分别转场恩德尼(3937)和卢甘维尔(5340)，实际 ndeni=%d luganville=%d orders=%+v", toNdeni, toLuganville, transferOrders)
+	}
+
+	// 2. TF64 华盛顿白天遇到敌方侦察机路过 2 hex 内时不应撤退，继续直冲 3624 炮击塔萨法隆加；
+	//    但遇到真正敌攻击波逼近 3 hex 时应触发避险。
+	snapshot.EnemyBaseSupplies[santaCruzTassafarongaCoord] = 12
+	tf64 := game.FleetGroup{
+		ID: "a-bb-washington", FleetID: "TF64", Faction: "A", Coord: "4028",
+		Members: []game.Unit{{ID: "a-bb-washington", Type: "BB", FleetID: "TF64", Faction: "A", Coord: "4028", Strength: 6}},
+	}
+	snapshot.Fleets = []game.FleetGroup{tf64}
+	snapshot.EnemyAir = []byte(`[{"faction":"B","kind":"recon","coord":"3927","count":2}]`)
+	mem := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	intent := strategy.newSantaCruzUSTF64Intent(snapshot, mem, tf64, MovementIntent{})
+	if intent.Kind != movementNightIntercept || intent.Destination != santaCruzTassafarongaCoord {
+		t.Fatalf("白天路过敌侦察机不应打断 TF64 炮击塔萨法隆加，实际：%+v", intent)
+	}
+	snapshot.EnemyAir = []byte(`[{"faction":"B","kind":"attack","coord":"3927","target_coord":"4028","count":6}]`)
+	intent = strategy.newSantaCruzUSTF64Intent(snapshot, mem, tf64, MovementIntent{})
+	if intent.Kind != movementWithdraw {
+		t.Fatalf("敌攻击波贴脸时 TF64 白天应避险，实际：%+v", intent)
+	}
+
+	// 3. 美军航母埋伏在圣克鲁斯(3937)以东（距恩德尼/卢甘维尔均在 PBY 26 hex 侦察圈内，且距南云区 2835 > 16 hex 在 E13A 侦察圈外）。
+	wp := santaCruzUSPatrolWaypoint(snapshot)
+	if game.Distance(wp, santaCruzNdeniCoord) > 14 || game.Distance(wp, santaCruzLuganvilleCoord) > 16 {
+		t.Fatalf("埋伏点 %s 应在圣克鲁斯(3937)以东且在 PBY 覆盖内", wp)
+	}
+	if game.Distance(wp, "2835") <= 16 {
+		t.Fatalf("埋伏点 %s 应处于日军 E13A(16 hex) 侦察范围之外，实际距 2835=%d", wp, game.Distance(wp, "2835"))
+	}
+}

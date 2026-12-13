@@ -31,11 +31,11 @@ const (
 	santaCruzTassafarongaID       = "af-b-tassafaronga"
 
 	santaCruzCopaheeStartCoord = "4527"
-	santaCruzCopaheeStageCoord = "4935"
+	santaCruzCopaheeStageCoord = "4838"
 	santaCruzCopaheeSafeCoord  = "5239"
 
-	santaCruzTF64HoldCoord        = "4331"
-	santaCruzTF64SafeCoord        = "4633"
+	santaCruzTF64HoldCoord        = "4028"
+	santaCruzTF64SafeCoord        = "4331"
 	santaCruzTransportHoldCoord   = "4229"
 	santaCruzTransportSafeCoord   = "5441"
 	santaCruzPreserveAnchor       = "5046"
@@ -47,7 +47,10 @@ const (
 	santaCruzSantoConvoyFleetID   = "TF-CONVOY"
 )
 
-var santaCruzUSMainPatrolWaypoints = []string{"3538", "3234", "2932", "3336"}
+// TF16/TF17 埋伏在圣克鲁斯（恩德尼 3937）以东 10–11 hex 的水域：
+// 避开南云/前卫 E13A（16 hex）侦察圈与西侧潜艇带，同时处于恩德尼/卢甘维尔 PBY（26 hex）覆盖内，
+// 一旦 PBY 点亮南云即从东翼高速西插北切抢先手。
+var santaCruzUSMainPatrolWaypoints = []string{"4147", "4047", "3947", "4247"}
 
 func (s *HeuristicStrategy) santaCruzUS() bool {
 	return s.profile.Campaign == "santa_cruz_us"
@@ -121,20 +124,22 @@ func (s *HeuristicStrategy) santaCruzUSThreatChanged(snapshot *Snapshot, memory 
 		return false
 	}
 	if assignment.Role == "surface_raider" || !carrier {
-		if snapshot.EnemyBaseSupplies[santaCruzTassafarongaCoord] > 0 && santaCruzUSTF64CanIntercept(snapshot, fleet, santaCruzTassafarongaCoord, threats, true) && intent.Kind != movementNightIntercept {
+		confirmedCarriers := coralCarrierThreats(snapshot, memory)
+		if snapshot.EnemyBaseSupplies[santaCruzTassafarongaCoord] > 0 && santaCruzUSTF64CanIntercept(snapshot, fleet, santaCruzTassafarongaCoord, confirmedCarriers, true) && intent.Kind != movementNightIntercept {
 			return true
 		}
-		if target, ok := bestSantaCruzUSTF64Target(snapshot, memory, fleet); ok && santaCruzUSTF64CanIntercept(snapshot, fleet, target.coord, threats, false) && intent.Kind != movementNightIntercept {
+		if target, ok := bestSantaCruzUSTF64Target(snapshot, memory, fleet); ok && santaCruzUSTF64CanIntercept(snapshot, fleet, target.coord, confirmedCarriers, false) && intent.Kind != movementNightIntercept {
 			return true
 		}
 		if !nightOps(snapshot) {
-			if intent.Kind == movementNightIntercept && !santaCruzUSTF64CanIntercept(snapshot, fleet, intent.Destination, threats, false) {
+			baseRaid := intent.Destination == santaCruzTassafarongaCoord
+			if intent.Kind == movementNightIntercept && !santaCruzUSTF64CanIntercept(snapshot, fleet, intent.Destination, confirmedCarriers, baseRaid) {
 				return true
 			}
-			if coralUSSurfaceUnderAirThreat(snapshot, fleet) && intent.Kind != movementWithdraw {
+			if santaCruzUSTF64UnderAirAttack(snapshot, fleet) && intent.Kind != movementWithdraw {
 				return true
 			}
-			for _, threat := range threats {
+			for _, threat := range confirmedCarriers {
 				if game.Distance(fleet.Coord, threat.coord) <= s.profile.OpposingStrikeRadius && intent.Kind != movementWithdraw {
 					return true
 				}
@@ -463,10 +468,10 @@ func (s *HeuristicStrategy) newSantaCruzUSMainCarrierIntent(snapshot *Snapshot, 
 }
 
 // newSantaCruzUSTF64Intent 指挥华盛顿战列舰大队（TF64）：
-// 前出瓜岛东南门户（3927），夜间及无敌航母威慑时主动痛打东京快车、拉包尔船队与闯近瓜岛的日军水面舰，
-// 并顺手炮击塔萨法隆加（3624）清除日军增援物资；白天遇敌航母威慑则略退南侧避空袭。
+// 前出瓜岛东南门户（4028），夜间及无敌航母威慑时主动痛打拉包尔运输船队与闯近瓜岛的日军水面舰，
+// 并顺手炮击塔萨法隆加（3624）清除日军增援物资；白天仅在确认敌航母逼近或敌攻击波贴脸时略退避险，不被侦察机吓退。
 func (s *HeuristicStrategy) newSantaCruzUSTF64Intent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
-	threats := coralUSCarrierThreats(snapshot, memory)
+	threats := coralCarrierThreats(snapshot, memory)
 	night := nightOps(snapshot)
 
 	if target, ok := bestSantaCruzUSTF64Target(snapshot, memory, fleet); ok && santaCruzUSTF64CanIntercept(snapshot, fleet, target.coord, threats, false) {
@@ -493,7 +498,7 @@ func (s *HeuristicStrategy) newSantaCruzUSTF64Intent(snapshot *Snapshot, memory 
 				break
 			}
 		}
-		if carrierNear || coralUSSurfaceUnderAirThreat(snapshot, fleet) {
+		if carrierNear || santaCruzUSTF64UnderAirAttack(snapshot, fleet) {
 			return MovementIntent{
 				Kind:       movementWithdraw,
 				ReplanTurn: snapshot.Turn + 2,
@@ -592,7 +597,7 @@ func (s *HeuristicStrategy) santaCruzUSLeaderAnchor(snapshot *Snapshot, memory *
 
 func santaCruzUSPatrolWaypoint(snapshot *Snapshot) string {
 	if snapshot.Turn < 24 {
-		return "3538"
+		return "4147"
 	}
 	return santaCruzUSMainPatrolWaypoints[(snapshot.Turn/14)%len(santaCruzUSMainPatrolWaypoints)]
 }
@@ -659,6 +664,23 @@ func santaCruzUSTF64HeavyEnemyAt(snapshot *Snapshot, coord string) bool {
 	return totalShips >= 18 || enemyCapitals >= 4
 }
 
+// santaCruzUSTF64UnderAirAttack 仅在真正逼近的敌方攻击波（attack）贴脸时判定 TF64 需避险，
+// 绝不因路过的敌方侦察机（recon）反复吓退华盛顿导致折返跑。
+func santaCruzUSTF64UnderAirAttack(snapshot *Snapshot, fleet game.FleetGroup) bool {
+	for _, air := range coralUSEnemyAirContacts(snapshot) {
+		if air.Kind != "attack" {
+			continue
+		}
+		if air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 4 {
+			return true
+		}
+		if air.TargetCoord != "" && game.Distance(fleet.Coord, air.TargetCoord) <= 2 {
+			return true
+		}
+	}
+	return false
+}
+
 func santaCruzUSTF64CanIntercept(snapshot *Snapshot, fleet game.FleetGroup, targetCoord string, threats []estimatedContact, baseRaid bool) bool {
 	if targetCoord == "" {
 		return false
@@ -672,7 +694,7 @@ func santaCruzUSTF64CanIntercept(snapshot *Snapshot, fleet game.FleetGroup, targ
 	if !baseRaid && game.Distance(targetCoord, santaCruzHendersonCoord) > 8 {
 		return false
 	}
-	if coralUSSurfaceUnderAirThreat(snapshot, fleet) {
+	if santaCruzUSTF64UnderAirAttack(snapshot, fleet) {
 		return false
 	}
 	for _, threat := range threats {
@@ -895,12 +917,12 @@ func (s *HeuristicStrategy) santaCruzUSMainHoldsAirfieldStrikes(snapshot *Snapsh
 }
 
 // planSantaCruzUSRecon 组织圣克鲁斯美军侦察网：
-//  1. 恩德尼（3937）SOC + 转场抵达的 PBY：持续 NW / NE 双扇区覆盖圣克鲁斯以北与西北；
+//  1. 恩德尼（3937）SOC + 转场抵达的 6 架 PBY：持续 NW / NE 双扇区高密度覆盖圣克鲁斯以北与西北点亮南云；
 //  2. 图拉吉（3525）SOC：持续 NW / NE 盯紧槽海峡、东京快车与瓜岛北侧；
-//  3. 卢甘维尔（5340）与维拉港（6044）PBY：昼夜不间断长程扫描圣克鲁斯以北与西北；
+//  3. 卢甘维尔（5340）原有 4 + 维拉港转场 2 共 6 架 PBY：昼夜不间断长程扫描圣克鲁斯以北与东翼；
 //  4. 桑托（5341）B-17：抽 2 组 × 2 架向 NW / NE 24 hex 广搜提级，保留其余 B-17 专职高空打卡；
 //  5. TF16 / TF17 航母 SBD + 战列舰/重巡 OS2U 共享侦察组，TF64 水侦守望瓜岛北翼；
-//  6. 斐济水上基地（5862）PBY 保留给转场模块前推恩德尼，不在后方空转。
+//  6. 斐济水上基地（5862）与偏南的维拉港（6044）PBY 保留给转场模块前推恩德尼/卢甘维尔，不在后方空转。
 func (s *HeuristicStrategy) planSantaCruzUSRecon(snapshot *Snapshot, memory *Memory, used map[string]bool) []game.Order {
 	night := !serviceOpen(snapshot)
 	if night && !s.profile.NightSeaplaneRecon {
@@ -909,8 +931,8 @@ func (s *HeuristicStrategy) planSantaCruzUSRecon(snapshot *Snapshot, memory *Mem
 	active := marianasActiveReconHeadings(snapshot)
 	orders := []game.Order{}
 
-	// 1. 陆基水上飞机基地（恩德尼 / 图拉吉 / 卢甘维尔 / 维拉港），昼夜皆可出动。
-	//    斐济水上基地（5862）留给转场前推恩德尼，不原地浪费。
+	// 1. 陆基水上飞机基地（恩德尼 / 图拉吉 / 卢甘维尔），昼夜皆可出动。
+	//    斐济水上基地（5862）与偏南的维拉港（6044）全部留给转场前推至恩德尼和卢甘维尔，不在后方浪费。
 	seaplaneBases := []struct {
 		id         string
 		coord      string
@@ -921,7 +943,6 @@ func (s *HeuristicStrategy) planSantaCruzUSRecon(snapshot *Snapshot, memory *Mem
 		{id: santaCruzNdeniAirfieldID, coord: santaCruzNdeniCoord, batchSize: 1, allowJoin: true, maxSectors: 2},
 		{id: santaCruzTulagiAirfieldID, coord: santaCruzTulagiCoord, batchSize: 1, allowJoin: true, maxSectors: 2},
 		{id: santaCruzLuganvilleAirfieldID, coord: santaCruzLuganvilleCoord, batchSize: 2, allowJoin: true, maxSectors: 2},
-		{id: santaCruzVilaAirfieldID, coord: santaCruzVilaCoord, batchSize: 2, allowJoin: true, maxSectors: 2},
 	}
 	for _, base := range seaplaneBases {
 		if !groundAirfieldAvailable(snapshot, base.id) {
@@ -1312,7 +1333,8 @@ func (s *HeuristicStrategy) santaCruzUSReconSector(snapshot *Snapshot, memory *M
 //  1. 科波西（TF-COPAHEE）向东南机动离港后，率先将其自带 F4F 转场至主力航母或亨德森，腾空 7 个跳板机库位；
 //  2. 桑托机场（5341）的舰载机（8 SBD + 4 F4F）踩着科波西跳板上舰，随后由科波西接力转场至 TF17（大黄蜂）/ TF16（企业）
 //     补满主力航母打击力，满编后再补给亨德森机场；
-//  3. 斐济水上基地（5862）的 4 架 PBY 前推至恩德尼（3937，经卢甘维尔中转或直飞），大幅延伸圣克鲁斯以北/西北搜索半径；
+//  3. 维拉港（6044）4 架 PBY 分拆前推至恩德尼（3937）与卢甘维尔（5340），斐济水上基地（5862）4 架 PBY 前推至恩德尼，
+//     在圣克鲁斯一线集结双 6 架 PBY 26 hex 搜索网点亮南云；
 //  4. 斐济（5962）与愈创木平原（6836）的 B-17/B-25/B-26/F4F 前推至桑托（5341），中轰（B-25/B-26）再视亨德森完好度跳进 3725。
 func (s *HeuristicStrategy) planSantaCruzUSTransfers(snapshot *Snapshot, used map[string]bool) []game.Order {
 	if !s.santaCruzUS() || !serviceOpen(snapshot) {
@@ -1658,7 +1680,69 @@ func (s *HeuristicStrategy) planSantaCruzUSTransfers(snapshot *Snapshot, used ma
 		}
 	}
 
-	// —— 3. 斐济水上基地（5862）4 架 PBY 前推至恩德尼（3937），把圣克鲁斯侦察延伸到 26 hex ——
+	// —— 3. 维拉港（6044）4 架 PBY 前推至恩德尼（3937）与卢甘维尔（5340）（对半分兵：2 架去恩德尼、2 架去卢甘维尔），
+	//       斐济水上基地（5862）4 架 PBY 前推至恩德尼（3937），构建恩德尼+卢甘维尔双 6 架 PBY 26 hex 深搜网点亮南云 ——
+	if groundAirfieldAvailable(snapshot, santaCruzVilaAirfieldID) {
+		pbyByStatus := map[string][]game.AirUnit{}
+		for _, aircraft := range snapshot.GroundAircraft {
+			if aircraft.Faction != snapshot.Faction() || aircraft.CarrierID != santaCruzVilaAirfieldID || !aircraft.Seaplane {
+				continue
+			}
+			if used[aircraft.ID] || aircraft.TaskID != "" || aircraft.Damaged || aircraft.Maintenance > 0 || !assignableStatus(aircraft.Status) {
+				continue
+			}
+			pbyByStatus[aircraft.Status] = append(pbyByStatus[aircraft.Status], aircraft)
+		}
+		for _, status := range []string{"ready", "deck", "service", "hangar"} {
+			pool := pbyByStatus[status]
+			if len(pool) == 0 {
+				continue
+			}
+			sort.Slice(pool, func(i, j int) bool { return pool[i].ID < pool[j].ID })
+			limit := game.SortieRangeForTask(pool[0].BaseRange, game.LoadoutTank, "transfer")
+			canNdeni := ndeniHealthy && game.Distance(santaCruzVilaCoord, santaCruzNdeniCoord) <= limit && transferTimeSafe(game.Distance(santaCruzVilaCoord, santaCruzNdeniCoord), 5)
+			canLuganville := luganvilleHealthy && game.Distance(santaCruzVilaCoord, santaCruzLuganvilleCoord) <= limit && transferTimeSafe(game.Distance(santaCruzVilaCoord, santaCruzLuganvilleCoord), 5)
+			if !canNdeni && !canLuganville {
+				continue
+			}
+			toNdeni := []game.AirUnit{}
+			toLuganville := []game.AirUnit{}
+			if canNdeni && canLuganville {
+				for index, aircraft := range pool {
+					if index%2 == 0 {
+						toNdeni = append(toNdeni, aircraft)
+					} else {
+						toLuganville = append(toLuganville, aircraft)
+					}
+				}
+			} else if canNdeni {
+				toNdeni = pool
+			} else {
+				toLuganville = pool
+			}
+			for _, split := range []struct {
+				dest  string
+				batch []game.AirUnit
+			}{
+				{dest: santaCruzNdeniCoord, batch: toNdeni},
+				{dest: santaCruzLuganvilleCoord, batch: toLuganville},
+			} {
+				if len(split.batch) == 0 {
+					continue
+				}
+				batch := split.batch
+				if len(batch) > 4 {
+					batch = batch[:4]
+				}
+				ids := groundIDs(batch)
+				orders = append(orders, game.Order{Type: "LAUNCH_TRANSFER", AircraftIDs: ids, Coord: split.dest})
+				for _, id := range ids {
+					used[id] = true
+				}
+			}
+		}
+	}
+
 	if groundAirfieldAvailable(snapshot, santaCruzFijiSeaplaneID) {
 		pbyByStatus := map[string][]game.AirUnit{}
 		for _, aircraft := range snapshot.GroundAircraft {

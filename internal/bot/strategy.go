@@ -185,7 +185,7 @@ func profileByName(name string) (Profile, error) {
 			ReconGroups: 16, CAPPerCarrier: 3, MinimumStrike: 3, MaximumStrike: 28,
 			NightSafetyMargin: 6, OpposingStrikeRadius: 10, StrikeRangeMargin: 0, BomberReconLimit: 2, NightSeaplaneRecon: true,
 			SearchHeadings: map[string][]string{"A": {"NW", "NE", "W"}},
-			OperatingAreas: map[string]string{"A": "3538"},
+			OperatingAreas: map[string]string{"A": "4147"},
 			PatrolAreas: map[string][]string{"A": {
 				"3220", "3423", "2916", "2221",
 				"2624", "2431", "2834", "3235",
@@ -193,10 +193,10 @@ func profileByName(name string) (Profile, error) {
 			ObjectiveAreas: map[string]string{"A": "3725"},
 			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
 			FleetAssignments: map[string]FleetAssignment{
-				"TF16":       {Role: "main", Area: "4644", SearchCenter: "2633", Objective: "3725"},
-				"TF17":       {Role: "main", Area: "4645", SearchCenter: "2633", Objective: "3725"},
+				"TF16":       {Role: "main", Area: "4647", SearchCenter: "2635", Objective: "3725"},
+				"TF17":       {Role: "main", Area: "4648", SearchCenter: "2635", Objective: "3725"},
 				"TF64":       {Role: "surface_raider", Area: "4833", SearchCenter: "3121", Objective: "3725"},
-				"TF-COPAHEE": {Role: "ferry_carrier", Area: "4935", SearchCenter: "3535", Objective: "3725"},
+				"TF-COPAHEE": {Role: "ferry_carrier", Area: "4838", SearchCenter: "3535", Objective: "3725"},
 				"TF62.4":     {Role: "transport", Area: "3725", Objective: "3725"},
 				"TF-CONVOY":  {Role: "transport", Area: "3725", Objective: "3725"},
 			},
