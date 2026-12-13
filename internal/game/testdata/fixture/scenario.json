@@ -1602,6 +1602,7 @@
    "heavy_aa": 4,
    "light_aa": 6,
    "coastal": 2,
+   "coastal_caliber": 6,
    "aircraft": [
     "af-a-fighter-1",
     "af-a-fighter-2",
@@ -1619,6 +1620,7 @@
    "heavy_aa": 6,
    "light_aa": 9,
    "coastal": 3,
+   "coastal_caliber": 8,
    "aircraft": [
     "af-b-fighter-1",
     "af-b-fighter-2",

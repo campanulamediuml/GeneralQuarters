@@ -973,7 +973,8 @@
    "radar": false,
    "heavy_aa": 1,
    "light_aa": 3,
-   "coastal": 6,
+   "coastal": 8,
+   "coastal_caliber": 6,
    "aircraft": [
     "af-b-rabaul-fighter-1",
     "af-b-rabaul-fighter-2",
@@ -1017,7 +1018,8 @@
    "radar": false,
    "heavy_aa": 3,
    "light_aa": 20,
-   "coastal": 6,
+   "coastal": 4,
+   "coastal_caliber": 6,
    "aircraft": [
     "af-a-moresby-b25-1",
     "af-a-moresby-b25-2",
@@ -1062,7 +1064,8 @@
    "radar": false,
    "heavy_aa": 3,
    "light_aa": 20,
-   "coastal": 6,
+   "coastal": 4,
+   "coastal_caliber": 6,
    "aircraft": []
   },
   {
@@ -1075,7 +1078,9 @@
    "radar": true,
    "heavy_aa": 10,
    "light_aa": 20,
-   "coastal": 6,
+   "coastal": 8,
+   "coastal_caliber": 6,
+   "coastal_fortified": true,
    "aircraft": [
     "af-a-townsville-b17-1",
     "af-a-townsville-b17-2",

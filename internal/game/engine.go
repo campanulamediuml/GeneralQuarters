@@ -518,12 +518,17 @@ func deployAirfields(state *State, scenario ScenarioDefinition, airDefinitions a
 		if definition.Runways == 0 && strings.TrimSpace(definition.Picture) == "" {
 			picture = ""
 		}
+		coastalCaliber := definition.CoastalCaliber
+		if definition.Coastal > 0 && coastalCaliber <= 0 {
+			coastalCaliber = defaultCoastalCaliber
+		}
 		airfield := &Airfield{
 			ID: definition.ID, Faction: definition.Faction, Name: definition.Name, Coord: definition.Coord,
 			Type: definition.Type, Picture: picture,
 			Runways: definition.Runways, MaxStrength: definition.Runways * 5,
 			HangarCapacity: definition.HangarCapacity,
-			Radar:          definition.Radar, HeavyAA: intAA(definition.HeavyAA), LightAA: intAA(definition.LightAA), Coastal: definition.Coastal,
+			Radar:          definition.Radar, HeavyAA: intAA(definition.HeavyAA), LightAA: intAA(definition.LightAA),
+			Coastal: definition.Coastal, CoastalCaliber: coastalCaliber, CoastalFortified: definition.CoastalFortified && definition.Coastal > 0,
 			// 弹药供给跟着机场定义走：剧本写"这个基地不提供鱼雷"就只发炸弹。
 			Supply: definition.Supply,
 		}

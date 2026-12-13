@@ -1,4 +1,5 @@
 import { nestedLabel } from './display'
+import { formatNumber } from './format'
 import { contentImageURL } from './silhouette-masks'
 import type { AirfieldContact, GroundAirStatus } from './types'
 
@@ -50,10 +51,35 @@ export function airfieldContactStatus(airfield: AirfieldContact): GroundAirStatu
     heavy_aa: airfield.heavy_aa ?? 0,
     light_aa: airfield.light_aa ?? 0,
     coastal: airfield.coastal ?? 0,
+    coastal_caliber: airfield.coastal_caliber ?? 0,
+    coastal_fortified: Boolean(airfield.coastal_fortified),
     hangar_used: airfield.hangar_used ?? 0,
     hangar_capacity: airfield.hangar_capacity ?? 0,
     enemy_supplies: airfield.enemy_supplies ?? 0,
     supplies: airfield.supplies ?? 0,
     aircraft: [],
   }
+}
+
+function coastalGunProfile(caliber?: number): { caliber: number; shipClass: string; rate: number } {
+  const cal = caliber && caliber > 0 ? caliber : 8
+  if (cal >= 11) return { caliber: cal, shipClass: 'BB', rate: 1 }
+  if (cal >= 7) return { caliber: cal, shipClass: 'CA', rate: 1.25 }
+  if (cal >= 5.5) return { caliber: cal, shipClass: 'CL', rate: 1.75 }
+  return { caliber: cal, shipClass: 'DD', rate: 2.25 }
+}
+
+export function formatCoastalGuns(coastal?: number, caliber?: number, withUnit = true): string {
+  const count = coastal ?? 0
+  if (count <= 0) return '0'
+  const { caliber: cal } = coastalGunProfile(caliber)
+  return `${count}-${formatNumber(cal)}${withUnit ? '″' : ''}`
+}
+
+export function coastalGunHint(coastal?: number, caliber?: number, fortified?: boolean): string {
+  const count = coastal ?? 0
+  if (count <= 0) return '无岸炮'
+  const { caliber: cal, shipClass, rate } = coastalGunProfile(caliber)
+  const bunker = fortified ? '；永备掩体工事：被岸轰或空袭命中时仅 25% 概率摧毁' : '；舰队岸轰/空袭命中即削减 1 门'
+  return `岸炮 ${count}-${formatNumber(cal)}″（等同 ${shipClass} 舰炮，射速 ×${rate}）；每回合对格内每支敌舰队以 30% 基础命中开火，命中按口径÷5 结算伤害${bunker}`
 }

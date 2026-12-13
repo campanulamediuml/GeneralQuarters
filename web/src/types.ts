@@ -461,6 +461,8 @@ export interface AirfieldContact {
   heavy_aa?: number
   light_aa?: number
   coastal?: number
+  coastal_caliber?: number
+  coastal_fortified?: boolean
   hangar_used?: number
   /** 停机上限：跑道数×6，剧本可覆盖（转场进入已满机场会被拒绝） */
   hangar_capacity?: number
@@ -539,6 +541,8 @@ export interface GroundAirStatus {
   heavy_aa: number
   light_aa: number
   coastal: number
+  coastal_caliber?: number
+  coastal_fortified?: boolean
   hangar_used: number
   /** 停机上限（航空算子数）：跑道数×6，剧本可覆盖；转场进入已满机场会被拒绝 */
   hangar_capacity: number

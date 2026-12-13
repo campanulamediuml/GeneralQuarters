@@ -335,10 +335,10 @@ func TestMidwayScenarioLayout(t *testing.T) {
 	}
 	eastern := state.Airfields["af-midway-eastern"]
 	lagoon := state.Airfields["af-midway-lagoon"]
-	if eastern == nil || eastern.Coord != "2458" || eastern.Type != AirfieldLarge || eastern.Runways != 3 || !eastern.Radar || eastern.HeavyAA != 6 || eastern.LightAA != 20 || eastern.Coastal != 6 {
+	if eastern == nil || eastern.Coord != "2458" || eastern.Type != AirfieldLarge || eastern.Runways != 3 || !eastern.Radar || eastern.HeavyAA != 6 || eastern.LightAA != 20 || eastern.Coastal != 6 || eastern.CoastalCaliber != 5 {
 		t.Errorf("东岛机场配置错误：%+v", eastern)
 	}
-	if lagoon == nil || lagoon.Coord != "2459" || lagoon.Type != AirfieldSeaplane {
+	if lagoon == nil || lagoon.Coord != "2459" || lagoon.Type != AirfieldSeaplane || lagoon.Coastal != 4 || lagoon.CoastalCaliber != 7 {
 		t.Errorf("沙洲水上飞机基地配置错误：%+v", lagoon)
 	}
 	StartBattle(&state)

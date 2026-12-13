@@ -70,9 +70,19 @@ func TestCoralAirfieldSizes(t *testing.T) {
 	if townsville := state.Airfields["af-a-townsville"]; !townsville.Radar || townsville.HeavyAA != 10 || townsville.LightAA != 20 {
 		t.Fatalf("汤斯维尔应为有雷达 / 10 重防空 / 20 轻防空，实际 %+v", townsville)
 	}
-	for _, id := range []string{"af-b-rabaul", "af-a-cairns", "af-a-townsville"} {
-		if airfield := state.Airfields[id]; airfield == nil || airfield.Coastal != 6 {
-			t.Fatalf("%s 的岸炮应为 6，实际 %+v", id, airfield)
+	wantCoastal := map[string]struct {
+		count     int
+		caliber   float64
+		fortified bool
+	}{
+		"af-b-rabaul":     {8, 6, false},
+		"af-a-moresby":    {4, 6, false},
+		"af-a-cairns":     {4, 6, false},
+		"af-a-townsville": {8, 6, true},
+	}
+	for id, want := range wantCoastal {
+		if airfield := state.Airfields[id]; airfield == nil || airfield.Coastal != want.count || airfield.CoastalCaliber != want.caliber || airfield.CoastalFortified != want.fortified {
+			t.Fatalf("%s 的岸炮应为 %d-%g″(fortified=%v)，实际 %+v", id, want.count, want.caliber, want.fortified, airfield)
 		}
 	}
 	// 老存档没有 picture 字段：按 type 现算，也能拿到图标。

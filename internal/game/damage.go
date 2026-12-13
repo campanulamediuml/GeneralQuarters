@@ -33,10 +33,11 @@ func (cause HitCause) String() string {
 }
 
 type Hit struct {
-	AttackerID   string
-	AttackerType string
-	TargetID     string
-	Cause        HitCause
+	AttackerID      string
+	AttackerType    string
+	AttackerCaliber float64
+	TargetID        string
+	Cause           HitCause
 	// Warned 表示本次空袭已被目标方提前发现，DCT 临时 +1（规则书 408 行）
 	Warned bool
 }
@@ -632,7 +633,11 @@ func hitAttacker(state *State, hit Hit) *Unit {
 		return attacker
 	}
 	if hit.AttackerType != "" {
-		return &Unit{ID: hit.AttackerID, Type: hit.AttackerType}
+		return &Unit{
+			ID:   hit.AttackerID,
+			Type: hit.AttackerType,
+			Card: ShipCard{MainGunCaliber: hit.AttackerCaliber},
+		}
 	}
 	return nil
 }

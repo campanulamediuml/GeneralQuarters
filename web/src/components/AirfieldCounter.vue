@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { GroundAirStatus } from '../types'
 import { formatNumber } from '../format'
-import { airfieldPictureURL, airfieldTypeHint, airfieldTypeLabel } from '../airfields'
+import { airfieldPictureURL, airfieldTypeHint, airfieldTypeLabel, coastalGunHint, formatCoastalGuns } from '../airfields'
 
 const props = defineProps<{
   airfield: GroundAirStatus
@@ -55,7 +55,7 @@ const enemyTitle = computed(() =>
     </div>
     <footer class="af-bottom">
       <span :title="`重型防空 ${formatNumber(airfield.heavy_aa)} / 轻型防空 ${formatNumber(airfield.light_aa)}`">{{ formatNumber(airfield.heavy_aa) }}-{{ formatNumber(airfield.light_aa) }}</span>
-      <strong class="af-coastal" :title="`岸炮 ${airfield.coastal} 点；每点 30% 命中随机舰船，舰队岸轰/空袭都会削减`">{{ airfield.coastal }}</strong>
+      <strong class="af-coastal" :class="{ fortified: airfield.coastal > 0 && airfield.coastal_fortified }" :title="coastalGunHint(airfield.coastal, airfield.coastal_caliber, airfield.coastal_fortified)">{{ formatCoastalGuns(airfield.coastal, airfield.coastal_caliber, false) }}</strong>
     </footer>
     <figcaption>{{ airfield.name }}</figcaption>
   </figure>
@@ -76,6 +76,7 @@ const enemyTitle = computed(() =>
 .af-image-empty .af-runway{fill:none;stroke:var(--af-ink);stroke-width:1;stroke-dasharray:3 3;opacity:.55}
 .af-image-empty .af-hangar{opacity:.35}
 .af-coastal{color:var(--af-muted)}
+.af-coastal.fortified{color:#c84b00;text-shadow:0 0 2px #fff8}
 .af-radar{width:11px;height:11px;border-radius:50%;background:#6d6a53;opacity:.45}
 .af-radar.on{background:#187cd0;opacity:1}
 .af-middle{position:relative;height:42px;display:flex;align-items:center;justify-content:center;border-left:1px solid var(--af-border);border-right:1px solid var(--af-border)}

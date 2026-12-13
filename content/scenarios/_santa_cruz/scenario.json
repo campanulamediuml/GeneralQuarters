@@ -1235,7 +1235,9 @@
    "radar": false,
    "heavy_aa": 1,
    "light_aa": 3,
-   "coastal": 8,
+   "coastal": 10,
+   "coastal_caliber": 8,
+   "coastal_fortified": true,
    "aircraft": [
     "af-b-rabaul-fighter-ace-1",
     "af-b-rabaul-fighter-ace-2",
@@ -1314,7 +1316,8 @@
    "radar": false,
    "heavy_aa": 2,
    "light_aa": 8,
-   "coastal": 8,
+   "coastal": 4,
+   "coastal_caliber": 5.5,
    "aircraft": [
     "af-b-buka-a6m3-ace-1",
     "af-b-buka-a6m3-ace-2",
@@ -1354,6 +1357,7 @@
    "heavy_aa": 4,
    "light_aa": 16,
    "coastal": 4,
+   "coastal_caliber": 5,
    "aircraft": [
     "af-a-henderson-fighter-1",
     "af-a-henderson-fighter-2",
@@ -1389,6 +1393,7 @@
    "heavy_aa": 6,
    "light_aa": 20,
    "coastal": 8,
+   "coastal_caliber": 6,
    "aircraft": [
     "af-a-espiritu-santo-b17-1",
     "af-a-espiritu-santo-b17-2",
@@ -1424,7 +1429,8 @@
    "radar": false,
    "heavy_aa": 4,
    "light_aa": 12,
-   "coastal": 8,
+   "coastal": 4,
+   "coastal_caliber": 6,
    "aircraft": []
   },
   {
@@ -1437,7 +1443,8 @@
    "radar": true,
    "heavy_aa": 6,
    "light_aa": 16,
-   "coastal": 8,
+   "coastal": 6,
+   "coastal_caliber": 6,
    "aircraft": [
     "af-a-fiji-fighter-1",
     "af-a-fiji-b17-1",
@@ -1472,7 +1479,9 @@
    "radar": true,
    "heavy_aa": 6,
    "light_aa": 20,
-   "coastal": 8,
+   "coastal": 10,
+   "coastal_caliber": 8,
+   "coastal_fortified": true,
    "aircraft": []
   },
   {
@@ -1498,7 +1507,8 @@
    "radar": false,
    "heavy_aa": 2,
    "light_aa": 8,
-   "coastal": 8,
+   "coastal": 4,
+   "coastal_caliber": 6,
    "aircraft": [
     "af-a-plaine-des-gaiacs-b25-1",
     "af-a-plaine-des-gaiacs-b25-2",

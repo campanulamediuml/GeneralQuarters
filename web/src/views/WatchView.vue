@@ -6,6 +6,7 @@ import { applyViewPatch, type ViewPatch } from '../patch'
 import { contactSizeLabel } from '../fleet'
 import { applyDisplay, label } from '../display'
 import { cycleKnots, speedKnots } from '../format'
+import { coastalGunHint, formatCoastalGuns } from '../airfields'
 import { airFormationTitle, groupAirFormationAircraft, isAirFormation } from '../airFormation'
 import type { AirTask, AirfieldContact, GameEvent, SpectatorView, Unit } from '../types'
 import HexMap from '../components/HexMap.vue'
@@ -446,7 +447,7 @@ onUnmounted(() => {
               <div><dt>阵营</dt><dd>{{ factionName(detailAirfield.faction) }}</dd></div>
               <div><dt>坐标</dt><dd>{{ detailAirfield.coord }}</dd></div>
               <div><dt>生命</dt><dd>{{ detailAirfield.strength }} / {{ detailAirfield.max_strength }}</dd></div>
-              <div><dt>岸炮</dt><dd>{{ detailAirfield.coastal }}</dd></div>
+              <div :title="coastalGunHint(detailAirfield.coastal, detailAirfield.coastal_caliber, detailAirfield.coastal_fortified)"><dt>岸炮</dt><dd :class="{ 'coastal-fortified': (detailAirfield.coastal ?? 0) > 0 && detailAirfield.coastal_fortified }">{{ formatCoastalGuns(detailAirfield.coastal, detailAirfield.coastal_caliber) }}</dd></div>
               <div><dt>驻机</dt><dd>{{ detailAirfield.hangar_used ?? 0 }} 架</dd></div>
             </dl>
             <div v-if="detailAirfieldStatus" class="watch-airfield-air">

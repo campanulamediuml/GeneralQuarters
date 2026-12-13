@@ -425,11 +425,13 @@ type AirfieldDefinition struct {
 	Type    AirfieldType `json:"type"`
 	// Picture 可覆盖按规模自动选的机场标识图片（相对 content/ 的路径）。
 	Picture string  `json:"picture"`
-	Runways int     `json:"runways"`
-	Radar   bool    `json:"radar"`
-	HeavyAA float64 `json:"heavy_aa"`
-	LightAA float64 `json:"light_aa"`
-	Coastal int     `json:"coastal"`
+	Runways          int     `json:"runways"`
+	Radar            bool    `json:"radar"`
+	HeavyAA          float64 `json:"heavy_aa"`
+	LightAA          float64 `json:"light_aa"`
+	Coastal          int     `json:"coastal"`
+	CoastalCaliber   float64 `json:"coastal_caliber"`
+	CoastalFortified bool    `json:"coastal_fortified,omitempty"`
 	// HangarCapacity 是停机上限（航空算子数），剧本可覆盖；留空时按初始跑道数 ×6 推导。
 	// 航母有独立机库容量，机场以前完全没有上限，转场可以把一堆飞机堆进同一个机场。
 	HangarCapacity int      `json:"hangar_capacity"`
@@ -460,9 +462,11 @@ type Airfield struct {
 	Strength       int     `json:"strength"`
 	MaxStrength    int     `json:"max_strength"`
 	Radar          bool    `json:"radar"`
-	HeavyAA        float64 `json:"heavy_aa"`
-	LightAA        float64 `json:"light_aa"`
-	Coastal        int     `json:"coastal"`
+	HeavyAA          float64 `json:"heavy_aa"`
+	LightAA          float64 `json:"light_aa"`
+	Coastal          int     `json:"coastal"`
+	CoastalCaliber   float64 `json:"coastal_caliber"`
+	CoastalFortified bool    `json:"coastal_fortified,omitempty"`
 	// 本回合剩余的总起降次数由 RunwayOperations 汇总；保留该字段兼容旧存档与快照。
 	OpsRemaining int `json:"ops_remaining"`
 	// 每条跑道或水上起降通道独立选择 launch 或 recovery，每回合最多 12 个算子。
@@ -494,10 +498,12 @@ type AirfieldAirStatus struct {
 	MaxRunways     int          `json:"max_runways"`
 	Runways        int          `json:"runways"`
 	Radar          bool         `json:"radar"`
-	HeavyAA        float64      `json:"heavy_aa"`
-	LightAA        float64      `json:"light_aa"`
-	Coastal        int          `json:"coastal"`
-	HangarUsed     int          `json:"hangar_used"`
+	HeavyAA          float64      `json:"heavy_aa"`
+	LightAA          float64      `json:"light_aa"`
+	Coastal          int          `json:"coastal"`
+	CoastalCaliber   float64      `json:"coastal_caliber"`
+	CoastalFortified bool         `json:"coastal_fortified,omitempty"`
+	HangarUsed       int          `json:"hangar_used"`
 	HangarCapacity int          `json:"hangar_capacity"`
 	// EnemySupplies 是敌方卸在本机场的滩头物资：只要有货，维修就停摆，炮击清空后才恢复维修。
 	EnemySupplies int `json:"enemy_supplies"`

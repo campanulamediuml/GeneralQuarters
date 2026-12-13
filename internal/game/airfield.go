@@ -3,26 +3,29 @@ package game
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 )
 
 // AirfieldContact 是侦察发现的敌方机场（只上报类型与跑道数，不返回防空和燃料等细节）。
 type AirfieldContact struct {
-	ID          string       `json:"id"`
-	Name        string       `json:"name"`
-	Faction     string       `json:"faction"`
-	Coord       string       `json:"coord"`
-	Type        AirfieldType `json:"type"`
-	Picture     string       `json:"picture"`
-	Runways     int          `json:"runways"`
-	MaxRunways  int          `json:"max_runways"`
-	Strength    int          `json:"strength"`
-	MaxStrength int          `json:"max_strength"`
-	Radar       bool         `json:"radar"`
-	HeavyAA     float64      `json:"heavy_aa"`
-	LightAA     float64      `json:"light_aa"`
-	Coastal     int          `json:"coastal"`
-	HangarUsed  int          `json:"hangar_used"`
+	ID             string       `json:"id"`
+	Name           string       `json:"name"`
+	Faction        string       `json:"faction"`
+	Coord          string       `json:"coord"`
+	Type           AirfieldType `json:"type"`
+	Picture        string       `json:"picture"`
+	Runways        int          `json:"runways"`
+	MaxRunways     int          `json:"max_runways"`
+	Strength       int          `json:"strength"`
+	MaxStrength    int          `json:"max_strength"`
+	Radar          bool         `json:"radar"`
+	HeavyAA          float64      `json:"heavy_aa"`
+	LightAA          float64      `json:"light_aa"`
+	Coastal          int          `json:"coastal"`
+	CoastalCaliber   float64      `json:"coastal_caliber"`
+	CoastalFortified bool         `json:"coastal_fortified,omitempty"`
+	HangarUsed       int          `json:"hangar_used"`
 	// EnemySupplies 是敌方卸在这个机场上的滩头物资：只要有货，维修就停摆。
 	EnemySupplies int `json:"enemy_supplies"`
 	// Supplies 是机场所属方囤在这格上的物资（补给基地的存货）：炮击和空袭与跑道、岸炮一起摇落点。
@@ -129,6 +132,8 @@ func airfieldContactView(state State, airfield *Airfield, contact AirfieldContac
 	contact.HeavyAA = airfield.HeavyAA
 	contact.LightAA = airfield.LightAA
 	contact.Coastal = airfield.Coastal
+	contact.CoastalCaliber = coastalGunCaliber(airfield)
+	contact.CoastalFortified = airfield.CoastalFortified && airfield.Coastal > 0
 	contact.HangarUsed = groundedAirCount(state, airfield.ID)
 	contact.EnemySupplies = enemySuppliesAt(state, airfield)
 	contact.Supplies = shoreSupplies(state, airfield.Faction, airfield.Coord)
@@ -168,7 +173,8 @@ func VisibleGroundAir(state State, faction string) []AirfieldAirStatus {
 			Supplies: shoreSupplies(state, airfield.Faction, airfield.Coord),
 			Runways:  airfieldOperatingLanes(airfield), Radar: airfield.Radar,
 			HangarCapacity: airfield.HangarCapacity,
-			HeavyAA:        airfield.HeavyAA, LightAA: airfield.LightAA, Coastal: airfield.Coastal,
+			HeavyAA:        airfield.HeavyAA, LightAA: airfield.LightAA,
+			Coastal: airfield.Coastal, CoastalCaliber: coastalGunCaliber(airfield), CoastalFortified: airfield.CoastalFortified && airfield.Coastal > 0,
 			Aircraft: []AirfieldAirUnit{},
 		}
 		for _, aircraftID := range sortedGroundAirIDs(state, airfield.ID) {
@@ -803,7 +809,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		report.TargetAllocations = []StrikeAllocation{}
 	}
 	strengthBefore := airfield.Strength
-	coastalLoss, groundKills := 0, 0
+	coastalLoss, coastalBlocked, groundKills := 0, 0, 0
 	for _, aircraft := range bombers {
 		if !operationalAircraft(state, aircraft) {
 			continue
@@ -856,8 +862,12 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 				poolSupplies--
 				report.SupplyLosses++
 			case airStrikeCoastal:
-				airfield.Coastal--
-				coastalLoss++
+				destroyed, blocked := hitCoastalBattery(state, airfield)
+				if destroyed {
+					coastalLoss++
+				} else if blocked {
+					coastalBlocked++
+				}
 			default:
 				damageAirfieldRunway(airfield, 1)
 				report.AirfieldRunwayHits++
@@ -933,8 +943,12 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		if report.SupplyLosses > 0 {
 			supplyText = fmt.Sprintf("、物资-%d", report.SupplyLosses)
 		}
-		report.Summary = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方损失%d",
-			coord, airfield.Name, report.AAHits, report.BombAttempts, report.StrikeHits, report.AirfieldRunwayHits, report.AirfieldCoastal, supplyText, groundKills, strafeHits, report.GroundDamaged,
+		coastalBlockedText := ""
+		if coastalBlocked > 0 {
+			coastalBlockedText = fmt.Sprintf("（掩体挡住%d）", coastalBlocked)
+		}
+		report.Summary = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方损失%d",
+			coord, airfield.Name, report.AAHits, report.BombAttempts, report.StrikeHits, report.AirfieldRunwayHits, report.AirfieldCoastal, coastalBlockedText, supplyText, groundKills, strafeHits, report.GroundDamaged,
 			formatStrength(report.AirfieldBefore), formatStrength(report.AirfieldAfter),
 			RunwaysAvailable(airfield.Strength, airfield.Runways), report.AttackerLosses)
 	}
@@ -3358,11 +3372,63 @@ func selectCoastalTarget(state *State, members []*Unit) *Unit {
 	return nil
 }
 
+// defaultCoastalCaliber 是未显式配置口径的旧存档/测试桩岸炮的默认口径（8 英寸，对应重巡档次）。
+const defaultCoastalCaliber = 8.0
+
+// coastalFortifiedDestroyChance 是有永备掩体的岸炮被命中时的摧毁概率（%）。
+const coastalFortifiedDestroyChance = 25.0
+
+// hitCoastalBattery 结算一次落在岸炮上的命中：
+// 普通岸炮直接摧毁 1 门；有永备掩体的岸炮（CoastalFortified）仅 25% 概率摧毁 1 门，其余被掩体挡下。
+func hitCoastalBattery(state *State, airfield *Airfield) (destroyed, blocked bool) {
+	if airfield == nil || airfield.Coastal <= 0 {
+		return false, false
+	}
+	if airfield.CoastalFortified && probabilityRoll(&state.RNGState) >= coastalFortifiedDestroyChance {
+		return false, true
+	}
+	airfield.Coastal--
+	return true, false
+}
+
+// coastalGunCaliber 返回机场岸炮的有效口径（英寸）；无岸炮返回 0，有岸炮未填口径时默认 8 英寸。
+func coastalGunCaliber(airfield *Airfield) float64 {
+	if airfield == nil || airfield.Coastal <= 0 {
+		return 0
+	}
+	if airfield.CoastalCaliber > 0 {
+		return airfield.CoastalCaliber
+	}
+	return defaultCoastalCaliber
+}
+
+// coastalGunClass 按岸炮口径映射到对应的舰炮档次，用于复用舰种射速补偿、直伤表与洗甲板上限：
+// ≥11" → BB（×1.0），≥7" → CA（×1.25），≥5.5" → CL（×1.75），<5.5" → DD（×2.25）。
+func coastalGunClass(caliber float64) string {
+	switch {
+	case caliber >= 11:
+		return "BB"
+	case caliber >= 7:
+		return "CA"
+	case caliber >= 5.5:
+		return "CL"
+	default:
+		return "DD"
+	}
+}
+
+// coastalExpectedShots 计算岸炮本回合对单支敌方舰队的期望开火次数（岸炮门数 × 口径对应射速补偿）。
+func coastalExpectedShots(airfield *Airfield) float64 {
+	if airfield == nil || airfield.Coastal <= 0 {
+		return 0
+	}
+	return float64(airfield.Coastal) * shipFireRateMultiplier(coastalGunClass(coastalGunCaliber(airfield)))
+}
+
 // resolveCoastalFire 结算岸炮的常备射击：岸炮不是只在挨打时才还击，而是每回合对停在
-// 自己格子里的每一支敌方舰队各开火一次（每点 30%，天气修正）。同格三支舰队就是三遍齐射，
-// 所以把零散舰队堆在一个机场格上会被各自开灵一遍。命中后按运输船 20、其他舰船 5 加权选择目标。
-// 岸轰会给参与的舰船 +4 混乱，一轮齐射后要等四回合才能再打；中间那几回合岸炮照常轰，
-// 所以小型舰队硬咬岸防炮就是白挨。
+// 自己格子里的每一支敌方舰队各开火一次。开火次数与口径伤害对齐舰炮（门数 × 射速补偿、
+// 口径映射装甲档次与口径÷5 DCT 结算）；命中率保持岸炮预设诸元校射的 30% 基础值（天气修正）。
+// 命中后按运输船 20、其他舰船 5 加权选择目标。
 func resolveCoastalFire(state *State) []EngineEvent {
 	events := []EngineEvent{}
 	ids := make([]string, 0, len(state.Airfields))
@@ -3375,7 +3441,7 @@ func resolveCoastalFire(state *State) []EngineEvent {
 		if airfield == nil || airfield.Coastal <= 0 {
 			continue
 		}
-		// 按舰队分组：岸炮对每一支舰队各打一遍，不是把整格的舰船混在一起抓阑。
+		// 按舰队分组：岸炮对每一支舰队各打一遍，不是把整格的舰船混在一起抓阄。
 		groups := map[string][]*Unit{}
 		names := map[string]string{}
 		for _, unit := range state.Units {
@@ -3396,12 +3462,16 @@ func resolveCoastalFire(state *State) []EngineEvent {
 			fleetIDs = append(fleetIDs, key)
 		}
 		sort.Strings(fleetIDs)
+		caliber := coastalGunCaliber(airfield)
+		gunClass := coastalGunClass(caliber)
+		caliberText := strconv.FormatFloat(caliber, 'f', -1, 64)
 		chance := 30 + hexHitModifier(*state, airfield.Coord)
 		for _, fleetID := range fleetIDs {
 			members := groups[fleetID]
 			sort.Slice(members, func(i, j int) bool { return members[i].ID < members[j].ID })
+			shots := rollFractionalCount(state, coastalExpectedShots(airfield))
 			hits := 0
-			for shots := airfield.Coastal; shots > 0; shots-- {
+			for shot := 0; shot < shots; shot++ {
 				if chance <= 0 || probabilityRoll(&state.RNGState) >= chance {
 					continue
 				}
@@ -3419,14 +3489,20 @@ func resolveCoastalFire(state *State) []EngineEvent {
 					break
 				}
 				hits++
-				events = append(events, applyHits(state, []Hit{{AttackerID: airfield.ID, AttackerType: "CA", TargetID: target.ID, Cause: HitShell}})...)
+				events = append(events, applyHits(state, []Hit{{
+					AttackerID:      airfield.ID,
+					AttackerType:    gunClass,
+					AttackerCaliber: caliber,
+					TargetID:        target.ID,
+					Cause:           HitShell,
+				}})...)
 			}
 			if hits > 0 {
 				label := names[fleetID]
 				if label == "" {
 					label = fleetID
 				}
-				events = append(events, EngineEvent{Type: "coastal_fire", Audience: "all", Text: fmt.Sprintf("%s的岸炮对%s开火：每点%.0f%%，命中%d次", airfield.Name, label, chance, hits)})
+				events = append(events, EngineEvent{Type: "coastal_fire", Audience: "all", Text: fmt.Sprintf("%s的岸炮（%d-%s″）对%s开火：%d次判定，命中率%.0f%%，命中%d次", airfield.Name, airfield.Coastal, caliberText, label, shots, chance, hits)})
 			}
 		}
 	}
@@ -3458,7 +3534,7 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 	// 舰队炮击机场：每艘有主炮的舰船按“主炮门数 × 射速补偿”开火，
 	// 每次命中按“主炮口径 ÷ 5”（如 16 寸 = 3.2 次）结算目标池，
 	// 每次目标池结算按"跑道 : 岸炮 : 敌方物资"加权摇一个落点并扣减 1 点（跑道同步摧毁至多 1 架地面飞机）。
-	gunneryHits, airfieldDamage, groundLoss, coastalLoss := 0, 0, 0, 0
+	gunneryHits, airfieldDamage, groundLoss, coastalLoss, coastalBlocked := 0, 0, 0, 0, 0
 	supplyHits := 0
 	bombardFaction := ""
 	for _, member := range fleetMembers(state, fleetID) {
@@ -3496,8 +3572,12 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 					supplyHits++
 					continue
 				case airStrikeCoastal:
-					airfield.Coastal--
-					coastalLoss++
+					destroyed, blocked := hitCoastalBattery(state, airfield)
+					if destroyed {
+						coastalLoss++
+					} else if blocked {
+						coastalBlocked++
+					}
 					continue
 				}
 				airfieldDamage += damageAirfieldRunway(airfield, 1)
@@ -3527,8 +3607,12 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 		supText = fmt.Sprintf("，摧毁滩头物资%d点", supplyHits)
 	}
 	coastalText := ""
-	if coastalLoss > 0 {
+	if coastalLoss > 0 && coastalBlocked > 0 {
+		coastalText = fmt.Sprintf("，岸炮-%d（掩体挡住%d）", coastalLoss, coastalBlocked)
+	} else if coastalLoss > 0 {
 		coastalText = fmt.Sprintf("，岸炮-%d", coastalLoss)
+	} else if coastalBlocked > 0 {
+		coastalText = fmt.Sprintf("，岸炮掩体挡住%d", coastalBlocked)
 	}
 	events = append(events, EngineEvent{Type: "shore_bombardment", Audience: "all", Text: fmt.Sprintf("%s在%s对%s岸轰：命中%d次（机场生命值-%d，摧毁地面飞机%d%s%s），舰队混乱+4", leaderName, airfield.Coord, airfield.Name, gunneryHits, airfieldDamage, groundLoss, supText, coastalText)})
 	return events

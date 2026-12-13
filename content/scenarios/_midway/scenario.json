@@ -2093,6 +2093,7 @@
    "heavy_aa": 6,
    "light_aa": 20,
    "coastal": 6,
+   "coastal_caliber": 5,
    "hangar_capacity": 40,
    "aircraft": [
     "midway-f2a-regular-1",
@@ -2133,6 +2134,7 @@
    "heavy_aa": 2,
    "light_aa": 8,
    "coastal": 4,
+   "coastal_caliber": 7,
    "hangar_capacity": 12,
    "aircraft": [
     "midway-pby-regular-1",

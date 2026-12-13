@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { AirTask, AirUnit, AviationView, CarrierAirStatus, GroundAirStatus, Player, ReconHeading, StrikeTarget, Unit } from '../types'
-import { airfieldTypeHint, airfieldTypeLabel } from '../airfields'
+import { airfieldTypeHint, airfieldTypeLabel, coastalGunHint, formatCoastalGuns } from '../airfields'
 import { airTaskTargetLabel } from '../strikeTargets'
 import AircraftCounter from './AircraftCounter.vue'
 import AirfieldCounter from './AirfieldCounter.vue'
@@ -876,7 +876,7 @@ function operationName(carrier: CarrierAirStatus) {
             <span v-if="!isSeaplaneBase(selectedCarrier)" title="可用跑道 = ceil(生命值 / 5)，不超过总跑道数">可用跑道 <b>{{ airfield.runways }} / {{ airfield.max_runways }}</b></span>
             <span v-else>水上起降位 <b>{{ airfield.runways }}</b></span>
             <span>重型防空 <b>{{ airfield.heavy_aa }}</b> · 轻型防空 <b>{{ airfield.light_aa }}</b></span>
-            <span>岸炮 <b>{{ airfield.coastal }}</b></span>
+            <span :title="coastalGunHint(airfield.coastal, airfield.coastal_caliber, airfield.coastal_fortified)">岸炮 <b :class="{ 'coastal-fortified': airfield.coastal > 0 && airfield.coastal_fortified }">{{ formatCoastalGuns(airfield.coastal, airfield.coastal_caliber) }}</b></span>
             <span>雷达 <b>{{ airfield.radar ? '有' : '无' }}</b></span>
           </div>
           <div class="hangar-meter"><span>停机位</span><strong>{{ hangarText(selectedCarrier) }}</strong></div>

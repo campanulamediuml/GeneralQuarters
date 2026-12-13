@@ -39,16 +39,25 @@ func TestSantaCruzScenarioLoadsAndMatchesSpec(t *testing.T) {
 		}
 	}
 
-	// 核对机场岸炮：正规机场 8，亨德森 4，塔萨法隆加 0，水上飞机基地 0
+	// 核对机场岸炮：按 1942 年 10 月各基地史实配置门数与口径，塔萨法隆加及水上飞机基地为 0
+	wantCoastal := map[string]struct {
+		count     int
+		caliber   float64
+		fortified bool
+	}{
+		"af-b-rabaul":            {10, 8, true},
+		"af-b-buka":              {4, 5.5, false},
+		"af-a-henderson":         {4, 5, false},
+		"af-a-espiritu-santo":    {8, 6, false},
+		"af-a-efate":             {4, 6, false},
+		"af-a-fiji":              {6, 6, false},
+		"af-a-noumea":            {10, 8, true},
+		"af-a-plaine-des-gaiacs": {4, 6, false},
+	}
 	for id, af := range state.Airfields {
-		wantCoastal := 8
-		if id == "af-a-henderson" {
-			wantCoastal = 4
-		} else if id == "af-b-tassafaronga" || af.Type == AirfieldSeaplane {
-			wantCoastal = 0
-		}
-		if af.Coastal != wantCoastal {
-			t.Fatalf("机场 %s(%s) 岸炮应为 %d，实际 %d", af.Name, id, wantCoastal, af.Coastal)
+		want := wantCoastal[id]
+		if af.Coastal != want.count || af.CoastalCaliber != want.caliber || af.CoastalFortified != want.fortified {
+			t.Fatalf("机场 %s(%s) 岸炮应为 %d-%g″(fortified=%v)，实际 %d-%g″(fortified=%v)", af.Name, id, want.count, want.caliber, want.fortified, af.Coastal, af.CoastalCaliber, af.CoastalFortified)
 		}
 	}
 	if tas := state.Airfields["af-b-tassafaronga"]; tas == nil || tas.Coord != "3624" || tas.Runways != 0 {

@@ -148,14 +148,29 @@ func TestMarianasLandingGroups(t *testing.T) {
 		}
 	}
 
-	// 九座陆上机场各 8 点岸炮（2026-11 从 6 提到 8），水上飞机基地不带岸炮。
-	for _, id := range []string{"af-b-saipan", "af-b-tinian", "af-b-guam", "af-b-rota", "af-b-yap", "af-b-palau", "af-b-truk", "af-b-iwo", "af-b-davao"} {
-		if airfield := state.Airfields[id]; airfield == nil || airfield.Coastal != 8 {
-			t.Fatalf("%s 岸炮不是 8：%+v", id, airfield)
+	// 九座陆上机场按 1944 年 6 月史实配置门数与口径，水上飞机基地不带岸炮。
+	wantCoastal := map[string]struct {
+		count     int
+		caliber   float64
+		fortified bool
+	}{
+		"af-b-saipan": {12, 8, true},
+		"af-b-tinian": {10, 5.5, true},
+		"af-b-guam":   {12, 8, true},
+		"af-b-rota":   {4, 5, false},
+		"af-b-yap":    {6, 5.5, false},
+		"af-b-palau":  {10, 6, true},
+		"af-b-truk":   {16, 8, true},
+		"af-b-iwo":    {10, 5.5, true},
+		"af-b-davao":  {10, 6, false},
+	}
+	for id, want := range wantCoastal {
+		if airfield := state.Airfields[id]; airfield == nil || airfield.Coastal != want.count || airfield.CoastalCaliber != want.caliber || airfield.CoastalFortified != want.fortified {
+			t.Fatalf("%s 岸炮应为 %d-%g″(fortified=%v)，实际 %+v", id, want.count, want.caliber, want.fortified, airfield)
 		}
 	}
 	for _, id := range []string{"af-b-saipan-sea", "af-b-guam-sea", "af-b-palau-sea"} {
-		if airfield := state.Airfields[id]; airfield == nil || airfield.Coastal != 0 {
+		if airfield := state.Airfields[id]; airfield == nil || airfield.Coastal != 0 || airfield.CoastalCaliber != 0 {
 			t.Fatalf("%s 水上基地不该有岸炮：%+v", id, airfield)
 		}
 	}
