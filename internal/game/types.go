@@ -1044,6 +1044,12 @@ type State struct {
 	AircraftRoster map[string]AirUnit `json:"-"`
 	// EngageTried 记录本回合已经做过接敌判定的攻击编队（任务 ID），避免同编队重复判定
 	EngageTried map[string]bool `json:"engage_tried"`
+	// AirAttackedFleets 记录本回合遭到敌方空袭的舰队 → 回合号：
+	// 空袭回合该舰队暂停起飞与降落，整备和升降机提升不受影响。
+	AirAttackedFleets map[string]int `json:"air_attacked_fleets,omitempty"`
+	// AirAttackedAirfields 记录本回合遭到敌方空袭的机场 → 回合号：
+	// 空袭回合该机场暂停起飞与降落，整备和滑行不受影响。
+	AirAttackedAirfields map[string]int `json:"air_attacked_airfields,omitempty"`
 	// FleetSessions 是舰队在同一 hex 的连续停留回合数：岸轰要 1 回合，运输卸载要 3 回合
 	FleetSessions map[string]int `json:"fleet_sessions"`
 	// SurfaceBattles 是本回合发生过水面炮战的 hex。下一回合再结算时，这些 hex 里原本就在

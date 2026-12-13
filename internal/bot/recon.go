@@ -258,7 +258,24 @@ func marianasActiveReconHeadings(snapshot *Snapshot) map[string][]string {
 		if aircraft.TaskKind != "recon" || aircraft.TaskID == "" {
 			return false
 		}
-		return aircraft.Status != "hangar" && aircraft.Status != "elevator"
+		switch aircraft.Status {
+		case "service", "deck", "ready", "recon", "cap", "asw", "attack_holding", "attack", "cover", "transfer":
+			return true
+		case "recovery":
+			return aircraft.Returning
+		}
+		return false
+	}
+	recordSourceTask := func(source, taskID, heading string) {
+		if source == "" || taskID == "" {
+			return
+		}
+		key := source + "|" + taskID
+		if seenTask[key] {
+			return
+		}
+		seenTask[key] = true
+		result[source] = append(result[source], heading)
 	}
 	for _, task := range snapshot.Aviation.Tasks {
 		if task.Kind != "recon" || len(task.Aircraft) == 0 {
@@ -276,18 +293,29 @@ func marianasActiveReconHeadings(snapshot *Snapshot) map[string][]string {
 		if !active {
 			continue
 		}
-		source := task.FleetID
-		if source == "" {
-			source = fleetByCarrier[task.CarrierID]
+		recorded := false
+		for _, aircraft := range task.Aircraft {
+			if !aircraftActiveInRecon(aircraft) {
+				continue
+			}
+			if source := fleetByCarrier[aircraft.CarrierID]; source != "" {
+				recordSourceTask(source, task.ID, aircraft.Heading)
+				recorded = true
+			}
 		}
-		if source == "" {
-			source = task.Aircraft[0].OriginFleetID
+		if !recorded {
+			source := task.FleetID
+			if source == "" {
+				source = fleetByCarrier[task.CarrierID]
+			}
+			if source == "" {
+				source = task.Aircraft[0].OriginFleetID
+			}
+			if source == "" {
+				source = task.CarrierID
+			}
+			recordSourceTask(source, task.ID, task.Aircraft[0].Heading)
 		}
-		if source == "" {
-			source = task.CarrierID
-		}
-		seenTask[task.ID] = true
-		result[source] = append(result[source], task.Aircraft[0].Heading)
 	}
 	for _, task := range snapshot.GroundTasks {
 		if task.Kind != "recon" || task.Retired || len(task.Aircraft) == 0 {
@@ -297,8 +325,7 @@ func marianasActiveReconHeadings(snapshot *Snapshot) map[string][]string {
 		if source == "" {
 			source = task.FleetID
 		}
-		seenTask[task.ID] = true
-		result[source] = append(result[source], task.Aircraft[0].Heading)
+		recordSourceTask(source, task.ID, task.Aircraft[0].Heading)
 	}
 	for _, carrier := range snapshot.Aviation.Carriers {
 		fleetID := fleetByCarrier[carrier.UnitID]
@@ -306,11 +333,10 @@ func marianasActiveReconHeadings(snapshot *Snapshot) map[string][]string {
 			continue
 		}
 		for _, aircraft := range carrier.Aircraft {
-			if !aircraftActiveInRecon(aircraft) || seenTask[aircraft.TaskID] {
+			if !aircraftActiveInRecon(aircraft) {
 				continue
 			}
-			seenTask[aircraft.TaskID] = true
-			result[fleetID] = append(result[fleetID], aircraft.Heading)
+			recordSourceTask(fleetID, aircraft.TaskID, aircraft.Heading)
 		}
 	}
 	return result

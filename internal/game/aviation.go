@@ -743,6 +743,9 @@ func launchBlockReason(state State, carrier *Unit) string {
 	if carrier.Withdrawing || FleetWithdrawing(state, FleetKey(carrier)) {
 		return "正在强制撤离，无法起飞"
 	}
+	if fleetUnderAirAttack(state, FleetKey(carrier)) {
+		return "本回合遭到空袭，暂停起降作业"
+	}
 	damage := EnsureDamage(carrier)
 	switch {
 	case damage.Disabled:
@@ -2117,6 +2120,11 @@ func landingUrgencyLess(left, right *AirUnit) bool {
 }
 
 func AdvanceAviation(state *State) []EngineEvent {
+	events, pendingLandings := advanceCarrierPrepAndFlights(state)
+	return append(events, advanceCarrierRecoveryAndLaunch(state, pendingLandings)...)
+}
+
+func advanceCarrierPrepAndFlights(state *State) ([]EngineEvent, []string) {
 	EnsureAviation(state)
 	for _, aircraft := range state.Aircraft {
 		// Launched 的语义是"本回合刚从甲板放飞"（taskPhase 用它区分 launching / active），
@@ -2135,20 +2143,26 @@ func AdvanceAviation(state *State) []EngineEvent {
 	}
 	events := completeElevatorCycles(state)
 	ids := sortedAirUnitIDs(*state)
-	sort.Slice(ids, func(i, j int) bool {
-		left, right := state.Aircraft[ids[i]], state.Aircraft[ids[j]]
-		leftPending := fleetLandingPending(*state, left)
-		rightPending := fleetLandingPending(*state, right)
-		if leftPending != rightPending {
-			return leftPending
+	pendingLandings := make([]string, 0)
+	pendingSet := map[string]bool{}
+	for _, id := range ids {
+		if fleetLandingPending(*state, state.Aircraft[id]) {
+			pendingLandings = append(pendingLandings, id)
+			pendingSet[id] = true
 		}
-		if leftPending && left.Range() != right.Range() {
+	}
+	sort.Slice(pendingLandings, func(i, j int) bool {
+		left, right := state.Aircraft[pendingLandings[i]], state.Aircraft[pendingLandings[j]]
+		if left.Range() != right.Range() {
 			return left.Range() < right.Range()
 		}
-		return ids[i] < ids[j]
+		return pendingLandings[i] < pendingLandings[j]
 	})
 	processedAttacks := map[string]bool{}
 	for _, id := range ids {
+		if pendingSet[id] {
+			continue
+		}
 		aircraft := state.Aircraft[id]
 		// ids 是回合开始时拍下的快照；同一回合的空袭结算可能已经摧毁了排在后面的算子
 		// （applyAircraftHit 会 delete(state.Aircraft, id)），这里必须跳过，否则 nil 解引用
@@ -2156,7 +2170,48 @@ func AdvanceAviation(state *State) []EngineEvent {
 		if aircraft == nil {
 			continue
 		}
-		if !airborne(aircraft) {
+		events = append(events, advanceSingleCarrierAircraft(state, aircraft, processedAttacks)...)
+	}
+	return events, pendingLandings
+}
+
+func advanceCarrierRecoveryAndLaunch(state *State, pendingLandings []string) []EngineEvent {
+	events := []EngineEvent{}
+	processedAttacks := map[string]bool{}
+	for _, id := range pendingLandings {
+		aircraft := state.Aircraft[id]
+		if aircraft == nil {
+			continue
+		}
+		events = append(events, advanceSingleCarrierAircraft(state, aircraft, processedAttacks)...)
+	}
+	events = append(events, launchReadyTasks(state)...)
+	// 最后一批算子起飞的同一回合要重新评估编队：全员升空且已设目标就该当回合离场。
+	// 之前只有玩家再发一次 SET_STRIKE_TARGET 才会触发 updateAttackFormation，
+	// 编队白白在舰队上空停 1-2 回合，白白烧油。
+	events = append(events, departReadyAttacks(state)...)
+	// 已经掉头返航的成员从打击编队里拆出去单独成组：编队卡只列还在执行任务的飞机。
+	events = append(events, splitCarrierReturningMembers(state)...)
+	events = append(events, scheduleElevators(state)...)
+	for _, unit := range state.Units {
+		if unit.Deck != nil {
+			unit.Deck.Operation = ""
+			unit.Deck.LoweringCompleted = false
+		}
+	}
+	closeFinishedTasks(state)
+	// 回收后的算子会一直挂着 TaskID（分组需要），但 TaskKind 已经被 clearAirTask 清空；
+	// 分组关闭只认 TaskKind，于是这些算子在 ValidateAirOrder 里被当成"已经属于其他任务"，
+	// 而 RETURN_TO_HANGAR 又不接受 hangar 状态——飞机降落之后就永久不能再出击了。
+	clearLandedTaskResidue(state)
+	syncEmbarkedAircraft(state)
+	return events
+}
+
+func advanceSingleCarrierAircraft(state *State, aircraft *AirUnit, processedAttacks map[string]bool) []EngineEvent {
+	events := []EngineEvent{}
+	id := aircraft.ID
+	if !airborne(aircraft) {
 			// 甲板/机库里的算子不可能是"返航中"（落地时 clearAirTask 已经清过，老存档可能留着 true）。
 			// 留着它会让编队卡把地面整备的飞机混进返航队，也会被"返航中不改目标"的判定挡住。
 			aircraft.Returning = false
@@ -2186,7 +2241,7 @@ func AdvanceAviation(state *State) []EngineEvent {
 			if aircraft.Status == "recovery" && state.Units[aircraft.CarrierID] == nil {
 				aircraft.Returning = true
 				events = append(events, advanceAircraftReturn(state, aircraft)...)
-				continue
+				return events
 			}
 			if aircraft.Maintenance > 0 {
 				aircraft.Maintenance--
@@ -2232,7 +2287,7 @@ func AdvanceAviation(state *State) []EngineEvent {
 			if aircraft.Status == "hangar" {
 				refillFuelForLoadout(aircraft)
 			}
-			continue
+			return events
 		}
 		events = append(events, searchStrikeAircraft(state, aircraft)...)
 		switch aircraft.Status {
@@ -2241,14 +2296,14 @@ func AdvanceAviation(state *State) []EngineEvent {
 		case "cap":
 			if aircraft.Returning {
 				events = append(events, advanceAircraftReturn(state, aircraft)...)
-				continue
+				break
 			}
 			if state.Units[aircraft.CarrierID] == nil {
 				// 母舰沉没：CAP 立即返航，下一回合尝试备降航母或机场
 				aircraft.Returning = true
 				aircraft.ForwardCoord = ""
 				events = append(events, EngineEvent{Type: "cap_diversion", Audience: aircraft.Faction, Text: aircraft.Model + "失去母舰，转向最近的可用甲板或机场"})
-				continue
+				break
 			}
 			// 前出拦截的 CAP：拦截结束后飞回巡逻点（来回距离实际消耗航程）
 			if aircraft.ForwardCoord != "" {
@@ -2277,7 +2332,7 @@ func AdvanceAviation(state *State) []EngineEvent {
 					aircraft.Returning = true
 					events = append(events, EngineEvent{Type: "cap_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，自动返航", aircraft.Model, aircraft.AvailableRange())})
 					events = append(events, advanceAircraftReturn(state, aircraft)...)
-					continue
+					break
 				}
 				aircraft.Spend(1)
 			}
@@ -2286,7 +2341,7 @@ func AdvanceAviation(state *State) []EngineEvent {
 			// 算子会永远悬在原地烧油，直到 Range<=-5 才"燃油耗尽"——表现就是卡在空中。
 			if aircraft.Returning {
 				events = append(events, advanceAircraftReturn(state, aircraft)...)
-				continue
+				break
 			}
 			// 等集结也烧油：剩的航程只够回家了就自己脱队返航（规则书 618 行），
 			// 不能让一架等编队的飞机在母舰上空烧到油尽坠毁。
@@ -2294,7 +2349,7 @@ func AdvanceAviation(state *State) []EngineEvent {
 				aircraft.Returning = true
 				events = append(events, EngineEvent{Type: "attack_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，脱离攻击编队返航", aircraft.Model, aircraft.AvailableRange())})
 				events = append(events, advanceAircraftReturn(state, aircraft)...)
-				continue
+				break
 			}
 			aircraft.Spend(1)
 		case "attack":
@@ -2309,19 +2364,19 @@ func AdvanceAviation(state *State) []EngineEvent {
 			if state.Units[aircraft.CarrierID] == nil {
 				aircraft.Returning = true
 				events = append(events, advanceCarrierlessRecon(state, aircraft)...)
-				continue
+				break
 			}
 			events = append(events, advanceRecon(state, aircraft)...)
 		case "cover":
 			if aircraft.Returning {
 				events = append(events, advanceAircraftReturn(state, aircraft)...)
-				continue
+				break
 			}
 			events = append(events, advanceCover(state, aircraft)...)
 		case "asw":
 			if aircraft.Returning {
 				events = append(events, advanceAircraftReturn(state, aircraft)...)
-				continue
+				break
 			}
 			events = append(events, advanceASW(state, aircraft)...)
 		case "transfer":
@@ -2331,28 +2386,7 @@ func AdvanceAviation(state *State) []EngineEvent {
 			events = append(events, EngineEvent{Type: "air_destroyed", Audience: aircraft.Faction, Text: aircraft.Model + "燃油耗尽，航空算子被摧毁"})
 			delete(state.Aircraft, id)
 		}
-	}
-	events = append(events, launchReadyTasks(state)...)
-	// 最后一批算子起飞的同一回合要重新评估编队：全员升空且已设目标就该当回合离场。
-	// 之前只有玩家再发一次 SET_STRIKE_TARGET 才会触发 updateAttackFormation，
-	// 编队白白在舰队上空停 1-2 回合，白白烧油。
-	events = append(events, departReadyAttacks(state)...)
-	// 已经掉头返航的成员从打击编队里拆出去单独成组：编队卡只列还在执行任务的飞机。
-	events = append(events, splitCarrierReturningMembers(state)...)
-	events = append(events, scheduleElevators(state)...)
-	for _, unit := range state.Units {
-		if unit.Deck != nil {
-			unit.Deck.Operation = ""
-			unit.Deck.LoweringCompleted = false
-		}
-	}
-	closeFinishedTasks(state)
-	// 回收后的算子会一直挂着 TaskID（分组需要），但 TaskKind 已经被 clearAirTask 清空；
-	// 分组关闭只认 TaskKind，于是这些算子在 ValidateAirOrder 里被当成"已经属于其他任务"，
-	// 而 RETURN_TO_HANGAR 又不接受 hangar 状态——飞机降落之后就永久不能再出击了。
-	clearLandedTaskResidue(state)
-	syncEmbarkedAircraft(state)
-	return events
+		return events
 }
 
 // clearLandedTaskResidue 清掉"已经回到机库、却没有任务类型"的残留 TaskID。
@@ -2459,6 +2493,9 @@ func aboardAircraft(state State, carrierID string) int {
 func landingBlockReason(state State, carrier *Unit) string {
 	if carrier == nil || carrier.Deck == nil {
 		return "母舰不存在"
+	}
+	if fleetUnderAirAttack(state, FleetKey(carrier)) {
+		return "本回合遭到空袭，暂停起降作业"
 	}
 	damage := EnsureDamage(carrier)
 	switch {
@@ -2709,6 +2746,9 @@ func americanFleetLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit)
 func seaplaneLandingBlockReason(state State, carrier *Unit) string {
 	if carrier == nil || carrier.Deck == nil || IsCarrier(carrier) {
 		return "母舰没有可用水上飞机吊车"
+	}
+	if fleetUnderAirAttack(state, FleetKey(carrier)) {
+		return "本回合遭到空袭，暂停吊车回收"
 	}
 	damage := EnsureDamage(carrier)
 	switch {

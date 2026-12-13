@@ -380,6 +380,13 @@ func friendlyAirfieldAtCoord(state State, faction, coord string) *Airfield {
 // 1) 损管：每回合 d10 ≤ 2 时生命值 +1（不超过最大生命值）；
 // 2) 航空作业：机库整备 → 滑行到跑道 → 起飞，每回合只推进一步。
 func AdvanceAirfields(state *State) []EngineEvent {
+	events := advanceAirfieldsPrep(state)
+	// 整备完成（ready）的机场编队自动起飞，和航母的 launchReadyTasks 保持一致。
+	// 之前只有玩家再发一次命令才会离地，导致机场飞机永远停在跑道上。
+	return append(events, launchReadyGroundTasks(state)...)
+}
+
+func advanceAirfieldsPrep(state *State) []EngineEvent {
 	events := []EngineEvent{}
 	for _, id := range sortedAirfieldIDs(*state) {
 		airfield := state.Airfields[id]
@@ -431,9 +438,6 @@ func AdvanceAirfields(state *State) []EngineEvent {
 			}
 		}
 	}
-	// 整备完成（ready）的机场编队自动起飞，和航母的 launchReadyTasks 保持一致。
-	// 之前只有玩家再发一次命令才会离地，导致机场飞机永远停在跑道上。
-	events = append(events, launchReadyGroundTasks(state)...)
 	return events
 }
 
@@ -465,6 +469,10 @@ func launchReadyGroundTasks(state *State) []EngineEvent {
 		for _, aircraft := range members {
 			airfield := airfieldFor(state, aircraft.AirfieldID)
 			if airfieldOperatingLanes(airfield) == 0 {
+				continue
+			}
+			if airfieldUnderAirAttack(*state, airfield.ID) {
+				events = append(events, EngineEvent{Type: "airfield_launch_delayed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s本回合遭到空袭，暂停起飞，%s留在跑道待命", airfield.Name, aircraft.Model)})
 				continue
 			}
 			// 时间线同样管机场：05:20 之前跑道上的算子只能待命（以前这里漏了闸，
@@ -734,6 +742,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	restoreDefenders := func() {}
 	groups := [][]*AirUnit{}
 	if !clearingBeach {
+		markAirfieldUnderAirAttack(state, airfield.ID)
 		setAirfieldContact(state, faction, airfield)
 		restoreDefenders = projectDefendingGroundAir(state, defender, coord, 1)
 		groups = airfieldCAPGroups(*state, defender, coord)
@@ -1836,19 +1845,100 @@ func launchGroundAircraft(state *State, aircraft *AirfieldAirUnit, airfield *Air
 
 // AdvanceGroundAir 推进机场上的空中算子：CAP 盘旋、侦察扇面、攻击编队飞行与接敌、返航降落。
 func AdvanceGroundAir(state *State) []EngineEvent {
+	events, deferred := advanceGroundFlightsBeforeRecovery(state)
+	events = append(events, advanceGroundDeferred(state, deferred)...)
+	return append(events, splitGroundReturningMembers(state)...)
+}
+
+func groundAirDeferredToRecovery(state State, aircraft *AirfieldAirUnit) bool {
+	if aircraft == nil || !airborne(aircraft) {
+		return false
+	}
+	if aircraft.Status == "transfer" || aircraft.Status == "attack_holding" {
+		return true
+	}
+	if aircraft.Returning {
+		if aircraft.Status != "recon" {
+			return true
+		}
+		if af := airfieldFor(&state, aircraft.AirfieldID); af != nil && aircraft.Coord == af.Coord {
+			return true
+		}
+	}
+	return false
+}
+
+func advanceGroundFlightsBeforeRecovery(state *State) ([]EngineEvent, []string) {
 	events := []EngineEvent{}
 	ids := make([]string, 0, len(state.GroundAir))
 	for id := range state.GroundAir {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
+	deferred := make([]string, 0)
 	processedAttack := map[string]bool{}
 	for _, id := range ids {
 		aircraft := state.GroundAir[id]
 		if aircraft == nil {
 			continue
 		}
-		if !airborne(aircraft) {
+		if groundAirDeferredToRecovery(*state, aircraft) {
+			deferred = append(deferred, id)
+			continue
+		}
+		events = append(events, advanceSingleGroundAir(state, aircraft, processedAttack)...)
+	}
+	return events, deferred
+}
+
+func advanceGroundDeferred(state *State, ids []string) []EngineEvent {
+	events := []EngineEvent{}
+	processedAttack := map[string]bool{}
+	for _, id := range ids {
+		aircraft := state.GroundAir[id]
+		if aircraft == nil {
+			continue
+		}
+		events = append(events, advanceSingleGroundAir(state, aircraft, processedAttack)...)
+	}
+	return events
+}
+
+func departReadyGroundAttacks(state *State) []EngineEvent {
+	events := []EngineEvent{}
+	seen := map[string]bool{}
+	ids := sortedGroundAirIDsAll(*state)
+	for _, id := range ids {
+		aircraft := state.GroundAir[id]
+		if aircraft == nil || aircraft.Status != "attack_holding" || aircraft.Returning || aircraft.TaskID == "" || seen[aircraft.TaskID] {
+			continue
+		}
+		seen[aircraft.TaskID] = true
+		if !groundTaskReadyToDepart(*state, aircraft.TaskID) {
+			continue
+		}
+		for _, member := range groundTaskAircraft(*state, aircraft.TaskID) {
+			if member.Returning {
+				continue
+			}
+			member.Status = "attack"
+		}
+		events = append(events, EngineEvent{Type: "attack_departed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s攻击编队全部升空，离开机场", aircraft.Model)})
+	}
+	return events
+}
+
+func advanceGroundRecoveryAndLaunch(state *State, deferred []string) []EngineEvent {
+	events := advanceGroundDeferred(state, deferred)
+	events = append(events, launchReadyGroundTasks(state)...)
+	events = append(events, departReadyGroundAttacks(state)...)
+	events = append(events, splitGroundReturningMembers(state)...)
+	return events
+}
+
+func advanceSingleGroundAir(state *State, aircraft *AirfieldAirUnit, processedAttack map[string]bool) []EngineEvent {
+	events := []EngineEvent{}
+	if !airborne(aircraft) {
 			// 地面上的算子不可能是"返航中"：落地那一刻就该清掉。老存档里可能留着 true，
 			// 这里统一纠正——否则它会被当成"已经在回家"的成员，跳过设目标、也进不了编队出发判定。
 			aircraft.Returning = false
@@ -1867,88 +1957,85 @@ func AdvanceGroundAir(state *State) []EngineEvent {
 					events = append(events, EngineEvent{Type: "aircraft_repaired", Audience: aircraft.Faction, Text: aircraft.Model + "损伤修复完成，可以重新分配任务"})
 				}
 			}
-			// 任务循环：落回机库的 CAP／空中掩护／侦察按原参数重新整备再出动（规则书 188 行）。
-			events = append(events, restartCycledGroundTask(state, aircraft)...)
-			continue
+		// 任务循环：落回机库的 CAP／空中掩护／侦察按原参数重新整备再出动（规则书 188 行）。
+		events = append(events, restartCycledGroundTask(state, aircraft)...)
+		return events
+	}
+	events = append(events, searchGroundStrikeAircraft(state, aircraft)...)
+	switch aircraft.Status {
+	case "cap":
+		// CAP 和空中掩护是同一套机制：飞向指定目标（舰队或机场）上空，
+		// 覆盖目标周围 1 格，敌机进入就爆发空战。以前 CAP 只是原地烧油，
+		// 指定别处舰队上空无异于设了不用。
+		if aircraft.Returning {
+			events = append(events, advanceGroundAirReturn(state, aircraft)...)
+		} else if !processedAttack[aircraft.TaskID] {
+			events = append(events, advanceGroundPatrol(state, aircraft, "cap")...)
+			processedAttack[aircraft.TaskID] = true
 		}
-		events = append(events, searchGroundStrikeAircraft(state, aircraft)...)
-		switch aircraft.Status {
-		case "cap":
-			// CAP 和空中掩护是同一套机制：飞向指定目标（舰队或机场）上空，
-			// 覆盖目标周围 1 格，敌机进入就爆发空战。以前 CAP 只是原地烧油，
-			// 指定别处舰队上空无异于设了不用。
-			if aircraft.Returning {
-				events = append(events, advanceGroundAirReturn(state, aircraft)...)
-			} else if !processedAttack[aircraft.TaskID] {
-				events = append(events, advanceGroundPatrol(state, aircraft, "cap")...)
-				processedAttack[aircraft.TaskID] = true
-			}
-		case "asw":
-			if aircraft.Returning {
-				events = append(events, advanceGroundAirReturn(state, aircraft)...)
-			} else if !processedAttack[aircraft.TaskID] {
-				events = append(events, advanceGroundPatrol(state, aircraft, "asw")...)
-				processedAttack[aircraft.TaskID] = true
-			}
-		case "recon":
-			events = append(events, advanceGroundRecon(state, aircraft)...)
-		case "attack_holding":
-			// 被召回的等待编队要立刻往回飞：以前这里不看 Returning，召回后还在原地持
-			// 续扣油，直到燃油耗尽——和舰载机那边修过的"卡在空中"是同一个形状。
-			if aircraft.Returning {
-				events = append(events, advanceGroundAirReturn(state, aircraft)...)
-				continue
-			}
-			// 机场编队同样要等还没返航的算子全部升空、目标已定才离场；
-			// 之前这里只扣航程不做状态切换，导致对地编队永远停在机场上空。
-			if groupReady := groundTaskReadyToDepart(*state, aircraft.TaskID); groupReady {
-				for _, member := range groundTaskAircraft(*state, aircraft.TaskID) {
-					// 已经掉头返航的成员不跟着改状态：它们走 advanceGroundAirReturn 自己回家，
-					// 编队剩下的人继续出击（"燃料不够的自己拆编队返航"）。
-					if member.Returning {
-						continue
-					}
-					member.Status = "attack"
+	case "asw":
+		if aircraft.Returning {
+			events = append(events, advanceGroundAirReturn(state, aircraft)...)
+		} else if !processedAttack[aircraft.TaskID] {
+			events = append(events, advanceGroundPatrol(state, aircraft, "asw")...)
+			processedAttack[aircraft.TaskID] = true
+		}
+	case "recon":
+		events = append(events, advanceGroundRecon(state, aircraft)...)
+	case "attack_holding":
+		// 被召回的等待编队要立刻往回飞：以前这里不看 Returning，召回后还在原地持
+		// 续扣油，直到燃油耗尽——和舰载机那边修过的"卡在空中"是同一个形状。
+		if aircraft.Returning {
+			events = append(events, advanceGroundAirReturn(state, aircraft)...)
+			break
+		}
+		// 机场编队同样要等还没返航的算子全部升空、目标已定才离场；
+		// 之前这里只扣航程不做状态切换，导致对地编队永远停在机场上空。
+		if groupReady := groundTaskReadyToDepart(*state, aircraft.TaskID); groupReady {
+			for _, member := range groundTaskAircraft(*state, aircraft.TaskID) {
+				// 已经掉头返航的成员不跟着改状态：它们走 advanceGroundAirReturn 自己回家，
+				// 编队剩下的人继续出击（"燃料不够的自己拆编队返航"）。
+				if member.Returning {
+					continue
 				}
-				events = append(events, EngineEvent{Type: "attack_departed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s攻击编队全部升空，离开机场", aircraft.Model)})
-			} else if airfieldFor(state, aircraft.AirfieldID) != nil && aircraft.AvailableRange() <= airfieldRtbDistance(*state, aircraft) {
-				// 等编队的时候也要看油：剩的航程只够回家就自己退出，别在跑道上空烧干。
-				aircraft.Returning = true
-				events = append(events, EngineEvent{Type: "attack_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，脱离攻击编队返航", aircraft.Model, aircraft.AvailableRange())})
-			} else {
-				aircraft.Spend(1)
+				member.Status = "attack"
 			}
-		case "attack":
-			if aircraft.Returning {
-				events = append(events, advanceGroundAirReturn(state, aircraft)...)
-			} else if !processedAttack[aircraft.TaskID] {
-				events = append(events, advanceGroundAttack(state, aircraft)...)
-				processedAttack[aircraft.TaskID] = true
-			}
-		case "cover":
-			// 返航的掩护机必须逐架处理：advanceGroundAirReturn 只飞传进去的那一架，
-			// 以前它被 processedAttack 整队挡在门外，一个 3 机掩护队每回合只有排第一的那架
-			// 往回飞，另外两架原地等着——入夜前根本回不了家（表现就是"掩护不自动返航"）。
-			// 还在值班的才需要整队一次（advanceGroundPatrol 自己会遍历成员）。
-			if aircraft.Returning {
-				events = append(events, advanceGroundAirReturn(state, aircraft)...)
-			} else if !processedAttack[aircraft.TaskID] {
-				events = append(events, advanceGroundPatrol(state, aircraft, "cover")...)
-				processedAttack[aircraft.TaskID] = true
-			}
-		case "transfer":
-			// 转场同理：逐架往各自机场飞。以前这里不看 Returning，一直走 advanceGroundTransfer，
-			// 目的地被清空后每回合都判一次"目的地不再是我方机场"，目标在原点和其他机场之间来回跳。
-			if aircraft.Returning {
-				events = append(events, advanceGroundAirReturn(state, aircraft)...)
-			} else if !processedAttack[aircraft.TaskID] {
-				events = append(events, advanceGroundTransfer(state, aircraft)...)
-				processedAttack[aircraft.TaskID] = true
-			}
+			events = append(events, EngineEvent{Type: "attack_departed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s攻击编队全部升空，离开机场", aircraft.Model)})
+		} else if airfieldFor(state, aircraft.AirfieldID) != nil && aircraft.AvailableRange() <= airfieldRtbDistance(*state, aircraft) {
+			// 等编队的时候也要看油：剩的航程只够回家就自己退出，别在跑道上空烧干。
+			aircraft.Returning = true
+			events = append(events, EngineEvent{Type: "attack_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，脱离攻击编队返航", aircraft.Model, aircraft.AvailableRange())})
+		} else {
+			aircraft.Spend(1)
+		}
+	case "attack":
+		if aircraft.Returning {
+			events = append(events, advanceGroundAirReturn(state, aircraft)...)
+		} else if !processedAttack[aircraft.TaskID] {
+			events = append(events, advanceGroundAttack(state, aircraft)...)
+			processedAttack[aircraft.TaskID] = true
+		}
+	case "cover":
+		// 返航的掩护机必须逐架处理：advanceGroundAirReturn 只飞传进去的那一架，
+		// 以前它被 processedAttack 整队挡在门外，一个 3 机掩护队每回合只有排第一的那架
+		// 往回飞，另外两架原地等着——入夜前根本回不了家（表现就是"掩护不自动返航"）。
+		// 还在值班的才需要整队一次（advanceGroundPatrol 自己会遍历成员）。
+		if aircraft.Returning {
+			events = append(events, advanceGroundAirReturn(state, aircraft)...)
+		} else if !processedAttack[aircraft.TaskID] {
+			events = append(events, advanceGroundPatrol(state, aircraft, "cover")...)
+			processedAttack[aircraft.TaskID] = true
+		}
+	case "transfer":
+		// 转场同理：逐架往各自机场飞。以前这里不看 Returning，一直走 advanceGroundTransfer，
+		// 目的地被清空后每回合都判一次"目的地不再是我方机场"，目标在原点和其他机场之间来回跳。
+		if aircraft.Returning {
+			events = append(events, advanceGroundAirReturn(state, aircraft)...)
+		} else if !processedAttack[aircraft.TaskID] {
+			events = append(events, advanceGroundTransfer(state, aircraft)...)
+			processedAttack[aircraft.TaskID] = true
 		}
 	}
-	// 已经掉头返航的机场算子从打击编队里拆出去单独成组（与舰载机同一套逻辑）。
-	events = append(events, splitGroundReturningMembers(state)...)
 	return events
 }
 
@@ -2366,6 +2453,11 @@ func advanceGroundAirReturn(state *State, aircraft *AirfieldAirUnit) (result []E
 }
 
 func landGroundAircraftUsingRunway(state *State, aircraft *AirfieldAirUnit, airfield *Airfield) []EngineEvent {
+	if airfieldUnderAirAttack(*state, airfield.ID) {
+		aircraft.Returning = true
+		aircraft.Spend(1)
+		return []EngineEvent{{Type: "airfield_landing_delayed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s本回合遭到空袭，暂停降落，%s继续盘旋等待（剩余航程%d）", airfield.Name, aircraft.Model, aircraft.Range())}}
+	}
 	if airfieldOperatingLanes(airfield) > 0 && !useRunwayOperation(airfield, runwayDirectionRecovery) {
 		aircraft.Returning = true
 		aircraft.Spend(1)
@@ -2561,6 +2653,13 @@ func advanceGroundTransfer(state *State, aircraft *AirfieldAirUnit) []EngineEven
 		return events
 	}
 	if host != nil {
+		if fleetUnderAirAttack(*state, FleetKey(host)) {
+			for _, member := range members {
+				member.Returning = false
+				member.Spend(1)
+			}
+			return []EngineEvent{{Type: "air_landing_delayed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s本回合遭到空袭，暂停降落，%s转场编队在舰队上空盘旋等待", host.Name, aircraft.Model)}}
+		}
 		// 上舰：逐架转成舰载机算子停在甲板回收位，机库满的留给下一回合。
 		for _, member := range members {
 			if host.Card.HangarCapacity > 0 && host.Card.Aircraft >= host.Card.HangarCapacity {

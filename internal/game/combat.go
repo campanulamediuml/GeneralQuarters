@@ -635,8 +635,19 @@ func torpedoVolley(state *State, attackers, enemies []Unit) ([]Hit, []EngineEven
 	return hits, events
 }
 
-// positionSpeedGap 是抢到阵位所需的航速差（节）：差不到这个数就算咬住了。
-const positionSpeedGap = 5
+// positionChancePerKnot 是目标每比己方快 1 节时压制阵位的概率（百分数，10 节及以上封顶 100%）。
+const positionChancePerKnot = 10.0
+
+func positionSeizeChance(attackerKnots, targetKnots int, targetCanFormLine bool) float64 {
+	if !targetCanFormLine || targetKnots <= attackerKnots {
+		return 0
+	}
+	chance := float64(targetKnots-attackerKnots) * positionChancePerKnot
+	if chance > 100 {
+		return 100
+	}
+	return chance
+}
 
 // fleetMovedThisTurn 判断一支舰队本回合有没有移动过：开进交战 hex 的新来者才算。
 func fleetMovedThisTurn(state *State, members []Unit) bool {
@@ -915,9 +926,11 @@ func resolveSurfaceBattle(state *State, coord string, factions map[string][]Unit
 			if len(enemies) > 1 {
 				fleet.target = enemies[nextUint64(&state.RNGState)%uint64(len(enemies))]
 			}
-			if fleet.target.line && fleet.target.knots-fleet.knots >= positionSpeedGap {
-				fleet.half = true
-				events = append(events, EngineEvent{Type: "position_seized", Audience: "all", Text: fmt.Sprintf("%s：%s（%d节）比%s（%d节）慢%d节以上，阵位被压住，本轮只有一半火炮能开火", coord, fleet.name, fleet.knots, fleet.target.name, fleet.target.knots, positionSpeedGap)})
+			if chance := positionSeizeChance(fleet.knots, fleet.target.knots, fleet.target.line); chance > 0 {
+				if chance >= 100 || probabilityRoll(&state.RNGState) < chance {
+					fleet.half = true
+					events = append(events, EngineEvent{Type: "position_seized", Audience: "all", Text: fmt.Sprintf("%s：%s（%d节）比%s（%d节）慢%d节（压制率%.0f%%），阵位被压住，本轮只有一半火炮能开火", coord, fleet.name, fleet.knots, fleet.target.name, fleet.target.knots, fleet.target.knots-fleet.knots, chance)})
+				}
 			}
 			hits, volleyEvents := gunneryVolley(state, fleet.aliveMembers(state), fleet.target.aliveMembers(state), fleet.half)
 			events = append(events, volleyEvents...)

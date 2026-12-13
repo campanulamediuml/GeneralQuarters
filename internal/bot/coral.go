@@ -8,7 +8,7 @@ import (
 
 const (
 	coralTransportHoldCoord  = "1623"
-	coralTransportCommitTurn = 175
+	coralTransportCommitTurn = 135
 	coralAirfieldHoldTurn    = 140
 	coralMoresbyCoord        = "1611"
 	coralLaeCoord            = "0910"

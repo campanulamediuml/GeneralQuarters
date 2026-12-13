@@ -1452,11 +1452,17 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 	events = append(events, AdvanceShipConditions(state)...)
 	// 上回合可能留下了 0 生命值的幽灵舰（延迟沉没没被 flush），先清干净再结算航空与编队。
 	events = append(events, sweepSunkUnits(state)...)
-	events = append(events, AdvanceAviation(state)...)
-	// 整装待发的判定放在航空推进之后：本回合刚整备完/刚提升上甲板的算子这一回合就该是"待发"。
+	// 航空推进分两阶段：先统一结算整备与舰载/陆基空中进攻，再统一结算航母与机场的降落、起飞和升降机调度。
+	// 这样无论来袭的是舰载机还是陆基机，遭空袭的舰队与机场本回合都会暂停起飞和降落，而整备和升降机提升不受影响。
+	events = append(events, advanceAirfieldsPrep(state)...)
+	carrierPrepEvents, pendingLandings := advanceCarrierPrepAndFlights(state)
+	events = append(events, carrierPrepEvents...)
+	groundFlightEvents, groundDeferred := advanceGroundFlightsBeforeRecovery(state)
+	events = append(events, groundFlightEvents...)
+	events = append(events, advanceCarrierRecoveryAndLaunch(state, pendingLandings)...)
+	// 整装待发的判定放在航母航空推进之后：本回合刚整备完/刚提升上甲板的算子这一回合就该是"待发"。
 	events = syncArmedAircraft(state, events)
-	events = append(events, AdvanceAirfields(state)...)
-	events = append(events, AdvanceGroundAir(state)...)
+	events = append(events, advanceGroundRecoveryAndLaunch(state, groundDeferred)...)
 	for _, order := range orders {
 		if order.Type != "REORGANIZE_HEX" {
 			continue
@@ -1663,6 +1669,9 @@ func advanceTurnStart(state *State) {
 	state.IntelRaised = map[string]bool{}
 	// 接敌判定每回合每编队一次。
 	state.EngageTried = map[string]bool{}
+	// 空袭打断起降只作用于发生空袭的当回合，新回合开始时清空。
+	state.AirAttackedFleets = map[string]int{}
+	state.AirAttackedAirfields = map[string]int{}
 }
 
 // advanceTurnStartWithEvents 在 advanceTurnStart 的基础上返回昼夜切换等回合开始事件。

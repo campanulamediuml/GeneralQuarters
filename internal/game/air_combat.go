@@ -71,6 +71,42 @@ func rollPilotTiers(state *State, groups ...[]*AirUnit) map[string]DiceTier {
 	return tiers
 }
 
+func markFleetUnderAirAttack(state *State, fleetID string) {
+	if state == nil || fleetID == "" {
+		return
+	}
+	if state.AirAttackedFleets == nil {
+		state.AirAttackedFleets = map[string]int{}
+	}
+	state.AirAttackedFleets[fleetID] = state.Turn
+}
+
+func fleetUnderAirAttack(state State, fleetID string) bool {
+	if fleetID == "" || state.AirAttackedFleets == nil {
+		return false
+	}
+	turn, ok := state.AirAttackedFleets[fleetID]
+	return ok && turn == state.Turn
+}
+
+func markAirfieldUnderAirAttack(state *State, airfieldID string) {
+	if state == nil || airfieldID == "" {
+		return
+	}
+	if state.AirAttackedAirfields == nil {
+		state.AirAttackedAirfields = map[string]int{}
+	}
+	state.AirAttackedAirfields[airfieldID] = state.Turn
+}
+
+func airfieldUnderAirAttack(state State, airfieldID string) bool {
+	if airfieldID == "" || state.AirAttackedAirfields == nil {
+		return false
+	}
+	turn, ok := state.AirAttackedAirfields[airfieldID]
+	return ok && turn == state.Turn
+}
+
 func operationalAircraft(state *State, aircraft *AirUnit) bool {
 	return aircraft != nil && state.Aircraft[aircraft.ID] != nil && !aircraft.Returning
 }
@@ -1141,6 +1177,7 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 		return nil
 	}
 	fleetID := FleetKey(&ships[0])
+	markFleetUnderAirAttack(state, fleetID)
 	// 空袭成功接敌时情报直接拉到 4（规则书 624 行）：这条不是"看见一次 +1"的节奏，
 	// 用 raiseContactToMax 一次写满，不能循环调 recordContact（后者每回合只升一级）。
 	raiseContactToMax(state, faction, fleetID, ships)
@@ -1358,6 +1395,7 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 		aircraft.Returning = false
 	}
 	fleetID := FleetKey(&ships[0])
+	markFleetUnderAirAttack(state, fleetID)
 	raiseContactToMax(state, aircraft.Faction, fleetID, ships)
 
 	restoreDefenders := projectDefendingGroundAir(state, ships[0].Faction, coord, 1)
