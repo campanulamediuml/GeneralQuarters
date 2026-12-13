@@ -5,7 +5,8 @@ import "testing"
 // 航程模型：
 //
 //	基础航程 = 空载
-//	挂副油箱 -> 基础 x 1.3，不带惩罚
+//	纯副油箱 -> 基础 x 1.5
+//	炸弹/鱼雷 + 副油箱 -> 基础 x 1.3，不带惩罚
 //	不挂副油箱 -> 在基础上施加惩罚（重型炸弹 -30%；鱼雷只是没有加成）
 //
 // 备用航程（4 hex）单独记账。
@@ -17,6 +18,7 @@ func TestSortieRangeModel(t *testing.T) {
 		reserve int
 		note    string
 	}{
+		{LoadoutTank, 14, 4, "纯副油箱 = 9x1.5"},
 		{LoadoutBombTank, 12, 4, "炸弹+副油箱 = 9x1.3"},
 		{LoadoutTorpedoTank, 12, 4, "鱼雷+副油箱 = 9x1.3"},
 		{LoadoutBomb, 6, 4, "重型炸弹 = 9x0.7"},

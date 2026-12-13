@@ -400,7 +400,8 @@ func ValidateLoadoutWithSupply(kind string, seaplane bool, antiGround, antiShip 
 
 // SortieBaseRange 返回挂载本身的正常航程，不包含任务加成或备用油。
 //   - 重型炸弹（炸弹且不挂副油箱）：base × 0.7；
-//   - 携带副油箱：base × 1.3；
+//   - 纯副油箱（不挂武器）：base × 1.5；
+//   - 副油箱 + 炸弹 / 鱼雷 / 深水炸弹：base × 1.3；
 //   - 其余：base。
 func SortieBaseRange(base int, loadout Loadout) int {
 	if base < 0 {
@@ -409,16 +410,23 @@ func SortieBaseRange(base int, loadout Loadout) int {
 	if loadout.IsHeavyBomb() {
 		return roundRatio(base, 7, 10)
 	}
+	if NormalizeLoadout(loadout) == LoadoutTank {
+		return roundRatio(base, 15, 10)
+	}
 	if loadout.HasTank() {
 		return roundRatio(base, 13, 10)
 	}
 	return base
 }
 
-// SortieRangeForTask 在挂载航程上叠加任务修正。只有转场任务提供 ×1.7 加成。
+// SortieRangeForTask 在挂载航程上叠加任务修正。只有转场任务提供 ×1.5 加成：
+// 纯副油箱转场为 base × 1.5 × 1.5 = base × 2.25，带武器副油箱转场为 base × 1.3 × 1.5 = base × 1.95。
 func SortieRangeForTask(base int, loadout Loadout, taskKind string) int {
 	if taskKind == "transfer" && loadout.HasTank() {
-		return roundRatio(base, 221, 100)
+		if NormalizeLoadout(loadout) == LoadoutTank {
+			return roundRatio(base, 225, 100)
+		}
+		return roundRatio(base, 195, 100)
 	}
 	return SortieBaseRange(base, loadout)
 }

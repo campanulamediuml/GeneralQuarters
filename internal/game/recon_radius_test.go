@@ -6,14 +6,14 @@ import "testing"
 // 用转场航程算出来的半径飞机根本飞不到：燃油会在半路把它叫回来，
 // 面板上写着 12 hex、实际只能扫 10 hex。
 func TestReconRadiusUsesActualLoadout(t *testing.T) {
-	// 基础航程 12 的水机：侦察挂载 16（12×1.3），半径 8，往返正好 16。
-	aircraft := AirUnit{AircraftState: AircraftState{Kind: "recon", Seaplane: true, MaxRange: 16, BaseRange: 12}}
-	if got, want := ReconRadiusLimit(aircraft), 8; got != want {
+	// 基础航程 12 的水机：纯副油箱侦察挂载 18（12×1.5），半径 9，往返正好 18。
+	aircraft := AirUnit{AircraftState: AircraftState{Kind: "recon", Seaplane: true, MaxRange: 18, BaseRange: 12}}
+	if got, want := ReconRadiusLimit(aircraft), 9; got != want {
 		t.Fatalf("水机侦察半径应为侦察挂载航程的一半：got %d want %d", got, want)
 	}
 	// 半径不随当前油量变化：同一机型在快照里必须只有一个上限。
 	aircraft.Fuel = Fuel{Tank: 6, Reserve: 4}
-	if got, want := ReconRadiusLimit(aircraft), 8; got != want {
+	if got, want := ReconRadiusLimit(aircraft), 9; got != want {
 		t.Fatalf("半径上限不应随燃油账本变化：got %d want %d", got, want)
 	}
 }

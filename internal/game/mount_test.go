@@ -2,21 +2,20 @@ package game
 
 import "testing"
 
-// 规则书 59 行：转场航程 = base × 1.3（副油箱）× 1.7（转场）= base × 2.21，
-// 例如基础 9 → 20、10 → 22、15 → 33。
+// 纯副油箱航程 = base × 1.5；转场任务再 × 1.5，合计 base × 2.25，
+// 例如基础 9 → 20、10 → 23、15 → 34；侦察（纯副油箱）15 → 23。
 func TestTransferRangeAddsThirtyPercentTwice(t *testing.T) {
 	if got := SortieRangeForTask(9, LoadoutTank, "transfer"); got != 20 {
 		t.Fatalf("转场航程错误：%d（期望20）", got)
 	}
-	if got := SortieRangeForTask(10, LoadoutTank, "transfer"); got != 22 {
-		t.Fatalf("转场航程错误：%d（期望22）", got)
+	if got := SortieRangeForTask(10, LoadoutTank, "transfer"); got != 23 {
+		t.Fatalf("转场航程错误：%d（期望23）", got)
 	}
-	// 只算 1.7 会给 26、只算 1.69 会给 25：卡住乘算系数，别让“合并成一个系数”混回来。
-	if got := SortieRangeForTask(15, LoadoutTank, "transfer"); got != 33 {
-		t.Fatalf("转场应当按 1.3×1.7=2.21 计算：15 → 33，实际 %d", got)
+	if got := SortieRangeForTask(15, LoadoutTank, "transfer"); got != 34 {
+		t.Fatalf("转场应当按 1.5×1.5=2.25 计算：15 → 34，实际 %d", got)
 	}
-	if got := SortieRangeForTask(15, LoadoutTank, "recon"); got != 20 {
-		t.Fatalf("同一个副油箱在侦察任务中不应获得转场加成：%d", got)
+	if got := SortieRangeForTask(15, LoadoutTank, "recon"); got != 23 {
+		t.Fatalf("同一个纯副油箱在侦察任务中应按 ×1.5 计算（23）且不应获得转场加成：%d", got)
 	}
 }
 

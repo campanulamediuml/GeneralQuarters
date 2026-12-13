@@ -27,19 +27,19 @@ func TestGenericTankReplacesTaskSpecificTankOptions(t *testing.T) {
 
 func TestTransferRangeBonusBelongsToTaskNotLoadout(t *testing.T) {
 	normal := MountedFuelForTask(10, LoadoutTank, "recon")
-	if normal.Available() != 13 || normal.Internal != 10 || normal.Tank != 3 {
-		t.Fatalf("普通副油箱航程错误：%+v", normal)
+	if normal.Available() != 15 || normal.Internal != 10 || normal.Tank != 5 {
+		t.Fatalf("纯副油箱航程错误：%+v", normal)
 	}
 	transfer := MountedFuelForTask(10, LoadoutTank, "transfer")
-	if transfer.Available() != 22 || transfer.Internal != 19 || transfer.Tank != 3 {
+	if transfer.Available() != 23 || transfer.Internal != 18 || transfer.Tank != 5 {
 		t.Fatalf("转场任务航程或燃油分账错误：%+v", transfer)
 	}
 	transfer.DropTank()
-	if transfer.Available() != 19 {
+	if transfer.Available() != 18 {
 		t.Fatalf("抛弃副油箱不应撤销转场任务加成，剩余主航程=%d", transfer.Available())
 	}
-	if got := SortieRangeForTask(10, LoadoutTank, "cap"); got != 13 {
-		t.Fatalf("CAP 不应获得转场任务加成：%d", got)
+	if got := SortieRangeForTask(10, LoadoutTank, "cap"); got != 15 {
+		t.Fatalf("CAP 应为纯副油箱 ×1.5（15），不应获得转场任务加成：%d", got)
 	}
 }
 

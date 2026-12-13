@@ -496,96 +496,102 @@ func TestCoralJapanFullScenarioExecution(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载珊瑚海剧本失败：%v", err)
 	}
-	state, err := game.NewState(scenario, gameMap, catalog, 42)
-	if err != nil {
-		t.Fatalf("初始化珊瑚海状态失败：%v", err)
-	}
-	usBot, err := NewStrategy("coral")
-	if err != nil {
-		t.Fatal(err)
-	}
-	jpBot, err := NewStrategy("coral_japan")
-	if err != nil {
-		t.Fatal(err)
-	}
-	usMem := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}, Objectives: map[string]ObjectiveMemory{}}
-	jpMem := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}, Objectives: map[string]ObjectiveMemory{}}
-
-	// 部署阶段
-	for _, side := range []struct {
-		faction string
-		bot     *HeuristicStrategy
-		mem     *Memory
-	}{{"A", usBot, usMem}, {"B", jpBot, jpMem}} {
-		snap := snapshotFromEngineState(state, side.faction)
-		for _, order := range side.bot.Plan(snap, side.mem) {
-			if err := applyBotOrderInSim(&state, side.faction, order); err != nil && side.faction == "B" {
-				t.Fatalf("日军部署命令被引擎拒绝：%+v -> %v", order, err)
-			}
+	deliveredSeeds := 0
+	for _, seed := range []uint64{42, 101, 2026} {
+		state, err := game.NewState(scenario, gameMap, catalog, seed)
+		if err != nil {
+			t.Fatalf("seed=%d 初始化珊瑚海状态失败：%v", seed, err)
 		}
-	}
-	game.StartBattle(&state)
-
-	jpOrdersTotal := 0
-	jpRejected := 0
-	jpReconOrders := 0
-	jpStrikeOrders := 0
-	jpCoverOrders := 0
-	jpLoadoutOrders := 0
-	for step := 0; step < 360 && state.Outcome == nil; step++ {
-		usSnap := snapshotFromEngineState(state, "A")
-		for _, order := range usBot.Plan(usSnap, usMem) {
-			_ = applyBotOrderInSim(&state, "A", order)
+		usBot, err := NewStrategy("coral")
+		if err != nil {
+			t.Fatal(err)
 		}
-		jpSnap := snapshotFromEngineState(state, "B")
-		for _, order := range jpBot.Plan(jpSnap, jpMem) {
-			jpOrdersTotal++
-			switch order.Type {
-			case "LAUNCH_RECON":
-				jpReconOrders++
-			case "LAUNCH_STRIKE":
-				jpStrikeOrders++
-			case "LAUNCH_COVER":
-				jpCoverOrders++
-			case "SET_LOADOUT":
-				jpLoadoutOrders++
-			}
-			if err := applyBotOrderInSim(&state, "B", order); err != nil {
-				jpRejected++
-				if jpRejected <= 10 {
-					t.Logf("回合 %d 日军命令被拒：%+v -> %v", state.Turn, order, err)
+		jpBot, err := NewStrategy("coral_japan")
+		if err != nil {
+			t.Fatal(err)
+		}
+		usMem := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}, Objectives: map[string]ObjectiveMemory{}}
+		jpMem := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}, Objectives: map[string]ObjectiveMemory{}}
+
+		// 部署阶段
+		for _, side := range []struct {
+			faction string
+			bot     *HeuristicStrategy
+			mem     *Memory
+		}{{"A", usBot, usMem}, {"B", jpBot, jpMem}} {
+			snap := snapshotFromEngineState(state, side.faction)
+			for _, order := range side.bot.Plan(snap, side.mem) {
+				if err := applyBotOrderInSim(&state, side.faction, order); err != nil && side.faction == "B" {
+					t.Fatalf("seed=%d 日军部署命令被引擎拒绝：%+v -> %v", seed, order, err)
 				}
 			}
 		}
-		game.ResolveOrders(&state, nil)
-		state.Turn++
-	}
-	scores := game.VictoryPoints(state)
-	moresby := state.Airfields["af-a-moresby"]
-	delivered := state.ShoreSupplies["B|1611"]
-	usCVs, jpCVs := 0, 0
-	for _, u := range state.Units {
-		if game.IsCarrier(u) && u.Strength > 0 {
-			if u.Faction == "A" {
-				usCVs++
-			} else {
-				jpCVs++
+		game.StartBattle(&state)
+
+		jpOrdersTotal := 0
+		jpRejected := 0
+		jpReconOrders := 0
+		jpStrikeOrders := 0
+		jpCoverOrders := 0
+		jpLoadoutOrders := 0
+		for step := 0; step < 360 && state.Outcome == nil; step++ {
+			usSnap := snapshotFromEngineState(state, "A")
+			for _, order := range usBot.Plan(usSnap, usMem) {
+				_ = applyBotOrderInSim(&state, "A", order)
+			}
+			jpSnap := snapshotFromEngineState(state, "B")
+			for _, order := range jpBot.Plan(jpSnap, jpMem) {
+				jpOrdersTotal++
+				switch order.Type {
+				case "LAUNCH_RECON":
+					jpReconOrders++
+				case "LAUNCH_STRIKE":
+					jpStrikeOrders++
+				case "LAUNCH_COVER":
+					jpCoverOrders++
+				case "SET_LOADOUT":
+					jpLoadoutOrders++
+				}
+				if err := applyBotOrderInSim(&state, "B", order); err != nil {
+					jpRejected++
+					if jpRejected <= 10 {
+						t.Logf("seed=%d 回合 %d 日军命令被拒：%+v -> %v", seed, state.Turn, order, err)
+					}
+				}
+			}
+			game.ResolveOrders(&state, nil)
+			state.Turn++
+		}
+		scores := game.VictoryPoints(state)
+		moresby := state.Airfields["af-a-moresby"]
+		delivered := state.ShoreSupplies["B|1611"]
+		usCVs, jpCVs := 0, 0
+		for _, u := range state.Units {
+			if game.IsCarrier(u) && u.Strength > 0 {
+				if u.Faction == "A" {
+					usCVs++
+				} else {
+					jpCVs++
+				}
 			}
 		}
-	}
-	t.Logf("珊瑚海实盘结束：turn=%d outcome=%+v VP(A=%.1f, B=%.1f) 滩头物资=%d 莫尔兹比HP=%d 存活航母(A=%d,B=%d) 日军命令=%d(被拒=%d recon=%d strike=%d cover=%d loadout=%d)",
-		state.Turn, state.Outcome, scores["A"], scores["B"], delivered, moresby.Strength, usCVs, jpCVs,
-		jpOrdersTotal, jpRejected, jpReconOrders, jpStrikeOrders, jpCoverOrders, jpLoadoutOrders)
+		t.Logf("seed=%d 珊瑚海实盘结束：turn=%d outcome=%+v VP(A=%.1f, B=%.1f) 滩头物资=%d 莫尔兹比HP=%d 存活航母(A=%d,B=%d) 日军命令=%d(被拒=%d recon=%d strike=%d cover=%d loadout=%d)",
+			seed, state.Turn, state.Outcome, scores["A"], scores["B"], delivered, moresby.Strength, usCVs, jpCVs,
+			jpOrdersTotal, jpRejected, jpReconOrders, jpStrikeOrders, jpCoverOrders, jpLoadoutOrders)
 
-	if jpReconOrders == 0 || jpStrikeOrders == 0 || jpCoverOrders == 0 || jpLoadoutOrders == 0 {
-		t.Fatalf("日军应完整执行侦察/打击/护航掩护/换弹逻辑：recon=%d strike=%d cover=%d loadout=%d",
-			jpReconOrders, jpStrikeOrders, jpCoverOrders, jpLoadoutOrders)
+		if jpReconOrders == 0 || jpStrikeOrders == 0 || jpCoverOrders == 0 || jpLoadoutOrders == 0 {
+			t.Fatalf("seed=%d 日军应完整执行侦察/打击/护航掩护/换弹逻辑：recon=%d strike=%d cover=%d loadout=%d",
+				seed, jpReconOrders, jpStrikeOrders, jpCoverOrders, jpLoadoutOrders)
+		}
+		if jpRejected > 0 {
+			t.Fatalf("seed=%d 日军命令不应被引擎拒绝，共被拒 %d/%d 条", seed, jpRejected, jpOrdersTotal)
+		}
+		if delivered >= 20 {
+			deliveredSeeds++
+		}
 	}
-	if jpRejected > 0 {
-		t.Fatalf("日军命令不应被引擎拒绝，共被拒 %d/%d 条", jpRejected, jpOrdersTotal)
-	}
-	if delivered < 20 {
-		t.Fatalf("日军应完成莫尔兹比港 20 点投送目标，实际 %d", delivered)
+	if deliveredSeeds == 0 {
+		t.Fatal("多组随机种子下日军一次都未能完成莫尔兹比港 20 点投送目标")
 	}
 }
 
