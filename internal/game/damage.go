@@ -250,10 +250,8 @@ func AdvanceShipConditions(state *State) []EngineEvent {
 			damage.Fire = ""
 			events = append(events, EngineEvent{Type: "fire_extinguished", Audience: unit.Faction, Text: fmt.Sprintf("%s扑灭大火（%d/%d ≤ %d）", unit.Name, first, second, unit.Card.DamageControl)})
 		} else if first > unit.Card.DamageControl && second > unit.Card.DamageControl {
-			events = append(events, EngineEvent{Type: "fire_out_of_control", Audience: "all", Text: fmt.Sprintf("%s损管失败（%d/%d > %d）", unit.Name, first, second, unit.Card.DamageControl)})
-			events = append(events, sinkUnit(state, unit)...)
-		} else if d10(state) > unit.Card.DamageControl {
-			events = append(events, severeDamage(state, unit, HitFire)...)
+			events = append(events, EngineEvent{Type: "fire_out_of_control", Audience: "all", Text: fmt.Sprintf("%s大火蔓延，生命值-1（%d/%d > %d）", unit.Name, first, second, unit.Card.DamageControl)})
+			events = append(events, damageStrength(state, unit, 1)...)
 		}
 	}
 	return events
@@ -313,40 +311,47 @@ func severeDamageTableFrom(cause HitCause, unit *Unit, attacker *Unit) []string 
 	}
 	// 航母没有装甲防护，不享受"小口径打不穿"的豁免：驱逐舰的炮弹照样能打穿
 	// 航母的严重进水和弹药爆炸。这一条只保护有船体装甲的船。
+	// 小船洗甲板上限：被豁免的条目替换为 "no_effect"（未击穿主装甲，保留分母不放大其余严重伤害概率）。
+	//   - 高 2 档及以上（CA/CL/DD 打 BB、CL/DD 打 BC、DD 打 CA）：封严重进水、弹药爆炸、起火燃烧、损管能力降低；
+	//   - 高 3 档及以上（CL/DD 打 BB、DD 打 BC）：再封船体损伤、主炮毁坏（仅洗防空、雷达、零星小火等表层设施）。
 	if cause == HitShell && attacker != nil && !IsCarrier(unit) {
 		gap := shellDamageRank(unit.Type) - shellDamageRank(attacker.Type)
 		if gap <= -2 {
-			// 小口径打不穿大船：既打不出致命进水，也点不着弹药库。
-			table = dropDamageResults(table, "severe_flooding", "ammo_explosion")
+			table = blankDamageResults(table, "severe_flooding", "ammo_explosion", "burning", "dc_down")
 		}
 		if gap <= -3 {
-			table = dropDamageResults(table, "hull_damage")
+			table = blankDamageResults(table, "hull_damage", "main_gun_damage")
 		}
 	}
 	return table
 }
 
-// dropDamageResults 从伤害表里剔掉指定条目：口径不够的炮弹砸不穿战列舰的船体，
-// 与其让它抽到再改成"无效果"，不如直接不进表。
-func dropDamageResults(table []string, drop ...string) []string {
-	kept := make([]string, 0, len(table))
-	for _, entry := range table {
-		skip := false
-		for _, blocked := range drop {
-			if entry == blocked {
-				skip = true
+// blankDamageResults 把口径不够打穿的条目替换为 "no_effect"：
+// 保留表长不缩小分母，避免小口径炮弹反而更容易抽中剩余严重伤害条目。
+func blankDamageResults(table []string, block ...string) []string {
+	out := make([]string, len(table))
+	for i, entry := range table {
+		blocked := false
+		for _, target := range block {
+			if entry == target {
+				blocked = true
 				break
 			}
 		}
-		if !skip {
-			kept = append(kept, entry)
+		if blocked {
+			out[i] = "no_effect"
+		} else {
+			out[i] = entry
 		}
 	}
-	return kept
+	return out
 }
 
 // applySevereDamageResult 把一条严重伤害落到船上；抽表和落表拆开，方便逐条测试效果。
 func applySevereDamageResult(state *State, unit *Unit, result string) []EngineEvent {
+	if result == "no_effect" {
+		return nil
+	}
 	damage := EnsureDamage(unit)
 	events := []EngineEvent{{Type: "critical_damage", Audience: "all", Text: fmt.Sprintf("%s严重伤害判定：%s", unit.Name, damageName(result))}}
 	switch result {
@@ -575,22 +580,39 @@ func shellDamageRank(unitType string) int {
 	}
 }
 
-// shellDamageChance 是这一发炮弹直接打掉 1 点生命值的概率（%），只看双方档次差：
-// 同级 1%、低一档 2%、低两档 4%、低三档 8%、低四档 10%、低五档 12%。
-// 打比自己大（或同为高一档以上）的目标是 0%——这种命中只能去摇 DCT 的伤害表。
+// shellDamageChance 是这一发炮弹命中时直接打掉 1 点生命值的概率（%），只看双方装甲档次差：
+// 目标高 2 档及以上 0%、高 1 档 2%、同档 4%、低 1 档 8%、低 2 档 16%、低 3 档 32%、低 4 档及以上 64%。
 func shellDamageChance(attacker, target *Unit) float64 {
-	chances := []float64{1, 2, 4, 8, 10, 12}
 	diff := 0
 	if attacker != nil {
 		diff = shellDamageRank(target.Type) - shellDamageRank(attacker.Type)
 	}
-	if diff < 0 {
+	switch {
+	case diff <= -2:
 		return 0
+	case diff == -1:
+		return 2
+	case diff == 0:
+		return 4
+	case diff == 1:
+		return 8
+	case diff == 2:
+		return 16
+	case diff == 3:
+		return 32
+	default:
+		return 64
 	}
-	if diff >= len(chances) {
-		return chances[len(chances)-1]
+}
+
+// shellCaliberResolutions 按主炮口径（英寸）÷ 5 计算一次炮弹命中的伤害池结算次数：
+// 例如 16 英寸 = 3.2（3 次 + 20% 概率额外 1 次），5 英寸 = 1.0（固定 1 次）。
+func shellCaliberResolutions(state *State, attacker *Unit) int {
+	caliber := 5.0
+	if attacker != nil && attacker.Card.MainGunCaliber > 0 {
+		caliber = attacker.Card.MainGunCaliber
 	}
-	return chances[diff]
+	return rollFractionalCount(state, caliber/5.0)
 }
 
 // applyTransportCargoLoss 是载货舰船每次被命中的固定效果，不属于严重伤害表或 DCT：
@@ -645,6 +667,28 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 			destroyFlightDeck(target)
 		}
 	}
+	if hit.Cause == HitShell {
+		attacker := hitAttacker(state, hit)
+		// 炮弹命中时只摇一次直伤（按双方装甲档次差 0/2/4/8/16/32/64%）。
+		if chance := shellDamageChance(attacker, target); chance > 0 &&
+			probabilityRoll(&state.RNGState) < chance {
+			events = append(events, damageStrength(state, target, 1)...)
+		}
+		if state.Units[target.ID] == nil {
+			return events
+		}
+		// 之后按主炮口径 ÷ 5 进行多次 DCT 严重伤害池结算。
+		resolutions := shellCaliberResolutions(state, attacker)
+		for i := 0; i < resolutions; i++ {
+			if state.Units[target.ID] == nil {
+				break
+			}
+			if d10(state) > dctValue(state, target, hit.Warned) {
+				events = append(events, severeDamageFrom(state, target, hit.Cause, attacker)...)
+			}
+		}
+		return events
+	}
 	if d10(state) > dctValue(state, target, hit.Warned) {
 		events = append(events, severeDamageFrom(state, target, hit.Cause, hitAttacker(state, hit))...)
 	}
@@ -654,18 +698,6 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 			events = append(events, armoredCarrierBombEffect(state, target, hit.Warned)...)
 		} else {
 			events = append(events, bombHangarDeckEffect(state, target, hit.Warned)...)
-		}
-	}
-	if state.Units[target.ID] == nil {
-		return events
-	}
-	// 炮弹直击要害：不管 DCT 过不过，都按双方档次差再判一次直接扣 1 点生命值。
-	// 大口径砸薄壳（BB 打 DD）能一炮带走，小船还击战列舰则只有摇伤害表这条路。
-	if hit.Cause == HitShell {
-		attacker := hitAttacker(state, hit)
-		if chance := shellDamageChance(attacker, target); chance > 0 &&
-			probabilityRoll(&state.RNGState) < chance {
-			events = append(events, damageStrength(state, target, 1)...)
 		}
 	}
 	return events

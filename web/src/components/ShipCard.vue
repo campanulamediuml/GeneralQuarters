@@ -73,11 +73,10 @@ function number(value: number) {
     </div>
 
     <dl class="ship-stats">
-      <div><dt>火炮能力</dt><dd>{{ unit.card.gunnery }}</dd></div>
+      <div title="主炮门数决定开火次数（BB/BC ×1、CA ×1.25、CL ×1.75、DD ×2.25），口径÷5 决定命中后的伤害结算次数"><dt>主炮交战值</dt><dd>{{ unit.card.main_gun_count ? `${unit.card.main_gun_count}-${number(unit.card.main_gun_caliber)}″` : (unit.card.gunnery || 0) }}</dd></div>
       <div><dt>损管能力</dt><dd>DCT ≤ {{ unit.card.damage_control }}</dd></div>
       <div><dt>重型防空</dt><dd>{{ number(unit.card.heavy_aa) }}</dd></div>
       <div><dt>轻型防空</dt><dd>{{ number(unit.card.light_aa) }}</dd></div>
-      <div v-if="unit.card.main_gun_count"><dt>主炮配置</dt><dd>{{ unit.card.main_gun_count }} × {{ number(unit.card.main_gun_caliber) }}″</dd></div>
       <div><dt>雷达</dt><dd><template v-if="radarParts.length"><span v-for="(part, index) in radarParts" :key="part.label" class="radar-part" :class="{ down: part.down }" :title="part.title">{{ part.label }}<template v-if="index < radarParts.length - 1"> / </template></span></template><template v-else>无</template></dd></div>
       <div v-if="unit.card.hangar_capacity"><dt>{{ isCarrier ? '舰载机 / 机库' : '水机 / 机库' }}</dt><dd>{{ unit.card.aircraft }} / {{ unit.card.hangar_capacity }}</dd></div>
       <div v-if="unit.card.torpedo_salvos"><dt>鱼雷齐射</dt><dd>{{ unit.card.torpedo_salvos }} 轮</dd></div>

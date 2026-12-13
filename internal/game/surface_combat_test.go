@@ -144,3 +144,62 @@ func TestSurpriseScoreModifiers(t *testing.T) {
 		t.Fatalf("1943 年后的美军应有 d6+1，实际 %d（%v）", usScore, usMods)
 	}
 }
+
+// 混乱为纯粹时长惩罚：无论混乱值是 1 还是 10，先手固定 -1，炮击与鱼雷命中率统一 ×0.75。
+func TestConfusionIsFlatDurationDebuff(t *testing.T) {
+	baseState := State{Map: MapDefinition{}, Doctrines: map[string]string{"A": "us", "B": "japan"}, Year: 1942, Night: true}
+	attacker := &Unit{ID: "a1", Faction: "A", FleetID: "fa", Type: "BB", Coord: "0101", Strength: 6, MaxStrength: 6, Card: ShipCard{Gunnery: 16, SpeedClass: "normal", TorpedoSalvos: 2}}
+	target := &Unit{ID: "b1", Faction: "B", FleetID: "fb", Type: "BC", Coord: "0101", Strength: 5, MaxStrength: 5, Card: ShipCard{SpeedClass: "normal", DamageControl: 4}}
+	baseState.Units = map[string]*Unit{attacker.ID: attacker, target.ID: target}
+
+	// 1) 炮击命中率：无混乱 25%，混乱 1 点与 10 点均统一 25% × 0.75 = 18.75%（不受敌方混乱抵消）。
+	if got := gunneryChance(baseState, attacker, target, []Unit{*target}); math.Abs(got-25) > 0.01 {
+		t.Fatalf("无混乱炮击命中率应为 25%%，实际 %.3f", got)
+	}
+	attacker.Confusion = 1
+	target.Confusion = 5
+	if got := gunneryChance(baseState, attacker, target, []Unit{*target}); math.Abs(got-18.75) > 0.01 {
+		t.Fatalf("混乱 1 点炮击命中率应为 18.75%%，实际 %.3f", got)
+	}
+	attacker.Confusion = 10
+	if got := gunneryChance(baseState, attacker, target, []Unit{*target}); math.Abs(got-18.75) > 0.01 {
+		t.Fatalf("混乱 10 点炮击命中率仍应为 18.75%%，实际 %.3f", got)
+	}
+	fc := true
+	attacker.Card.FireControlRadar = &fc
+	if got := gunneryChance(baseState, attacker, target, []Unit{*target}); math.Abs(got-28.125) > 0.01 {
+		t.Fatalf("混乱+火控炮击命中率应为 28.125%%，实际 %.3f", got)
+	}
+
+	// 2) 鱼雷命中率：夜间日军无混乱 35%，混乱 1 点与 10 点均统一 35% × 0.75 = 26.25%。
+	jpTorp := &Unit{ID: "b2", Faction: "B", FleetID: "fb2", Type: "DD", Coord: "0101", Strength: 1, MaxStrength: 1, Card: ShipCard{TorpedoSalvos: 3}}
+	baseState.Units[jpTorp.ID] = jpTorp
+	if got := torpedoChance(baseState, jpTorp, attacker); math.Abs(got-35) > 0.01 {
+		t.Fatalf("夜间无混乱鱼雷命中率应为 35%%，实际 %.3f", got)
+	}
+	jpTorp.Confusion = 1
+	if got := torpedoChance(baseState, jpTorp, attacker); math.Abs(got-26.25) > 0.01 {
+		t.Fatalf("混乱 1 点鱼雷命中率应为 26.25%%，实际 %.3f", got)
+	}
+	jpTorp.Confusion = 10
+	if got := torpedoChance(baseState, jpTorp, attacker); math.Abs(got-26.25) > 0.01 {
+		t.Fatalf("混乱 10 点鱼雷命中率仍应为 26.25%%，实际 %.3f", got)
+	}
+
+	// 3) 先手判定：混乱 1 点与 10 点均固定 -1，且同种子下得分完全一致。
+	s1 := State{RNGState: 123, Doctrines: map[string]string{}}
+	s2 := State{RNGState: 123, Doctrines: map[string]string{}}
+	s3 := State{RNGState: 123, Doctrines: map[string]string{}}
+	u0 := []Unit{{ID: "u", Faction: "A", Type: "CA", Confusion: 0}}
+	u1 := []Unit{{ID: "u", Faction: "A", Type: "CA", Confusion: 1}}
+	u10 := []Unit{{ID: "u", Faction: "A", Type: "CA", Confusion: 10}}
+	sc0, _ := surpriseScore(&s1, "A", u0, nil, false)
+	sc1, mod1 := surpriseScore(&s2, "A", u1, nil, false)
+	sc10, mod10 := surpriseScore(&s3, "A", u10, nil, false)
+	if sc0-sc1 != 1 || sc1 != sc10 {
+		t.Fatalf("有混乱先手应固定 -1：conf0=%d conf1=%d(%v) conf10=%d(%v)", sc0, sc1, mod1, sc10, mod10)
+	}
+	if len(mod10) != 1 || mod10[0] != "混乱-1" {
+		t.Fatalf("先手混乱修正文案应为 混乱-1，实际 %v", mod10)
+	}
+}

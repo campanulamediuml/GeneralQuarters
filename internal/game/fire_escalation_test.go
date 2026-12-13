@@ -97,3 +97,58 @@ func TestNonCarrierDoesNotWithdrawWithBurning(t *testing.T) {
 		t.Fatal("非航母起火燃烧不应强制脱离")
 	}
 }
+
+// TestBurningFireDualDCT 起火燃烧每回合投两颗 DCT：全过扑灭、全不过扣 1 血且继续燃烧、一过一不过继续燃烧不扣血也不抽严重伤害。
+func TestBurningFireDualDCT(t *testing.T) {
+	// 1) 两颗全过（DC=10）：直接扑灭，不掉血。
+	{
+		state := State{RNGState: 1, Units: map[string]*Unit{
+			"bb": {ID: "bb", Name: "华盛顿", Type: "BB", Faction: "A", Strength: 6, MaxStrength: 6, Card: ShipCard{DamageControl: 10}, Damage: &ShipDamage{Fire: "burning"}},
+		}}
+		events := AdvanceShipConditions(&state)
+		if state.Units["bb"].Damage.Fire != "" || state.Units["bb"].Strength != 6 || !hasEvent(events, "fire_extinguished") {
+			t.Fatalf("双 DCT 全过应扑灭且不掉血：unit=%+v events=%v", state.Units["bb"], events)
+		}
+	}
+	// 2) 两颗全不过（DC=0）：不秒沉 6 血船，改为生命值 -1 且继续燃烧；1 血船归零沉没。
+	{
+		state := State{RNGState: 1, Units: map[string]*Unit{
+			"bb": {ID: "bb", Name: "华盛顿", Type: "BB", Faction: "A", Strength: 6, MaxStrength: 6, Card: ShipCard{DamageControl: 0}, Damage: &ShipDamage{Fire: "burning"}},
+			"dd": {ID: "dd", Name: "沃克", Type: "DD", Faction: "A", Strength: 1, MaxStrength: 1, Card: ShipCard{DamageControl: 0}, Damage: &ShipDamage{Fire: "burning"}},
+		}}
+		events := AdvanceShipConditions(&state)
+		bb := state.Units["bb"]
+		if bb == nil || bb.Strength != 5 || bb.Damage.Fire != "burning" {
+			t.Fatalf("双 DCT 全不过应扣 1 血并继续燃烧，不应秒沉满血战列舰：bb=%+v events=%v", bb, events)
+		}
+		if state.Units["dd"] != nil {
+			t.Fatalf("1 血驱逐舰双 DCT 全不过扣 1 血后应沉没：dd=%+v", state.Units["dd"])
+		}
+		if !hasEvent(events, "fire_out_of_control") {
+			t.Fatalf("双 DCT 全不过应记录 fire_out_of_control：%v", events)
+		}
+	}
+	// 3) 一过一不过（DC=5，遍历种子覆盖混合结果）：继续燃烧、不扣血、不抽严重伤害。
+	{
+		mixed := 0
+		for seed := uint64(1); seed <= 100; seed++ {
+			probe := State{RNGState: seed}
+			first, second := d10(&probe), d10(&probe)
+			if (first <= 5) == (second <= 5) {
+				continue
+			}
+			mixed++
+			state := State{RNGState: seed, Units: map[string]*Unit{
+				"bb": {ID: "bb", Name: "华盛顿", Type: "BB", Faction: "A", Strength: 6, MaxStrength: 6, Card: ShipCard{DamageControl: 5}, Damage: &ShipDamage{Fire: "burning"}},
+			}}
+			events := AdvanceShipConditions(&state)
+			bb := state.Units["bb"]
+			if bb == nil || bb.Strength != 6 || bb.Damage.Fire != "burning" || hasEvent(events, "critical_damage") || hasEvent(events, "fire_out_of_control") || hasEvent(events, "fire_extinguished") {
+				t.Fatalf("一过一不过应继续燃烧且无额外损伤：bb=%+v events=%v", bb, events)
+			}
+		}
+		if mixed == 0 {
+			t.Fatal("100 个种子里未覆盖到一过一不过的情况")
+		}
+	}
+}

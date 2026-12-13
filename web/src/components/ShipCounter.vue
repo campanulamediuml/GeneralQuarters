@@ -24,7 +24,14 @@ const speedTitle = computed(() => {
 })
 // 右下角交战值白字＝有火控雷达（Mk.8 这类），黑字＝没有；
 // 老存档没有 fire_control_radar 字段时回落到 surface_radar。
-const hasFireControlRadar = computed(() => (props.unit.card.fire_control_radar ?? props.unit.card.surface_radar) && props.unit.card.gunnery > 0)
+const hasMainGuns = computed(() => props.unit.card.main_gun_count > 0 || props.unit.card.gunnery > 0)
+const gunneryDisplay = computed(() => {
+  if (props.unit.card.main_gun_count > 0) {
+    return `${props.unit.card.main_gun_count}-${formatNumber(props.unit.card.main_gun_caliber)}`
+  }
+  return String(props.unit.card.gunnery || 0)
+})
+const hasFireControlRadar = computed(() => (props.unit.card.fire_control_radar ?? props.unit.card.surface_radar) && hasMainGuns.value)
 // 兵牌中部的剪影没有文字说明，这里用一行舰种中文名标注，避免只靠外形辨认。
 const shipClassLabel = computed(() => label('ship_type', props.unit.type))
 // 角标显示的是"这艘船最多能装多少架"（机库容量），不是当前在编数量。
@@ -66,7 +73,7 @@ const aircraftPayload = computed(() => {
       <footer class="counter-bottom">
         <span title="重型防空 / 轻型防空">{{ formatNumber(unit.card.heavy_aa) }}-{{ formatNumber(unit.card.light_aa) }}</span>
         <i></i>
-        <strong :class="{ 'fc-radar': hasFireControlRadar }" :title="hasFireControlRadar ? '火炮能力（白字＝有火控雷达）' : '火炮能力（黑字＝无火控雷达）'">{{ unit.card.gunnery }}</strong>
+        <strong :class="{ 'fc-radar': hasFireControlRadar }" :title="hasFireControlRadar ? '主炮门数-口径（英寸），白字＝有火控雷达' : '主炮门数-口径（英寸），黑字＝无火控雷达'">{{ gunneryDisplay }}</strong>
       </footer>
     </div>
 

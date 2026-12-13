@@ -105,11 +105,11 @@ func TestSurpriseHasNoCooldown(t *testing.T) {
 
 var initiativeScore = regexp.MustCompile(`([^：，=]+)=(-?\d+)（`)
 
-// scoresOf 从先手判定战报里取出每支舰队的点数。
-func scoresOf(t *testing.T, events []EngineEvent) map[string]int {
+// scoresOfType 从指定类型的判定战报里取出每支舰队的点数。
+func scoresOfType(t *testing.T, events []EngineEvent, eventType string) map[string]int {
 	t.Helper()
 	for _, event := range events {
-		if event.Type != "initiative_rolls" {
+		if event.Type != eventType {
 			continue
 		}
 		scores := map[string]int{}
@@ -118,8 +118,14 @@ func scoresOf(t *testing.T, events []EngineEvent) map[string]int {
 		}
 		return scores
 	}
-	t.Fatalf("没有先手判定战报：%v", events)
+	t.Fatalf("没有 %s 判定战报：%v", eventType, events)
 	return nil
+}
+
+// scoresOf 从炮战先手判定战报里取出每支舰队的点数。
+func scoresOf(t *testing.T, events []EngineEvent) map[string]int {
+	t.Helper()
+	return scoresOfType(t, events, "initiative_rolls")
 }
 
 func atoi(t *testing.T, text string) int {
@@ -153,7 +159,7 @@ func TestSurpriseHitsLowestEnemyFleetAndFiresInDiceOrder(t *testing.T) {
 	build := func(seed uint64) *State {
 		state := surpriseState(seed, true)
 		low := &Unit{ID: "a2", FleetID: "af2", FleetName: "低分队", Name: "低分重巡", Type: "CA", Faction: "A", Coord: "0101",
-			Strength: 6, MaxStrength: 6, Confusion: 6,
+			Strength: 6, MaxStrength: 6, Confusion: 1,
 			Card: ShipCard{Gunnery: 8, DamageControl: 6, SpeedClass: "normal", MoveCycle: []int{3}}}
 		state.Units["a1"].FleetName, state.Units["a1"].Name = "高分队", "高分重巡"
 		state.Units["a2"] = low
@@ -162,20 +168,24 @@ func TestSurpriseHitsLowestEnemyFleetAndFiresInDiceOrder(t *testing.T) {
 	seen := 0
 	for seed := uint64(1); seed <= 300; seed++ {
 		events := resolveContacts(build(seed))
+		surpriseScores := scoresOfType(t, events, "surprise_rolls")
 		scores := scoresOf(t, events)
-		if scores["低分队"] >= scores["高分队"] {
-			t.Fatalf("混乱 6 点的舰队应该总是点数最低：%v", scores)
-		}
 		if len(eventsOfType(events, "surprise")) == 0 {
 			continue
 		}
 		seen++
-		if scores["日军雷击队"] <= scores["高分队"] {
-			t.Fatalf("不是全场最高点数的舰队不该突袭：%v", scores)
+		if surpriseScores["日军雷击队"] <= surpriseScores["高分队"] && surpriseScores["日军雷击队"] <= surpriseScores["低分队"] {
+			t.Fatalf("不是全场最高突袭点数的舰队不该突袭：%v", surpriseScores)
 		}
-		for _, event := range eventsOfType(events, "torpedo_volley") {
-			if !strings.Contains(event.Text, "向低分重巡齐射") {
-				t.Fatalf("突袭鱼雷只该射向点数最低的敌军舰队：%s", event.Text)
+		lowestShip := "低分重巡"
+		if surpriseScores["高分队"] < surpriseScores["低分队"] {
+			lowestShip = "高分重巡"
+		}
+		if surpriseScores["高分队"] != surpriseScores["低分队"] {
+			for _, event := range eventsOfType(events, "torpedo_volley") {
+				if !strings.Contains(event.Text, "向"+lowestShip+"齐射") {
+					t.Fatalf("突袭鱼雷只该射向突袭点数最低的敌军舰队（应为%s，分数%v）：%s", lowestShip, surpriseScores, event.Text)
+				}
 			}
 		}
 		// 炮击顺序：每支舰队第一次开火的位置按点数从高到低。
@@ -261,12 +271,14 @@ func TestNoSurpriseWithoutTorpedoes(t *testing.T) {
 	build := func(seed uint64, salvos int) *State {
 		state := surpriseState(seed, true)
 		state.Night, state.Year = false, 1944
-		// 美军战列舰编队：雷达 + 年份，点数必定压过混乱 10 点的日军舰队。
+		// 美军战列舰编队：雷达 + 年份（+2），日军改为带混乱的非雷击舰（-1），不让日军反向突袭。
 		leader := state.Units["a1"]
 		leader.Type, leader.Name = "BB", "美军战列"
 		leader.Card.Gunnery, leader.Card.SurfaceRadar, leader.Moved = 20, true, true
 		leader.Card.TorpedoSalvos = salvos
-		state.Units["b1"].Moved, state.Units["b1"].Confusion = false, 10
+		enemy := state.Units["b1"]
+		enemy.Type, enemy.Moved, enemy.Confusion = "BB", false, 2
+		enemy.Card.TorpedoSalvos = 0
 		return state
 	}
 	for seed := uint64(1); seed <= 100; seed++ {
@@ -340,5 +352,64 @@ func TestGunneryDoesNotAffectInitiative(t *testing.T) {
 		if strings.Contains(mod, "火炮优势") {
 			t.Fatalf("不该再出现火炮优势修正：%v", mods)
 		}
+	}
+}
+
+// 炮战先手骰：1d6 + 日军夜间(+1) + 双方对海搜索雷达(+1) + 双方火控雷达(+1)，同分随机决定先后。
+func TestGunneryInitiativeRulesAndRandomTies(t *testing.T) {
+	fcFalse := false
+	fcTrue := true
+	check := func(faction string, night bool, members []Unit, wantBonus int) {
+		t.Helper()
+		sBase := State{RNGState: 99, Doctrines: map[string]string{"A": "us", "B": "japan"}, Year: 1942, Night: false}
+		baseScore, _ := gunneryInitiativeScore(&sBase, "A", []Unit{{ID: "base", Faction: "A", Type: "DD", Card: ShipCard{FireControlRadar: &fcFalse}}})
+		s := State{RNGState: 99, Doctrines: map[string]string{"A": "us", "B": "japan"}, Year: 1942, Night: night}
+		got, mods := gunneryInitiativeScore(&s, faction, members)
+		if got-baseScore != wantBonus {
+			t.Fatalf("faction=%s night=%v 期望加成 +%d，实际 +%d（mods=%v）", faction, night, wantBonus, got-baseScore, mods)
+		}
+	}
+	check("B", false, []Unit{{ID: "b", Faction: "B", Type: "DD", Card: ShipCard{FireControlRadar: &fcFalse}}}, 0)
+	check("B", true, []Unit{{ID: "b", Faction: "B", Type: "DD", Card: ShipCard{FireControlRadar: &fcFalse}}}, 1)
+	check("A", true, []Unit{{ID: "a", Faction: "A", Type: "CA", Card: ShipCard{SurfaceRadar: true, FireControlRadar: &fcFalse}}}, 1)
+	check("A", true, []Unit{{ID: "a", Faction: "A", Type: "BB", Card: ShipCard{SurfaceRadar: true, FireControlRadar: &fcTrue}}}, 2)
+	check("B", true, []Unit{{ID: "b", Faction: "B", Type: "BB", Card: ShipCard{SurfaceRadar: true, FireControlRadar: &fcTrue}}}, 3)
+	check("A", false, []Unit{{ID: "a", Faction: "A", Type: "CA", Confusion: 1, Card: ShipCard{FireControlRadar: &fcFalse}}}, -1)
+	check("A", false, []Unit{{ID: "a", Faction: "A", Type: "CA", Confusion: 10, Card: ShipCard{FireControlRadar: &fcFalse}}}, -1)
+	check("A", true, []Unit{{ID: "a", Faction: "A", Type: "BB", Confusion: 4, Card: ShipCard{SurfaceRadar: true, FireControlRadar: &fcTrue}}}, 1)
+
+	// 同分两支舰队应随机决定先后，两种先后次序都应出现。
+	aFirst, bFirst := 0, 0
+	for seed := uint64(1); seed <= 200; seed++ {
+		state := &State{
+			RNGState:      seed,
+			Map:           MapDefinition{Rows: 2, Cols: 2},
+			Contacts:      map[string]map[string]*FleetContact{},
+			Doctrines:     map[string]string{"A": "us", "B": "japan"},
+			FleetSessions: map[string]int{},
+			Year:          1942,
+			Night:         false,
+			Units: map[string]*Unit{
+				"a1": {ID: "a1", FleetID: "af", FleetName: "美军", Name: "美舰", Type: "BB", Faction: "A", Coord: "0101", Strength: 30, MaxStrength: 30, Card: ShipCard{Gunnery: 2, DamageControl: 10, FireControlRadar: &fcFalse}},
+				"b1": {ID: "b1", FleetID: "bf", FleetName: "日军", Name: "日舰", Type: "BB", Faction: "B", Coord: "0101", Strength: 30, MaxStrength: 30, Card: ShipCard{Gunnery: 2, DamageControl: 10, FireControlRadar: &fcFalse}},
+			},
+		}
+		events := resolveContacts(state)
+		scores := scoresOf(t, events)
+		if scores["美军"] != scores["日军"] {
+			continue
+		}
+		volleys := eventsOfType(events, "gunnery_volley")
+		if len(volleys) < 2 {
+			continue
+		}
+		if strings.HasPrefix(volleys[0].Text, "美舰") {
+			aFirst++
+		} else if strings.HasPrefix(volleys[0].Text, "日舰") {
+			bFirst++
+		}
+	}
+	if aFirst == 0 || bFirst == 0 {
+		t.Fatalf("炮战先手同分时应随机决定先后：美先=%d，日先=%d", aFirst, bFirst)
 	}
 }

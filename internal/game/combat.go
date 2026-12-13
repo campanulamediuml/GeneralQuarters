@@ -181,6 +181,16 @@ func hasFireControlRadar(unit *Unit) bool {
 	return unit.Card.SurfaceRadar
 }
 
+// hasFleetFireControlRadar 判断舰队里是否还有可用的火控雷达。
+func hasFleetFireControlRadar(members []Unit) bool {
+	for i := range members {
+		if hasFireControlRadar(&members[i]) {
+			return true
+		}
+	}
+	return false
+}
+
 func priorDetection(state State, observer string, enemies []Unit) bool {
 	for _, enemy := range enemies {
 		if contact := state.Contacts[observer][FleetKey(&enemy)]; contact != nil && contact.Level > 0 {
@@ -227,10 +237,32 @@ func surpriseScore(state *State, faction string, members, enemies []Unit, prior 
 		score++
 		modifiers = append(modifiers, "预先发现+1")
 	}
-	confusion := maxConfusion(members)
-	score -= confusion
-	if confusion > 0 {
-		modifiers = append(modifiers, fmt.Sprintf("混乱-%d", confusion))
+	if maxConfusion(members) > 0 {
+		score--
+		modifiers = append(modifiers, "混乱-1")
+	}
+	return score, modifiers
+}
+
+// gunneryInitiativeScore 计算炮战先后手骰：1d6 + 日军夜间(+1) + 对海搜索雷达(+1) + 火控雷达(+1) + 混乱(-1)。
+func gunneryInitiativeScore(state *State, faction string, members []Unit) (int, []string) {
+	score := d6(state)
+	modifiers := []string{}
+	if doctrineOf(*state, faction) == DoctrineJapan && state.Night {
+		score++
+		modifiers = append(modifiers, "夜间+1")
+	}
+	if hasSurfaceRadar(members) {
+		score++
+		modifiers = append(modifiers, "对海雷达+1")
+	}
+	if hasFleetFireControlRadar(members) {
+		score++
+		modifiers = append(modifiers, "火控雷达+1")
+	}
+	if maxConfusion(members) > 0 {
+		score--
+		modifiers = append(modifiers, "混乱-1")
 	}
 	return score, modifiers
 }
@@ -319,12 +351,11 @@ func gunneryChance(state State, attacker, target *Unit, enemies []Unit) float64 
 	case "storm":
 		chance -= 10
 	}
-	confusionDifference := maxConfusion(fleetMembers(&state, FleetKey(attacker))) - maxConfusion(enemies)
-	if confusionDifference > 0 {
-		chance -= 5 * float64(confusionDifference)
-	}
 	if chance < 0 {
 		chance = 0
+	}
+	if maxConfusion(fleetMembers(&state, FleetKey(attacker))) > 0 {
+		chance *= 0.75
 	}
 	if hasFireControlRadar(attacker) {
 		chance *= 1.5
@@ -335,65 +366,213 @@ func gunneryChance(state State, attacker, target *Unit, enemies []Unit) float64 
 	return math.Max(0, math.Min(100, chance))
 }
 
-// gunneryVolley 结算一轮齐射。halfGuns 为真时是被压住阵位的第一轮炮战：
-// 只有一半火炮能开火，每艘船的炮击值向下取整（炮击值 1 的船这一轮打不出来）。
-// 每次命中立即结算损伤；下一艘开火前刷新存活目标，沉没攻击方不会留下待结算命中。
+type firingSlot struct {
+	shipIndex int
+	shotIndex int
+	total     int
+}
+
+type volleySegment struct {
+	weaponName   string
+	targetID     string
+	targetName   string
+	fired        int
+	hits         int
+	chance       float64
+	damageEvents []EngineEvent
+}
+
+// buildFiringSchedule 按队内各舰开火次数排出交错开火列表：
+// 每艘舰的各发炮弹在 [0, 1) 上按 (2k+1)/(2*total) 均匀分布，同一时间点的多舰随机打散。
+func buildFiringSchedule(state *State, shots []int) []int {
+	totalShots := 0
+	for _, n := range shots {
+		totalShots += n
+	}
+	if totalShots == 0 {
+		return nil
+	}
+	slots := make([]firingSlot, 0, totalShots)
+	for shipIndex, count := range shots {
+		for k := 0; k < count; k++ {
+			slots = append(slots, firingSlot{shipIndex: shipIndex, shotIndex: k, total: count})
+		}
+	}
+	sort.Slice(slots, func(i, j int) bool {
+		lhs := (2*slots[i].shotIndex + 1) * slots[j].total
+		rhs := (2*slots[j].shotIndex + 1) * slots[i].total
+		if lhs != rhs {
+			return lhs < rhs
+		}
+		return slots[i].shipIndex < slots[j].shipIndex
+	})
+	for start := 0; start < len(slots); {
+		end := start + 1
+		for end < len(slots) && (2*slots[end].shotIndex+1)*slots[start].total == (2*slots[start].shotIndex+1)*slots[end].total {
+			end++
+		}
+		for i := end - 1; i > start; i-- {
+			j := start + int(nextUint64(&state.RNGState)%uint64(i-start+1))
+			slots[i], slots[j] = slots[j], slots[i]
+		}
+		start = end
+	}
+	order := make([]int, len(slots))
+	for i, slot := range slots {
+		order[i] = slot.shipIndex
+	}
+	return order
+}
+
+// shipFireRateMultiplier 返回舰种的射速补偿系数：
+// BB/BC ×1.0，CA ×1.25，CL ×1.75，DD ×2.25。
+func shipFireRateMultiplier(unitType string) float64 {
+	switch unitType {
+	case "BB", "BC":
+		return 1.0
+	case "CA":
+		return 1.25
+	case "CL":
+		return 1.75
+	case "DD":
+		return 2.25
+	default:
+		return 1.0
+	}
+}
+
+// shipHasMainGuns 判断舰船是否具备主炮开火能力（兼容只填旧 Gunnery 字段的测试桩与老存档）。
+func shipHasMainGuns(unit *Unit) bool {
+	return unit != nil && (unit.Card.MainGunCount > 0 || unit.Card.Gunnery > 0)
+}
+
+// shipExpectedShots 计算舰船本轮的期望开火次数（主炮门数 × 射速补偿，阵位被压住时减半）。
+func shipExpectedShots(unit *Unit, halfGuns bool) float64 {
+	if unit == nil {
+		return 0
+	}
+	var shots float64
+	if unit.Card.MainGunCount > 0 {
+		shots = float64(unit.Card.MainGunCount) * shipFireRateMultiplier(unit.Type)
+	} else if unit.Card.Gunnery > 0 {
+		shots = float64(unit.Card.Gunnery)
+	} else {
+		return 0
+	}
+	if halfGuns {
+		if unit.Card.MainGunCount == 0 && unit.Card.Gunnery == 1 {
+			return 0
+		}
+		shots /= 2.0
+	}
+	return shots
+}
+
+// rollFractionalCount 将带小数的次数折算为整数：向下取整，小数部分按百分比概率额外 +1。
+func rollFractionalCount(state *State, value float64) int {
+	if value <= 0 {
+		return 0
+	}
+	base := int(math.Floor(value))
+	frac := (value - float64(base)) * 100
+	if frac > 0 && probabilityRoll(&state.RNGState) < frac {
+		base++
+	}
+	return base
+}
+
+// gunneryVolley 结算一支舰队的一轮齐射。halfGuns 为真时是被压住阵位的炮战：
+// 开火次数减半（主炮门数 × 射速补偿 ÷ 2，小数部分按概率补 1）。
+// 队内各舰先按开火次数排出交错列表并逐发轮流开火，每次命中立即结算损伤；
+// 某舰当前锁定的目标被击沉后，下一次轮到该舰开火时自动转火同敌军舰队下一艘存活舰船。
 func gunneryVolley(state *State, attackers, enemies []Unit, halfGuns bool) ([]Hit, []EngineEvent) {
 	hits := []Hit{}
 	events := []EngineEvent{}
-	enemies = aliveUnits(state, enemies)
-	if len(enemies) == 0 {
+	if len(aliveUnits(state, enemies)) == 0 {
 		return hits, events
 	}
+	label := ""
+	if halfGuns {
+		label = "（阵位被压住，半数火炮）"
+	}
+	ships := make([]*Unit, 0, len(attackers))
+	shots := make([]int, 0, len(attackers))
 	for _, attacker := range attackers {
-		enemies = aliveUnits(state, enemies)
-		if len(enemies) == 0 {
-			break
-		}
 		weapon := state.Units[attacker.ID]
-		if weapon == nil || weapon.Card.Gunnery <= 0 {
+		if !shipHasMainGuns(weapon) {
 			continue
 		}
-		target := selectWeightedTarget(state, weapon, enemies)
-		if target == nil {
+		count := rollFractionalCount(state, shipExpectedShots(weapon, halfGuns))
+		if count <= 0 {
 			continue
 		}
-		// 炮击值为 0 的船（航母）不参加炮战：以前航母卡上被填了 Gunnery=4，
-		// 于是"列克星敦炮击妙高：4 次判定"这种战报会出现。炮击值才是权威，主炮数只用于展示。
-		if weapon.Card.Gunnery <= 0 {
+		ships = append(ships, weapon)
+		shots = append(shots, count)
+	}
+	if len(ships) == 0 {
+		return hits, events
+	}
+	schedule := buildFiringSchedule(state, shots)
+	targets := make([]*Unit, len(ships))
+	activeSegs := make([]*volleySegment, len(ships))
+	completed := make([]*volleySegment, 0, len(ships))
+	for _, idx := range schedule {
+		weapon := state.Units[ships[idx].ID]
+		if weapon == nil {
 			continue
 		}
-		shots := weapon.Card.Gunnery
-		if halfGuns {
-			shots /= 2
-		}
-		if shots <= 0 {
-			continue
-		}
-		chance := gunneryChance(*state, weapon, target, enemies)
-		count := 0
-		damageEvents := []EngineEvent{}
-		for shot := 0; shot < shots; shot++ {
-			if probabilityRoll(&state.RNGState) < chance {
-				hit := Hit{AttackerID: weapon.ID, TargetID: target.ID, Cause: HitShell}
-				hits = append(hits, hit)
-				count++
-				damageEvents = append(damageEvents, applyHits(state, []Hit{hit})...)
+		target := targets[idx]
+		if target == nil || state.Units[target.ID] == nil {
+			if activeSegs[idx] != nil && activeSegs[idx].fired > 0 {
+				completed = append(completed, activeSegs[idx])
+			}
+			activeSegs[idx] = nil
+			targets[idx] = nil
+			alive := aliveUnits(state, enemies)
+			if len(alive) == 0 {
+				break
+			}
+			target = selectWeightedTarget(state, weapon, alive)
+			if target == nil {
+				break
+			}
+			targets[idx] = target
+			activeSegs[idx] = &volleySegment{
+				weaponName: weapon.Name,
+				targetID:   target.ID,
+				targetName: target.Name,
 			}
 		}
-		label := ""
-		if halfGuns {
-			label = "（阵位被压住，半数火炮）"
+		seg := activeSegs[idx]
+		chance := gunneryChance(*state, weapon, target, aliveUnits(state, enemies))
+		seg.fired++
+		seg.chance = chance
+		if probabilityRoll(&state.RNGState) < chance {
+			hit := Hit{AttackerID: weapon.ID, TargetID: target.ID, Cause: HitShell}
+			hits = append(hits, hit)
+			seg.hits++
+			seg.damageEvents = append(seg.damageEvents, applyHits(state, []Hit{hit})...)
 		}
-		events = append(events, EngineEvent{Type: "gunnery_volley", Audience: "all", Text: fmt.Sprintf("%s%s炮击%s：%d次判定，命中率%.1f%%，命中%d次", weapon.Name, label, target.Name, shots, chance, count)})
-		events = append(events, damageEvents...)
+	}
+	for _, seg := range activeSegs {
+		if seg != nil && seg.fired > 0 {
+			completed = append(completed, seg)
+		}
+	}
+	for _, seg := range completed {
+		events = append(events, EngineEvent{
+			Type:     "gunnery_volley",
+			Audience: "all",
+			Text:     fmt.Sprintf("%s%s炮击%s：%d次判定，命中率%.1f%%，命中%d次", seg.weaponName, label, seg.targetName, seg.fired, seg.chance, seg.hits),
+		})
+		events = append(events, seg.damageEvents...)
 	}
 	return hits, events
 }
 
-// torpedoChance 计算一次齐射的命中率（规则书 336–343 行）：
+// torpedoChance 计算一次齐射的命中率：
 // 基础 25%；慢速 +10、失去动力 +20、快速 -10、驱逐舰 -10、夜间 +10；
-// 美军 1944 年以前 -20；己方混乱每点 -5。
+// 美军 1944 年以前 -20；己方处于混乱状态时命中率 ×0.75。
 func torpedoChance(state State, weapon *Unit, target *Unit) float64 {
 	chance := 25.0
 	switch EffectiveSpeedClass(target) {
@@ -412,7 +591,12 @@ func torpedoChance(state State, weapon *Unit, target *Unit) float64 {
 		chance += 10
 	}
 	chance -= rulesFor(state, weapon.Faction).EarlyRadarPenalty
-	chance -= 5 * float64(maxConfusion(fleetMembers(&state, FleetKey(weapon))))
+	if chance < 0 {
+		chance = 0
+	}
+	if maxConfusion(fleetMembers(&state, FleetKey(weapon))) > 0 {
+		chance *= 0.75
+	}
 	return math.Max(0, math.Min(100, chance))
 }
 
@@ -493,18 +677,19 @@ func fleetPositionKnots(state State, members []Unit) int {
 	return knots
 }
 
-// battleFleet 是同格混战里的一支参战舰队：先手骰、突袭、炮战对象、阵位和混乱都按它算。
+// battleFleet 是同格混战里的一支参战舰队：突袭、炮战先手、炮战对象、阵位和混乱都按它算。
 type battleFleet struct {
-	key     string
-	faction string
-	name    string
-	members []Unit
-	moved   bool
-	line    bool
-	knots   int
-	score   int
-	target  *battleFleet
-	half    bool
+	key      string
+	faction  string
+	name     string
+	members  []Unit
+	moved    bool
+	line     bool
+	knots    int
+	surprise int
+	score    int
+	target   *battleFleet
+	half     bool
 }
 
 // alive 返回舰队里还浮在水面上的舰船数。
@@ -516,6 +701,40 @@ func (f *battleFleet) alive(state *State) int {
 		}
 	}
 	return count
+}
+
+// aliveMembers 返回舰队里当前仍存活的舰船快照（顺序与原成员一致）。
+func (f *battleFleet) aliveMembers(state *State) []Unit {
+	alive := make([]Unit, 0, len(f.members))
+	for _, member := range f.members {
+		if unit := state.Units[member.ID]; unit != nil {
+			alive = append(alive, *unit)
+		}
+	}
+	return alive
+}
+
+// sortBattleFleetsRandomTies 按分数从高到低排序；点数相同的舰队使用对局 RNG 随机决定先后。
+func sortBattleFleetsRandomTies(state *State, fleets []*battleFleet, scoreOf func(*battleFleet) int) {
+	sort.SliceStable(fleets, func(i, j int) bool {
+		si, sj := scoreOf(fleets[i]), scoreOf(fleets[j])
+		if si != sj {
+			return si > sj
+		}
+		return fleets[i].key < fleets[j].key
+	})
+	for start := 0; start < len(fleets); {
+		end := start + 1
+		base := scoreOf(fleets[start])
+		for end < len(fleets) && scoreOf(fleets[end]) == base {
+			end++
+		}
+		for i := end - 1; i > start; i-- {
+			j := start + int(nextUint64(&state.RNGState)%uint64(i-start+1))
+			fleets[i], fleets[j] = fleets[j], fleets[i]
+		}
+		start = end
+	}
 }
 
 // battleFleetsOf 把同格一个阵营的舰船按舰队分组，按舰队 ID 排序。
@@ -566,13 +785,12 @@ func torpedoReady(state *State, members []Unit) bool {
 
 // resolveSurfaceBattle 结算一个 hex 里的一轮水面混战。
 //
-// 同格每支舰队各自投先手骰（规则书 5.2 的修正）：
-//   - 双方刚碰上时（这个 hex 上一回合没有炮战），全场点数最高的舰队比点数最低的敌军舰队
-//     高出阈值（白天 4、夜间 2）就突袭成功，对那支敌军舰队齐射一轮鱼雷；
-//   - 加入已在进行的炮战时，只有本回合开进来的舰队算新来者、能突袭；没人开进来的回合不判突袭；
-//   - 每支舰队随机选一支敌军舰队作为炮战对象，并对它判阵位（与是否移动无关）：
-//     比对象慢 positionSpeedGap 节以上时，本轮只有一半火炮能开火；
-//   - 全部舰队按先手点数从高到低轮流炮击。
+// 流程拆成独立的两段：
+//  1. 突袭判定（仅决定鱼雷齐射）：刚碰上或有新来者开进交战格时，每支舰队按 surpriseScore 投突袭骰；
+//     全场点数最高且为新来者的舰队比最低敌军舰队高出阈值（白天 4、夜间 2）且有鱼雷时齐射鱼雷。
+//  2. 炮战先后手与交错开火：突袭结束后，各存活舰队独立投炮战先手骰
+//     （1d6 + 日军夜间 +1 + 双方对海搜索雷达 +1 + 双方火控雷达 +1），点数相同随机决定先后；
+//     按出手顺序依次随机选一支存活敌军舰队判阵位，队内各舰按开火次数排出交错列表轮流逐发开火。
 func resolveSurfaceBattle(state *State, coord string, factions map[string][]Unit, prior map[string]bool, ongoing bool) []EngineEvent {
 	names := make([]string, 0, len(factions))
 	for faction := range factions {
@@ -591,94 +809,121 @@ func resolveSurfaceBattle(state *State, coord string, factions map[string][]Unit
 		}
 		return factions[left]
 	}
-	// 1 先手骰
-	rolls := make([]string, 0, len(fleets))
-	for _, fleet := range fleets {
-		var mods []string
-		fleet.score, mods = surpriseScore(state, fleet.faction, fleet.members, enemyShips(fleet.faction), prior[fleet.faction])
-		rolls = append(rolls, fmt.Sprintf("%s=%d（%v）", fleet.name, fleet.score, mods))
-	}
-	events = append(events, EngineEvent{Type: "initiative_rolls", Audience: "all", Text: fmt.Sprintf("%s先手判定：%s", coord, strings.Join(rolls, "，"))})
-	sort.SliceStable(fleets, func(i, j int) bool {
-		if fleets[i].score != fleets[j].score {
-			return fleets[i].score > fleets[j].score
-		}
-		return fleets[i].key < fleets[j].key
-	})
-	// 2 突袭：对象是点数最低的敌军舰队。加入已在进行的炮战时，只有本回合开进来的舰队算新来者。
-	// 双方刚碰上的话，站着没动的一方照样能突袭。
 	fresh := func(fleet *battleFleet) bool { return !ongoing || fleet.moved }
-
-	living := func(fleet *battleFleet) []*battleFleet {
-		enemies := []*battleFleet{}
-		for _, other := range fleets {
-			if other.faction != fleet.faction && other.alive(state) > 0 {
-				enemies = append(enemies, other)
-			}
-		}
-		return enemies
-	}
 	hitShips := map[string]map[string]bool{}
 	for _, fleet := range fleets {
 		hitShips[fleet.key] = map[string]bool{}
 	}
+
+	// 1 突袭判定（只决定鱼雷齐射）：仅在双方刚碰上或有舰队本回合开进来时判定。
+	canSurprise := !ongoing
+	if !canSurprise {
+		for _, fleet := range fleets {
+			if fleet.moved {
+				canSurprise = true
+				break
+			}
+		}
+	}
 	surprised := (*battleFleet)(nil)
-	if len(fleets) > 0 && fresh(fleets[0]) {
-		top := fleets[0]
-		low := (*battleFleet)(nil)
-		for _, other := range fleets {
-			if other.faction == top.faction {
+	if canSurprise && len(fleets) > 0 {
+		surpriseRolls := make([]string, 0, len(fleets))
+		for _, fleet := range fleets {
+			var mods []string
+			fleet.surprise, mods = surpriseScore(state, fleet.faction, fleet.members, enemyShips(fleet.faction), prior[fleet.faction])
+			surpriseRolls = append(surpriseRolls, fmt.Sprintf("%s=%d（%v）", fleet.name, fleet.surprise, mods))
+		}
+		events = append(events, EngineEvent{Type: "surprise_rolls", Audience: "all", Text: fmt.Sprintf("%s突袭判定：%s", coord, strings.Join(surpriseRolls, "，"))})
+		surpriseOrder := append([]*battleFleet{}, fleets...)
+		sortBattleFleetsRandomTies(state, surpriseOrder, func(f *battleFleet) int { return f.surprise })
+		if fresh(surpriseOrder[0]) {
+			top := surpriseOrder[0]
+			low := (*battleFleet)(nil)
+			lowCandidates := []*battleFleet{}
+			for _, other := range surpriseOrder {
+				if other.faction == top.faction {
+					continue
+				}
+				if low == nil || other.surprise < low.surprise {
+					low = other
+					lowCandidates = []*battleFleet{other}
+				} else if other.surprise == low.surprise {
+					lowCandidates = append(lowCandidates, other)
+				}
+			}
+			if len(lowCandidates) > 1 {
+				low = lowCandidates[nextUint64(&state.RNGState)%uint64(len(lowCandidates))]
+			}
+			threshold := 4
+			if state.Night {
+				threshold = 2
+			}
+			if low != nil && top.surprise-low.surprise >= threshold && torpedoReady(state, top.members) {
+				surprised = low
+				events = append(events, EngineEvent{Type: "surprise", Audience: "all", Text: fmt.Sprintf("%s取得突袭优势，向%s齐射鱼雷", top.name, low.name)})
+				torpedoHits, torpedoEvents := torpedoVolley(state, top.members, low.members)
+				events = append(events, torpedoEvents...)
+				for _, hit := range torpedoHits {
+					hitShips[low.key][hit.TargetID] = true
+				}
+			}
+		}
+	}
+
+	// 2 炮战先后手判定：每支仍存活的舰队独立投 1d6（日军夜间+1，双方对海雷达+1、火控雷达+1），同分随机排序。
+	gunneryOrder := make([]*battleFleet, 0, len(fleets))
+	survivingFactions := map[string]bool{}
+	for _, fleet := range fleets {
+		if fleet.alive(state) > 0 {
+			gunneryOrder = append(gunneryOrder, fleet)
+			survivingFactions[fleet.faction] = true
+		}
+	}
+	if len(survivingFactions) == 2 {
+		rolls := make([]string, 0, len(gunneryOrder))
+		for _, fleet := range gunneryOrder {
+			aliveMembers := fleet.aliveMembers(state)
+			fleet.line = fleetCanFormLine(aliveMembers)
+			fleet.knots = fleetPositionKnots(*state, aliveMembers)
+			var mods []string
+			fleet.score, mods = gunneryInitiativeScore(state, fleet.faction, aliveMembers)
+			rolls = append(rolls, fmt.Sprintf("%s=%d（%v）", fleet.name, fleet.score, mods))
+		}
+		events = append(events, EngineEvent{Type: "initiative_rolls", Audience: "all", Text: fmt.Sprintf("%s炮战先手判定：%s", coord, strings.Join(rolls, "，"))})
+		sortBattleFleetsRandomTies(state, gunneryOrder, func(f *battleFleet) int { return f.score })
+
+		living := func(fleet *battleFleet) []*battleFleet {
+			enemies := []*battleFleet{}
+			for _, other := range gunneryOrder {
+				if other.faction != fleet.faction && other.alive(state) > 0 {
+					enemies = append(enemies, other)
+				}
+			}
+			return enemies
+		}
+
+		// 3 按炮战出手顺序：随机选一支敌军舰队 → 判阵位 → 队内按开火次数排出交错列表逐发开火。
+		for _, fleet := range gunneryOrder {
+			if fleet.alive(state) == 0 {
 				continue
 			}
-			if low == nil || other.score < low.score {
-				low = other
-			}
-		}
-		threshold := 4
-		if state.Night {
-			threshold = 2
-		}
-		if low != nil && top.score-low.score >= threshold && torpedoReady(state, top.members) {
-			surprised = low
-			events = append(events, EngineEvent{Type: "surprise", Audience: "all", Text: fmt.Sprintf("%s取得突袭优势，向%s齐射鱼雷", top.name, low.name)})
-			torpedoHits, torpedoEvents := torpedoVolley(state, top.members, low.members)
-			events = append(events, torpedoEvents...)
-			for _, hit := range torpedoHits {
-				hitShips[low.key][hit.TargetID] = true
-			}
-		}
-	}
-	// 3 选炮战对象；4 每支舰队对选定的对象判阵位，和谁开进来无关。
-	for _, fleet := range fleets {
-		enemies := living(fleet)
-		if len(enemies) == 0 {
-			continue
-		}
-		fleet.target = enemies[0]
-		if len(enemies) > 1 {
-			fleet.target = enemies[nextUint64(&state.RNGState)%uint64(len(enemies))]
-		}
-		if fleet.target.line && fleet.target.knots-fleet.knots >= positionSpeedGap {
-			fleet.half = true
-			events = append(events, EngineEvent{Type: "position_seized", Audience: "all", Text: fmt.Sprintf("%s：%s（%d节）比%s（%d节）慢%d节以上，阵位被压住，本轮只有一半火炮能开火", coord, fleet.name, fleet.knots, fleet.target.name, fleet.target.knots, positionSpeedGap)})
-		}
-	}
-	// 5 按先手点数轮流炮击；对象打光了就换一支还浮着的敌军舰队。
-	for _, fleet := range fleets {
-		if fleet.alive(state) == 0 {
-			continue
-		}
-		if fleet.target == nil || fleet.target.alive(state) == 0 {
 			enemies := living(fleet)
 			if len(enemies) == 0 {
 				break
 			}
-			fleet.target = enemies[nextUint64(&state.RNGState)%uint64(len(enemies))]
-		}
-		hits, volleyEvents := gunneryVolley(state, fleet.members, fleet.target.members, fleet.half)
-		events = append(events, volleyEvents...)
-		for _, hit := range hits {
-			hitShips[fleet.target.key][hit.TargetID] = true
+			fleet.target = enemies[0]
+			if len(enemies) > 1 {
+				fleet.target = enemies[nextUint64(&state.RNGState)%uint64(len(enemies))]
+			}
+			if fleet.target.line && fleet.target.knots-fleet.knots >= positionSpeedGap {
+				fleet.half = true
+				events = append(events, EngineEvent{Type: "position_seized", Audience: "all", Text: fmt.Sprintf("%s：%s（%d节）比%s（%d节）慢%d节以上，阵位被压住，本轮只有一半火炮能开火", coord, fleet.name, fleet.knots, fleet.target.name, fleet.target.knots, positionSpeedGap)})
+			}
+			hits, volleyEvents := gunneryVolley(state, fleet.aliveMembers(state), fleet.target.aliveMembers(state), fleet.half)
+			events = append(events, volleyEvents...)
+			for _, hit := range hits {
+				hitShips[fleet.target.key][hit.TargetID] = true
+			}
 		}
 	}
 	// 混乱按舰队各自结算。

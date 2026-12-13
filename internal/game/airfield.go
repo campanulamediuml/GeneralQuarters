@@ -3208,7 +3208,7 @@ func shoreTargetAt(state State, faction, coord string) *Airfield {
 // 条件：有主炮、在目标 hex 停留满 1 回合、同 hex 没有敌方舰队、舰队混乱为 0。
 // 目标通常是敌方机场；自家机场被敌人卸下滩头物资时也允许"清滩"——只打物资，不打自己的设施。
 func canBombard(state State, unit *Unit) *Airfield {
-	if unit == nil || unit.Card.Gunnery <= 0 || unitSmoking(unit) {
+	if !shipHasMainGuns(unit) || unitSmoking(unit) {
 		return nil
 	}
 	// 舰队必须真的能待在这个 hex 上：旧存档里可能有航母编队停在机场格/浅滩上，
@@ -3392,53 +3392,54 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 	// 清滩：炮击自家机场上被敌人卸下的滩头物资，不能把自己的跑道炸了。
 	// 岸炮已经由 resolveCoastalFire 每回合对格内敌舰开火，这里不再重复结算。
 	clearingBeach := fleetFaction != "" && airfield.Faction == fleetFaction
-	// 舰队炮击机场：普通舰每次命中 -1 生命值并摧毁至多 1 架地面飞机，战列舰 -2 / 至多 2 架
-	// 每次命中按"跑道 : 岸炮 : 机场所属方的物资"加权摇一个落点，只结算被摇中的那一项。
+	// 舰队炮击机场：每艘有主炮的舰船按“主炮门数 × 射速补偿”开火，
+	// 每次命中按“主炮口径 ÷ 5”（如 16 寸 = 3.2 次）结算目标池，
+	// 每次目标池结算按"跑道 : 岸炮 : 敌方物资"加权摇一个落点并扣减 1 点（跑道同步摧毁至多 1 架地面飞机）。
 	gunneryHits, airfieldDamage, groundLoss, coastalLoss := 0, 0, 0, 0
 	supplyHits := 0
 	bombardFaction := ""
 	for _, member := range fleetMembers(state, fleetID) {
 		ship := state.Units[member.ID]
-		if ship == nil || ship.Card.Gunnery <= 0 || unitSmoking(ship) {
+		if !shipHasMainGuns(ship) || unitSmoking(ship) {
 			continue
 		}
 		bombardFaction = ship.Faction
 		enemyFaction := OppositeFaction(bombardFaction)
 		chance := 25.0 + hexHitModifier(*state, airfield.Coord)
-		for shot := 0; shot < ship.Card.Gunnery; shot++ {
+		shots := rollFractionalCount(state, shipExpectedShots(ship, false))
+		for shot := 0; shot < shots; shot++ {
 			if chance <= 0 || probabilityRoll(&state.RNGState) >= chance {
 				continue
 			}
 			gunneryHits++
-			// 炮口永远只对准敌方的物资（规则书 520 行）：打敌方机场是对方的基地存货或对方卸的滩头物资，
-			// 清滩是对方卸在己方机场上的物资；己方卸在这格上的货不进落点池，一发都不会打到。
-			enemySupplies := shoreSupplies(*state, enemyFaction, airfield.Coord)
-			if clearingBeach {
-				// 清滩只打物资：滩头清空后炮口不再对准自家机场，避免自伤跑道、岸炮和自己的基地存货。
-				if enemySupplies > 0 {
+			resolutions := shellCaliberResolutions(state, ship)
+			for r := 0; r < resolutions; r++ {
+				// 炮口永远只对准敌方的物资（规则书 520 行）：打敌方机场是对方的基地存货或对方卸的滩头物资，
+				// 清滩是对方卸在己方机场上的物资；己方卸在这格上的货不进落点池，一发都不会打到。
+				enemySupplies := shoreSupplies(*state, enemyFaction, airfield.Coord)
+				if clearingBeach {
+					// 清滩只打物资：滩头清空后炮口不再对准自家机场，避免自伤跑道、岸炮和自己的基地存货。
+					if enemySupplies > 0 {
+						removeShoreSupplies(state, enemyFaction, airfield.Coord, 1)
+						supplyHits++
+					}
+					continue
+				}
+				// 每次目标池结算只作用于被摇中的那一项（按剩余点数加权）：落在岸炮就削 1 岸炮，
+				// 落在物资就扣 1 点物资，落在跑道才伤 1 点生命值和 1 架驻机。
+				switch airStrikeTargetRoll(&state.RNGState, airfield, enemySupplies) {
+				case airStrikeSupply:
 					removeShoreSupplies(state, enemyFaction, airfield.Coord, 1)
 					supplyHits++
+					continue
+				case airStrikeCoastal:
+					airfield.Coastal--
+					coastalLoss++
+					continue
 				}
-				continue
+				airfieldDamage += damageAirfieldRunway(airfield, 1)
+				groundLoss += destroyGroundAircraft(state, airfield, 1)
 			}
-			// 每次命中只结算被摇中的那一项（按剩余点数加权）：落在岸炮就只削岸炮，
-			// 落在物资就只扣 1 点物资，落在跑道才伤生命值和驻机（规则书 578 行）。
-			switch airStrikeTargetRoll(&state.RNGState, airfield, enemySupplies) {
-			case airStrikeSupply:
-				removeShoreSupplies(state, enemyFaction, airfield.Coord, 1)
-				supplyHits++
-				continue
-			case airStrikeCoastal:
-				airfield.Coastal--
-				coastalLoss++
-				continue
-			}
-			damage, aircraft := 1, 1
-			if ship.Type == "BB" {
-				damage, aircraft = 2, 2
-			}
-			airfieldDamage += damageAirfieldRunway(airfield, damage)
-			groundLoss += destroyGroundAircraft(state, airfield, aircraft)
 		}
 	}
 	// 岸轰后获得 4 点混乱，必须等混乱衰减完才能再次岸轰

@@ -486,7 +486,7 @@ onUnmounted(() => {
               <div><dt>舰船</dt><dd>{{ fleetShips.length }}</dd></div>
               <div><dt>情报</dt><dd>{{ selectedFleet?.contact_level ? selectedFleet?.contact_level + ' 级' : '完整' }}</dd></div>
               <div class="watch-meta-wide"><dt>航速</dt><dd>约 {{ fleetKnots }} 节<template v-if="selectedFleet?.move_interval">（每 {{ selectedFleet?.move_interval }} 回合 1 格）</template></dd></div>
-              <div class="watch-meta-wide" title="混乱值：每回合 -1；混乱中不能整编、不能岸轰，炮击与鱼雷命中按自身混乱每点 -5%"><dt>混乱</dt><dd :class="{ 'watch-confusion-hot': (selectedFleet?.confusion || 0) > 0 }">{{ selectedFleet?.confusion || 0 }}</dd></div>
+              <div class="watch-meta-wide" title="混乱值：每回合 -1；混乱中不能整编、不能岸轰，先手判定固定 -1，炮击与鱼雷命中率 ×0.75（不按点数叠加）"><dt>混乱</dt><dd :class="{ 'watch-confusion-hot': (selectedFleet?.confusion || 0) > 0 }">{{ selectedFleet?.confusion || 0 }}</dd></div>
               <div v-if="selectedFleetAirCover" class="watch-meta-wide"><dt>空中掩护</dt><dd>CAP {{ selectedFleetAirCover.cap }} · 掩护 {{ selectedFleetAirCover.cover }}<template v-if="selectedFleetAirCover.returning">（返航 {{ selectedFleetAirCover.returning }}）</template></dd></div>
             </dl>
             <div class="watch-fleet-grid">

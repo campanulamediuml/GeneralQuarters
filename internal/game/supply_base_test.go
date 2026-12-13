@@ -605,8 +605,11 @@ func TestDestroyerWithCargoUnloadsLikeTransport(t *testing.T) {
 		t.Fatalf("没有货的舰队不应再卸载：%+v", events[:got])
 	}
 
-	// 最后一趟：卸空后全舰队强制撤离，包括没带货的护航驱逐舰。
+	// 最后一趟：卸空后全舰队强制撤离，包括没带货的护航驱逐舰（重置上方炮击测试可能造成的沉没/火灾）。
+	loader.Strength = 1
+	loader.Damage = nil
 	loader.Card.Cargo = 1
+	state.Units[loader.ID] = loader
 	state.FleetSessions = map[string]int{"DD-EXPRESS": defaultUnloadInterval}
 	resolveUnloading(&state)
 	if loader.Card.Cargo != 0 || !loader.Withdrawing || !escort.Withdrawing {
