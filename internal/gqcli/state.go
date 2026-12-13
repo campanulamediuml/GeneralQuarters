@@ -163,7 +163,7 @@ func (c *Client) wait(ctx context.Context, params waitParams) (any, error) {
 }
 
 func (c *Client) shouldDeliverLocked() bool {
-	return c.revision > c.deliveredRevision || c.lastEventID > c.waitEventID || c.pendingResync || c.connected != c.waitConnected
+	return c.revision > c.deliveredRevision || c.lastEventID > c.waitEventID || c.pendingResync || c.connected != c.waitConnected || c.roomDeleted
 }
 
 func (c *Client) connectionResultLocked(timedOut bool) map[string]any {
@@ -173,6 +173,10 @@ func (c *Client) connectionResultLocked(timedOut bool) map[string]any {
 		"revision":  c.revision,
 		"connected": c.connected,
 		"synced":    c.synced,
+	}
+	if c.roomDeleted {
+		result["room_deleted"] = true
+		result["room_deleted_reason"] = c.roomDeletedReason
 	}
 	c.addCurrentMetaLocked(result)
 	return result
@@ -282,10 +286,14 @@ func (c *Client) summaryLocked() (map[string]any, error) {
 		"connected": c.connected,
 		"synced":    c.synced,
 	}
-	for _, key := range []string{"room_id", "status", "turn", "phase", "solo", "scenario", "you", "players", "objectives", "outcome", "orders", "clock", "night", "scores", "radio_used"} {
+	for _, key := range []string{"room_id", "status", "turn", "phase", "solo", "scenario", "you", "players", "objectives", "outcome", "orders", "clock", "night", "scores", "radio_used", "entry", "supply_bases", "base_supplies", "shore_supplies"} {
 		if raw, ok := c.snapshot[key]; ok {
 			result[key] = raw
 		}
+	}
+	if c.roomDeleted {
+		result["room_deleted"] = true
+		result["room_deleted_reason"] = c.roomDeletedReason
 	}
 	if raw := c.snapshot["map"]; len(raw) > 0 {
 		var value struct {
@@ -329,11 +337,16 @@ func (c *Client) summaryLocked() (map[string]any, error) {
 			})
 		}
 		result["carriers"] = carriers
+		result["deck_cycle"] = aviation.DeckCycle
 		result["air_tasks"] = taskSummaries(aviation.Tasks)
 	}
 	var groundTasks []game.AirTask
 	if err := json.Unmarshal(c.snapshot["ground_tasks"], &groundTasks); err == nil {
 		result["ground_tasks"] = taskSummaries(groundTasks)
+	}
+	var subs []json.RawMessage
+	if err := json.Unmarshal(c.snapshot["submarines"], &subs); err == nil && len(subs) > 0 {
+		result["submarines_count"] = len(subs)
 	}
 	var events []Event
 	_ = json.Unmarshal(c.snapshot["events"], &events)
@@ -350,7 +363,7 @@ func fleetSummary(fleet game.FleetGroup) map[string]any {
 		"faction": fleet.Faction, "coord": fleet.Coord, "heading": fleet.Heading,
 		"count": fleet.Count, "strength": fleet.Strength, "max_strength": fleet.MaxStrength,
 		"move_cooldown": fleet.MoveCooldown, "move_interval": fleet.MoveInterval,
-		"move_knots": fleet.MoveKnots, "confusion": fleet.Confusion,
+		"move_knots": fleet.MoveKnots, "confusion": fleet.Confusion, "withdrawing": fleet.Withdrawing,
 		"contact_level": fleet.ContactLevel, "contact_stale_turns": fleet.ContactStaleTurns,
 		"contact_size": fleet.ContactSize, "contact_capitals": fleet.ContactCapitals,
 		"legal_moves": fleet.LegalMoves, "destination": fleet.Destination,

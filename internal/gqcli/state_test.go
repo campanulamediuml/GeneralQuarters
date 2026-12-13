@@ -158,3 +158,97 @@ func TestCommandParamsRejectUnknownFields(t *testing.T) {
 		t.Fatal("未知命令字段不应被静默忽略")
 	}
 }
+
+func TestCreateParamsAcceptsBotOpponent(t *testing.T) {
+	var params createParams
+	if err := decodeParams(json.RawMessage(`{"scenario_id":"_santa_cruz","bot_opponent":true}`), &params); err != nil {
+		t.Fatalf("应接受 bot_opponent 参数：%v", err)
+	}
+	if params.ScenarioID != "_santa_cruz" || !params.BotOpponent {
+		t.Fatalf("解析结果不符合预期：%+v", params)
+	}
+}
+
+func TestTaskAirborneDetectsGroundTasks(t *testing.T) {
+	client := newStateTestClient(t)
+	snapshot := json.RawMessage(`{
+		"aviation":{"carriers":[],"tasks":[{"id":"cv-task","airborne_count":0}]},
+		"ground_tasks":[{"id":"af-task-air","airborne_count":2},{"id":"af-task-ground","airborne_count":0}],
+		"events":[]
+	}`)
+	if err := client.replaceSnapshot(snapshot, true); err != nil {
+		t.Fatal(err)
+	}
+	if !client.taskAirborne("af-task-air") {
+		t.Fatal("应识别出空中的机场打击任务")
+	}
+	if client.taskAirborne("af-task-ground") || client.taskAirborne("cv-task") {
+		t.Fatal("未起飞的任务不应判为空中")
+	}
+}
+
+func TestSummaryIncludesEntrySuppliesDeckCycleAndSubmarines(t *testing.T) {
+	client := newStateTestClient(t)
+	snapshot := json.RawMessage(`{
+		"room_id":"room-sc","status":"running","turn":1,"phase":"deploy",
+		"you":{"id":"player-a","faction":"A","name":"A"},
+		"players":[{"id":"player-a","faction":"A","ready":false,"connected":true}],
+		"fleets":[{"id":"a-1","fleet_id":"TF61","fleet_name":"TF61","faction":"A","coord":"5246","withdrawing":true}],
+		"aviation":{"deck_cycle":true,"carriers":[],"tasks":[]},
+		"ground_tasks":[],
+		"entry":{"available":true,"deploying":false},
+		"supply_bases":{"A":["3725"]},
+		"base_supplies":{"3725":6},
+		"shore_supplies":{"3624":2},
+		"submarines":[{"id":"sub-1"},{"id":"sub-2"}],
+		"events":[]
+	}`)
+	if err := client.replaceSnapshot(snapshot, true); err != nil {
+		t.Fatal(err)
+	}
+	summary, err := client.state(context.Background(), stateParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := summary.(map[string]any)
+	if view["deck_cycle"] != true {
+		t.Fatalf("摘要应包含 deck_cycle=true：%#v", view["deck_cycle"])
+	}
+	if view["submarines_count"] != 2 {
+		t.Fatalf("摘要应包含 submarines_count=2：%#v", view["submarines_count"])
+	}
+	for _, key := range []string{"entry", "supply_bases", "base_supplies", "shore_supplies"} {
+		if view[key] == nil {
+			t.Fatalf("摘要缺少关键字段 %s", key)
+		}
+	}
+	ownFleets := view["own_fleets"].([]map[string]any)
+	if len(ownFleets) != 1 || ownFleets[0]["withdrawing"] != true {
+		t.Fatalf("舰队摘要应包含 withdrawing：%#v", ownFleets)
+	}
+}
+
+func TestRoomDeletedStopsReconnectAndWakesWait(t *testing.T) {
+	client := newStateTestClient(t)
+	if err := client.replaceSnapshot(json.RawMessage(`{"room_id":"room-del","turn":1,"events":[]}`), true); err != nil {
+		t.Fatal(err)
+	}
+	client.markDelivered()
+	client.mu.Lock()
+	client.roomDeleted = true
+	client.roomDeletedReason = "对局已被删除"
+	client.signalLocked()
+	client.mu.Unlock()
+
+	res, err := client.wait(context.Background(), waitParams{TimeoutMS: 200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitMap := res.(map[string]any)
+	if waitMap["room_deleted"] != true || waitMap["room_deleted_reason"] != "对局已被删除" {
+		t.Fatalf("wait 应返回房间已删除标记：%#v", waitMap)
+	}
+	if err := client.connect(context.Background()); err == nil {
+		t.Fatal("房间已删除后 connect 应直接返回错误而不是重连")
+	}
+}

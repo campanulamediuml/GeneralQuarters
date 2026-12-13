@@ -83,7 +83,7 @@ Content-Type: application/json
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
-| `scenario_id` | 否 | `_coral_real`、`_midway`、`_marianas` 或 `_symmetric`；默认 `_coral_real` |
+| `scenario_id` | 否 | `_coral_real`（默认）、`_midway`、`_santa_cruz`、`_marianas_historical`、`_marianas` 或 `_symmetric` |
 | `solo` | 否 | `true` 创建只允许一个玩家席位的单人沙盒；默认双人房 |
 | `bot_opponent` | 否 | `true` 时玩家加入后由服务端启动另一阵营的 Bot；房间仍按双人 ready 规则推进，不能与 `solo` 同时启用 |
 
@@ -290,7 +290,9 @@ Content-Type: application/json
 
 航母提升和放飞是不同回合的作业。算子的 `deck_arrived=true` 表示刚完成提升或甲板整备，本次结算不能放飞；下一回合由服务端自动处理。返航算子的 `landing_wait=true` 表示刚抵达舰队上空、正在等待降落；实际着舰留到下一次航空推进，此时才按当前昼夜和备用油判定事故。甲板满、正在起飞或刚完成一批下降时，其余飞机继续排队耗油，不提前判着舰事故。下一回合即将入夜时，服务端拒绝新的直接起飞并暂停自动放飞；自动循环若排不下完整出击和回收流程，会留在机库等待。
 
-通用副油箱的挂载 ID 为 `tank`，CAP、护航、侦察和转场共用，不再分别使用 `air+tank`、`recon+tank`、`transfer+tank`。挂载本身的航程系数为 ×1.3；只有 `transfer` 任务额外给予 ×1.7 转场加成。客户端应渲染服务端下发的 `loadout_options`，不要自行生成旧挂载 ID。机型是否有炸弹挂架由剧本的 `bomb_capable` 配置决定，再与母舰/机场的弹药限制取交集；战斗机只有 `bomb+tank`，没有重型炸弹 `bomb` 选项，直接提交也会被拒绝。
+通用副油箱的挂载 ID 为 `tank`，CAP、护航、侦察和转场共用，不再分别使用 `air+tank`、`recon+tank`、`transfer+tank`。纯副油箱（`tank`）的挂载航程系数为 `×1.5`，副油箱加挂炸弹/鱼雷/深弹（`bomb+tank`、`torpedo+tank`、`depth_charge+tank`）为 `×1.3`；只有 `transfer` 任务额外给予 `×1.5` 转场加成（纯副油箱转场合计 `×2.25`）。客户端应渲染服务端下发的 `loadout_options`，不要自行生成旧挂载 ID。机型是否有炸弹挂架由剧本的 `bomb_capable` 配置决定，再与母舰/机场的弹药限制取交集；战斗机只有 `bomb+tank`，没有重型炸弹 `bomb` 选项，直接提交也会被拒绝。
+
+侦察任务（`LAUNCH_RECON`）默认自动配置 `tank`。美军 doctrine 下，舰载和陆基俯冲轰炸机（`kind="dive_bomber"`）在机库或机场手动选择 `bomb+tank` 后编入侦察任务时，服务端保留手动挂载且按该挂载航程折半计算 `recon_radius` 与 `recon_radius_limit`（不报挂载错配）；开启自动循环时通过 `cycle_loadout` 保持 `bomb+tank` 出击。跟踪敌方舰队至正常续航耗尽返航前会自动触发一次带弹侦察突袭（跳过前段 CAP 与重防空，依次结算进场轻防空、俯冲投弹、撤离轻防空与单次撤离 CAP，产出 `armed_recon_strike` 事件与 `air_combats` 报告）；若跟踪中途被敌方 CAP 击退或打伤则不投弹。
 
 `cap` 与 `cover` 任务的算子不带弹药升空，默认挂载为 `tank`。带弹算子加入这两类任务时，服务端自动改为 `tank` 并让该算子重新整备 1 回合，同时返回一条 `air_loadout_mismatch` 提示（文案以“CAP/空中掩护不带弹药上天”开头）。对正在执行这两类任务的算子用 `SET_LOADOUT` 挂炸弹或鱼雷会被拒绝。
 
@@ -364,12 +366,13 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 ### 5.2 常用结构
 
 - `fleets[]` 以 `fleet_id` 为稳定编队标识，`id` 是当前代表舰 ID。成员位于 `members[]`；`count/strength/max_strength` 是服务端汇总值。
-- `units[]` 与舰队成员使用舰船 ID。`card.speed_class` 是基础速度档，`effective_speed` 是计入损伤后的当前速度档；`card.move_cycle`、`move_cooldown` 和 `legal_moves` 用于移动展示。
-- 舰船 `damage.small_fire_turns` 和 `deck_damage_turns` 是跨回合损伤计时。小火禁止整备、升降机、起降、岸轰和卸载；甲板损伤只禁止升降机和起降，机库整备仍可继续。甲板损伤计时结束后，每回合以普通 DCT 判定修复。
+- `units[]` 与舰队成员使用舰船 ID。`card.main_gun_count` 与 `card.main_gun_caliber` 是主炮门数与口径（英寸）；`card.fire_control_radar` 表示火控雷达（独立于 `card.surface_radar` 对海搜索雷达）。`card.speed_class` 是基础速度档，`effective_speed` 是计入损伤后的当前速度档；`card.move_cycle`、`move_cooldown` 和 `legal_moves` 用于移动展示。
+- 舰船 `damage.small_fire_turns` 和 `deck_damage_turns` 是跨回合损伤计时。小火禁止整备、升降机、起降、岸轰和卸载；甲板损伤只禁止升降机和起降，机库整备仍可继续。甲板损伤计时结束后，每回合以普通 DCT 判定修复。水面交战事件拆分为 `surprise_rolls`（突袭与鱼雷齐射）与 `initiative_rolls`（炮战先后手）。
+- `scenario` 包含 `id/name/description`；部分剧本额外包含 `aircraft_loss_vp`（按阵营覆盖单个航空算子损失分值，例如圣克鲁斯日军损机记 0.5 VP）。
 - 敌方 `fleets[]` 的 `contact_level/contact_size/contact_stale_turns` 描述情报等级、规模和未刷新回合数。低等级不会返回完整舰船卡。
 - `aviation.carriers[]` 包含机库/甲板占用、作业状态、阻塞原因、升降机和算子。`aviation.landing_queues[].aircraft[]` 包含已经抵达舰队上空但尚未着舰的攻击、侦察和 CAP 等算子；其 `status="recovery"` 且 `returning=true`，等待期间不算入甲板或机库占用。实际着舰后离开队列并改绑 `carrier_id`。`aviation.tasks[]` 与 `ground_tasks[]` 包含任务阶段、完整算子、坐标、目标、优先级和返航预估；侦察任务没有飞机且未启用自动循环时会被删除，不返回 0/0 的空任务。`staged=true` 表示准备打击：还没选目标的打击编队，算子留在机库或甲板待命。
 - `airfields[]` 与 `ground_air[]` 中，普通机场的 `runways` 是按设施生命值计算的可用跑道；`type="seaplane"` 时表示固定的水上起降通道数，不随 `strength` 降低。水上飞机在通道数大于 0 时可正常整备、起降、转场和循环，不触发普通机场的无跑道迫降损伤。
-- 算子的 `loadout_options/loadout_label` 由服务端生成。`aircraft[].status` 是单个算子的作业状态，`tasks[].phase` 是编队阶段，两者不能混用。
+- 算子的 `loadout_options/loadout_label` 由服务端生成，`cycle_loadout` 记录自动循环保留的挂载（如美军带弹侦察的 `bomb+tank`）。`aircraft[].status` 是单个算子的作业状态，`tasks[].phase` 是编队阶段，两者不能混用。
 - 侦察任务的逐机几何位于 `recon_sectors[]`；距离参考为 `distance_reference:{origin,max_distance,cells[]}`。`tasks[].retired=true` 表示合并舰队后已撤销的侦察模板：飞机仍会完成本次飞行，但该任务不再占用航空面板栏位。
 - `clock` 包含 `day/time/night/service_open/launch_open/service_start/launch_start/recover_by/turn_minutes/night_in_turns`；剧本没有时间线时为 null。
 - `wind` 包含盛行风 `wind`、逐格方向 `cells` 和己方舰队关系 `fleets`。方向数字 0–5 依次为 NE/E/SE/SW/W/NW，记录风的来向。

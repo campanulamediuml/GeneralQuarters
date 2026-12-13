@@ -161,9 +161,10 @@ export function apply(ctx, config = {}) {
     server: string('服务器根地址，支持 http/https、IP、端口或域名，例如 https://generalquarters.nat100.top/；不支持子路径'),
     connection_id: string('可选：恢复已有连接 ID，或使用自定义新 ID（字母数字、短横线、下划线，最长 64 位）。省略时创建全新连接'),
   }, ['server'])
-  register('gq_create', '在指定连接的服务器创建房间。只返回建房信息；创建后仍需由 A、B 两个独立工作区分别 join。', {
-    scenario_id: string('剧本 ID：_coral_real、_marianas 或 _symmetric；省略时使用服务端默认值'),
-    solo: boolean('是否单人沙盒；双模型对战必须为 false 或省略'),
+  register('gq_create', '在指定连接的服务器创建房间。只返回建房信息；创建后仍需由 A、B 两个独立工作区分别 join（若启用 bot_opponent，则在一名玩家加入后由服务端自动启动另一阵营的内置脚本 Bot）。', {
+    scenario_id: string('剧本 ID：_coral_real、_midway、_santa_cruz、_marianas_historical、_marianas 或 _symmetric；省略时使用服务端默认值 _coral_real'),
+    solo: boolean('是否单人沙盒；双模型对战必须为 false 或省略，且不能与 bot_opponent 同时为 true'),
+    bot_opponent: boolean('是否由服务端自动启动另一阵营的脚本 Bot；不能与 solo 同时启用'),
   })
   register('gq_join', '使用建房 token 加入指定阵营，并在当前连接保存私有 Cookie 会话。换对话或重启后使用 connection_id 恢复，不要重复 join。明确开始下一局时设置 new_game=true，旧对局会归档到该连接的 history。', {
     token: string('创建房间返回的 join_token'),
@@ -180,7 +181,7 @@ export function apply(ctx, config = {}) {
     refresh: boolean('读取前是否先向服务端强制拉取最新全量私有状态'),
   })
   register('gq_command', '向指定连接提交一条游戏命令。CLI 自动填 base_turn、生成并持久化 command_id。accepted=true 只表示服务端接受，不代表规划已执行或通信/战斗判定成功。', {
-    type: string('命令类型，如 SET_MOVE、SET_LOADOUT、LAUNCH_RECON、LAUNCH_STRIKE、SET_STRIKE_TARGET、RETARGET_AIR、RECALL_AIR。LAUNCH_STRIKE 不带 coord 时只建立准备打击（飞机照常整备但不起飞），之后用 SET_STRIKE_TARGET 选定目标才会出击'),
+    type: string('命令类型，如 SET_MOVE、CLEAR_MOVE、SET_HEADING、SET_AUTO_NAV、SET_ENGAGEMENT、MERGE_FLEET、REORGANIZE_HEX、SPLIT_FLEET、DEPLOY_SUB、BEGIN_ENTRY、CONFIRM_ENTRY、SURRENDER、SET_LOADOUT、LIFT_TO_DECK、RETURN_TO_HANGAR、RECOVER_AIR、LAUNCH_CAP、LAUNCH_COVER、LAUNCH_RECON、LAUNCH_STRIKE、LAUNCH_ASW、LAUNCH_TRANSFER、SET_STRIKE_TARGET、SET_STRIKE_DISPERSION、PRIORITIZE_AIR_TASK、SET_AIR_CYCLE、RECALL_AIR、RETASK_AIR、RETARGET_AIR。LAUNCH_STRIKE 不带 coord 时只建立准备打击（飞机照常整备但不起飞），之后用 SET_STRIKE_TARGET 选定目标才会出击；美军俯冲轰炸机手动挂 bomb+tank 后执行 LAUNCH_RECON 可启用带弹侦察'),
     unit_id: string('舰船 ID，不是 fleet_id'),
     target_unit_id: string('目标舰队中的舰船 ID'),
     coord: string('四位 hex 坐标，如 0203'),
@@ -199,16 +200,16 @@ export function apply(ctx, config = {}) {
     disperse: boolean('true 分散攻击，false 集中攻击'),
     cycle: boolean('设置自动任务循环开关'),
   }, ['type'])
-  register('gq_ready', '在指定连接完成部署或结束本回合操作。战斗阶段不能撤销 ready；双方 ready 后由服务端统一结算。', {
-    ready: boolean('默认 true；false 仅部署阶段可用于撤销部署完成'),
+  register('gq_ready', '在指定连接完成部署或结束本回合操作。部署与战斗阶段均只接受 ready=true，就绪后不能撤销；双方 ready 后由服务端统一结算。', {
+    ready: boolean('默认 true；部署和战斗阶段均不接受 false'),
   })
   register('gq_preview_strike', '只读预估：一支打击编队（task_id）或一批还没编队的算子（aircraft_ids）如果现在去打 coord，预计几点抵达、几点全部降落、是否在夜间着舰。不改变任何安排，放弃时不需要做任何事。决定出击时把返回的 confirm_command 原样提交给 gq_command。目标没有情报或不在地图内会报错，与直接下令时相同。', {
-    task_id: string('已有打击编队的任务 ID，可以是准备打击（staged=true）或尚未离场的编队；与 aircraft_ids 二选一'),
+    task_id: string('已有打击编队的任务 ID，可以是准备打击（staged=true）、尚未离场或已升空的舰载/岸基编队；与 aircraft_ids 二选一'),
     aircraft_ids: strings('还没编队的航空算子 ID，1–20 个；与 task_id 二选一'),
     coord: string('目标 hex，四位坐标，如 1611'),
     target_fleet_id: string('可选：目标 hex 上同时有机场和舰队时，点名要打的敌方 fleet_id'),
   }, ['coord'])
-  register('gq_wait', '等待指定连接的私有快照变化。补丁仅触发全量刷新；本工具只返回变化摘要和新增战报，之后按需调用 gq_state。通常在本方 ready 后等待对手。', {
+  register('gq_wait', '等待指定连接的私有快照变化。CLI 在本地自动合并服务端推送的增量补丁（合并失败时回退全量刷新）；本工具只返回变化 section 摘要和新增战报，之后按需调用 gq_state。通常在本方 ready 后等待对手。', {
     timeout_ms: number('等待超时，默认 30000，最大 300000；超时返回 timed_out=true'),
   })
 }

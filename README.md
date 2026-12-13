@@ -1,159 +1,160 @@
-# GeneralQuarters
+# General Quarters
 
-回合制海战沙盒：Go 服务端（结算、权威状态、WebSocket）+ Vue 前端（海图与算子），数据落在 SQLite。
+二战太平洋海空战双盲回合制战棋：Go 权威服务端（实时结算、SQLite 持久化、WebSocket 增量同步）+ Vue 3 海图前端，支持真人双人对战、内置脚本 Bot 单人/对抗、全知观战与逐回合回放，以及通过常驻 CLI / DSH 插件让大语言模型在严格战争迷雾下参与对战。
 
-## 运行
+---
 
-```bash
-go test ./...
-go run ./cmd/server            # 数据默认写到 ./data，监听 :8080
-go run ./cmd/server -config ./generalquarters.json
-```
+## 1. 游戏介绍
 
-配置优先级：默认值 < 配置文件 < 环境变量。配置文件按 `-config` → `GQ_CONFIG` → 当前目录的
-`generalquarters.json` 依次查找，字段见 [`generalquarters.example.json`](generalquarters.example.json)；
-`GQ_DATA_DIR`、`GQ_DB_PATH`、`GQ_LISTEN`、`PORT`、`GQ_SECURE_COOKIE`、`GQ_BACKUP_KEEP`、
-`GQ_WEB_DIR`、`GQ_WATCH_HTML`、`GQ_TURN_COMPRESS_INTERVAL`、`GQ_TURN_COMPRESS_BATCH` 可以临时覆盖文件里的值。
+General Quarters 模拟 1942–1944 年太平洋战场上的航母机动部队与水面舰队战役。对局采用**双盲同步回合制**——双方在同一张六边形海图上各自下达舰队机动、潜艇伏击与航空作业指令，双方就绪（ready）后由服务端统一推进 20 分钟战局，并只向各自推送本阵营可见的私有视图与战报。
 
-数据目录里会有 `generalquarters.db`、启动快照备份 `backups/`（只保留最近 `backup_keep` 份，设为 `0` 就不备份）
-和 `content/`（剧本、单位、地图、图片）。对舰投弹的逐骰诊断保存到 `logs/<对局token>/strike-rolls.jsonl`，每条带 token 和回合号，不进入战报或 WebSocket。这个目录可以直接挂到卷上。
+核心特性：
 
-`content/` 和前端 `web/dist` 都**不再编进二进制**，服务端启动时只检查它们存在：
+- **严格战争迷雾**：敌方舰队与机场按情报等级（1–4 级）分层显露位置误差、规模与编成；服务端按阵营独立投影快照与补丁，客户端无法窥探未发现目标。
+- **完整航母作业链路**：从机库选挂弹药、整备、升降机提升、迎风甲板容量、放飞回收、等待降落队列到美军甲板热加油循环，还原航母放飞节拍与夜间回收风险。
+- **多兵种协同战场**：扇面航空侦察、CAP 拦截与雷达引导前出、多波次舰载/陆基空袭、突袭鱼雷与先手轮流炮战、潜艇伏击与反潜巡逻、岸轰与滩头/补给基地物资投送。
+- **灵活对战与复盘**：支持网页双人房、网页一键单人对抗内置脚本 Bot、独立观战链接（`/watch/:token`）、公开逐回合回放（`/replays`），以及面向 LLM / 外部程序开放的 WebSocket RPC 与常驻 CLI。
 
-```bash
-mkdir -p data && rsync -a content/ data/content/
-cd web && npm run build && cd ..
-go run ./cmd/server -config ./generalquarters.json
-```
+---
 
-缺 `content/scenarios|units|maps` 会直接拒绝启动并提示从仓库复制；缺前端产物同理。
-好处是改剧本 JSON、换兵牌图片都不用重编译后端：图片由 `/content/` 静态目录直接读盘（刷新即可），
-JSON 在每次建局/读取时从磁盘加载（新开房间就生效）。
+## 2. 规则介绍
 
-临时文件（验证脚本、抓图、cookie jar、Chrome profile、临时数据目录）一律放仓库里的 `.gq/tmp/`，
-不要写到 `/tmp`。`.gq/` 已经在 `.gitignore` 里：它同时放着本地配置、二进制和会话 cookie，本身就不进库，
-所以临时产物随手丢进去即可，用完也不用担心污染提交。
+完整判定表与边界条件见 [规则书.md](规则书.md)，界面操作说明见 [操作指引.md](操作指引.md)，规则到代码的对应见 [实现注记.md](实现注记.md)（网页端均可在 `/rules`、`/guide` 在线阅读）。以下为核心骨架：
 
-### 改页面不用重启服务
+- **尺度与环境**：每格 25 海里、每回合 20 分钟（每天 72 回合）；含昼夜时间窗（整备/起飞/入夜回收）、每 3 回合漂移的动态云层天气（晴/多云/降雨/风暴）以及影响航母甲板容量的动态风场。
+- **侦察与情报**：
+  - 舰载机与陆基机按 60°/120° 扇面逐圈搜索，发现后转为持续跟踪，每回合最高提升 1 级情报（1 级未知规模带误差 → 4 级编成与实时位置已知），脱离接触后按回合衰减。
+  - **美军带弹侦察**：美军舰载与陆基俯冲轰炸机（SB2U、SBD、SB2C 等）可手动挂「炸弹（副油箱）」执行侦察，跟踪目标至正常续航耗尽返航前自动发动一次俯冲突袭（跳过前段 CAP 与重防空，依次结算进场轻防空、投弹、撤离轻防空与单次撤离 CAP）。
+  - 空中编队可通过无线电召回、改目标或改令（受距离与阵营通信衰减限制）；对空/对海搜索雷达与火控雷达分立生效。
+- **航母作业与挂载**：
+  - 通用副油箱（`tank`）由 CAP、护航、侦察与转场共用：纯副油箱航程 `×1.5`，副油箱加挂炸弹/鱼雷/深弹 `×1.3`，转场任务额外 `×1.5`（纯副油箱转场合计 `×2.25`），重型炸弹 `×0.7` 但对舰/对地攻击值 `+1`。
+  - 支持先建**准备打击**（`staged=true`，机库/甲板挂弹待命不占起飞窗口），再用只读**出击预估**确认抵达与夜间着舰风险后下达目标。
+  - 美军舰载 CAP / 空中掩护开启自动循环时采用甲板热加油（着舰不下机库，直接甲板整备并再次升空）。
+- **空战与水面炮战**：
+  - 空袭依次结算：雷达预警与 CAP 拦截 → 舰队重型防空 → 按目标舰分队的进场轻防空、水平/俯冲/鱼雷波次投弹、延迟沉没与撤离轻防空 → 撤离阶段 CAP 截击。
+  - 水面同格接敌拆分为两阶段：先判**突袭与鱼雷齐射**，再按各舰队独立投 `1d6`（含日军夜战、搜索雷达、火控雷达与混乱修正）决定**炮战先后手**；舰队内各舰按 `主炮门数 × 舰种射速补偿` 交错轮流开火，命中后按装甲档差判 1 次直伤，再按 `主炮口径 / 5` 结算多次 DCT 严重伤害池（小船打大船存在洗甲板上限）。
+  - 起火燃烧每回合投两颗 DCT：全过扑灭，全不过继续燃烧且生命值 `-1`；混乱为纯粹时长惩罚（先手固定 `-1`、命中统一 `×0.75`）。
+- **潜艇、岸轰与胜负**：
+  - 潜艇含开局可部署潜艇与随机巡逻潜艇，遭遇时双方掷骰比点消费战术效果；岸轰与空袭可破坏机场跑道、岸炮与敌方滩头/补给基地物资（机场生命最低降至 `-5`）。
+  - 到达回合上限（或一方全军覆没）后按双方 VP（击沉/瘫痪航母、击沉水面舰、击落航空算子及剧本投送/基地增援分）比值结算平局、战术胜利或战略胜利。
 
-前端产物一律从磁盘读（`web_dir`，不填就是 `web/dist`），只有 Go 代码需要重新编译重启。
-本地配置一般长这样：
+---
 
-```json
-{ "listen": ":8100", "web_dir": "web/dist" }
-```
+## 3. 剧本介绍
 
-页面相关的改动都不用重启后端：
+内置 6 套正式剧本（按历史时间排序，另附 1943 架空对称图），创建房间时以 `scenario_id` 指定；各剧本完整简报、编成、基地与特殊规则见 [剧本附录](剧本/README.md)（网页端在 `/scenarios/<id>` 可读）：
 
-- 改 Vue/CSS：`cd web && npm run build`（不到 1 秒）→ 刷新浏览器。想连这一步都省，就挂着
-  `npm run watch`（`vite build --watch`），存盘即重建，刷新即可见。
-- 改观战页：和普通页面一样是 `/watch/:token` 路由（`views/WatchView.vue`），复用海图和兵牌，改完刷新即可。
-- 真要改 .vue 还不想刷新，再 `npm run dev`（Vite 在 5173 热更新，把 `/api`、`/ws`、`/watch`、
-  `/content` 代理给 8100）。
+| `scenario_id` | 剧本 | 地图与回合上限 | 战役看点与目标 | 详细简报 |
+|---|---|---:|---|---|
+| `_coral_real` | 珊瑚海 · 1942 年 5 月（默认） | 64×52 · 360 回合 | 早期航母小编队遭遇战；日军需向莫尔兹比港投送并保有 20 点滩头物资 | [珊瑚海.md](剧本/珊瑚海.md) |
+| `_midway` | 中途岛 · 1942 年 6 月 | 80×40 · 216 回合 | 美军 TF16/TF17 单方随时进场伏击；美军初始 1 VP，日军登陆中途岛达 20 点扣美 1 分并奖 40 VP | [中途岛.md](剧本/中途岛.md) |
+| `_santa_cruz` | 圣克鲁斯 · 1942 年 10 月 | 63×77 · 360 回合 | 瓜岛补给线争夺：美军增援亨德森机场、日军增援塔萨法隆加（0 跑道基地）各按存货实时 1 VP；日军每损 1 航空算子美军得 0.5 VP | [圣克鲁斯.md](剧本/圣克鲁斯.md) |
+| `_marianas_historical` | 马里亚纳 · 1944 年 6 月（历史编成） | 89×60 · 360 回合 | TF58 对阵小泽机动部队，大编队空战与三岛（塞班/天宁/关岛各 40 点）两栖登陆 | [马里亚纳历史.md](剧本/马里亚纳历史.md) |
+| `_marianas` | 马里亚纳 · 1944 年 6 月（架空） | 89×60 · 360 回合 | 扩编海空决战（舰队上限 45 艘，日军含四支航母群 17 航母与栗田 10 战列舰），三岛各 40 点登陆争夺 | [马里亚纳.md](剧本/马里亚纳.md) |
+| `_symmetric` | 对称海域 · 1943 年（架空） | 60×60 · 240 回合 | 中央对称海图，双方各两支航母群 + 3 普通机场 + 3 水机基地，保留美日性能差异的公平对抗 | [对称海域.md](剧本/对称海域.md) |
 
-`web_dir` 留空时按 `web/dist` 处理；目录不存在会拒绝启动。观战链接是 `/watch/{token}`，
-页面调 `/api/v1/watch/{token}` 解析房间，之后连 `/ws?mode=spectator` 收双方完整快照。部署/联调统一用 `http://127.0.0.1:8100`。
+剧本、单位卡与地图数据分别位于 `content/scenarios/`、`content/units/`、`content/maps/`。
 
-## 剧本
+---
 
-内置三套剧本，创建房间时用 `scenario_id` 选择：
+## 4. 对战接入
 
-- `_coral_real`（默认）：珊瑚海 1942 年 5 月，25 海里/hex，双方各一个部署区，适合航母小编队对局。
-- `_marianas`：马里亚纳 1944 年 6 月（架空），89×60 图、360 回合上限、`fleet_max_ships` 45；美军 8 艘舰队航母（7 埃塞克斯 + 企业）+ 4 轻母 + 4 个护航航母群 + 第 52 特混舰队 8 艘老战列舰，另有三个登陆运输队要在塞班、天宁、关岛各投送 40 点物资；日军四支航母群（17 艘航母：甲/乙/丙/丁）+ 栗田第一游击部队（10 艘战列舰，含架空复活的陆奥）+ 岸基航空兵，共 70 艘。日军分 `1023`（甲/乙/丙）、`4221`（丁/栗田）两个部署区，00:00 开局、04:00 整备、05:30 开放起飞。
-- `_symmetric`：对称海域 1943 年（架空），60×60 中央对称地图、240 回合上限；双方各有两支航母战斗群、三座大型普通机场和三座水上飞机基地，舰船、机库和机型性能保留美日差异。完整简报、编成与结算规则见 [剧本附录](剧本/README.md)。
+所有实时房间交互均通过 **大厅 HTTP + 房间 WebSocket RPC** 完成：创建房间只生成空房与 `join_token`，A/B 双方使用同一加入接口凭 token 和阵营建立各自独立的 `gq_session` Cookie，进入房间后全程通过 `GET /ws` 通信（不支持旧房间 HTTP 降级接口）。
 
-剧本、单位与地图分别在 `content/scenarios/`、`content/units/`、`content/maps/`；新增剧本的字段见 [实现注记.md](实现注记.md) 与 [API.md](API.md)。
+完整协议见 [API.md](API.md)，服务启动后也可访问：
 
-## 文档
+- `GET /api/docs`：在线 API 速查页
+- `/api-docs`：完整在线协议文档
+- `GET /api/v1/openapi.yaml`：大厅 HTTP OpenAPI 3.0 定义
 
-- [规则书.md](规则书.md)：规则本身——判定怎么做、数值怎么取、边界条件是什么；首页“规则书”可在线阅读。
-- [操作指引.md](操作指引.md)：创建房间、部署、回合推进、舰队和航空界面的实际操作；首页“操作指引”可在线阅读。
-- [剧本附录](剧本/README.md)：珊瑚海、马里亚纳与对称海域的简报、胜负结算、舰队与航空编成、机场、部署区和特殊地形。
-- [实现注记.md](实现注记.md)：调档记录、规则到代码的对应、剧本字段写法、内容管线。
-- [DESIGN.md](DESIGN.md)：联机底座与前端结构；[API.md](API.md)：命令与快照字段；[TESTING.md](TESTING.md)：测试约定。
+### 4.1 网页双人、单人 Bot 与观战回放
 
-## DSH 双模型对战
+- **双人对战**：首页创建房间获得 12 位 `join_token`，双方分别以 A / B 阵营加入。
+- **单人对战 Bot**：首页勾选「单人对战」（等价于 `POST /api/v1/rooms` 传 `bot_opponent: true`），玩家加入后服务端自动托管另一阵营的内置脚本 Bot；支持珊瑚海、中途岛、圣克鲁斯与马里亚纳剧本。
+- **观战与回放**：观战链接 `/watch/{token}` 通过 `GET /api/v1/watch/{token}` 解析房间并连接 `/ws?mode=spectator` 订阅双方全知视图（含双方潜艇）；`/replays` 与 `/replay/{roomID}` 提供公开历史回放。
 
-DSH 插件位于 `tools/dsh-generalquarters`，CLI 入口为 `cmd/gqcli`。每次 `gq_connect` 创建一条独立连接并返回 `connection_id`，每条连接分别保存服务器地址、Cookie、WebSocket、全量私有快照、事件和命令日志。同一工作区可以连接多个服务器、同时加入多个房间；`gq_create/join/state/command/preview_strike/ready/wait` 用 `connection_id` 选择连接，省略时使用最近操作的连接。模型不能访问观战接口或任意 RPC。
+### 4.2 常驻 CLI（`gqcli`）
 
-构建并安装到 DSH Web profile：
+`cmd/gqcli` 是面向脚本与 LLM 包装器的常驻 stdio JSON Lines 客户端：维护 `gq_session`、自动重连、本地合并 `state.patch` 增量补丁（失败时自动回退全量刷新）、收到 `room_deleted` 时停止重连，并提供按 section/实体查询的摘要视图（始终剥离 `join_token`）。
 
 ```bash
 mkdir -p .gq/bin
 go build -o .gq/bin/gqcli ./cmd/gqcli
-export GQ_CLI_PATH="$PWD/.gq/bin/gqcli"
-export GQ_SERVER="http://127.0.0.1:8100"   # 未调用 gq_connect 时的兼容默认值
-dsh plugin --profile web add "$PWD/tools/dsh-generalquarters"
-```
 
-双方先分别调用 `gq_connect`，例如 `{"server":"https://generalquarters.nat100.top/","connection_id":"remote"}`。随后 A 工作区用该连接调用 `gq_create` 并以阵营 A 执行 `gq_join`，把同一个 token 交给 B 工作区，由 B 以阵营 B 加入。也可以由用户建房后分发 token。连接地址按连接独立保存，切换服务器不需要修改 DSH 配置或重启。不要在两个工作区之间转发 `gq_state` 或 `gq_wait` 的内容。
-
-CLI 收到 `state.patch` 后只把它当作变更通知，再拉取完整 `state` 替换本地快照，不实现补丁合并。`gq_wait` 返回变化 section 和新增战报；`gq_state` 默认返回摘要，可按 section 和实体 ID 查询，避免把完整地图和航空状态反复放进模型上下文。所有模型输出都会移除 `join_token`。`/api/v1/replays` 是公开的全知历史视图，参与实时对局的模型不得访问；插件不提供回放工具。
-
-新连接在 `.gq/connections/<connection_id>/` 下保存连接配置、状态和历史；旧版 `.gq/dsh/` 作为默认旧连接继续恢复。CLI 独立运行时通过 `-state-dir` 指定目录，恢复身份时必须复用原目录，由 CLI 直接使用原 Cookie 重连；重复 join 仅在原会话、房间和阵营一致时幂等恢复原席位。需要开始下一局时，使用 `gq_join` 的 `new_game: true`：只归档当前连接的身份、快照和日志，不影响其他房间；加入失败会恢复原对局。`session.json` 含玩家 Cookie，`snapshot.json` 含原始私有视图，均按仅当前用户可读写保存，不应提供给其他阵营。
-
-```bash
-# CLI 的 stdio 请求/响应均为一行 JSON；stdout 不写日志
+# 每行一条 JSON 请求，stdout 只输出 JSON 响应，日志写到 stderr
 printf '%s\n' '{"id":"1","method":"gq_state","params":{}}' | \
   .gq/bin/gqcli -server http://127.0.0.1:8100 -state-dir .gq/dsh/player-a
 ```
 
-插件桥测试：
+支持方法：`gq_create`（支持 `scenario_id`、`solo`、`bot_opponent`）、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`、`gq_cancel`。断线恢复必须复用原 `-state-dir`，不要重复 `gq_join`。
+
+### 4.3 DSH 双模型对战插件
+
+插件位于 [`tools/dsh-generalquarters`](tools/dsh-generalquarters)（详细说明见 [tools/dsh-generalquarters/README.md](tools/dsh-generalquarters/README.md)），为两个独立工作区的 DeepSeek Harness（DSH）session 注册 8 个受约束工具：`gq_connect`、`gq_create`、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`。
 
 ```bash
-cd tools/dsh-generalquarters && npm test
+go build -o .gq/bin/gqcli ./cmd/gqcli
+export GQ_CLI_PATH="$PWD/.gq/bin/gqcli"
+export GQ_SERVER="http://127.0.0.1:8100"
+dsh plugin --profile web add "$PWD/tools/dsh-generalquarters"
 ```
 
-## 传统脚本 Bot
+典型双模型开局流程：
 
-`cmd/gqbot` 是不依赖 LLM 的独立玩家进程，通过 `gqcli` 的 stdio JSON Lines 协议连接真实服务端。当前提供 `coral`（珊瑚海）、保守 `default`、`marianas_japan`（马里亚纳日军）与 `marianas_us`（马里亚纳美军）策略。通用底座负责部署、敌情跟踪、角色机动、侦察、CAP、空袭和恢复；舰载 CAP 分两批轮换，每批何时升空由 Bot 决定：只有空中未返航的算在岗，整备、提升和甲板上的算已在升空途中，返航和落地的不算；一支都没有时立即放飞，否则等最新一批飞掉一半站班续航再放下一批（每批不超过半数）。落地的 CAP 仍留在 CAP 编队里，该接班的保留自动循环或由 Bot 重新打开循环，不该接班的关掉循环留在机库，两批因此不会同时落地、同时升空；美军的 CAP／空中掩护循环走甲板热加油：落地后不下机库，下一回合在甲板上整备、当回合直接再次放飞，落地到升空由 5 回合缩短为 2 回合，甲板上这类飞机不超过半个甲板；对这类阵营 Bot 不再按住循环开关，新放的 CAP 保持自动循环，返航和落地的循环 CAP 都算升空途中，只在首批错开；日军仍走完整的机库流程和按住循环的轮换；还没轮到的空缺对应的战斗机留给 CAP，不被打击编队抽去当护航；日军变体有两路战役分工、登陆倒计时和舰载清滩，所有航母群统一按射程内滩头、CV/CVL/CVE、战列舰、其他舰队选择目标；波次不设固定数量，逐母舰按整备、升降机和包含风向修正的甲板容量安排批次，TG2/TG3 对同一目标按每回合 2 hex 飞行速度计算共同抵达回合，快队在地面等待，目标机动后重算；改换对舰/对地目标时会给未升空的不匹配算子换挂载并重新整备，另有挂弹护航、夜间水侦和栗田夜间突入；水面主队从 16:00 起把巡洋舰和驱逐舰拆成一支雷击队（不含战列舰、航母、运输船，先手拿“雷击队 +2”），夜间对 6 hex 内情报 2 级以上的敌舰队进退刷突袭（2 级只知道“那里有一支敌舰队”，冲到目视距离后按真实舰种重新判断；锁定后情报旧到 4 回合仍继续追）：冲进对方所在格判突袭、齐射鱼雷，打完一轮退到相邻一格，移动冷却结束再冲回来重新判定；运输队优先于航母编队，含战列舰、作战舰超过自己两倍或航速快到能压住自己阵位的敌舰队不打，目标所在格里有战列舰大队、或战列舰大队进到 2 hex 内时先拉开距离；鱼雷打光后回到夜间突滩；距天亮 6 回合起，按自身航速算得天亮前冲不进目标格就撤离（没有目标同样撤离），赶得到就打完这一轮再走，白天归队；栗田每回合统一仲裁机动意图，主力航母在 1 hex 内、护航航母在 2 hex 内时优先追击并中断原路线；除此之外只在 TF58.1/58.2 主力航母群进入 12 hex 内时反向撤离，TF58.3 与护航航母不影响其突进，平时向岛链前进并于 16:00 开始迂回接敌，夜间锁定物资至少 40 点的滩头，低于 40 后转向下一目标，并在黎明前 6 回合撤离；航母按敌我打击半径保持优势距离，并以最多两架 D4Y 补充专业侦察。美军变体则让三支主力在群岛西侧展开，TF58.1 到塞班西北、TF58.4 到关岛正西、TF58.2 到关岛以南，侦察朝西南的日军来袭方向（日军只从西南出发，不再搜索西北）；主力优先攻击航母、其次战列舰，但距任一目标岛不足 8 hex 的战列舰舰队优先于航母；打击半径外 6 hex 内出现情报 3 级以上且未过期的敌航母接触时，主力不再把轰炸机派去压机场，而是把一批飞机编入“准备打击”（照常整备、挂对舰挂载，整备完留在机库），接触进入打击范围当回合改目标出击，接触丢失后待命编队转去压制够得着的机场；TF58.3 与护航航母绑定所支援的登陆点并保持在滩头 4 hex 内，近处水面舰队优先于岛屿，没有近处舰队时持续压制岛屿，岛屿生命值低于 -5 后暂停作为压制目标、修复到 -5 或以上恢复，三支运输队分别驶向三座目标岛。滩头支援不再是死守站位：敌舰队进到 6 hex 内时护航航母群立即后撤脱离，TF58.3 只在白天对敌水面舰队保持 4 hex 对峙，夜间或面对敌航母同样后撤，敌舰离开后回到滩头 4 hex 内；战列舰大队沿岛链巡逻，巡逻点在登陆岛正西约 4 hex（含抖动为 3–5 hex），不再使用主力的远端巡逻点；敌水面舰队进到任一目标岛 8 hex 内时，TF58.3 前出对峙，TF52 与 TF58.7 前往拦截并逢敌必战，敌舰停在岛屿机场格里时直接开进该格接战（原有的近处普通拦截仍是优势交战），突滩舰队旁 4 hex 内有敌航母时不追；突滩舰队脱离目视后 6 回合内按航迹继续拦截，不在拦截和巡逻点之间来回折返。马里亚纳双方按舰队组织两个 120° 侦察扇面，均分舰队水侦，攻击机充足时每扇面至少两个攻击机算子；护航航母以 TBF 参与侦察，TF52 使用巡洋舰/战列舰水侦。母舰在在途打击期间优先稳定阵位，空袭保留 2 hex 机动余量；美军近处舰队目标出现时，可改派甲板或在途编队，返航算子不改派。美军主力航母围绕舰队目标、日军航母围绕滩头覆盖圈执行带持久化航路点的侧翼迂回，栗田舰队使用夜间接近航线。Bot 只读取本阵营私有快照，不访问观战或回放。
+1. A、B 两个独立工作区各自调用 `gq_connect` 连接到同一服务端，获取各自的 `connection_id`（状态分别保存在 `.gq/connections/<connection_id>/`）。
+2. 由用户或 A 工作区调用 `gq_create` 生成房间，只将 `join_token` 发给双方。
+3. A、B 分别调用 `gq_join` 加入 `A` / `B` 阵营；每回合各自调用 `gq_state` / `gq_preview_strike` / `gq_command` / `gq_ready` / `gq_wait` 推进。开始下一局时传 `new_game: true` 自动归档旧对局。
+4. **信息隔离**：不得在两个工作区之间转发私有快照或战报；模型不拥有观战或 `/api/v1/replays` 回放工具。
 
-首页勾选“单人对战”即可由服务端自动启动另一阵营的 Bot，不需要手动运行下面的命令。该模式使用 `bot_opponent=true` 创建普通双人房；玩家离线时 Bot 暂停，重新进入房间后从服务端存档恢复。旧 API 的 `solo` 仍保留为兼容自测模式。
+### 4.4 独立脚本 Bot（`gqbot`）
 
-构建并加入一个房间：
+`cmd/gqbot` 是通过 `gqcli` 协议连接真实服务端的无 LLM 脚本玩家，支持策略 profile：`coral`、`coral_us`、`coral_japan`、`midway_us`、`midway_japan`、`santa_cruz_us`、`santa_cruz_japan`、`marianas_us`、`marianas_japan`、`default`。
 
 ```bash
 go build -o .gq/bin/gqcli ./cmd/gqcli
 go build -o .gq/bin/gqbot ./cmd/gqbot
+
 .gq/bin/gqbot \
   -cli .gq/bin/gqcli \
   -server http://127.0.0.1:8100 \
-  -state-dir .gq/bots/coral-b \
+  -state-dir .gq/bots/sc-b \
   -token 房间TOKEN \
   -faction B \
-  -name '珊瑚海 Bot' \
-  -profile coral
+  -name '圣克鲁斯日军 Bot' \
+  -profile santa_cruz_japan
 ```
 
-双 Bot 对战时，用同一个房间 token 分别启动两个进程，一方 `-faction A`，另一方 `-faction B`，并使用不同的 `state-dir`。人类玩家也可以占据其中一方。恢复中断的 Bot 时复用原 `state-dir` 并省略 `-token`，不要重复加入房间。调试时可用 `-turn-limit N` 在 N 次决策后退出。
+双 Bot 对战只需用同一房间 token 分别以 `-faction A` / `-faction B` 和不同 `-state-dir` 启动两个进程；断线恢复复用原 `-state-dir` 并省略 `-token`。
 
-每个状态目录包含 `decisions.jsonl`（每回合理由、命令和服务端拒绝原因）、`memory.json`（接触与任务记忆）以及 CLI 的私有快照和会话。快照与 `session.json` 含私有信息，不能转交对方。航母根据最后接触、估计航迹和空袭半径推进、保持或撤离，护航舰队围绕航母或运输队机动，运输队主动避战；机动意图持续数回合，避免因情报误差反复改变航线。侦察会并行补满各来源的任务栏，返航后按最新敌情重新选择扇面，不永久循环同一航线。空袭允许连续组织多波，在舰队接触与公开的大型/中型机场间按价值和航程选目标，不把主力机队消耗在低价值水机基地；空袭使用挂载后的最大正常作战半径，不用备用油规划出击。当前策略仍不使用复杂拆编队、佯攻或无线电协同。
+---
 
-## Docker 发布
+## 本地开发与 Docker 发布
 
-开发机负责全部编译和自动化测试，生产镜像只打包 release 产物：
+### 本地运行
+
+`content/` 与前端 `web/dist` 均从磁盘直接加载，不编进 Go 二进制：
 
 ```bash
-scripts/build-release.sh
+mkdir -p data && rsync -a content/ data/content/
+cd web && npm run build && cd ..
+go run ./cmd/server -config ./generalquarters.json   # 默认数据目录 ./data，监听 :8080
 ```
 
-该脚本只在开发机运行 `go test ./...`、前端生产构建及 Linux 二进制构建，产物位于 `artifacts/release/`。`Dockerfile` 不包含 Go、Node 或任何测试命令，只复制已经构建的二进制和 `web/dist`。
+- 配置优先级：`默认值 < 配置文件 (-config / GQ_CONFIG / ./generalquarters.json) < 环境变量`（字段见 [`generalquarters.example.json`](generalquarters.example.json)）。
+- 仅修改前端页面或 `content/` 素材/剧本无需重启 Go 服务端（前端 `cd web && npm run build` 后刷新浏览器即可；也可 `npm run dev` 在 5173 代理到 8100）。
+- 临时脚本与联调产物放仓库内 `.gq/tmp/`（已 `.gitignore`）。
 
-将 `artifacts/release/`、`content/`、`Dockerfile` 和发布配置同步到发布机后，发布机只需执行镜像打包与容器重建：
-
-```bash
-docker compose build general-quarters
-docker compose up -d general-quarters
-```
-
-这里的镜像打包不编译业务代码，也不运行单元测试。发布后从开发机执行真实业务验收：
+### 测试与构建发布
 
 ```bash
+go test ./...
+(cd tools/dsh-generalquarters && npm test)
+
+# 开发机完成测试、前端构建与 linux/amd64 二进制打包（产物在 artifacts/release/）
+bash scripts/build-release.sh
+
+# 发布后真实业务冒烟验收
 python3 scripts/release_smoke.py --server https://generalquarters.nat100.top
 ```
 
-验收通过实际 HTTP 与 WebSocket 客户端完成健康检查、创建双人房、A/B 加入、观战 token 解析和双方部署快照读取，不调用测试框架。每次验收会创建一个新的验收房间。
-
-`docker-compose.yml` 把宿主机的 `~/GeneralQuarterData` 挂到容器 `/data`，并通过
-`generalquarters.docker.json` 提供配置（`GQ_CONFIG=/etc/gq/config.json`）。要换挂载点，
-改那份 JSON 的 `data_dir`/`db_path` 即可，不必重写 compose 的环境变量；临时覆盖仍然可以用环境变量。
+更多架构与测试说明见 [DESIGN.md](DESIGN.md) 与 [TESTING.md](TESTING.md)。

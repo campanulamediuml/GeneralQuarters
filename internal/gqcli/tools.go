@@ -286,19 +286,29 @@ func (c *Client) previewStrike(ctx context.Context, params previewStrikeParams) 
 func (c *Client) taskAirborne(taskID string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for _, section := range []string{"aviation", "ground_tasks"} {
+	type airborneTask struct {
+		ID            string `json:"id"`
+		AirborneCount int    `json:"airborne_count"`
+	}
+	if raw := c.snapshot["aviation"]; len(raw) > 0 {
 		var view struct {
-			Tasks []struct {
-				ID            string `json:"id"`
-				AirborneCount int    `json:"airborne_count"`
-			} `json:"tasks"`
+			Tasks []airborneTask `json:"tasks"`
 		}
-		if len(c.snapshot[section]) == 0 || json.Unmarshal(c.snapshot[section], &view) != nil {
-			continue
+		if json.Unmarshal(raw, &view) == nil {
+			for _, task := range view.Tasks {
+				if task.ID == taskID {
+					return task.AirborneCount > 0
+				}
+			}
 		}
-		for _, task := range view.Tasks {
-			if task.ID == taskID {
-				return task.AirborneCount > 0
+	}
+	if raw := c.snapshot["ground_tasks"]; len(raw) > 0 {
+		var tasks []airborneTask
+		if json.Unmarshal(raw, &tasks) == nil {
+			for _, task := range tasks {
+				if task.ID == taskID {
+					return task.AirborneCount > 0
+				}
 			}
 		}
 	}

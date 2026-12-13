@@ -46,6 +46,8 @@ type Client struct {
 	waitConnected     bool
 	connected         bool
 	synced            bool
+	roomDeleted       bool
+	roomDeletedReason string
 	conn              *wsConn
 	changeCh          chan struct{}
 	pendingSections   map[string]bool
@@ -163,8 +165,9 @@ func (c *Client) maintainConnection() {
 		c.mu.Lock()
 		hasSession := c.session != nil
 		connected := c.conn != nil
+		deleted := c.roomDeleted
 		c.mu.Unlock()
-		if hasSession && !connected && !c.stopped() {
+		if hasSession && !connected && !deleted && !c.stopped() {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			err := c.connect(ctx)
 			cancel()
@@ -215,6 +218,14 @@ func (c *Client) connect(ctx context.Context) error {
 	c.connectMu.Lock()
 	defer c.connectMu.Unlock()
 	c.mu.Lock()
+	if c.roomDeleted {
+		reason := c.roomDeletedReason
+		c.mu.Unlock()
+		if reason == "" {
+			reason = "对局已被删除"
+		}
+		return &ToolError{Message: reason + "；请使用 new_game=true 或更换状态目录开始新对局", Kind: "state", Status: http.StatusGone}
+	}
 	if c.conn != nil && c.synced {
 		c.mu.Unlock()
 		return nil
@@ -316,6 +327,21 @@ func (c *Client) readLoop(conn *wsConn) {
 				c.logger.Printf("应用状态补丁失败，改为全量刷新：%v", err)
 				c.requestRefresh()
 			}
+		case "room_deleted":
+			var payload struct {
+				Error string `json:"error"`
+			}
+			_ = json.Unmarshal(data, &payload)
+			if payload.Error == "" {
+				payload.Error = "对局已被删除"
+			}
+			c.mu.Lock()
+			c.roomDeleted = true
+			c.roomDeletedReason = payload.Error
+			c.signalLocked()
+			c.mu.Unlock()
+			c.logger.Printf("房间已删除，停止重连：%s", payload.Error)
+			return
 		case "error":
 			c.logger.Printf("服务端 WebSocket 错误")
 		}
@@ -332,6 +358,7 @@ func (c *Client) handleDisconnect(conn *wsConn) {
 		waiter <- rpcResult{err: io.EOF}
 	}
 	c.mu.Lock()
+	deleted := c.roomDeleted
 	if c.conn == conn {
 		c.conn = nil
 		c.connected = false
@@ -339,7 +366,7 @@ func (c *Client) handleDisconnect(conn *wsConn) {
 	}
 	c.signalLocked()
 	c.mu.Unlock()
-	if !c.stopped() {
+	if !deleted && !c.stopped() {
 		c.kickReconnect()
 	}
 }

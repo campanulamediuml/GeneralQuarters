@@ -58,8 +58,9 @@ type Event struct {
 }
 
 type createParams struct {
-	ScenarioID string `json:"scenario_id"`
-	Solo       bool   `json:"solo"`
+	ScenarioID  string `json:"scenario_id"`
+	Solo        bool   `json:"solo,omitempty"`
+	BotOpponent bool   `json:"bot_opponent,omitempty"`
 }
 
 type joinParams struct {
