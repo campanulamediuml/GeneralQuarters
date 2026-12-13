@@ -1,6 +1,9 @@
 package game
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func armedReconTestState(usFaction string) State {
 	doctrines := map[string]string{"A": DoctrineUS, "B": DoctrineJapan}
@@ -409,5 +412,209 @@ func TestCarrierArmedReconCycleRetention(t *testing.T) {
 	if sb2c.Loadout != LoadoutBombTank || !sb2c.LoadoutManual || sb2c.Bombed || sb2c.ReconRadius != wantRadius {
 		t.Fatalf("舰载 SB2C 侦察循环重启应保持 bomb+tank 与半径 %d 且清空 Bombed：loadout=%s manual=%v radius=%d bombed=%v",
 			wantRadius, sb2c.Loadout, sb2c.LoadoutManual, sb2c.ReconRadius, sb2c.Bombed)
+	}
+}
+
+func TestReturningArmedReconStrikesUntrackedFleetAndRevealsLevel4(t *testing.T) {
+	state := armedReconTestState("A")
+	usCV := &Unit{
+		ID: "us-cv", Faction: "A", Name: "约克城", Type: "CV", Coord: "1010",
+		FleetID: "tf17", FleetName: "TF17", Strength: 5,
+		Card: ShipCard{Aircraft: 2, HangarCapacity: 18, DeckCapacity: 8, ElevatorCount: 3},
+		Deck: armedReconTestDeck(),
+	}
+	jpTrs := &Unit{
+		ID: "jp-trs", Faction: "B", Name: "运输船", Type: "TRS", Coord: "1015",
+		FleetID: "jp-lone", FleetName: "落单运输队", Strength: 4,
+		Card: ShipCard{HeavyAA: 99, LightAA: 0, DamageControl: 2, SpeedClass: "slow"},
+	}
+	state.Units[usCV.ID] = usCV
+	state.Units[jpTrs.ID] = jpTrs
+
+	// 两架正常返航（未受伤、未被 CAP 击退、未投弹）的带弹 SBD 途经落单敌舰队。
+	makeSBD := func(id string) *AirUnit {
+		return &AirUnit{
+			AircraftState: AircraftState{
+				ID: id, Faction: "A", Model: "SBD-3 无畏", Kind: "dive_bomber",
+				Status: "recon", Strength: 4, BaseRange: 12, AntiShip: 3, AntiGround: 3, BombCapable: true,
+				Loadout: LoadoutBombTank, LoadoutManual: true,
+				Coord: "1015", OriginCoord: usCV.Coord, Heading: "E", SectorWidth: 60, ReconRadius: 8, ReconDistance: 5,
+				Returning: true, TrackingFleetID: "",
+				Fuel: Fuel{Tank: 0, Internal: 6, Reserve: 4}, MaxRange: 16, RemainingRange: 6,
+			},
+			CarrierID: usCV.ID,
+			Launched:  true,
+		}
+	}
+	sbd1 := makeSBD("us-sbd-ret-1")
+	sbd2 := makeSBD("us-sbd-ret-2")
+	state.Aircraft[sbd1.ID] = sbd1
+	state.Aircraft[sbd2.ID] = sbd2
+
+	struck := false
+	for seed := uint64(1); seed <= 60; seed++ {
+		st := state
+		st.RNGState = seed
+		st.Contacts = map[string]map[string]*FleetContact{}
+		st.AirCombats = nil
+		a1 := *sbd1
+		a2 := *sbd2
+		uTrs := *jpTrs
+		st.Units = map[string]*Unit{usCV.ID: usCV, jpTrs.ID: &uTrs}
+		st.Aircraft = map[string]*AirUnit{a1.ID: &a1, a2.ID: &a2}
+
+		events1 := advanceRecon(&st, &a1)
+		hit1 := false
+		for _, ev := range events1 {
+			if ev.Type == "armed_recon_strike" && strings.Contains(ev.Text, "返航途中发现") {
+				hit1 = true
+			}
+		}
+		if !hit1 {
+			continue
+		}
+		struck = true
+		if !a1.Bombed || !a1.Returning {
+			t.Fatalf("返航顺手突袭后应标记 Bombed 并保持 Returning：bombed=%v returning=%v", a1.Bombed, a1.Returning)
+		}
+		if a1.Range() <= 6 {
+			t.Fatalf("投弹后应获得轻载 +20%% 航程加成（预期 > 6），实际 %d", a1.Range())
+		}
+		contact := st.Contacts["A"][jpTrs.FleetID]
+		if contact == nil || contact.Level != 4 {
+			t.Fatalf("带弹侦察顺手突袭应瞬间点亮目标 4 级情报，实际 %+v", contact)
+		}
+		if len(st.AirCombats) != 1 || st.AirCombats[0].AAHits != 0 {
+			t.Fatalf("应跳过 99 重防空并记录 1 份战报：%+v", st.AirCombats)
+		}
+
+		// 同回合第二架返航 SBD 路过同一支舰队，不得重复排队白嫖突袭。
+		events2 := advanceRecon(&st, &a2)
+		for _, ev := range events2 {
+			if ev.Type == "armed_recon_strike" {
+				t.Fatalf("同回合同一格落单舰队不应被第二架返航带弹侦察重复突袭：%s", ev.Text)
+			}
+		}
+		if a2.Bombed {
+			t.Fatal("第二架返航带弹侦察机不应在同回合重复投弹")
+		}
+		break
+	}
+	if !struck {
+		t.Fatal("60 个种子内未触发正常返航带弹侦察顺手突袭")
+	}
+}
+
+func TestReturningArmedReconDoesNotStrikeAlreadyTrackedFleet(t *testing.T) {
+	state := armedReconTestState("A")
+	usCV := &Unit{
+		ID: "us-cv", Faction: "A", Name: "约克城", Type: "CV", Coord: "1010",
+		FleetID: "tf17", FleetName: "TF17", Strength: 5,
+		Card: ShipCard{Aircraft: 2, HangarCapacity: 18, DeckCapacity: 8, ElevatorCount: 3},
+		Deck: armedReconTestDeck(),
+	}
+	jpCV := &Unit{
+		ID: "jp-cv", Faction: "B", Name: "翔鹤", Type: "CV", Coord: "1015",
+		FleetID: "jp-main", FleetName: "机动部队", Strength: 5,
+		Card: ShipCard{HeavyAA: 0, LightAA: 0, DamageControl: 4, SpeedClass: "fast"},
+	}
+	state.Units[usCV.ID] = usCV
+	state.Units[jpCV.ID] = jpCV
+
+	tracker := &AirUnit{
+		AircraftState: AircraftState{
+			ID: "us-tracker", Faction: "A", Model: "SBD-3 无畏", Kind: "dive_bomber",
+			Status: "recon", Strength: 4, Coord: jpCV.Coord, TrackingFleetID: jpCV.FleetID,
+			Fuel: Fuel{Internal: 10},
+		},
+		CarrierID: usCV.ID,
+		Launched:  true,
+	}
+	returningSBD := &AirUnit{
+		AircraftState: AircraftState{
+			ID: "us-sbd-ret", Faction: "A", Model: "SBD-3 无畏", Kind: "dive_bomber",
+			Status: "recon", Strength: 4, BaseRange: 12, AntiShip: 3, AntiGround: 3, BombCapable: true,
+			Loadout: LoadoutBombTank, LoadoutManual: true,
+			Coord: jpCV.Coord, OriginCoord: usCV.Coord, Heading: "E", SectorWidth: 60, ReconRadius: 8, ReconDistance: 5,
+			Returning: true, TrackingFleetID: "",
+			Fuel: Fuel{Tank: 0, Internal: 6, Reserve: 4}, MaxRange: 16, RemainingRange: 6,
+		},
+		CarrierID: usCV.ID,
+		Launched:  true,
+	}
+	for seed := uint64(1); seed <= 30; seed++ {
+		st := state
+		st.RNGState = seed
+		st.AirCombats = nil
+		tr := *tracker
+		ret := *returningSBD
+		st.Aircraft = map[string]*AirUnit{tr.ID: &tr, ret.ID: &ret}
+		events := advanceRecon(&st, &ret)
+		for _, ev := range events {
+			if ev.Type == "armed_recon_strike" {
+				t.Fatalf("已被友军跟踪的舰队不应被其他返航带弹侦察机顺手排队突袭：%s", ev.Text)
+			}
+		}
+		if ret.Bombed {
+			t.Fatal("目标已被跟踪时返航机不应投弹")
+		}
+	}
+}
+
+func TestGroundReturningArmedReconStrikesUntrackedFleetAndRevealsLevel4(t *testing.T) {
+	state := armedReconTestState("A")
+	af := &Airfield{
+		ID: "henderson", Faction: "A", Name: "亨德森机场", Coord: "1010",
+		Runways: 2, Strength: 10, MaxStrength: 10, HangarCapacity: 20,
+	}
+	state.Airfields[af.ID] = af
+	jpDD := &Unit{
+		ID: "jp-dd", Faction: "B", Name: "晓", Type: "DD", Coord: "1015",
+		FleetID: "tokyo-express", FleetName: "东京快车", Strength: 3,
+		Card: ShipCard{HeavyAA: 80, LightAA: 0, DamageControl: 2, SpeedClass: "fast"},
+	}
+	state.Units[jpDD.ID] = jpDD
+
+	sb2u := &AirfieldAirUnit{
+		AircraftState: AircraftState{
+			ID: "us-sb2u-ret", Faction: "A", Model: "SB2U-3 辩护者", Kind: "dive_bomber",
+			Status: "recon", Strength: 4, BaseRange: 10, MaxRange: 13, RemainingRange: 6,
+			AntiShip: 3, AntiGround: 3, BombCapable: true,
+			Loadout: LoadoutBombTank, LoadoutManual: true,
+			Coord: "1015", OriginCoord: af.Coord, Heading: "E", SectorWidth: 60, ReconRadius: 6, ReconDistance: 5,
+			Returning: true, TrackingFleetID: "",
+			Fuel: Fuel{Tank: 0, Internal: 6, Reserve: 3},
+		},
+		AirfieldID: af.ID,
+	}
+	struck := false
+	for seed := uint64(1); seed <= 60; seed++ {
+		st := state
+		st.RNGState = seed
+		st.Contacts = map[string]map[string]*FleetContact{}
+		st.AirCombats = nil
+		g := *sb2u
+		u := *jpDD
+		st.Units = map[string]*Unit{jpDD.ID: &u}
+		st.GroundAir = map[string]*AirfieldAirUnit{g.ID: &g}
+		events := advanceGroundRecon(&st, &g)
+		for _, ev := range events {
+			if ev.Type == "armed_recon_strike" {
+				struck = true
+			}
+		}
+		if !struck {
+			continue
+		}
+		if !g.Bombed || !g.Returning {
+			t.Fatalf("陆基返航带弹侦察突袭后应标记 Bombed 并保持 Returning：bombed=%v returning=%v", g.Bombed, g.Returning)
+		}
+		if c := st.Contacts["A"][jpDD.FleetID]; c == nil || c.Level != 4 {
+			t.Fatalf("陆基返航顺手突袭应瞬间点亮 4 级情报，实际 %+v", c)
+		}
+		break
+	}
+	if !struck {
+		t.Fatal("60 个种子内未触发陆基正常返航带弹侦察顺手突袭")
 	}
 }

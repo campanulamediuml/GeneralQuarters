@@ -2683,9 +2683,13 @@ func advanceGroundRecon(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
 		for _, r := range reconRingsToScan(ring, aircraft.ReconRadius, scannedRings) {
 			coords = append(coords, ReconRingHexes(state.Map, origin, aircraft.Heading, aircraft.SectorWidth, r)...)
 		}
+		wasBombed := aircraft.Bombed
 		events = append(events, searchGroundReconStep(state, aircraft, coords, ring)...)
-		// 本步发现并锁定了舰队：这一回合就停在这里跟踪，不再沿扇面继续飞。
-		if aircraft.TrackingFleetID != "" {
+		// 本步发现并锁定了舰队，或返航顺手完成带弹突袭/被击落：这一回合不再沿扇面继续飞。
+		if state.GroundAir[aircraft.ID] == nil || aircraft.TrackingFleetID != "" {
+			return events
+		}
+		if !wasBombed && (aircraft.Bombed || aircraft.Damaged || aircraft.Maintenance > 0) {
 			return events
 		}
 		if forward == "" {
@@ -2729,6 +2733,9 @@ func searchGroundReconStep(state *State, aircraft *AirfieldAirUnit, coords []str
 	// 返航中的不重新锁定（油已经不够再跟下去），已经被别人跟着的也不抢。
 	bestChance := -1.0
 	bestFleet := ""
+	bestReturnStrikeChance := -1.0
+	bestReturnStrikeFleet := ""
+	canReturnStrike := canTriggerReturningArmedGroundReconStrike(*state, aircraft)
 	for _, fleetID := range sortedFleetIDs(groups) {
 		members := groups[fleetID]
 		sort.Slice(members, func(i, j int) bool { return members[i].ID < members[j].ID })
@@ -2742,11 +2749,22 @@ func searchGroundReconStep(state *State, aircraft *AirfieldAirUnit, coords []str
 			bestChance = chance
 			bestFleet = fleetID
 		}
+		if canReturnStrike && bestReturnStrikeChance < chance && !fleetTrackedByOtherGround(state, aircraft, fleetID) && !armedReconStruckCoordThisTurn(*state, aircraft.Faction, members[0].Coord) {
+			bestReturnStrikeChance = chance
+			bestReturnStrikeFleet = fleetID
+		}
 	}
 	if bestFleet != "" {
 		aircraft.TrackingFleetID = bestFleet
 		aircraft.Returning = false
 		events = append(events, EngineEvent{Type: "recon_tracking", Audience: aircraft.Faction, Text: fmt.Sprintf("%s锁定%s的敌方舰队，开始持续跟踪", aircraft.Model, groups[bestFleet][0].Coord)})
+	} else if bestReturnStrikeFleet != "" {
+		members := fleetMembers(state, bestReturnStrikeFleet)
+		if len(members) > 0 {
+			aircraft.Coord = members[0].Coord
+			aircraft.ReconDistance = Distance(aircraft.OriginCoord, aircraft.Coord)
+			events = append(events, resolveGroundArmedReconStrike(state, aircraft, bestReturnStrikeFleet)...)
+		}
 	}
 	return append(events, discoverEnemyAirfieldsAt(state, aircraft, coords)...)
 }

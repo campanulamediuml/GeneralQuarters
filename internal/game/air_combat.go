@@ -1281,30 +1281,61 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 	return events
 }
 
+func armedReconReady(state State, faction, kind string, loadout Loadout, antiShip int, bombed, damaged bool, maintenance int) bool {
+	if state.Night || bombed || damaged || maintenance > 0 {
+		return false
+	}
+	if !canArmedDiveBomberRecon(state, faction, kind, loadout) {
+		return false
+	}
+	return EffectiveAntiShip(kind, loadout, antiShip) > 0
+}
+
 func canTriggerArmedReconStrike(state State, aircraft *AirUnit) bool {
-	if aircraft == nil || aircraft.Returning || aircraft.Bombed || aircraft.Damaged || aircraft.Maintenance > 0 {
+	if aircraft == nil || aircraft.Returning {
 		return false
 	}
-	if !canArmedDiveBomberRecon(state, aircraft.Faction, aircraft.Kind, aircraft.Loadout) {
+	return armedReconReady(state, aircraft.Faction, aircraft.Kind, aircraft.Loadout, aircraft.AntiShip, aircraft.Bombed, aircraft.Damaged, aircraft.Maintenance)
+}
+
+func canTriggerReturningArmedReconStrike(state State, aircraft *AirUnit) bool {
+	if aircraft == nil || !aircraft.Returning {
 		return false
 	}
-	return EffectiveAntiShip(aircraft.Kind, aircraft.Loadout, aircraft.AntiShip) > 0
+	return armedReconReady(state, aircraft.Faction, aircraft.Kind, aircraft.Loadout, aircraft.AntiShip, aircraft.Bombed, aircraft.Damaged, aircraft.Maintenance)
 }
 
 func canTriggerArmedGroundReconStrike(state State, aircraft *AirfieldAirUnit) bool {
-	if aircraft == nil || aircraft.Returning || aircraft.Bombed || aircraft.Damaged || aircraft.Maintenance > 0 {
+	if aircraft == nil || aircraft.Returning {
 		return false
 	}
-	if !canArmedDiveBomberRecon(state, aircraft.Faction, aircraft.Kind, aircraft.Loadout) {
-		return false
-	}
-	return EffectiveAntiShip(aircraft.Kind, aircraft.Loadout, aircraft.AntiShip) > 0
+	return armedReconReady(state, aircraft.Faction, aircraft.Kind, aircraft.Loadout, aircraft.AntiShip, aircraft.Bombed, aircraft.Damaged, aircraft.Maintenance)
 }
 
-// resolveArmedReconStrike 结算美军带弹侦察俯冲轰炸机在正常续航耗尽返航前的突袭：
-// 跳过前段 CAP 拦截与舰队重防空，直接走 进场轻防空 → 俯冲投弹 → 撤离轻防空 → 撤离单次 CAP 截击。
+func canTriggerReturningArmedGroundReconStrike(state State, aircraft *AirfieldAirUnit) bool {
+	if aircraft == nil || !aircraft.Returning {
+		return false
+	}
+	return armedReconReady(state, aircraft.Faction, aircraft.Kind, aircraft.Loadout, aircraft.AntiShip, aircraft.Bombed, aircraft.Damaged, aircraft.Maintenance)
+}
+
+// armedReconStruckCoordThisTurn 防止同一回合多架返航带弹侦察机对同一格落单舰队排队白嫖突袭。
+func armedReconStruckCoordThisTurn(state State, faction, coord string) bool {
+	for _, report := range state.AirCombats {
+		if report.Turn == state.Turn && report.AttackerFaction == faction && report.Coord == coord && strings.Contains(report.Summary, "带弹侦察突袭") {
+			return true
+		}
+	}
+	return false
+}
+
+// resolveArmedReconStrike 结算美军带弹侦察俯冲轰炸机突袭（跟踪返航前或正常返航途中发现落单舰队）：
+// 瞬间点亮目标 4 级情报，跳过前段 CAP 拦截与舰队重防空，直接走 进场轻防空 → 俯冲投弹 → 撤离轻防空 → 撤离单次 CAP 截击。
 func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID string) []EngineEvent {
-	if !operationalAircraft(state, aircraft) || !canTriggerArmedReconStrike(*state, aircraft) {
+	if aircraft == nil || state.Aircraft[aircraft.ID] == nil {
+		return nil
+	}
+	if !armedReconReady(*state, aircraft.Faction, aircraft.Kind, aircraft.Loadout, aircraft.AntiShip, aircraft.Bombed, aircraft.Damaged, aircraft.Maintenance) {
 		return nil
 	}
 	coord := aircraft.Coord
@@ -1320,6 +1351,11 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 	}
 	if len(ships) == 0 {
 		return nil
+	}
+	returningTrigger := aircraft.Returning
+	if returningTrigger {
+		// 正常返航途中顺手俯冲：临时置回非返航态以复用 operationalAircraft 链路（进场轻防空打退会立刻重新置回 Returning=true）。
+		aircraft.Returning = false
 	}
 	fleetID := FleetKey(&ships[0])
 	raiseContactToMax(state, aircraft.Faction, fleetID, ships)
@@ -1354,10 +1390,14 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 		report.TargetName = ships[0].Name
 	}
 
+	strikeText := fmt.Sprintf("%s在%s返航前对%s发动带弹侦察俯冲突袭", aircraft.Model, coord, report.TargetName)
+	if returningTrigger {
+		strikeText = fmt.Sprintf("%s在%s返航途中发现%s，顺手发动带弹侦察俯冲突袭", aircraft.Model, coord, report.TargetName)
+	}
 	events := []EngineEvent{{
 		Type:     "armed_recon_strike",
 		Audience: aircraft.Faction,
-		Text:     fmt.Sprintf("%s在%s返航前对%s发动带弹侦察俯冲突袭", aircraft.Model, coord, report.TargetName),
+		Text:     strikeText,
 	}}
 	// 跳过前段 CAP 与舰队重防空：resolveBombingWave 内部按序结算进场轻防空 → 俯冲投弹 → 撤离轻防空。
 	events = append(events, resolveBombingWave(state, attackers, ships, false, false, &report)...)

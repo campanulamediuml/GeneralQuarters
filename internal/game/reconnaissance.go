@@ -399,8 +399,12 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 		} else {
 			forward = nextReconCoord(state.Map, aircraft.Coord, aircraft.Heading)
 		}
+		wasBombed := aircraft.Bombed
 		events = append(events, searchReconStep(state, aircraft, forward, scannedRings)...)
-		if aircraft.TrackingFleetID != "" {
+		if state.Aircraft[aircraft.ID] == nil || aircraft.TrackingFleetID != "" {
+			return events
+		}
+		if !wasBombed && (aircraft.Bombed || aircraft.Damaged || aircraft.Maintenance > 0) {
 			return events
 		}
 		if forward == "" {
@@ -639,6 +643,9 @@ func searchReconStep(state *State, aircraft *AirUnit, forward string, scannedRin
 	events := []EngineEvent{{Type: "recon_step_searched", Audience: aircraft.Faction, Text: fmt.Sprintf("%s扫描%s", aircraft.Model, detail)}}
 	bestChance := -1.0
 	bestFleet := ""
+	bestReturnStrikeChance := -1.0
+	bestReturnStrikeFleet := ""
+	canReturnStrike := canTriggerReturningArmedReconStrike(*state, aircraft)
 	for _, fleetID := range keys {
 		members := groups[fleetID]
 		sort.Slice(members, func(i, j int) bool { return members[i].ID < members[j].ID })
@@ -655,6 +662,12 @@ func searchReconStep(state *State, aircraft *AirUnit, forward string, scannedRin
 			bestChance = chance
 			bestFleet = fleetID
 		}
+		// 正常返航途中（未被击退/未受伤/未投弹）的美军带弹侦察机发现未被跟踪的落单舰队时，
+		// 可顺手俯冲投弹并瞬间点亮目标 4 级情报；同回合同一格不重复被多架返航机排队突袭。
+		if canReturnStrike && bestReturnStrikeChance < chance && !fleetTrackedByOther(state, aircraft, fleetID) && !armedReconStruckCoordThisTurn(*state, aircraft.Faction, members[0].Coord) {
+			bestReturnStrikeChance = chance
+			bestReturnStrikeFleet = fleetID
+		}
 	}
 	if bestFleet != "" {
 		aircraft.TrackingFleetID = bestFleet
@@ -665,6 +678,13 @@ func searchReconStep(state *State, aircraft *AirUnit, forward string, scannedRin
 			aircraft.ReconDistance = Distance(aircraft.OriginCoord, aircraft.Coord)
 		}
 		events = append(events, EngineEvent{Type: "recon_tracking", Audience: aircraft.Faction, Text: fmt.Sprintf("%s开始持续跟踪%s的敌方舰队", aircraft.Model, aircraft.Coord)})
+	} else if bestReturnStrikeFleet != "" {
+		members := fleetMembers(state, bestReturnStrikeFleet)
+		if len(members) > 0 {
+			aircraft.Coord = members[0].Coord
+			aircraft.ReconDistance = Distance(aircraft.OriginCoord, aircraft.Coord)
+			events = append(events, resolveArmedReconStrike(state, aircraft, bestReturnStrikeFleet)...)
+		}
 	}
 	return append(events, discoverEnemyAirfieldsAt(state, groundAirView(aircraft), coords)...)
 }
