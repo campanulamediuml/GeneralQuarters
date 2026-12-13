@@ -70,9 +70,13 @@ func buildSpectateView(room store.Room, players []store.Player, events []store.E
 		}
 	}
 	losses := spectatorLosses(state)
+	scenarioInfo := map[string]any{"id": state.ScenarioID, "name": state.ScenarioName, "description": state.Description}
+	if len(state.AircraftLossVP) > 0 {
+		scenarioInfo["aircraft_loss_vp"] = state.AircraftLossVP
+	}
 	response := map[string]any{
 		"room_id": room.ID, "status": room.Status, "turn": room.Turn,
-		"scenario":        map[string]any{"id": state.ScenarioID, "name": state.ScenarioName, "description": state.Description},
+		"scenario":        scenarioInfo,
 		"map":             game.MapForView(state.Map),
 		"units":           units,
 		"fleets":          fleets,

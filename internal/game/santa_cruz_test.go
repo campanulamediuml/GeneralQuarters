@@ -143,4 +143,18 @@ func TestSantaCruzScenarioLoadsAndMatchesSpec(t *testing.T) {
 	if vp["A"] != 4 || vp["B"] != 3 {
 		t.Fatalf("每单位 1 VP 计分错误：%+v", vp)
 	}
+	if got := AircraftLossVictoryPoints(state, "B"); got != 0.5 {
+		t.Fatalf("圣克鲁斯日军航空算子损失应记 0.5 VP，实际 %v", got)
+	}
+	if got := AircraftLossVictoryPoints(state, "A"); got != 0.25 {
+		t.Fatalf("圣克鲁斯美军航空算子损失应仍记 0.25 VP，实际 %v", got)
+	}
+	state.Losses = map[string]*LossLedger{
+		"A": {AircraftTotal: 4},
+		"B": {AircraftTotal: 6},
+	}
+	vp = VictoryPoints(state)
+	if vp["A"] != 7 || vp["B"] != 4 {
+		t.Fatalf("含日军 0.5 航空战损的 VP 错误：%+v（期望 A=4+6*0.5=7, B=3+4*0.25=4）", vp)
+	}
 }

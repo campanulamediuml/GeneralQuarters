@@ -21,6 +21,26 @@ const (
 	scorePerAircraft = 0.25
 )
 
+// AircraftLossVictoryPoints 返回 lostFaction 每损失一个航空算子时对手获得的战果分。
+// 剧本未特别指定时按通用规则 0.25 分计。
+func AircraftLossVictoryPoints(state State, lostFaction string) float64 {
+	if value := state.AircraftLossVP[lostFaction]; value > 0 {
+		return value
+	}
+	return scorePerAircraft
+}
+
+func cloneFloatMap(src map[string]float64) map[string]float64 {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make(map[string]float64, len(src))
+	for k, v := range src {
+		out[k] = v
+	}
+	return out
+}
+
 // ShipVictoryPoints 把一艘沉没舰船折算成战果分：航母类按机库容量，其余按舰种。
 func ShipVictoryPoints(shipType string, card ShipCard) int {
 	switch upperType(shipType) {
@@ -176,10 +196,15 @@ func ScoreBreakdown(state State) map[string][]ScoreLine {
 			}
 		}
 		if aircraft > 0 {
+			perAircraft := AircraftLossVictoryPoints(state, side)
+			text := fmt.Sprintf("航空算子损失 %d 个", aircraft)
+			if perAircraft != scorePerAircraft {
+				text = fmt.Sprintf("航空算子损失 %d 个（每算子 %s 分）", aircraft, formatVPScore(perAircraft))
+			}
 			lines[enemy] = append(lines[enemy], ScoreLine{
 				Kind: "aircraft", Faction: side, Count: aircraft,
-				Text:   fmt.Sprintf("航空算子损失 %d 个", aircraft),
-				Points: float64(aircraft) * scorePerAircraft,
+				Text:   text,
+				Points: float64(aircraft) * perAircraft,
 			})
 		}
 	}

@@ -646,7 +646,7 @@ export interface GameView {
   turn: number
   /** 单人房：一名玩家 ready 就结算 */
   solo?: boolean
-  scenario: { id: string; name: string; description: string }
+  scenario: { id: string; name: string; description: string; aircraft_loss_vp?: Record<string, number> }
   map: GameMap
   units: Unit[]
   fleets: FleetGroup[]

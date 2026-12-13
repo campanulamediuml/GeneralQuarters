@@ -7,11 +7,11 @@ import AppSelect from '../components/AppSelect.vue'
 const router = useRouter()
 const name = ref(localStorage.getItem('gq_name') || '')
 const scenarioID = ref('_coral_real')
-// 每个剧本配自己的标题照片；position 是 3:2 裁切时的对焦点，按片子里主体的位置给。
+// 剧本顺序按历史时间排列。
 const scenarios = [
   {
     id: '_coral_real',
-    name: '珊瑚海 · 1942年5月（25海里/hex）',
+    name: '珊瑚海 · 1942年5月',
     factions: { A: '美军第17特混舰队', B: '日军 MO 机动部队' },
     image: '/images/coral-sea-yorktown.jpeg',
     imageAlt: '珊瑚海海战中，约克城号航空母舰与护航舰在海上航行',
@@ -19,15 +19,23 @@ const scenarios = [
   },
   {
     id: '_midway',
-    name: '中途岛 · 1942年6月（80×40）',
+    name: '中途岛 · 1942年6月',
     factions: { A: '美军 TF16／TF17 与中途岛守军', B: '日军南云机动部队' },
     image: '/images/midway-carrier-attack.jpeg',
     imageAlt: '中途岛海战中，一架俯冲轰炸机拍下的航母：正急转弯规避投下的炸弹',
     imagePosition: '50% 40%',
   },
   {
+    id: '_santa_cruz',
+    name: '圣克鲁斯 · 1942年10月',
+    factions: { A: '美军南太平洋部队（TF61／TF64）', B: '日军联合舰队（南云·近藤）' },
+    image: '/images/enterprise-santa-cruz.jpeg',
+    imageAlt: '圣克鲁斯海战中的企业号航空母舰',
+    imagePosition: '50% 50%',
+  },
+  {
     id: '_marianas',
-    name: '马里亚纳 · 1944年6月（架空，89×60）',
+    name: '马里亚纳 · 1944年6月（架空）',
     factions: { A: '美军第58特混舰队', B: '日军第一机动舰队（小泽·栗田）' },
     image: '/images/marianas-ulithi.jpeg',
     imageAlt: '乌利希环礁的“杀人者之排”，第三舰队多艘埃塞克斯级航母并列停泊',
@@ -35,7 +43,7 @@ const scenarios = [
   },
   {
     id: '_marianas_historical',
-    name: '马里亚纳 · 1944年6月（历史编成，89×60）',
+    name: '马里亚纳 · 1944年6月（历史编成）',
     factions: { A: '美军第58特混舰队（历史编成）', B: '日军第一机动舰队（历史编成）' },
     image: '/images/marianas-contrails.jpeg',
     imageAlt: '马里亚纳海战中，舰上的水兵仰望满天战斗机的凝结尾流',
@@ -43,18 +51,10 @@ const scenarios = [
   },
   {
     id: '_symmetric',
-    name: '对称海域 · 1943年（美日对抗，60×60）',
+    name: '对称海域 · 1943年',
     factions: { A: '美军航母特混舰队', B: '日军第一航空舰队' },
     image: '/images/symmetric-yorktown-1937.jpeg',
     imageAlt: '1937 年 7 月试航中的约克城号航空母舰',
-    imagePosition: '50% 50%',
-  },
-  {
-    id: '_santa_cruz',
-    name: '圣克鲁斯 · 1942年10月（63×77）',
-    factions: { A: '美军南太平洋部队（TF61／TF64）', B: '日军联合舰队（南云·近藤）' },
-    image: '/images/enterprise-santa-cruz.jpeg',
-    imageAlt: '圣克鲁斯海战中的企业号航空母舰',
     imagePosition: '50% 50%',
   },
 ]

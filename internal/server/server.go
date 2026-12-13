@@ -1283,9 +1283,13 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 	for _, record := range orders {
 		ownOrders = append(ownOrders, record.Order)
 	}
+	scenarioInfo := map[string]any{"id": room.State.ScenarioID, "name": room.State.ScenarioName, "description": room.State.Description}
+	if len(room.State.AircraftLossVP) > 0 {
+		scenarioInfo["aircraft_loss_vp"] = room.State.AircraftLossVP
+	}
 	response := map[string]any{
 		"room_id": room.ID, "status": room.Status, "turn": room.Turn,
-		"scenario": map[string]any{"id": room.State.ScenarioID, "name": room.State.ScenarioName, "description": room.State.Description},
+		"scenario": scenarioInfo,
 		"map":      game.MapForView(room.State.Map), "units": game.VisibleUnits(room.State, player.Faction), "fleets": game.VisibleFleets(room.State, player.Faction),
 		"aviation":             game.VisibleAviation(room.State, player.Faction),
 		"airfields":            game.VisibleAirfields(room.State, player.Faction),

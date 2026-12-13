@@ -1336,6 +1336,14 @@ onUnmounted(() => {
   socket = undefined
   closing?.close()
 })
+// 计分规则的航空算子单价说明：剧本可以给某一方的损失单独定价（圣克鲁斯：日军每算子 0.5）。
+const aircraftScoreRule = computed(() => {
+  const rates: Record<string, number> = state.value?.scenario?.aircraft_loss_vp || {}
+  const mine = state.value?.you?.faction || 'A'
+  const enemy = mine === 'A' ? 'B' : 'A'
+  const format = (faction: string) => formatVP(rates[faction] ?? 0.25)
+  return `击落我方航空算子每个 ${format(mine)}、击落敌方航空算子每个 ${format(enemy)}`
+})
 </script>
 
 <template>
@@ -1690,7 +1698,7 @@ onUnmounted(() => {
             </ul>
           </article>
         </div>
-        <footer class="score-rules">计分规则：航母按机库容量、战列舰 6、重巡 3、轻巡 2、驱逐/运输船 1；航母丧失作战能力按机库一半（先瘫后沉不重复领）；每个航空算子 0.25；投送目标按目标分值。</footer>
+        <footer class="score-rules">计分规则：航母按机库容量、战列舰 6、重巡 3、轻巡 2、驱逐/运输船 1；航母丧失作战能力按机库一半（先瘫后沉不重复领）；{{ aircraftScoreRule }}；投送目标按目标分值。</footer>
       </section>
     </div>
 

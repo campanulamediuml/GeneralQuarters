@@ -185,7 +185,10 @@ type ScenarioDefinition struct {
 	MaxTurns int `json:"max_turns"`
 	// Objectives 是剧本胜利条件（DESIGN.md 49 行）。
 	Objectives []Objective `json:"objectives"`
-	Timeline   *Timeline   `json:"timeline"`
+	// AircraftLossVP 覆盖单方航空算子损失给对方带来的 VP（键为损失方阵营 "A"/"B"）；
+	// 未配置或 <= 0 时按通用规则每个航空算子 0.25 分计算。
+	AircraftLossVP map[string]float64 `json:"aircraft_loss_vp,omitempty"`
+	Timeline       *Timeline          `json:"timeline"`
 	// FleetMaxShips 是整编时一支舰队允许的最大舰船数；0 表示按规则书的 20 艘。
 	// 马里亚纳这种航母特混大队开局就 29 艘，剧本里放宽到 40 才有拆编的空间。
 	FleetMaxShips int `json:"fleet_max_ships"`
@@ -1043,8 +1046,9 @@ type State struct {
 	// ShoreSupplies 是已经卸到岸上的物资，键为 "阵营|坐标"
 	ShoreSupplies map[string]int `json:"shore_supplies"`
 	// 胜利条件（DESIGN.md 49 行）：剧本目标 + 回合上限，结算后统一判定。
-	Objectives []Objective `json:"objectives"`
-	MaxTurns   int         `json:"max_turns"`
+	Objectives     []Objective        `json:"objectives"`
+	AircraftLossVP map[string]float64 `json:"aircraft_loss_vp,omitempty"`
+	MaxTurns       int                `json:"max_turns"`
 	// FleetMaxShips 是本局一支舰队的舰船上限（来自剧本，0 表示 20）。
 	FleetMaxShips int `json:"fleet_max_ships"`
 	// UnloadInterval 是运输船卸货间隔；0 表示默认 3 回合。

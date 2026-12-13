@@ -10,10 +10,10 @@ const error = ref('')
 const scenarioNames: Record<string, string> = {
   _coral_real: '珊瑚海 · 1942年5月',
   _midway: '中途岛 · 1942年6月',
-  _marianas: '马里亚纳 · 1944年6月',
+  _santa_cruz: '圣克鲁斯 · 1942年10月',
+  _marianas: '马里亚纳 · 1944年6月（架空）',
   _marianas_historical: '马里亚纳 · 1944年6月（历史编成）',
   _symmetric: '对称海域 · 1943年',
-  _santa_cruz: '圣克鲁斯 · 1942年10月',
 }
 
 function scenarioName(replay: ReplayInfo) {

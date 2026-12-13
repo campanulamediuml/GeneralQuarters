@@ -231,3 +231,24 @@ func linePoints(lines []ScoreLine) float64 {
 	}
 	return total
 }
+
+func TestScenarioAircraftLossVPOverride(t *testing.T) {
+	state := State{
+		AircraftLossVP: map[string]float64{"B": 0.5},
+		Losses: map[string]*LossLedger{
+			"A": {AircraftTotal: 10},
+			"B": {AircraftTotal: 10},
+		},
+	}
+	scores := VictoryPoints(state)
+	if scores["A"] != 5.0 || scores["B"] != 2.5 {
+		t.Fatalf("覆写 B 方航空算子损失单价 0.5 后得分错误：got=%+v want A=5 B=2.5", scores)
+	}
+	lines := ScoreBreakdown(state)
+	if len(lines["A"]) != 1 || lines["A"][0].Points != 5.0 || lines["A"][0].Count != 10 {
+		t.Fatalf("A 得分明细错误：%+v", lines["A"])
+	}
+	if len(lines["B"]) != 1 || lines["B"][0].Points != 2.5 || lines["B"][0].Count != 10 {
+		t.Fatalf("B 得分明细错误：%+v", lines["B"])
+	}
+}

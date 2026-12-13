@@ -127,8 +127,10 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		WindField:    newWindField(scenario.Wind, seed),
 		WindNextTurn: 1 + 6 + int(seed%7), // 每 6–12 回合缓慢变化一次
 		Map:          gameMap, Units: map[string]*Unit{}, Aircraft: map[string]*AirUnit{}, Contacts: map[string]map[string]*FleetContact{}, RNGState: seed,
-		Definitions: map[string]string{"scenario": fmt.Sprint(scenario.Version), "map": fmt.Sprint(gameMap.Version), "units": fmt.Sprint(catalog.Version)},
-		Objectives:  scenario.Objectives, MaxTurns: scenario.MaxTurns, Turn: 1, Timeline: scenario.Timeline,
+		Definitions:    map[string]string{"scenario": fmt.Sprint(scenario.Version), "map": fmt.Sprint(gameMap.Version), "units": fmt.Sprint(catalog.Version)},
+		Objectives:     scenario.Objectives,
+		AircraftLossVP: cloneFloatMap(scenario.AircraftLossVP),
+		MaxTurns:       scenario.MaxTurns, Turn: 1, Timeline: scenario.Timeline,
 		// 舰队规模上限跟剧本走：马里亚纳的航母特混大队开局就 29 艘，按默认 20 艘根本编不回去。
 		FleetMaxShips:      scenario.FleetMaxShips,
 		UnloadInterval:     scenario.UnloadInterval,
