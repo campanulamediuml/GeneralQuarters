@@ -100,7 +100,8 @@ func EnsureAviation(state *State) {
 			continue
 		}
 		taskID := "cap-" + FleetKey(carrier)
-		if priority := capPriorities[taskID]; priority == 0 || aircraft.Priority < priority {
+		priority, exists := capPriorities[taskID]
+		if !exists || aircraft.Priority < priority {
 			capPriorities[taskID] = aircraft.Priority
 		}
 	}
