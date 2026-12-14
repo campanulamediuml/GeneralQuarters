@@ -105,7 +105,7 @@ export interface Unit {
   effective_speed?: 'fast' | 'normal' | 'slow' | 'very_slow' | 'disabled'
   /** 自动航行目的地（规则书 280–283 行） */
   destination?: string
-  /** 自动航行交战设置：aggressive / advantage / avoid（规则书 362–370 行） */
+  /** 自动航行与水面规避设置：aggressive / advantage / avoid */
   engagement?: 'aggressive' | 'advantage' | 'avoid'
   /** 敌方 4 级目视外部战损档（intact / light / heavy / crippled） */
   observed_damage?: 'intact' | 'light' | 'heavy' | 'crippled'

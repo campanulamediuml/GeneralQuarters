@@ -29,6 +29,23 @@ func TestAutoNavigationMovesTowardDestination(t *testing.T) {
 	}
 }
 
+func TestAutoNavigationPathHugsDirectLine(t *testing.T) {
+	state := State{Map: MapDefinition{Rows: 8, Cols: 8}}
+	path, ok := shortestFleetPath(state, "0202", "0405", false)
+	if !ok {
+		t.Fatal("空旷海面上应能找到最短航线")
+	}
+	want := []string{"0203", "0303", "0304", "0405"}
+	if len(path) != len(want) {
+		t.Fatalf("航线应为 %v，实际 %v", want, path)
+	}
+	for index := range want {
+		if path[index] != want[index] {
+			t.Fatalf("等长航线应贴近起点到终点的直线，期望 %v，实际 %v", want, path)
+		}
+	}
+}
+
 func TestAutoNavigationWaitsFullMoveCycle(t *testing.T) {
 	state := sandboxState(t)
 	unit := state.Units["a-bb-01"]

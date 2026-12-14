@@ -48,6 +48,14 @@ func TestFlightReachesAirfieldOnIsland(t *testing.T) {
 	}
 }
 
+func TestFlightPathHugsDirectLine(t *testing.T) {
+	state := State{Map: MapDefinition{Rows: 8, Cols: 8}}
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "probe", Faction: "A", Kind: "dive_bomber", Coord: "0202"}}
+	if next := nextFlightCoord(state, aircraft, "0405"); next != "0203" {
+		t.Fatalf("飞机应逐格沿目标方向飞行，首步应为 0203，实际 %s", next)
+	}
+}
+
 // TestRadarDetectionChanceTable 雷达距离表：美军航母 90/70/50/30/10，未装雷达 30/0/0/0/0。
 func TestRadarDetectionChanceTable(t *testing.T) {
 	state := sandboxState(t)

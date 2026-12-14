@@ -20,7 +20,7 @@ export interface FleetGroup extends Unit {
   contact_bda_pending?: boolean
   contact_observed_turn?: number
   distance_reference?: DistanceReference
-  /** 自动航行目的地与交战设置（规则书 280–283、362–370 行） */
+  /** 自动航行目的地与接敌、规避设置 */
   destination?: string
   engagement?: 'aggressive' | 'advantage' | 'avoid'
 }

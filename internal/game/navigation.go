@@ -15,7 +15,7 @@ import (
 //   优势交战：下一个格子有敌军，且情报显示对方舰船数少于己方才进入；
 //   避免近战：尝试绕开敌军格；没有可通行绕行路线时停止移动。
 
-// EngagementSetting 是自动航行时的交战偏好。
+// EngagementSetting 是自动航行与被主动接敌时的交战偏好。
 type EngagementSetting string
 
 const (
@@ -150,7 +150,7 @@ func ApplyEngagementOrder(state *State, order Order) []EngineEvent {
 	return []EngineEvent{{Type: "engagement_set", Audience: leader.Faction, Text: fmt.Sprintf("%s改为%s", leader.Name, setting.Label())}}
 }
 
-// shortestFleetPath 用 BFS 找最短可通行航线（不含起点），第二个返回值表示是否可达。
+// shortestFleetPath 找最短可通行航线（不含起点），第二个返回值表示是否可达。
 func shortestFleetPath(state State, from, to string, carrierFleet bool) ([]string, bool) {
 	return shortestFleetPathAvoiding(state, from, to, carrierFleet, nil)
 }
@@ -258,36 +258,9 @@ func autoNavStep(state *State, unit *Unit) (string, string) {
 
 // shortestFleetPathAvoiding 与 shortestFleetPath 相同，但额外把 blocked 里的格子当作障碍。
 func shortestFleetPathAvoiding(state State, from, to string, carrierFleet bool, blocked map[string]bool) ([]string, bool) {
-	if from == to {
-		return nil, true
-	}
-	prev := map[string]string{from: ""}
-	queue := []string{from}
-	for len(queue) > 0 {
-		current := queue[0]
-		queue = queue[1:]
-		for _, next := range Neighbors(current) {
-			if blocked[next] {
-				continue
-			}
-			if _, seen := prev[next]; seen {
-				continue
-			}
-			if !fleetCanStep(state, current, next, carrierFleet) {
-				continue
-			}
-			prev[next] = current
-			if next == to {
-				path := []string{}
-				for node := to; node != from; node = prev[node] {
-					path = append([]string{node}, path...)
-				}
-				return path, true
-			}
-			queue = append(queue, next)
-		}
-	}
-	return nil, false
+	return shortestHexPath(from, to, func(current, next string) bool {
+		return !blocked[next] && fleetCanStep(state, current, next, carrierFleet)
+	})
 }
 
 // resolveAutoNavigation 在结算阶段让所有设置了自动航行的舰队推进一格（共用移动机会）。

@@ -131,8 +131,13 @@ func resolveContacts(state *State) []EngineEvent {
 		if len(factions) < 2 {
 			continue
 		}
+		longRange, evasionEvents := resolveSurfaceEvasion(state, coord, factions, ongoing[coord])
+		events = append(events, evasionEvents...)
+		if len(factions) < 2 {
+			continue
+		}
 		state.SurfaceBattles[coord] = true
-		events = append(events, resolveSurfaceBattle(state, coord, factions, prior[coord], ongoing[coord])...)
+		events = append(events, resolveSurfaceBattleAtRange(state, coord, factions, prior[coord], ongoing[coord], longRange)...)
 	}
 	return events
 }
@@ -489,14 +494,21 @@ func rollFractionalCount(state *State, value float64) int {
 // 队内各舰先按开火次数排出交错列表并逐发轮流开火，每次命中立即结算损伤；
 // 某舰当前锁定的目标被击沉后，下一次轮到该舰开火时自动转火同敌军舰队下一艘存活舰船。
 func gunneryVolley(state *State, attackers, enemies []Unit, halfGuns bool) ([]Hit, []EngineEvent) {
+	return gunneryVolleyAtRange(state, attackers, enemies, halfGuns, false)
+}
+
+func gunneryVolleyAtRange(state *State, attackers, enemies []Unit, halfGuns, longRange bool) ([]Hit, []EngineEvent) {
 	hits := []Hit{}
 	events := []EngineEvent{}
 	if len(aliveUnits(state, enemies)) == 0 {
 		return hits, events
 	}
 	label := ""
+	if longRange {
+		label = "（远距离）"
+	}
 	if halfGuns {
-		label = "（阵位被压住，半数火炮）"
+		label += "（阵位被压住，半数火炮）"
 	}
 	ships := make([]*Unit, 0, len(attackers))
 	shots := make([]int, 0, len(attackers))
@@ -548,6 +560,9 @@ func gunneryVolley(state *State, attackers, enemies []Unit, halfGuns bool) ([]Hi
 		}
 		seg := activeSegs[idx]
 		chance := gunneryChance(*state, weapon, target, aliveUnits(state, enemies))
+		if longRange {
+			chance *= 0.5
+		}
 		seg.fired++
 		seg.chance = chance
 		if probabilityRoll(&state.RNGState) < chance {
@@ -604,6 +619,10 @@ func torpedoChance(state State, weapon *Unit, target *Unit) float64 {
 }
 
 func torpedoVolley(state *State, attackers, enemies []Unit) ([]Hit, []EngineEvent) {
+	return torpedoVolleyAtRange(state, attackers, enemies, false)
+}
+
+func torpedoVolleyAtRange(state *State, attackers, enemies []Unit, longRange bool) ([]Hit, []EngineEvent) {
 	hits := []Hit{}
 	events := []EngineEvent{}
 	enemies = aliveUnits(state, enemies)
@@ -621,6 +640,9 @@ func torpedoVolley(state *State, attackers, enemies []Unit) ([]Hit, []EngineEven
 		}
 		target := enemies[nextUint64(&state.RNGState)%uint64(len(enemies))]
 		chance := torpedoChance(*state, weapon, &target)
+		if longRange {
+			chance *= 0.5
+		}
 		weapon.Card.TorpedoSalvos--
 		count := 0
 		damageEvents := []EngineEvent{}
@@ -806,6 +828,10 @@ func torpedoReady(state *State, members []Unit) bool {
 //     （1d6 + 日军夜间 +1 + 双方对海搜索雷达 +1 + 双方火控雷达 +1），点数相同随机决定先后；
 //     按出手顺序依次随机选一支存活敌军舰队判阵位，队内各舰按开火次数排出交错列表轮流逐发开火。
 func resolveSurfaceBattle(state *State, coord string, factions map[string][]Unit, prior map[string]bool, ongoing bool) []EngineEvent {
+	return resolveSurfaceBattleAtRange(state, coord, factions, prior, ongoing, false)
+}
+
+func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string][]Unit, prior map[string]bool, ongoing, longRange bool) []EngineEvent {
 	names := make([]string, 0, len(factions))
 	for faction := range factions {
 		names = append(names, faction)
@@ -875,7 +901,7 @@ func resolveSurfaceBattle(state *State, coord string, factions map[string][]Unit
 			if low != nil && top.surprise-low.surprise >= threshold && torpedoReady(state, top.members) {
 				surprised = low
 				events = append(events, EngineEvent{Type: "surprise", Audience: "all", Text: fmt.Sprintf("%s取得突袭优势，向%s齐射鱼雷", top.name, low.name)})
-				torpedoHits, torpedoEvents := torpedoVolley(state, top.members, low.members)
+				torpedoHits, torpedoEvents := torpedoVolleyAtRange(state, top.members, low.members, longRange)
 				events = append(events, torpedoEvents...)
 				for _, hit := range torpedoHits {
 					hitShips[low.key][hit.TargetID] = true
@@ -935,7 +961,7 @@ func resolveSurfaceBattle(state *State, coord string, factions map[string][]Unit
 					events = append(events, EngineEvent{Type: "position_seized", Audience: "all", Text: fmt.Sprintf("%s：%s（%d节）比%s（%d节）慢%d节（压制率%.0f%%），阵位被压住，本轮只有一半火炮能开火", coord, fleet.name, fleet.knots, fleet.target.name, fleet.target.knots, fleet.target.knots-fleet.knots, chance)})
 				}
 			}
-			hits, volleyEvents := gunneryVolley(state, fleet.aliveMembers(state), fleet.target.aliveMembers(state), fleet.half)
+			hits, volleyEvents := gunneryVolleyAtRange(state, fleet.aliveMembers(state), fleet.target.aliveMembers(state), fleet.half, longRange)
 			events = append(events, volleyEvents...)
 			if state.Night && len(hits) > 0 {
 				markFleetBDAPending(state, fleet.faction, fleet.target.key)

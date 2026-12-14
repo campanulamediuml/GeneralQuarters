@@ -182,26 +182,13 @@ func interceptAirTask(state *State, faction, coord string, members []*AirUnit) [
 	return interceptIncoming(state, faction, coord, attackers, defender)
 }
 
-// nextFlightCoord 返回飞行编队下一格：先用 BFS 判断目标是否可达。
-// 可达时优先直飞（距离更近的邻格），不可达（被岛屿/暗礁隔断）时才走绕行路径，
-// 避免"岛背面绕路"时反而远离目标。
+// nextFlightCoord 返回飞行编队沿最短航线飞向目标的下一格。
 func nextFlightCoord(state State, source Aircraft, target string) string {
 	aircraft := source.Core()
-	if aircraft.Coord == target {
+	if aircraft.Coord == target || target == "" {
 		return ""
 	}
-	if target == "" {
-		return ""
-	}
-	path := flightPathStep(state, source, target)
-	next := nextCoordToward(state.Map, aircraft.Coord, target)
-	if next != "" && flightCanEnter(state, source, next) && Distance(next, target) < Distance(aircraft.Coord, target) {
-		// 直飞只会更近；若 BFS 已判定要走更远的绕行（岛背面的道），以 BFS 为准，避免来回横跳
-		if path == "" || Distance(next, target) <= Distance(path, target) {
-			return next
-		}
-	}
-	return path
+	return flightPathStep(state, source, target)
 }
 
 // flightCanEnter 与舰队通行规则保持一致：暗礁一律不可通行；含航母的编队不能进入陆地与浅滩。
@@ -214,40 +201,16 @@ func flightCanEnter(state State, aircraft Aircraft, coord string) bool {
 	return inBounds(state.Map, coord)
 }
 
-// flightPathStep 用 BFS 在可通行格上找从当前位置到 target 的下一格；找不到返回空字符串。
+// flightPathStep 在可通行格上找从当前位置到 target 的下一格；找不到返回空字符串。
 func flightPathStep(state State, source Aircraft, target string) string {
 	aircraft := source.Core()
-	type node struct {
-		coord string
-		prev  string
+	path, ok := shortestHexPath(aircraft.Coord, target, func(_, next string) bool {
+		return flightCanEnter(state, source, next)
+	})
+	if !ok || len(path) == 0 {
+		return ""
 	}
-	visited := map[string]bool{aircraft.Coord: true}
-	queue := []node{{coord: aircraft.Coord}}
-	parent := map[string]string{}
-	for len(queue) > 0 {
-		current := queue[0]
-		queue = queue[1:]
-		if current.coord == target {
-			// 回溯到起点的下一格
-			step := current.coord
-			for {
-				prev, ok := parent[step]
-				if !ok || prev == aircraft.Coord {
-					return step
-				}
-				step = prev
-			}
-		}
-		for _, neighbor := range Neighbors(current.coord) {
-			if visited[neighbor] || !flightCanEnter(state, source, neighbor) {
-				continue
-			}
-			visited[neighbor] = true
-			parent[neighbor] = current.coord
-			queue = append(queue, node{coord: neighbor})
-		}
-	}
-	return ""
+	return path[0]
 }
 
 func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
@@ -414,41 +377,17 @@ func searchAfterFailedEngage(state *State, aircraft *AirUnit, budget int) []Engi
 		if member.SearchHeading == "" {
 			member.SearchHeading = initialSearchHeading(*state, member)
 		}
-		type step struct {
-			heading string
-			coord   string
-		}
-		options := searchHeadings(member.SearchHeading)
-		candidates := []step{}
-		for _, candidateHeading := range options {
-			if next := nextSearchStep(*state, member, candidateHeading); next != "" {
-				candidates = append(candidates, step{heading: candidateHeading, coord: next})
-			}
-		}
-		if len(candidates) == 0 {
+		chosenHeading, chosenCoord := chooseSearchStep(state, member, member.SearchHeading)
+		if chosenCoord == "" {
 			continue
 		}
-		// 正前方权重 2/4（50%），两个斜前方各 1/4（25%）；方向不可用时在剩余方向里等概率。
-		chosen := candidates[0]
-		if len(candidates) == len(options) {
-			switch nextUint64(&state.RNGState) % 4 {
-			case 0, 1:
-				chosen = candidates[0]
-			case 2:
-				chosen = candidates[1]
-			default:
-				chosen = candidates[2]
-			}
-		} else {
-			chosen = candidates[nextUint64(&state.RNGState)%uint64(len(candidates))]
-		}
-		member.Coord = chosen.coord
-		member.SearchHeading = chosen.heading
+		member.Coord = chosenCoord
+		member.SearchHeading = chosenHeading
 		member.Returning = false
 		if member.Range() > 0 {
 			member.Spend(1)
 		}
-		events = append(events, EngineEvent{Type: "attack_searching_move", Audience: aircraft.Faction, Text: fmt.Sprintf("%s沿%s方向继续搜索，转移至%s", member.Model, chosen.heading, chosen.coord)})
+		events = append(events, EngineEvent{Type: "attack_searching_move", Audience: aircraft.Faction, Text: fmt.Sprintf("%s沿%s方向继续搜索，转移至%s", member.Model, chosenHeading, chosenCoord)})
 	}
 	return events
 }
@@ -485,9 +424,42 @@ func searchHeadings(heading string) []string {
 	return []string{heading, right, left}
 }
 
+type searchStep struct {
+	heading string
+	coord   string
+}
+
+// chooseSearchStep 按正前方 50%、两个斜前方各 25% 选择搜索位移；受阻方向在剩余方向里等概率重选。
+func chooseSearchStep(state *State, aircraft Aircraft, heading string) (string, string) {
+	options := searchHeadings(heading)
+	candidates := []searchStep{}
+	for _, candidateHeading := range options {
+		if next := nextSearchStep(*state, aircraft, candidateHeading); next != "" {
+			candidates = append(candidates, searchStep{heading: candidateHeading, coord: next})
+		}
+	}
+	if len(candidates) == 0 {
+		return "", ""
+	}
+	chosen := candidates[0]
+	if len(candidates) == len(options) {
+		switch nextUint64(&state.RNGState) % 4 {
+		case 0, 1:
+			chosen = candidates[0]
+		case 2:
+			chosen = candidates[1]
+		default:
+			chosen = candidates[2]
+		}
+	} else {
+		chosen = candidates[nextUint64(&state.RNGState)%uint64(len(candidates))]
+	}
+	return chosen.heading, chosen.coord
+}
+
 // nextSearchStep 沿指定方向走一格；不可通行时返回空串。
-func nextSearchStep(state State, aircraft *AirUnit, heading string) string {
-	next := nextReconCoord(state.Map, aircraft.Coord, heading)
+func nextSearchStep(state State, aircraft Aircraft, heading string) string {
+	next := nextReconCoord(state.Map, aircraft.Core().Coord, heading)
 	if next == "" || !flightCanEnter(state, aircraft, next) {
 		return ""
 	}

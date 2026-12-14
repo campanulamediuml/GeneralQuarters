@@ -2164,7 +2164,7 @@ func groundStrikeTargetPresent(state State, faction, coord string) bool {
 	return strikeAirfieldAt(state, faction, coord) != nil
 }
 
-// groundStrikeSearch 目标 hex 上已经无敌舰时继续搜索：沿当前航向外扩一格，
+// groundStrikeSearch 目标 hex 上已经无敌舰时继续搜索：正前方 50%、两个斜前方各 25%，
 // 剩余航程只够回家就停止搜索返航。
 // 以前机场编队到了空 hex 就原地不动——既不搜索也不返航，油耗停在原地，
 // 一队陆攻会在空中僵住几十回合。
@@ -2192,12 +2192,16 @@ func groundStrikeSearch(state *State, aircraft *AirfieldAirUnit, budget int) []E
 			events = append(events, EngineEvent{Type: "attack_rtb", Audience: member.Faction, Text: fmt.Sprintf("%s剩余航程%d，只够返航，停止搜索", member.Model, member.Range())})
 			continue
 		}
-		next := nextReconCoord(state.Map, member.Coord, member.Heading)
+		if member.SearchHeading == "" {
+			member.SearchHeading = member.Heading
+		}
+		chosenHeading, next := chooseSearchStep(state, member, member.SearchHeading)
 		if next == "" {
 			member.Returning = true
 			continue
 		}
 		member.Coord = next
+		member.SearchHeading = chosenHeading
 		// 把目标点跟着搜索位置一起前移：下一回合仍然走"已抵达目标格"的分支，
 		// 继续判定有没有敌舰，而不是因为目标在身后就再也推进不了。
 		member.TargetCoord = next
@@ -2539,7 +2543,7 @@ func resolveGroundArmedReconStrike(state *State, aircraft *AirfieldAirUnit, targ
 	return resolveArmedReconStrike(state, projected, targetFleetID)
 }
 
-// nextGroundFlightCoord 是空军版寻路：与 nextFlightCoord 相同，只是没有母舰时按"纯水面舰队"通行。
+// nextGroundFlightCoord 让岸基飞机与舰载机共用逐格寻路。
 func nextGroundFlightCoord(state State, aircraft *AirfieldAirUnit, from, target string) string {
 	return nextFlightCoord(state, aircraft, target)
 }

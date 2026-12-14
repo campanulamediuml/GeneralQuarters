@@ -6,7 +6,7 @@ import "testing"
 // 以前这里反着写，莫尔兹比港这种陆地机场会把整队 SOC 海鸥收进机库。
 func TestDivertAirfieldMatchesTakeoffMode(t *testing.T) {
 	state := State{Airfields: map[string]*Airfield{
-		"land":     {ID: "land", Faction: "A", Type: AirfieldLarge, Coord: "1611"},
+		"land":     {ID: "land", Faction: "A", Type: AirfieldLarge, Coord: "1611", Runways: 1},
 		"seaplane": {ID: "seaplane", Faction: "A", Type: AirfieldSeaplane, Coord: "4613"},
 	}}
 	floatplane := &AirUnit{AircraftState: AircraftState{ID: "soc", Faction: "A", Kind: "recon", Seaplane: true}}

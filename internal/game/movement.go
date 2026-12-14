@@ -248,7 +248,7 @@ func ApplyMoveCooldown(state *State, leader *Unit) int {
 		}
 		unit.CyclePos = next
 		// 移动获得等于冷却回合数的在航操作点数（规则书 13.4）。
-		unit.WindPoints = cooldown + 1
+		unit.WindPoints = cooldown
 	}
 	return cooldown
 }

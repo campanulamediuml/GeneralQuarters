@@ -247,11 +247,6 @@ func AdvanceShipConditions(state *State) []EngineEvent {
 				events = append(events, EngineEvent{Type: "deck_repair_failed", Audience: unit.Faction, Text: fmt.Sprintf("%s的飞行甲板损伤未修复（%d > %d）", unit.Name, roll, unit.Card.DamageControl)})
 			}
 		}
-		for i := range damage.Flooding {
-			if damage.Flooding[i] > 0 {
-				damage.Flooding[i]--
-			}
-		}
 		// 漏油：每 3 回合掷一次 d10，≤ 当前损管值即修复，失败就再等 3 回合。
 		if damage.OilLeak {
 			if damage.OilLeakTurns > 0 {
@@ -396,7 +391,7 @@ func applySevereDamageResult(state *State, unit *Unit, result string) []EngineEv
 	case "burning":
 		addFire(unit, "burning")
 	case "flooding":
-		damage.Flooding = append(damage.Flooding, 1)
+		damage.Flooding = append(damage.Flooding, 2)
 	case "dc_down":
 		if unit.Card.DamageControl > 0 {
 			unit.Card.DamageControl--
@@ -774,7 +769,7 @@ func deckDamageChance(cause HitCause, target *Unit) float64 {
 func applyTilt(state *State, unit *Unit) []EngineEvent {
 	damage := EnsureDamage(unit)
 	if damage.Tilt {
-		damage.Flooding = append(damage.Flooding, 1)
+		damage.Flooding = append(damage.Flooding, 2)
 		return damageStrength(state, unit, 1)
 	}
 	damage.Tilt = true
@@ -799,7 +794,7 @@ func applyTorpedoHit(state *State, hit Hit) []EngineEvent {
 	}
 	if d10(state) > dctValue(state, target, hit.Warned) {
 		damage := EnsureDamage(target)
-		damage.Flooding = append(damage.Flooding, 1)
+		damage.Flooding = append(damage.Flooding, 2)
 	}
 	// 先掷 50% 严重伤害判定，再掷损管判定；不能依赖 && 的短路求值，否则两次判定共用一次 RNG，
 	// 固定随机种子的回归测试也就失去可复现性。
@@ -823,6 +818,7 @@ func ResolveTurnEndFlooding(state *State) {
 		}
 		remaining := make([]int, 0, len(unit.Damage.Flooding))
 		for _, timer := range unit.Damage.Flooding {
+			timer--
 			if timer > 0 {
 				remaining = append(remaining, timer)
 			}

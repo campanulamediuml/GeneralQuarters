@@ -40,7 +40,7 @@ func carrierReturnDistance(state State, source Aircraft) (int, bool) {
 
 func engageChanceForFormation(state State, faction, coord, fleetID, fleetCoord string, aircraft []Aircraft, returnDistance func(Aircraft) (int, bool)) float64 {
 	enemy := []Unit{}
-	for _, unit := range unitsAtFleet(state, fleetCoord) {
+	for _, unit := range fleetMembers(&state, fleetID) {
 		if unit.Faction != faction {
 			enemy = append(enemy, unit)
 		}

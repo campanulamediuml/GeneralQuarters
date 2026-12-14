@@ -474,48 +474,6 @@ func nextReconCoord(gameMap MapDefinition, coord, heading string) string {
 	return next
 }
 
-func nextCoordToward(gameMap MapDefinition, from, target string) string {
-	if from == target {
-		return ""
-	}
-	deltas := movementDeltas(from)
-	best := ""
-	bestDistance := Distance(from, target)
-	// 遍历顺序：正前方优先（含"直飞、之后改切向"的两段式航向，见 advanceAircraftReturn），
-	// 其次是转向 +60°，再次是转向 -60°，两点转向都把目标拉不开距离；最后才考虑需要折返的方向。
-	// 这样在六向移动下，飞行编队要么直飞，要么切向绕飞，不会出现"一步朝反方向"的抖动。
-	for _, delta := range deltas {
-		row, col, err := ParseCoord(from)
-		if err != nil {
-			return ""
-		}
-		coord := Coord(row+delta[0], col+delta[1])
-		if !inBounds(gameMap, coord) {
-			continue
-		}
-		distance := Distance(coord, target)
-		if distance < bestDistance || (distance == bestDistance && best != "" && coord < best) {
-			best = coord
-			bestDistance = distance
-		}
-	}
-	return best
-}
-
-// movementDeltas 给出六向移动的 6 个相邻格偏移，按"正前 / +60 度 / -60 度 / 反向"排序。
-// 之前方向只按字符串字典序打破平局，导致朝目标飞行时会先走一步反方向，显得来回横跳。
-func movementDeltas(from string) [][2]int {
-	row, col, err := ParseCoord(from)
-	if err != nil {
-		return nil
-	}
-	_ = col
-	if row%2 == 0 {
-		return [][2]int{{1, 0}, {1, -1}, {0, -1}, {-1, -1}, {-1, 0}, {0, 1}}
-	}
-	return [][2]int{{1, 1}, {1, 0}, {0, 1}, {-1, 1}, {-1, 0}, {0, -1}}
-}
-
 func reconRecoveredEvent(aircraft *AirUnit, carrier *Unit) EngineEvent {
 	return EngineEvent{Type: "recon_recovered", Audience: aircraft.Faction, Text: fmt.Sprintf("%s完成扇面侦察并降落在%s甲板，等待升降机下降", aircraft.Model, carrier.Name)}
 }

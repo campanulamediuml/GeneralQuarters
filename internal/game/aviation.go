@@ -2740,22 +2740,16 @@ func operationalFleetCarrier(state *State, aircraft *AirUnit, fleetID string) *U
 	return candidates[0]
 }
 
-// airfieldCanAccept 判断机场能否接收这架舰载机：有可用跑道（无跑道也能降，但要走迫降判定），
-// 机场不是被摧毁状态，且机场类型支持该机型（野战机场只收战斗机）。
+// airfieldCanAccept 判断机场能否接收这架舰载机：机场类型支持该机型，且有停机位。
+// 原本有跑道但已受损的普通机场仍可迫降；天生 0 跑道的纯空基地不能接收飞机。
 func airfieldCanAccept(state *State, airfield *Airfield, aircraft *AirUnit) bool {
-	if airfield == nil || airfield.Faction != aircraft.Faction {
+	if airfield == nil || aircraft == nil || airfield.Faction != aircraft.Faction {
 		return false
 	}
-	// 规则书：飞机不能在无跑道的机场起飞，但可以降落（降落时 60% 迫降失败进入损伤状态）。
-	//
-	// 备降点必须和飞机的起降方式对得上：水上飞机只能落水上飞机基地，
-	// 陆基机不能落到水上基地。以前这里反着写——凡是"不是水上基地"的机场都收，
-	// 结果莫尔兹比港这种陆地机场把整队 SOC 海鸥收了进去。
-	kind := NormalizeAirfieldType(airfield.Type)
-	if aircraft.Seaplane && kind != AirfieldSeaplane {
+	if !airfield.HardensFor(aircraft.Kind, aircraft.Seaplane) {
 		return false
 	}
-	if !aircraft.Seaplane && kind == AirfieldSeaplane {
+	if NormalizeAirfieldType(airfield.Type) != AirfieldSeaplane && airfield.Runways == 0 {
 		return false
 	}
 	// 和航母机库同一套检查：机场默认 99999（等于不限），只有剧本显式写了上限才可能卡住。
@@ -2999,7 +2993,7 @@ func landAtAirfield(state *State, aircraft *AirUnit, airfield *Airfield) []Engin
 		MaxRange: aircraft.MaxRange, RemainingRange: aircraft.MaxRange,
 		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround, BombCapable: aircraft.BombCapable,
 		Seaplane: aircraft.Seaplane, AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber, Biplane: aircraft.Biplane, SingleSeat: aircraft.SingleSeat,
-		Coord: airfield.Coord, Damaged: damaged, ReconRadiusLimit: max(1, aircraft.MaxRange/2)}, AirfieldID: airfield.ID,
+		Coord: airfield.Coord, Damaged: aircraft.Damaged || damaged, Maintenance: aircraft.Maintenance, ReconRadiusLimit: max(1, aircraft.MaxRange/2)}, AirfieldID: airfield.ID,
 	}
 	delete(state.Aircraft, aircraft.ID)
 	// 夜间着陆机场：每个算子额外 20% 摔毁（规则书 535 行）。

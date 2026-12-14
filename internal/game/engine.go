@@ -1451,7 +1451,7 @@ func prepareWindAndHeadingForTurn(state *State, orders []Order) {
 			if pos < 0 || pos >= len(cycle) {
 				pos = 0
 			}
-			points := cycle[pos] + 1
+			points := cycle[pos]
 			for _, unit := range state.Units {
 				if unit != nil && FleetKey(unit) == fleetID {
 					unit.WindPoints = points

@@ -125,6 +125,16 @@ func advanceTransfer(state *State, aircraft *AirUnit) []EngineEvent {
 				aircraft.Returning = true
 				return []EngineEvent{{Type: "transfer_aborted", Audience: aircraft.Faction, Text: fmt.Sprintf("%s无法在%s起降，转场中止返航母舰", aircraft.Model, airfield.Name)}}
 			}
+			if airfieldUnderAirAttack(*state, airfield.ID) {
+				aircraft.CannotLand = true
+				aircraft.Spend(1)
+				return []EngineEvent{{Type: "airfield_landing_delayed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s本回合遭到空袭，暂停降落，%s继续盘旋等待（剩余航程%d）", airfield.Name, aircraft.Model, aircraft.Range())}}
+			}
+			if airfieldOperatingLanes(airfield) > 0 && !useRunwayOperation(airfield, runwayDirectionRecovery) {
+				aircraft.CannotLand = true
+				aircraft.Spend(1)
+				return []EngineEvent{{Type: "airfield_congested", Audience: aircraft.Faction, Text: fmt.Sprintf("%s降落跑道作业已满，%s继续等待（剩余航程%d）", airfield.Name, aircraft.Model, aircraft.Range())}}
+			}
 			if err := airfieldHangarFull(*state, airfield, 1); err != nil {
 				firstTime := !aircraft.CannotLand
 				aircraft.CannotLand = true

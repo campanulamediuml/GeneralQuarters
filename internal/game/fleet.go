@@ -134,8 +134,15 @@ func sectorAlignment(from, to string, axis sectorPoint) float64 {
 // 先沿剧本配置的撤离方向找（正前方，被岛礁/浅滩堵住就试左右前 60°）；
 // 三个方向都进不去时，退回"离地图中心最远"的可通行相邻格。
 func withdrawStep(state State, unit *Unit) string {
+	return withdrawStepWhere(state, unit, nil)
+}
+
+func withdrawStepWhere(state State, unit *Unit, extraAllowed func(string) bool) string {
 	allowed := func(coord string) bool {
-		return fleetCanStep(state, unit.Coord, coord, FleetHasCarrier(state, FleetKey(unit)))
+		if !fleetCanStep(state, unit.Coord, coord, FleetHasCarrier(state, FleetKey(unit))) {
+			return false
+		}
+		return extraAllowed == nil || extraAllowed(coord)
 	}
 	if axis, ok := withdrawAxisFor(state, unit.Faction); ok {
 		best, bestScore := "", 0.0

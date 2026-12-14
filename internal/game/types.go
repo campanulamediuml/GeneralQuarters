@@ -596,6 +596,7 @@ type ShipDamage struct {
 	// SmallFireTurns 是还需要完整经历的后续回合数；新小火为 1，因此到再下一回合开始才扑灭。
 	SmallFireHits  int   `json:"small_fire_hits"`
 	SmallFireTurns int   `json:"small_fire_turns"`
+	// Flooding 每项记录剩余完整回合数；新进水为 2，回合末递减，降至 0 时修复。
 	Flooding       []int `json:"flooding"`
 	Disabled       bool  `json:"disabled"`
 	Tilt           bool  `json:"tilt"`
@@ -656,7 +657,7 @@ type Unit struct {
 	EffectiveSpeed string `json:"effective_speed"`
 	// Withdrawing 表示这艘船处于强制撤离状态，不受玩家控制，每回合按自身航速自动驶向地图边缘
 	Withdrawing bool `json:"withdrawing"`
-	// Destination / Engagement 是自动航行的目的地与交战设置（规则书 280–283、362–370 行）。
+	// Destination / Engagement 是自动航行目的地与接敌、规避设置。
 	// 整支舰队共用，写在队内首舰上。
 	Destination string `json:"destination"`
 	Engagement  string `json:"engagement"`
@@ -709,7 +710,7 @@ type FleetGroup struct {
 	ContactObservedTurn int      `json:"contact_observed_turn,omitempty"`
 	LegalMoves          []string `json:"legal_moves"`
 	Count           int      `json:"count"`
-	// Destination / Engagement 是这个舰队自己的自动航行设置（规则书 280–283、362–370 行）。
+	// Destination / Engagement 是这个舰队自己的自动航行与接敌、规避设置。
 	Destination       string             `json:"destination"`
 	Engagement        string             `json:"engagement"`
 	Members           []Unit             `json:"members"`

@@ -6,7 +6,7 @@ import "testing"
 // 备降同阵营可用甲板；没有甲板时转场到最近的可用机场，从舰载机列表移入机场地面算子。
 func TestCarrierlessAircraftDivertToAirfield(t *testing.T) {
 	state := sandboxState(t)
-	aircraft := &AirUnit{AircraftState: AircraftState{ID: "orphan-recon", Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "recon",
+	aircraft := &AirUnit{AircraftState: AircraftState{ID: "orphan-recon", Faction: "A", Kind: "fighter", Model: "F6F", Status: "recon",
 		Strength: 1, TaskID: "orphan-recon", TaskKind: "recon", OriginCoord: "0602", Coord: "0602", RemainingRange: 8, MaxRange: 16, Heading: "E", SectorWidth: 60}, CarrierID: "gone-carrier",
 	}
 	state.Aircraft = map[string]*AirUnit{aircraft.ID: aircraft}
