@@ -317,13 +317,13 @@ func TestAirfieldSortieBudget(t *testing.T) {
 	if want := RunwaysAvailable(airfield.Strength, airfield.Runways)*runwaySortiesPerTurn - 1; airfield.OpsRemaining != want {
 		t.Fatalf("起飞应消耗一次跑道作业名额：剩余 %d，期望 %d", airfield.OpsRemaining, want)
 	}
-	// 打断整备会消耗一次通行名额；清空逐跑道状态以模拟旧存档迁移。
+	// 打断整备只退回机库，不发生实际起飞，因此不消耗通行名额。
 	airfield.RunwayOperations = nil
 	airfield.OpsRemaining = 1
 	plane.Status = "deck"
 	interruptAirfieldOperations(&state, airfield)
-	if airfield.OpsRemaining != 0 || plane.Status != "hangar" {
-		t.Fatalf("受袭打断应退回机库并占用一次通行名额：ops=%d status=%s", airfield.OpsRemaining, plane.Status)
+	if airfield.OpsRemaining != 1 || plane.Status != "hangar" {
+		t.Fatalf("受袭打断应退回机库且保留通行名额：ops=%d status=%s", airfield.OpsRemaining, plane.Status)
 	}
 }
 

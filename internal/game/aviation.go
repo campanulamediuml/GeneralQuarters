@@ -1,12 +1,9 @@
 package game
 
 import (
-	crand "crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"sort"
 	"strings"
-	"time"
 )
 
 func syncEmbarkedAircraft(state *State) {
@@ -299,6 +296,20 @@ func nightBlockedAirOrder(orderType string) bool {
 	return false
 }
 
+// 原本有跑道但受损至无可用跑道的机场仍允许迫降；天生 0 跑道的纯空基地不能接收转场。
+func validateAirfieldTransferCompatibility(airfield *Airfield, aircraftKind string, seaplane bool, model string) error {
+	if airfield == nil {
+		return nil
+	}
+	if NormalizeAirfieldType(airfield.Type) != AirfieldSeaplane && airfield.Runways == 0 {
+		return fmt.Errorf("%s没有跑道设施，无法接收转场", airfield.Name)
+	}
+	if !airfield.HardensFor(aircraftKind, seaplane) {
+		return fmt.Errorf("%s无法起降%s", airfield.Name, model)
+	}
+	return nil
+}
+
 func validateCarrierTransferDestination(state State, aircraftList []*AirUnit, carrier *Unit, coord, targetFleetID string) error {
 	if carrier == nil {
 		return nil
@@ -327,8 +338,10 @@ func validateCarrierTransferDestination(state State, aircraftList []*AirUnit, ca
 		return nil
 	}
 	for _, aircraft := range aircraftList {
-		if aircraft != nil && !dest.HardensFor(aircraft.Kind, aircraft.Seaplane) {
-			return fmt.Errorf("%s无法起降%s", dest.Name, aircraft.Model)
+		if aircraft != nil {
+			if err := validateAirfieldTransferCompatibility(dest, aircraft.Kind, aircraft.Seaplane, aircraft.Model); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -522,14 +535,14 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 			}
 		} else if order.Type == "LAUNCH_RECON" {
 			// 无风场（旧夹具/无风剧本）时甲板长度直接作为容量，保持旧行为。
-		if state.Wind == "" && state.WindField == nil {
-			for _, aircraft := range aircraftList {
-				if ship := state.Units[aircraft.CarrierID]; ship != nil && ship.Deck != nil && ship.Deck.Length > 0 {
-					// no-op: legacy path handled in validateLaunchCapacity
+			if state.Wind == "" && state.WindField == nil {
+				for _, aircraft := range aircraftList {
+					if ship := state.Units[aircraft.CarrierID]; ship != nil && ship.Deck != nil && ship.Deck.Length > 0 {
+						// no-op: legacy path handled in validateLaunchCapacity
+					}
 				}
 			}
-		}
-		// 只数"还在用"的组：已经全部落地/下降中的旧组不该继续占名额，
+			// 只数"还在用"的组：已经全部落地/下降中的旧组不该继续占名额，
 			// 否则打完一轮就再也开不了新组，玩家会觉得"侦察任务不能换了"。
 			active := map[string][]*AirUnit{}
 			for _, aircraft := range state.Aircraft {
@@ -901,35 +914,21 @@ func nextAirTaskPriority(state *State, faction string) int {
 	return priority
 }
 
-// newFlightTag 生成一张编队牌的 tag（形如 air-9f3c1a7b2d4e）。
-//
-// 拆组不是"又开了一个任务"：一次 100 架的超远程打击，沿途航程不足的算子会陆续
-// 掉队，一路能拆出几十上百张牌子。序号在这种规模下既不代表顺序、也不代表任务，
-// 反过来还会让人以为"拆组 = 新开一次任务"。牌子只需要一个唯一标识——
-// 服务端拿它当分组键，客户端拿它当 key——所以这里用随机 tag。
-// 随机源用 crypto/rand，不碰战斗判定的 RNG 流，重放/回放的对局结果不受影响。
+// newFlightTag 生成唯一且可重放的编队牌 tag。任务 ID 会参与多个结算排序，
+// 因此不能使用密码学随机数或时间戳，否则跑道容量等竞争结算会随 ID 字典序改变。
 // CAP 是例外：它的 tag 按母舰/机场固定（cap-<舰队>、af-<机场>-cap），
 // 因为"同一支舰队的 CAP"在规则上就是同一个持续任务，见 EnsureAviation。
 func newFlightTag(state *State) string {
-	for attempt := 0; attempt < 64; attempt++ {
-		tag := randomFlightTag(attempt)
-		if state == nil {
-			return tag
-		}
+	if state == nil {
+		return "air-000000000001"
+	}
+	for {
+		state.FlightTaskSequence++
+		tag := fmt.Sprintf("air-%012d", state.FlightTaskSequence)
 		if len(taskAircraft(*state, tag)) == 0 && len(groundTaskAircraft(*state, tag)) == 0 && state.ReconTasks[tag] == nil {
 			return tag
 		}
 	}
-	return randomFlightTag(64)
-}
-
-func randomFlightTag(attempt int) string {
-	var buf [6]byte
-	if _, err := crand.Read(buf[:]); err == nil {
-		return "air-" + hex.EncodeToString(buf[:])
-	}
-	// crypto/rand 不可用（几乎只发生在极端环境）：退回时间戳，仍然保证唯一。
-	return fmt.Sprintf("air-%x%02x", time.Now().UnixNano(), attempt)
 }
 
 func clearAirTask(aircraft *AirUnit) {
@@ -1043,7 +1042,7 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 		reconTemplate = state.ReconTasks[taskID]
 	}
 	if taskID == "" && order.Type == "LAUNCH_CAP" {
-		// CAP 的 tag 按舰队固定：同一支舰队的 CAP 是一个持续任务，不能每次新建随机 tag。
+		// CAP 的 tag 按舰队固定：同一支舰队的 CAP 是一个持续任务，不能每次新建任务 tag。
 		taskID = "cap-" + FleetKey(state.Units[aircraftList[0].CarrierID])
 	}
 	if taskID == "" {
@@ -1183,7 +1182,7 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 	}
 	// 栏位要在 beginAirMission 之后写：它内部会 clearAirTask，而清任务会把栏位交还。
 	// 面板栏位（打击任务 I/II）跟着编队走，不按任务在列表里的位置轮排——
-	// 位置会随"已出发的编队还挂在列表里"和随机 tag 的排序一起漂。
+	// 位置会随"已出发的编队还挂在列表里"和任务排序一起漂。
 	assignCarrierTaskLane(state, aircraftList, existingTask, string(kind), order.Lane)
 	if kind == MissionRecon {
 		syncReconTaskTemplate(state, aircraftList[0])
@@ -2244,182 +2243,182 @@ func advanceSingleCarrierAircraft(state *State, aircraft *AirUnit, processedAtta
 	events := []EngineEvent{}
 	id := aircraft.ID
 	if !airborne(aircraft) {
-			// 甲板/机库里的算子不可能是"返航中"（落地时 clearAirTask 已经清过，老存档可能留着 true）。
-			// 留着它会让编队卡把地面整备的飞机混进返航队，也会被"返航中不改目标"的判定挡住。
-			aircraft.Returning = false
-			// 升降机孤儿：算子标着 elevator，但没有任何升降机还认它（AircraftIDs 被后一次作业覆盖过）。
-			// 这种算子会永远卡在升降机上：不上甲板、不进机库、任务组也散不掉。
-			// 兜底直接送回机库，并留一条战报。
-			if aircraft.Status == "elevator" {
-				attached := false
-				if carrier := state.Units[aircraft.CarrierID]; carrier != nil && carrier.Deck != nil {
-					for _, elevator := range carrier.Deck.Elevators {
-						if elevator.Status == "idle" {
-							continue
-						}
-						for _, id := range elevator.AircraftIDs {
-							if id == aircraft.ID {
-								attached = true
-							}
+		// 甲板/机库里的算子不可能是"返航中"（落地时 clearAirTask 已经清过，老存档可能留着 true）。
+		// 留着它会让编队卡把地面整备的飞机混进返航队，也会被"返航中不改目标"的判定挡住。
+		aircraft.Returning = false
+		// 升降机孤儿：算子标着 elevator，但没有任何升降机还认它（AircraftIDs 被后一次作业覆盖过）。
+		// 这种算子会永远卡在升降机上：不上甲板、不进机库、任务组也散不掉。
+		// 兜底直接送回机库，并留一条战报。
+		if aircraft.Status == "elevator" {
+			attached := false
+			if carrier := state.Units[aircraft.CarrierID]; carrier != nil && carrier.Deck != nil {
+				for _, elevator := range carrier.Deck.Elevators {
+					if elevator.Status == "idle" {
+						continue
+					}
+					for _, id := range elevator.AircraftIDs {
+						if id == aircraft.ID {
+							attached = true
 						}
 					}
 				}
-				if !attached {
-					aircraft.Status = "hangar"
-					aircraft.ElevatorID = ""
-					events = append(events, EngineEvent{Type: "elevator_orphan_recovered", Audience: aircraft.Faction, Text: aircraft.Model + "在升降机上失去操作方，已直接送回机库"})
-				}
 			}
-			if aircraft.Status == "recovery" && state.Units[aircraft.CarrierID] == nil {
-				aircraft.Returning = true
-				events = append(events, advanceAircraftReturn(state, aircraft)...)
-				return events
+			if !attached {
+				aircraft.Status = "hangar"
+				aircraft.ElevatorID = ""
+				events = append(events, EngineEvent{Type: "elevator_orphan_recovered", Audience: aircraft.Faction, Text: aircraft.Model + "在升降机上失去操作方，已直接送回机库"})
 			}
-			if aircraft.Maintenance > 0 {
-				aircraft.Maintenance--
-			}
-			// 已经落到机库、又没有在整备的算子，整备进度归零。
-		// 回合开始时甲板上的算子度过了独立待命阶段；新提升的算子会重新标为 DeckArrived。
-	// 这里也同步解除因手动修改容量/测试夹具遗留的甲板到达标记。
-			// 再拖进任务栏就要多等一轮；回收中的算子本来就先走 recovery → hangar 这一趟。
-			if !airborne(aircraft) && aircraft.Status == "hangar" {
-				aircraft.ServiceTurns = 0
-			}
-			// 甲板上换弹/挂弹：整备走完就地转成"甲板待发"，这一步必须赶在本次放飞之前，
-			// 否则甲板整备会比机库整备多拖一个回合。
-			if aircraft.Status == "service" && aircraft.DeckService && serviceComplete(aircraft) && !carrierSmallFire(*state, aircraft) {
-				aircraft.Status = "deck"
-				if aircraft.Seaplane {
-					aircraft.Status = "ready"
-				}
-				// 甲板热加油整备完的循环算子当回合直接再次放飞，不再在甲板上多待一回合。
-				aircraft.DeckArrived = !aircraft.DeckCycle
-				aircraft.DeckService = false
-				events = append(events, EngineEvent{Type: "air_service_complete", Audience: aircraft.Faction, Text: aircraft.Model + "完成甲板加油整备，可以出击"})
-			}
-			// 甲板循环：留在甲板上的战斗机原地开始热加油整备；排不进今天的照常下降回机库。
-			if aircraft.DeckCycle && aircraft.Status == "recovery" {
-				if deckCycleViable(*state, aircraft, 0) {
-					events = append(events, restartCycledTaskOnDeck(state, aircraft)...)
-				} else {
-					aircraft.DeckCycle = false
-				}
-			}
-			// 任务循环：CAP／空中掩护／侦察降落后自动重新整备再升空（规则书 188 行）。
-			// 损伤、检修、时间窗未开都只是"等"，不算失败；母舰不可用或航程不够才结束循环。
-			events = append(events, restartCycledTask(state, aircraft)...)
-			if aircraft.Damaged && aircraft.Status == "hangar" {
-				chance := aircraftRepairChance(*state, aircraft.Faction)
-				if probabilityRoll(&state.RNGState) < chance {
-					aircraft.Damaged = false
-					events = append(events, EngineEvent{Type: "aircraft_repaired", Audience: aircraft.Faction, Text: aircraft.Model + "损伤修复完成，可以重新分配任务"})
-				}
-			}
-			// 只有落回机库的算子才补满油；回收途中的算子必须保留真实剩余航程，
-			// 否则备用油透支的着舰判定永远拿不到负数。
-			if aircraft.Status == "hangar" {
-				refillFuelForLoadout(aircraft)
-			}
+		}
+		if aircraft.Status == "recovery" && state.Units[aircraft.CarrierID] == nil {
+			aircraft.Returning = true
+			events = append(events, advanceAircraftReturn(state, aircraft)...)
 			return events
 		}
-		events = append(events, searchStrikeAircraft(state, aircraft)...)
-		switch aircraft.Status {
-		case "recovery":
-			events = append(events, advanceAircraftReturn(state, aircraft)...)
-		case "cap":
-			if aircraft.Returning {
-				events = append(events, advanceAircraftReturn(state, aircraft)...)
-				break
+		if aircraft.Maintenance > 0 {
+			aircraft.Maintenance--
+		}
+		// 已经落到机库、又没有在整备的算子，整备进度归零。
+		// 回合开始时甲板上的算子度过了独立待命阶段；新提升的算子会重新标为 DeckArrived。
+		// 这里也同步解除因手动修改容量/测试夹具遗留的甲板到达标记。
+		// 再拖进任务栏就要多等一轮；回收中的算子本来就先走 recovery → hangar 这一趟。
+		if !airborne(aircraft) && aircraft.Status == "hangar" {
+			aircraft.ServiceTurns = 0
+		}
+		// 甲板上换弹/挂弹：整备走完就地转成"甲板待发"，这一步必须赶在本次放飞之前，
+		// 否则甲板整备会比机库整备多拖一个回合。
+		if aircraft.Status == "service" && aircraft.DeckService && serviceComplete(aircraft) && !carrierSmallFire(*state, aircraft) {
+			aircraft.Status = "deck"
+			if aircraft.Seaplane {
+				aircraft.Status = "ready"
 			}
-			if state.Units[aircraft.CarrierID] == nil {
-				// 母舰沉没：CAP 立即返航，下一回合尝试备降航母或机场
-				aircraft.Returning = true
-				aircraft.ForwardCoord = ""
-				events = append(events, EngineEvent{Type: "cap_diversion", Audience: aircraft.Faction, Text: aircraft.Model + "失去母舰，转向最近的可用甲板或机场"})
-				break
-			}
-			// 前出拦截的 CAP：拦截结束后飞回巡逻点（来回距离实际消耗航程）
-			if aircraft.ForwardCoord != "" {
-				patrol := aircraft.PatrolCoord
-				if patrol == "" {
-					patrol = state.Units[aircraft.CarrierID].Coord
-				}
-				if Distance(aircraft.ForwardCoord, patrol) <= 2 {
-					aircraft.Spend(Distance(aircraft.ForwardCoord, patrol))
-					aircraft.ForwardCoord = ""
-					events = append(events, EngineEvent{Type: "cap_return_patrol", Audience: aircraft.Faction, Text: aircraft.Model + "完成前出拦截，返回" + patrol + "巡逻"})
-				} else {
-					// 超出一个回合的返程距离时按 1 格/回合推进，最后落在巡逻点上
-					aircraft.ForwardCoord = nextFlightCoord(*state, aircraft, patrol)
-					aircraft.Spend(1)
-				}
+			// 甲板热加油整备完的循环算子当回合直接再次放飞，不再在甲板上多待一回合。
+			aircraft.DeckArrived = !aircraft.DeckCycle
+			aircraft.DeckService = false
+			events = append(events, EngineEvent{Type: "air_service_complete", Audience: aircraft.Faction, Text: aircraft.Model + "完成甲板加油整备，可以出击"})
+		}
+		// 甲板循环：留在甲板上的战斗机原地开始热加油整备；排不进今天的照常下降回机库。
+		if aircraft.DeckCycle && aircraft.Status == "recovery" {
+			if deckCycleViable(*state, aircraft, 0) {
+				events = append(events, restartCycledTaskOnDeck(state, aircraft)...)
 			} else {
-				// CAP 是"跟着舰队走"的：母舰开到哪儿，巡逻空域就在哪儿。
-				// 以前只更新了判定用的 capCoord()，算子自己的 Coord/PatrolCoord 停在放飞时那一格，
-				// 地图上看起来就是"CAP 没跟着母舰"（实测差距能到 2 格以上）。
-				carrier := state.Units[aircraft.CarrierID]
-				aircraft.Coord = carrier.Coord
-				aircraft.PatrolCoord = carrier.Coord
-				// 规则书 210 行：CAP 燃料不足时自动返航，不能一直烧到航程 -5 被销毁。
-				if hasRTBDestination(*state, aircraft) && aircraft.AvailableRange() <= rtbDistance(*state, aircraft) {
-					aircraft.Returning = true
-					events = append(events, EngineEvent{Type: "cap_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，自动返航", aircraft.Model, aircraft.AvailableRange())})
-					events = append(events, advanceAircraftReturn(state, aircraft)...)
-					break
-				}
+				aircraft.DeckCycle = false
+			}
+		}
+		// 任务循环：CAP／空中掩护／侦察降落后自动重新整备再升空（规则书 188 行）。
+		// 损伤、检修、时间窗未开都只是"等"，不算失败；母舰不可用或航程不够才结束循环。
+		events = append(events, restartCycledTask(state, aircraft)...)
+		if aircraft.Damaged && aircraft.Status == "hangar" {
+			chance := aircraftRepairChance(*state, aircraft.Faction)
+			if probabilityRoll(&state.RNGState) < chance {
+				aircraft.Damaged = false
+				events = append(events, EngineEvent{Type: "aircraft_repaired", Audience: aircraft.Faction, Text: aircraft.Model + "损伤修复完成，可以重新分配任务"})
+			}
+		}
+		// 只有落回机库的算子才补满油；回收途中的算子必须保留真实剩余航程，
+		// 否则备用油透支的着舰判定永远拿不到负数。
+		if aircraft.Status == "hangar" {
+			refillFuelForLoadout(aircraft)
+		}
+		return events
+	}
+	events = append(events, searchStrikeAircraft(state, aircraft)...)
+	switch aircraft.Status {
+	case "recovery":
+		events = append(events, advanceAircraftReturn(state, aircraft)...)
+	case "cap":
+		if aircraft.Returning {
+			events = append(events, advanceAircraftReturn(state, aircraft)...)
+			break
+		}
+		if state.Units[aircraft.CarrierID] == nil {
+			// 母舰沉没：CAP 立即返航，下一回合尝试备降航母或机场
+			aircraft.Returning = true
+			aircraft.ForwardCoord = ""
+			events = append(events, EngineEvent{Type: "cap_diversion", Audience: aircraft.Faction, Text: aircraft.Model + "失去母舰，转向最近的可用甲板或机场"})
+			break
+		}
+		// 前出拦截的 CAP：拦截结束后飞回巡逻点（来回距离实际消耗航程）
+		if aircraft.ForwardCoord != "" {
+			patrol := aircraft.PatrolCoord
+			if patrol == "" {
+				patrol = state.Units[aircraft.CarrierID].Coord
+			}
+			if Distance(aircraft.ForwardCoord, patrol) <= 2 {
+				aircraft.Spend(Distance(aircraft.ForwardCoord, patrol))
+				aircraft.ForwardCoord = ""
+				events = append(events, EngineEvent{Type: "cap_return_patrol", Audience: aircraft.Faction, Text: aircraft.Model + "完成前出拦截，返回" + patrol + "巡逻"})
+			} else {
+				// 超出一个回合的返程距离时按 1 格/回合推进，最后落在巡逻点上
+				aircraft.ForwardCoord = nextFlightCoord(*state, aircraft, patrol)
 				aircraft.Spend(1)
 			}
-		case "attack_holding":
-			// 被召回的等待编队必须真的往回飞。以前这里只扣油不移动，
-			// 算子会永远悬在原地烧油，直到 Range<=-5 才"燃油耗尽"——表现就是卡在空中。
-			if aircraft.Returning {
-				events = append(events, advanceAircraftReturn(state, aircraft)...)
-				break
-			}
-			// 等集结也烧油：剩的航程只够回家了就自己脱队返航（规则书 618 行），
-			// 不能让一架等编队的飞机在母舰上空烧到油尽坠毁。
-			if shouldRTB(*state, aircraft) {
+		} else {
+			// CAP 是"跟着舰队走"的：母舰开到哪儿，巡逻空域就在哪儿。
+			// 以前只更新了判定用的 capCoord()，算子自己的 Coord/PatrolCoord 停在放飞时那一格，
+			// 地图上看起来就是"CAP 没跟着母舰"（实测差距能到 2 格以上）。
+			carrier := state.Units[aircraft.CarrierID]
+			aircraft.Coord = carrier.Coord
+			aircraft.PatrolCoord = carrier.Coord
+			// 规则书 210 行：CAP 燃料不足时自动返航，不能一直烧到航程 -5 被销毁。
+			if hasRTBDestination(*state, aircraft) && aircraft.AvailableRange() <= rtbDistance(*state, aircraft) {
 				aircraft.Returning = true
-				events = append(events, EngineEvent{Type: "attack_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，脱离攻击编队返航", aircraft.Model, aircraft.AvailableRange())})
+				events = append(events, EngineEvent{Type: "cap_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，自动返航", aircraft.Model, aircraft.AvailableRange())})
 				events = append(events, advanceAircraftReturn(state, aircraft)...)
 				break
 			}
 			aircraft.Spend(1)
-		case "attack":
-			if aircraft.Returning || state.Units[aircraft.CarrierID] == nil {
-				aircraft.Returning = true
-				events = append(events, advanceAircraftReturn(state, aircraft)...)
-			} else if !processedAttacks[aircraft.TaskID] {
-				events = append(events, advanceAttack(state, aircraft)...)
-				processedAttacks[aircraft.TaskID] = true
-			}
-		case "recon":
-			if state.Units[aircraft.CarrierID] == nil {
-				aircraft.Returning = true
-				events = append(events, advanceCarrierlessRecon(state, aircraft)...)
-				break
-			}
-			events = append(events, advanceRecon(state, aircraft)...)
-		case "cover":
-			if aircraft.Returning {
-				events = append(events, advanceAircraftReturn(state, aircraft)...)
-				break
-			}
-			events = append(events, advanceCover(state, aircraft)...)
-		case "asw":
-			if aircraft.Returning {
-				events = append(events, advanceAircraftReturn(state, aircraft)...)
-				break
-			}
-			events = append(events, advanceASW(state, aircraft)...)
-		case "transfer":
-			events = append(events, advanceTransfer(state, aircraft)...)
 		}
-		if state.Aircraft[id] != nil && aircraft.Range() <= -5 {
-			events = append(events, EngineEvent{Type: "air_destroyed", Audience: aircraft.Faction, Text: aircraft.Model + "燃油耗尽，航空算子被摧毁"})
-			delete(state.Aircraft, id)
+	case "attack_holding":
+		// 被召回的等待编队必须真的往回飞。以前这里只扣油不移动，
+		// 算子会永远悬在原地烧油，直到 Range<=-5 才"燃油耗尽"——表现就是卡在空中。
+		if aircraft.Returning {
+			events = append(events, advanceAircraftReturn(state, aircraft)...)
+			break
 		}
-		return events
+		// 等集结也烧油：剩的航程只够回家了就自己脱队返航（规则书 618 行），
+		// 不能让一架等编队的飞机在母舰上空烧到油尽坠毁。
+		if shouldRTB(*state, aircraft) {
+			aircraft.Returning = true
+			events = append(events, EngineEvent{Type: "attack_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d不足以往返，脱离攻击编队返航", aircraft.Model, aircraft.AvailableRange())})
+			events = append(events, advanceAircraftReturn(state, aircraft)...)
+			break
+		}
+		aircraft.Spend(1)
+	case "attack":
+		if aircraft.Returning || state.Units[aircraft.CarrierID] == nil {
+			aircraft.Returning = true
+			events = append(events, advanceAircraftReturn(state, aircraft)...)
+		} else if !processedAttacks[aircraft.TaskID] {
+			events = append(events, advanceAttack(state, aircraft)...)
+			processedAttacks[aircraft.TaskID] = true
+		}
+	case "recon":
+		if state.Units[aircraft.CarrierID] == nil {
+			aircraft.Returning = true
+			events = append(events, advanceCarrierlessRecon(state, aircraft)...)
+			break
+		}
+		events = append(events, advanceRecon(state, aircraft)...)
+	case "cover":
+		if aircraft.Returning {
+			events = append(events, advanceAircraftReturn(state, aircraft)...)
+			break
+		}
+		events = append(events, advanceCover(state, aircraft)...)
+	case "asw":
+		if aircraft.Returning {
+			events = append(events, advanceAircraftReturn(state, aircraft)...)
+			break
+		}
+		events = append(events, advanceASW(state, aircraft)...)
+	case "transfer":
+		events = append(events, advanceTransfer(state, aircraft)...)
+	}
+	if state.Aircraft[id] != nil && aircraft.Range() <= -5 {
+		events = append(events, EngineEvent{Type: "air_destroyed", Audience: aircraft.Faction, Text: aircraft.Model + "燃油耗尽，航空算子被摧毁"})
+		delete(state.Aircraft, id)
+	}
+	return events
 }
 
 // clearLandedTaskResidue 清掉"已经回到机库、却没有任务类型"的残留 TaskID。
@@ -2947,15 +2946,16 @@ func advanceAirfieldDivert(state *State, aircraft *AirUnit) (result []EngineEven
 		aircraft.Spend(1)
 		return []EngineEvent{{Type: "airfield_landing_delayed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s本回合遭到空袭，暂停降落，%s继续盘旋等待（剩余航程%d）", airfield.Name, model, aircraft.Range())}}
 	}
-	if airfieldOperatingLanes(airfield) > 0 && !useRunwayOperation(airfield, runwayDirectionRecovery) {
-		aircraft.Spend(1)
-		return []EngineEvent{{Type: "airfield_congested", Audience: aircraft.Faction, Text: fmt.Sprintf("%s降落跑道作业已满，%s继续等待（剩余航程%d）", airfield.Name, model, aircraft.Range())}}
-	}
 	// 到了才发现机场停满（只可能发生在剧本显式设了小上限的机场）：不硬塞，继续盘旋等位。
+	// 只有确认能够接收并实际尝试降落时才消耗跑道名额。
 	if err := airfieldHangarFull(*state, airfield, 1); err != nil {
 		aircraft.DivertAirfield = ""
 		aircraft.TargetCoord = ""
 		return []EngineEvent{{Type: "air_loiter", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抵达%s，但%s，继续盘旋等位", model, airfield.Name, err.Error())}}
+	}
+	if airfieldOperatingLanes(airfield) > 0 && !useRunwayOperation(airfield, runwayDirectionRecovery) {
+		aircraft.Spend(1)
+		return []EngineEvent{{Type: "airfield_congested", Audience: aircraft.Faction, Text: fmt.Sprintf("%s降落跑道作业已满，%s继续等待（剩余航程%d）", airfield.Name, model, aircraft.Range())}}
 	}
 	aircraft.DivertAirfield = ""
 	if crashed := landAtAirfield(state, aircraft, airfield); crashed != nil {

@@ -428,7 +428,7 @@ type AirfieldDefinition struct {
 	Coord   string       `json:"coord"`
 	Type    AirfieldType `json:"type"`
 	// Picture 可覆盖按规模自动选的机场标识图片（相对 content/ 的路径）。
-	Picture string  `json:"picture"`
+	Picture          string  `json:"picture"`
 	Runways          int     `json:"runways"`
 	Radar            bool    `json:"radar"`
 	HeavyAA          float64 `json:"heavy_aa"`
@@ -462,10 +462,10 @@ type Airfield struct {
 	Runways int          `json:"runways"`
 	// HangarCapacity 是这个机场能停放的航空算子上限（含在外执行任务、返航后仍要落回来的）。
 	// 转场进入已满的机场会被拒绝；返航/备降不受限，避免自家飞机被容量卡在天上。
-	HangarCapacity int     `json:"hangar_capacity"`
-	Strength       int     `json:"strength"`
-	MaxStrength    int     `json:"max_strength"`
-	Radar          bool    `json:"radar"`
+	HangarCapacity   int     `json:"hangar_capacity"`
+	Strength         int     `json:"strength"`
+	MaxStrength      int     `json:"max_strength"`
+	Radar            bool    `json:"radar"`
 	HeavyAA          float64 `json:"heavy_aa"`
 	LightAA          float64 `json:"light_aa"`
 	Coastal          int     `json:"coastal"`
@@ -491,24 +491,24 @@ type AirfieldAirUnit struct {
 
 // AirfieldAirStatus 是前端航空面板用的机场整备状态。
 type AirfieldAirStatus struct {
-	UnitID         string       `json:"unit_id"`
-	Faction        string       `json:"faction"`
-	Name           string       `json:"name"`
-	Type           AirfieldType `json:"type"`
-	Picture        string       `json:"picture"`
-	Coord          string       `json:"coord"`
-	Strength       int          `json:"strength"`
-	MaxStrength    int          `json:"max_strength"`
-	MaxRunways     int          `json:"max_runways"`
-	Runways        int          `json:"runways"`
-	Radar          bool         `json:"radar"`
+	UnitID           string       `json:"unit_id"`
+	Faction          string       `json:"faction"`
+	Name             string       `json:"name"`
+	Type             AirfieldType `json:"type"`
+	Picture          string       `json:"picture"`
+	Coord            string       `json:"coord"`
+	Strength         int          `json:"strength"`
+	MaxStrength      int          `json:"max_strength"`
+	MaxRunways       int          `json:"max_runways"`
+	Runways          int          `json:"runways"`
+	Radar            bool         `json:"radar"`
 	HeavyAA          float64      `json:"heavy_aa"`
 	LightAA          float64      `json:"light_aa"`
 	Coastal          int          `json:"coastal"`
 	CoastalCaliber   float64      `json:"coastal_caliber"`
 	CoastalFortified bool         `json:"coastal_fortified,omitempty"`
 	HangarUsed       int          `json:"hangar_used"`
-	HangarCapacity int          `json:"hangar_capacity"`
+	HangarCapacity   int          `json:"hangar_capacity"`
 	// EnemySupplies 是敌方卸在本机场的滩头物资：只要有货，维修就停摆，炮击清空后才恢复维修。
 	EnemySupplies int `json:"enemy_supplies"`
 	// Supplies 是本机场作为补给基地囤着的己方物资，会被敌方炮击或空袭摧毁。
@@ -594,13 +594,13 @@ type ShipDamage struct {
 	Fire string `json:"fire"`
 	// SmallFireHits 记录本回合内已经触发过几次小型火灾：第二次触发即升级为起火燃烧。
 	// SmallFireTurns 是还需要完整经历的后续回合数；新小火为 1，因此到再下一回合开始才扑灭。
-	SmallFireHits  int   `json:"small_fire_hits"`
-	SmallFireTurns int   `json:"small_fire_turns"`
+	SmallFireHits  int `json:"small_fire_hits"`
+	SmallFireTurns int `json:"small_fire_turns"`
 	// Flooding 每项记录剩余完整回合数；新进水为 2，回合末递减，降至 0 时修复。
-	Flooding       []int `json:"flooding"`
-	Disabled       bool  `json:"disabled"`
-	Tilt           bool  `json:"tilt"`
-	OilLeak        bool  `json:"oil_leak"`
+	Flooding []int `json:"flooding"`
+	Disabled bool  `json:"disabled"`
+	Tilt     bool  `json:"tilt"`
+	OilLeak  bool  `json:"oil_leak"`
 	// OilLeakTurns 是漏油修复判定的倒计时：漏油后每 3 回合掷一次 d10，
 	// 小于等于当前损管值即修复；失败则重置为 3 再等一轮。
 	OilLeakTurns int  `json:"oil_leak_turns"`
@@ -709,7 +709,7 @@ type FleetGroup struct {
 	ContactBDAPending   bool     `json:"contact_bda_pending,omitempty"`
 	ContactObservedTurn int      `json:"contact_observed_turn,omitempty"`
 	LegalMoves          []string `json:"legal_moves"`
-	Count           int      `json:"count"`
+	Count               int      `json:"count"`
 	// Destination / Engagement 是这个舰队自己的自动航行与接敌、规避设置。
 	Destination       string             `json:"destination"`
 	Engagement        string             `json:"engagement"`
@@ -1180,8 +1180,10 @@ type State struct {
 	AirClaims       map[string]int                   `json:"air_claims,omitempty"`
 	ConfirmedLosses map[string]*ConfirmedEnemyLosses `json:"confirmed_losses,omitempty"`
 	Wreckages       map[string]*Wreckage             `json:"wreckages,omitempty"`
-	RNGState        uint64                           `json:"rng_state"`
-	Definitions     map[string]string                `json:"definition_versions"`
+	// FlightTaskSequence 是持久化的任务编号；相同命令序列必须生成相同任务 ID，保证结算可重放。
+	FlightTaskSequence uint64            `json:"flight_task_sequence,omitempty"`
+	RNGState           uint64            `json:"rng_state"`
+	Definitions        map[string]string `json:"definition_versions"`
 	// DeferredSink 为 true 时，舰船沉没先记进 PendingSinks，等这一轮投弹全部落下再真正移除。
 	// 对舰攻击按"一轮投弹里所有炸弹都会砸上去"结算：半路打沉不打断这一轮，
 	// 沉没只影响它后面的那轮轻防空、以及后面对其他舰的攻击。

@@ -295,9 +295,8 @@ func TestEachSplitFormationHasOwnRadioBudget(t *testing.T) {
 	}
 }
 
-// 编队牌 tag 是随机的：一次 100 架的超远程打击能拆出上百张牌，
-// 牌子只需要唯一标识，不需要（也不该）用序号表达"第几个任务"。
-func TestFlightTagsAreRandomAndUnique(t *testing.T) {
+// 编队牌 tag 只表达唯一标识；序号同时保证同一操作序列可以重放出相同 ID。
+func TestFlightTagsAreUnique(t *testing.T) {
 	state := sandboxState(t)
 	seen := map[string]bool{}
 	for i := 0; i < 500; i++ {

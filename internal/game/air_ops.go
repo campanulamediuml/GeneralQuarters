@@ -121,19 +121,14 @@ func advanceTransfer(state *State, aircraft *AirUnit) []EngineEvent {
 	}
 	if aircraft.TargetFleetID == "" {
 		if airfield := friendlyAirfieldAtCoord(*state, aircraft.Faction, aircraft.TargetCoord); airfield != nil {
-			if !airfield.HardensFor(aircraft.Kind, aircraft.Seaplane) {
+			if err := validateAirfieldTransferCompatibility(airfield, aircraft.Kind, aircraft.Seaplane, aircraft.Model); err != nil {
 				aircraft.Returning = true
-				return []EngineEvent{{Type: "transfer_aborted", Audience: aircraft.Faction, Text: fmt.Sprintf("%s无法在%s起降，转场中止返航母舰", aircraft.Model, airfield.Name)}}
+				return []EngineEvent{{Type: "transfer_aborted", Audience: aircraft.Faction, Text: fmt.Sprintf("%s，转场中止返航母舰", err.Error())}}
 			}
 			if airfieldUnderAirAttack(*state, airfield.ID) {
 				aircraft.CannotLand = true
 				aircraft.Spend(1)
 				return []EngineEvent{{Type: "airfield_landing_delayed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s本回合遭到空袭，暂停降落，%s继续盘旋等待（剩余航程%d）", airfield.Name, aircraft.Model, aircraft.Range())}}
-			}
-			if airfieldOperatingLanes(airfield) > 0 && !useRunwayOperation(airfield, runwayDirectionRecovery) {
-				aircraft.CannotLand = true
-				aircraft.Spend(1)
-				return []EngineEvent{{Type: "airfield_congested", Audience: aircraft.Faction, Text: fmt.Sprintf("%s降落跑道作业已满，%s继续等待（剩余航程%d）", airfield.Name, aircraft.Model, aircraft.Range())}}
 			}
 			if err := airfieldHangarFull(*state, airfield, 1); err != nil {
 				firstTime := !aircraft.CannotLand
@@ -143,6 +138,11 @@ func advanceTransfer(state *State, aircraft *AirUnit) []EngineEvent {
 					return nil
 				}
 				return []EngineEvent{{Type: "transfer_cannot_land", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抵达%s，但%s，只能继续在空中等待", aircraft.Model, aircraft.TargetCoord, err.Error())}}
+			}
+			if airfieldOperatingLanes(airfield) > 0 && !useRunwayOperation(airfield, runwayDirectionRecovery) {
+				aircraft.CannotLand = true
+				aircraft.Spend(1)
+				return []EngineEvent{{Type: "airfield_congested", Audience: aircraft.Faction, Text: fmt.Sprintf("%s降落跑道作业已满，%s继续等待（剩余航程%d）", airfield.Name, aircraft.Model, aircraft.Range())}}
 			}
 			aircraft.CannotLand = false
 			if events := landAtAirfield(state, aircraft, airfield); len(events) > 0 {

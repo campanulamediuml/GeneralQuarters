@@ -9,17 +9,17 @@ import (
 
 // AirfieldContact 是侦察发现的敌方机场（只上报类型与跑道数，不返回防空和燃料等细节）。
 type AirfieldContact struct {
-	ID             string       `json:"id"`
-	Name           string       `json:"name"`
-	Faction        string       `json:"faction"`
-	Coord          string       `json:"coord"`
-	Type           AirfieldType `json:"type"`
-	Picture        string       `json:"picture"`
-	Runways        int          `json:"runways"`
-	MaxRunways     int          `json:"max_runways"`
-	Strength       int          `json:"strength"`
-	MaxStrength    int          `json:"max_strength"`
-	Radar          bool         `json:"radar"`
+	ID               string       `json:"id"`
+	Name             string       `json:"name"`
+	Faction          string       `json:"faction"`
+	Coord            string       `json:"coord"`
+	Type             AirfieldType `json:"type"`
+	Picture          string       `json:"picture"`
+	Runways          int          `json:"runways"`
+	MaxRunways       int          `json:"max_runways"`
+	Strength         int          `json:"strength"`
+	MaxStrength      int          `json:"max_strength"`
+	Radar            bool         `json:"radar"`
 	HeavyAA          float64      `json:"heavy_aa"`
 	LightAA          float64      `json:"light_aa"`
 	Coastal          int          `json:"coastal"`
@@ -1140,8 +1140,8 @@ func applyGroundStrafeHit(state *State, airfield *Airfield, attackerModel string
 	return outcome, []EngineEvent{{Type: "ground_aircraft_hit", Audience: target.Faction, Text: fmt.Sprintf("%s扫射命中%s：%s", attackerModel, target.Model, outcome)}}
 }
 
-// interruptAirfieldOperations 机场被命中时打断正在进行的整备（规则书 218 行"攻击会造成伤害，影响正在准备的航空任务"）：
-// 跑道上的算子退回机库，并占用一次通行次数；可用通行次数不足时，被挤占的还会顺延到后续回合。
+// interruptAirfieldOperations 机场被命中时打断正在进行的整备（规则书 218 行"攻击会造成伤害，影响正在准备的航空任务"）。
+// 退回机库不是实际起飞，不消耗起降名额，也不锁定跑道作业方向。
 func interruptAirfieldOperations(state *State, airfield *Airfield) []EngineEvent {
 	events := []EngineEvent{}
 	for _, id := range sortedGroundAirIDs(*state, airfield.ID) {
@@ -1149,7 +1149,6 @@ func interruptAirfieldOperations(state *State, airfield *Airfield) []EngineEvent
 		switch aircraft.Status {
 		case "service", "deck", "ready":
 			aircraft.Status = "hangar"
-			useRunwayOperation(airfield, runwayDirectionLaunch)
 			events = append(events, EngineEvent{Type: "airfield_operations_interrupted", Audience: airfield.Faction, Text: fmt.Sprintf("%s遭到空袭，%s的整备作业中断", airfield.Name, aircraft.Model)})
 		}
 	}
@@ -1433,17 +1432,12 @@ func ValidateGroundAirOrder(state State, order Order) error {
 		if dest != nil && dest.ID == airfield.ID {
 			return fmt.Errorf("不能转场到同一个机场")
 		}
-		// 规则书 7.8：原本有跑道但受损至无可用跑道的普通机场仍允许降落（60% 迫降损伤），
-		// 只有天生 0 跑道的纯空基地不能接收转场。
-		if dest != nil && dest.Type != AirfieldSeaplane && dest.Runways == 0 {
-			return fmt.Errorf("%s没有跑道设施，无法接收转场", dest.Name)
-		}
 		if dest != nil && airfield.Type == AirfieldSeaplane && dest.Type != AirfieldSeaplane {
 			return fmt.Errorf("水上飞机基地的算子只能转场到另一个水上飞机基地")
 		}
 		for _, aircraft := range list {
-			if dest != nil && !dest.HardensFor(aircraft.Kind, unitIsSeaplane(state, aircraft)) {
-				return fmt.Errorf("%s无法起降%s", dest.Name, aircraft.Model)
+			if err := validateAirfieldTransferCompatibility(dest, aircraft.Kind, unitIsSeaplane(state, aircraft), aircraft.Model); err != nil {
+				return err
 			}
 			if dest == nil && friendlyCarrierHostAt(state, airfield.Faction, order.Coord, aircraft, len(list)) == nil {
 				return fmt.Errorf("%s无法在%s的航母上降落（机库已满或机型不能上舰）", aircraft.Model, order.Coord)
@@ -1487,8 +1481,10 @@ func ValidateGroundAirOrder(state State, order Order) error {
 					return fmt.Errorf("转场目的地必须是己方机场或还有机库空位的航母")
 				}
 			}
-			if dest != nil && !dest.HardensFor(list[0].Kind, unitIsSeaplane(state, list[0])) {
-				return fmt.Errorf("%s无法起降%s", dest.Name, list[0].Model)
+			for _, aircraft := range members {
+				if err := validateAirfieldTransferCompatibility(dest, aircraft.Kind, unitIsSeaplane(state, aircraft), aircraft.Model); err != nil {
+					return err
+				}
 			}
 			if need, limit := Distance(airfield.Coord, order.Coord), SortieRangeForTask(list[0].BaseRange, LoadoutTank, "transfer"); need > limit {
 				return fmt.Errorf("%s转场航程%d hex，飞到%s需要%d hex", list[0].Model, limit, order.Coord, need)
@@ -1649,7 +1645,7 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 			taskID = "af-" + airfield.ID + "-cap"
 		}
 		if taskID == "" {
-			// 机场任务同样用随机编队牌 tag：以前直接拿第一架飞机的 ID 当钥匙，
+			// 机场任务同样使用持久化序号生成编队牌 tag：以前直接拿第一架飞机的 ID 当钥匙，
 			// 同一批飞机第二次出击会和上一次的牌子撞号。
 			taskID = newFlightTag(state)
 		}
@@ -2036,24 +2032,24 @@ func advanceGroundRecoveryAndLaunch(state *State, deferred []string) []EngineEve
 func advanceSingleGroundAir(state *State, aircraft *AirfieldAirUnit, processedAttack map[string]bool) []EngineEvent {
 	events := []EngineEvent{}
 	if !airborne(aircraft) {
-			// 地面上的算子不可能是"返航中"：落地那一刻就该清掉。老存档里可能留着 true，
-			// 这里统一纠正——否则它会被当成"已经在回家"的成员，跳过设目标、也进不了编队出发判定。
-			aircraft.Returning = false
-			if aircraft.Status == "hangar" {
-				refillGroundFuelForLoadout(aircraft)
+		// 地面上的算子不可能是"返航中"：落地那一刻就该清掉。老存档里可能留着 true，
+		// 这里统一纠正——否则它会被当成"已经在回家"的成员，跳过设目标、也进不了编队出发判定。
+		aircraft.Returning = false
+		if aircraft.Status == "hangar" {
+			refillGroundFuelForLoadout(aircraft)
+		}
+		// 检修与损伤修复：以前只有舰载机会递减 Maintenance、掷修复判定，
+		// 机场算子一旦带着待修标记落地就永远不能再分配任务（表现为"飞机明明停在
+		// 机库里，却一直提示检修中"）。这里按同一套节奏处理。
+		if aircraft.Maintenance > 0 {
+			aircraft.Maintenance--
+		}
+		if aircraft.Damaged && aircraft.Status == "hangar" {
+			if probabilityRoll(&state.RNGState) < aircraftRepairChance(*state, aircraft.Faction) {
+				aircraft.Damaged = false
+				events = append(events, EngineEvent{Type: "aircraft_repaired", Audience: aircraft.Faction, Text: aircraft.Model + "损伤修复完成，可以重新分配任务"})
 			}
-			// 检修与损伤修复：以前只有舰载机会递减 Maintenance、掷修复判定，
-			// 机场算子一旦带着待修标记落地就永远不能再分配任务（表现为"飞机明明停在
-			// 机库里，却一直提示检修中"）。这里按同一套节奏处理。
-			if aircraft.Maintenance > 0 {
-				aircraft.Maintenance--
-			}
-			if aircraft.Damaged && aircraft.Status == "hangar" {
-				if probabilityRoll(&state.RNGState) < aircraftRepairChance(*state, aircraft.Faction) {
-					aircraft.Damaged = false
-					events = append(events, EngineEvent{Type: "aircraft_repaired", Audience: aircraft.Faction, Text: aircraft.Model + "损伤修复完成，可以重新分配任务"})
-				}
-			}
+		}
 		// 任务循环：落回机库的 CAP／空中掩护／侦察按原参数重新整备再出动（规则书 188 行）。
 		events = append(events, restartCycledGroundTask(state, aircraft)...)
 		return events
@@ -3179,7 +3175,7 @@ func GroundAviationView(state State, faction string) AviationView {
 		sort.Slice(members, func(i, j int) bool { return members[i].ID < members[j].ID })
 		leader := members[0]
 		// Lane 来自编队本身（组队时分配），不是按任务在列表里的位置轮排：
-		// 位置会随"已出发的编队还挂在列表里"和随机 tag 的排序一起漂。
+		// 位置会随"已出发的编队还挂在列表里"和任务排序一起漂。
 		task := AirTask{ID: taskID, Kind: leader.TaskKind, Name: leader.Model, Priority: leader.Priority, Lane: leader.TaskLane, AircraftIDs: []string{}, Aircraft: []AirUnit{}, CarrierIDs: []string{leader.AirfieldID}, CarrierID: leader.AirfieldID}
 		for _, member := range members {
 			// 任务卡上的对地/对舰与实际结算共用同一套挂载折算。
