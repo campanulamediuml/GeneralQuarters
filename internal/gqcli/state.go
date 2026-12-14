@@ -20,12 +20,12 @@ var allowedSections = map[string]bool{
 	"units": true, "fleets": true, "aviation": true, "airfields": true,
 	"ground_air": true, "ground_aircraft": true, "ground_tasks": true,
 	"enemy_air": true, "air_combats": true, "sub_battles": true,
-	"submarines": true, "fleet_stays": true, "fleet_sessions": true,
+	"submarines": true, "wreckages": true, "fleet_stays": true, "fleet_sessions": true,
 	"shore_supplies": true, "enemy_shore_supplies": true,
 	"base_supplies": true, "enemy_base_supplies": true, "supply_bases": true,
 	"radio_used": true, "radio_tasks": true, "weather_cells": true,
 	"wind": true, "night": true, "clock": true, "losses": true,
-	"scores": true, "score_breakdown": true, "display": true, "deploy_zone": true, "entry": true,
+	"scores": true, "score_breakdown": true, "scores_final": true, "display": true, "deploy_zone": true, "entry": true,
 }
 
 func (c *Client) replaceSnapshot(data json.RawMessage, resync bool) error {
@@ -286,7 +286,7 @@ func (c *Client) summaryLocked() (map[string]any, error) {
 		"connected": c.connected,
 		"synced":    c.synced,
 	}
-	for _, key := range []string{"room_id", "status", "turn", "phase", "solo", "scenario", "you", "players", "objectives", "outcome", "orders", "clock", "night", "scores", "radio_used", "entry", "supply_bases", "base_supplies", "shore_supplies"} {
+	for _, key := range []string{"room_id", "status", "turn", "phase", "solo", "scenario", "you", "players", "objectives", "outcome", "orders", "clock", "night", "scores", "scores_final", "radio_used", "entry", "supply_bases", "base_supplies", "shore_supplies"} {
 		if raw, ok := c.snapshot[key]; ok {
 			result[key] = raw
 		}
@@ -348,6 +348,10 @@ func (c *Client) summaryLocked() (map[string]any, error) {
 	if err := json.Unmarshal(c.snapshot["submarines"], &subs); err == nil && len(subs) > 0 {
 		result["submarines_count"] = len(subs)
 	}
+	var wreckages []game.Wreckage
+	if err := json.Unmarshal(c.snapshot["wreckages"], &wreckages); err == nil && len(wreckages) > 0 {
+		result["wreckages"] = wreckages
+	}
 	var events []Event
 	_ = json.Unmarshal(c.snapshot["events"], &events)
 	if len(events) > 10 {
@@ -366,6 +370,8 @@ func fleetSummary(fleet game.FleetGroup) map[string]any {
 		"move_knots": fleet.MoveKnots, "confusion": fleet.Confusion, "withdrawing": fleet.Withdrawing,
 		"contact_level": fleet.ContactLevel, "contact_stale_turns": fleet.ContactStaleTurns,
 		"contact_size": fleet.ContactSize, "contact_capitals": fleet.ContactCapitals,
+		"contact_confirmed": fleet.ContactConfirmed, "contact_bda_pending": fleet.ContactBDAPending,
+		"contact_observed_turn": fleet.ContactObservedTurn,
 		"legal_moves": fleet.LegalMoves, "destination": fleet.Destination,
 		"engagement": fleet.Engagement,
 	}
@@ -404,7 +410,7 @@ func (c *Client) contactsLocked() (map[string]any, error) {
 	}
 	return map[string]any{
 		"revision": c.revision, "synced": c.synced,
-		"fleets": contacts, "enemy_air": c.snapshot["enemy_air"],
+		"fleets": contacts, "enemy_air": c.snapshot["enemy_air"], "wreckages": c.snapshot["wreckages"],
 	}, nil
 }
 

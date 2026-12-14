@@ -693,3 +693,12 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
 .surrender-confirm-button:hover:not(:disabled){background:#a55444}
 .surrender-confirm-button:disabled{opacity:.55}
 .results-final-score{color:#e0c886;font-size:15px;font-weight:600}
+.map-airfield-card-inner{position:relative}
+.map-bda-pill{position:absolute;top:1px;right:1px;z-index:2;padding:0 3px;border:1px solid #d9a441;border-radius:3px;background:#3a2809e6;color:#ffd87a;font:700 8px/11px 'Rajdhani',sans-serif;letter-spacing:.4px;pointer-events:none}
+.map-unit-bda rect{fill:#3a2809e6;stroke:#d9a441;stroke-width:1}
+.map-unit-bda text{fill:#ffd87a;font:700 7.5px 'Rajdhani',sans-serif;letter-spacing:.3px}
+.map-wreckage{pointer-events:auto;cursor:help}
+.map-wreckage .wreck-oil{fill:#1a2228cc;stroke:#c98a3f;stroke-width:1;stroke-dasharray:2 1.5}
+.map-wreckage .wreck-cross{stroke:#e3a857;stroke-width:1.6;stroke-linecap:round}
+.map-wreckage .wreck-count{fill:#ffd87a;font:700 8px 'Rajdhani',sans-serif}
+.masked-note{display:block;margin-top:2px;color:#93aba7;font-size:11px}

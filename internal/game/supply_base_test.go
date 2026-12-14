@@ -97,8 +97,12 @@ func TestSupplyBaseVisibility(t *testing.T) {
 	if bases := VisibleBaseSupplies(state, "A"); bases[base.Coord] != 7 {
 		t.Fatalf("己方应看到自己的基地存货：%+v", bases)
 	}
+	if enemy := VisibleEnemyBaseSupplies(state, "B"); len(enemy) != 0 {
+		t.Fatalf("未经侦察前不应透视敌方基地存货：%+v", enemy)
+	}
+	setAirfieldContact(&state, "B", base)
 	if enemy := VisibleEnemyBaseSupplies(state, "B"); enemy[base.Coord] != 7 {
-		t.Fatalf("对方应看到敌方基地上的存货：%+v", enemy)
+		t.Fatalf("侦察复查后对方应看到敌方基地上的存货 7：%+v", enemy)
 	}
 	if enemy := VisibleEnemyBaseSupplies(state, "A"); len(enemy) != 0 {
 		t.Fatalf("没有敌方补给基地时不应有敌方基地物资：%+v", enemy)
@@ -109,7 +113,7 @@ func TestSupplyBaseVisibility(t *testing.T) {
 	contacts := VisibleAirfields(state, "B")
 	for _, contact := range contacts {
 		if contact.ID == base.ID && (contact.Supplies != 7 || contact.EnemySupplies != 0) {
-			t.Fatalf("机场牌应带出基地存货 7：%+v", contact)
+			t.Fatalf("侦察后机场牌应带出基地存货 7：%+v", contact)
 		}
 	}
 }
@@ -499,8 +503,9 @@ func TestEmptyAirfieldWorksAsSupplyBase(t *testing.T) {
 	if shoreSupplies(state, "B", empty.Coord) != 1 || trs.Card.Cargo != 1 {
 		t.Fatalf("空机场应接收运输船投送：supplies=%d cargo=%d", shoreSupplies(state, "B", empty.Coord), trs.Card.Cargo)
 	}
+	setAirfieldContact(&state, "A", empty)
 	if got := VisibleEnemyBaseSupplies(state, "A")[empty.Coord]; got != 1 {
-		t.Fatalf("对方应看到空机场上的基地物资：实际 %d", got)
+		t.Fatalf("侦察复查后对方应看到空机场上的基地物资：实际 %d", got)
 	}
 }
 

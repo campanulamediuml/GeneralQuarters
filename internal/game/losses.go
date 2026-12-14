@@ -50,6 +50,9 @@ type LossLedger struct {
 	Crippled      []CrippledCarrier `json:"crippled"`
 	ShipTotal     int               `json:"ship_total"`
 	AircraftTotal int               `json:"aircraft_total"`
+	// ClaimedAircraft 仅在观测敌方台账时填充：表示己方累计声称击落的敌方航空算子数（未确认，不计入对局中 VP）。
+	// 终局后会与真实的 AircraftTotal 并列展示，便于复盘对照。
+	ClaimedAircraft int `json:"claimed_aircraft,omitempty"`
 }
 
 func ensureLosses(state *State) map[string]*LossLedger {
@@ -179,12 +182,11 @@ func settleAircraftLosses(state *State) {
 	}
 }
 
-// VisibleLosses 返回按阵营分组的损失台账（双方都返回：空战战报本来就会公开双方损失）。
+// VisibleLosses 返回按阵营分组的损失台账：
+// 己方损失完整公开；敌方飞机真实损失在对局结束前始终隐藏（改为展示己方声称击落数），
+// 终局结算时才公开敌方真实损机并与声称数并列对照。
 func VisibleLosses(state State, faction string) map[string]LossLedger {
 	out := map[string]LossLedger{}
-	// 终局之前，敌方的飞机损失不下发：沉船是公开事件（战报 audience=all），但
-	// "随舰沉没/机库被炸/燃油耗尽"这些损失对方看不见，累计台账会直接暴露
-	// 对方还剩多少航空力量，盲棋就破了。终局后一次性公开。
 	finished := state.Outcome != nil
 	for side, ledger := range state.Losses {
 		if ledger == nil {
@@ -193,13 +195,31 @@ func VisibleLosses(state State, faction string) map[string]LossLedger {
 		copied := LossLedger{ShipTotal: ledger.ShipTotal, AircraftTotal: ledger.AircraftTotal}
 		copied.Ships = append(copied.Ships, ledger.Ships...)
 		copied.Aircraft = append(copied.Aircraft, ledger.Aircraft...)
-		// 瘫痪航母和沉船一样是公开战果（打瘫一艘对方航母瞒不住），敌方也能看见。
 		copied.Crippled = append(copied.Crippled, ledger.Crippled...)
-		if side != faction && !finished {
-			copied.Aircraft = nil
-			copied.AircraftTotal = 0
+		if side != faction {
+			copied.ClaimedAircraft = state.AirClaims[faction]
+			if !finished {
+				copied.Aircraft = nil
+				copied.AircraftTotal = 0
+				if bdaFogEnabled(state) {
+					confirmedShips := make([]ShipLoss, 0, len(copied.Ships))
+					for _, s := range copied.Ships {
+						if isEnemyShipLossConfirmed(state, faction, s.ID) {
+							confirmedShips = append(confirmedShips, s)
+						}
+					}
+					confirmedCrippled := make([]CrippledCarrier, 0, len(copied.Crippled))
+					for _, c := range copied.Crippled {
+						if isEnemyCarrierCrippledConfirmed(state, faction, c.ID) {
+							confirmedCrippled = append(confirmedCrippled, c)
+						}
+					}
+					copied.Ships = confirmedShips
+					copied.ShipTotal = len(confirmedShips)
+					copied.Crippled = confirmedCrippled
+				}
+			}
 		}
-		// 飞机按数量降序，方便一眼看出主力损失
 		sort.SliceStable(copied.Aircraft, func(i, j int) bool {
 			if copied.Aircraft[i].Count == copied.Aircraft[j].Count {
 				return copied.Aircraft[i].Model < copied.Aircraft[j].Model
@@ -208,11 +228,38 @@ func VisibleLosses(state State, faction string) map[string]LossLedger {
 		})
 		out[side] = copied
 	}
-	// 没有损失记录的一方也返回空账，前端不用判空
 	for _, side := range []string{"A", "B"} {
 		if _, ok := out[side]; !ok {
-			out[side] = LossLedger{}
+			empty := LossLedger{}
+			if side != faction {
+				empty.ClaimedAircraft = state.AirClaims[faction]
+			}
+			out[side] = empty
 		}
+	}
+	return out
+}
+
+// SpectatorLosses 返回观战视角的完整真实台账，并在每方台账附上对手声称的击落数。
+func SpectatorLosses(state State) map[string]LossLedger {
+	out := map[string]LossLedger{}
+	for _, side := range []string{"A", "B"} {
+		ledger := state.Losses[side]
+		copied := LossLedger{ClaimedAircraft: state.AirClaims[OppositeFaction(side)]}
+		if ledger != nil {
+			copied.ShipTotal = ledger.ShipTotal
+			copied.AircraftTotal = ledger.AircraftTotal
+			copied.Ships = append(copied.Ships, ledger.Ships...)
+			copied.Aircraft = append(copied.Aircraft, ledger.Aircraft...)
+			copied.Crippled = append(copied.Crippled, ledger.Crippled...)
+			sort.SliceStable(copied.Aircraft, func(i, j int) bool {
+				if copied.Aircraft[i].Count == copied.Aircraft[j].Count {
+					return copied.Aircraft[i].Model < copied.Aircraft[j].Model
+				}
+				return copied.Aircraft[i].Count > copied.Aircraft[j].Count
+			})
+		}
+		out[side] = copied
 	}
 	return out
 }

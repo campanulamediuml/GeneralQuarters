@@ -27,8 +27,12 @@ function lossCount(losses: number, total: number) {
   return Math.max(1, Math.min(size, Math.round((losses / Math.max(total, losses)) * size)))
 }
 
-const props = defineProps<{ report: AirCombatReport; hasNext?: boolean }>()
+const props = defineProps<{ report: AirCombatReport; viewerFaction?: 'A' | 'B'; hasNext?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
+const enemyAttackerEstimated = computed(() => Boolean(props.report.enemy_losses_estimated && props.viewerFaction && props.viewerFaction === props.report.defender_faction && props.viewerFaction !== props.report.attacker_faction))
+const enemyDefenderEstimated = computed(() => Boolean(props.report.enemy_losses_estimated && props.viewerFaction && props.viewerFaction === props.report.attacker_faction && props.viewerFaction !== props.report.defender_faction))
+const attackerBDAPending = computed(() => Boolean(props.report.bda_pending && props.viewerFaction && props.viewerFaction === props.report.attacker_faction && props.viewerFaction !== props.report.defender_faction))
+const attackerLostContact = computed(() => Boolean(props.report.lost_contact && props.viewerFaction && props.viewerFaction === props.report.attacker_faction && props.viewerFaction !== props.report.defender_faction))
 // 动画四个阶段：closing 对冲/俯冲 → clash 交火/投弹 → losses 损失 → resolved 结算
 const phase = ref<'closing' | 'clash' | 'losses' | 'resolved'>('closing')
 const timers: ReturnType<typeof setTimeout>[] = []
@@ -95,10 +99,12 @@ const phaseLabel = computed(() => {
   return ({ closing: '双方对冲', clash: '交火中', losses: '损失结算', resolved: '结算完成' } as const)[phase.value]
 })
 const winnerText = computed(() => {
+  if (attackerLostContact.value) return '攻击编队失联，未传回战果报告'
   if (props.report.winner === 'draw') return '双方脱离接触'
   if (hasCAP.value) return props.report.winner === props.report.attacker_faction ? '攻击编队突破 CAP 拦截' : 'CAP 成功阻止攻击编队'
   if (isSupplyStrike.value) return `摧毁敌方滩头物资 ${props.report.supply_losses || 0} 点`
-  if (isGround.value) return '机场防御被压制'
+  if (isGround.value) return attackerBDAPending.value ? '空袭完成，机场毁伤待补充侦察核实' : '机场防御被压制'
+  if (attackerBDAPending.value) return props.report.winner === props.report.attacker_faction ? '攻击编队突破防空，实际战损待侦察核实' : '舰队防空击退了空袭'
   return props.report.winner === props.report.attacker_faction ? `攻击编队突破防空，${attackedShipCount.value} 艘舰受损` : '舰队防空击退了空袭'
 })
 
@@ -210,12 +216,12 @@ function bomberLane(index: number) {
       <div class="combat-scan" aria-hidden="true"></div>
 
       <div v-if="showLosses" class="combat-loss-pops">
-        <span class="loss attacker-loss">攻击方 -{{ report.attacker_losses }}</span>
+        <span class="loss attacker-loss">{{ enemyAttackerEstimated ? `来袭声称 -${report.attacker_losses}（未确认）` : `攻击方 -${report.attacker_losses}` }}</span>
         <span v-if="report.aa_hits" class="loss aa-loss">防空命中 {{ report.aa_hits }}</span>
         <span v-if="report.strike_hits" class="loss strike-loss">投弹命中 {{ report.strike_hits }}</span>
         <span v-else-if="report.bomb_attempts === 0" class="loss aa-loss">未投弹</span>
         <span v-else-if="report.bomb_attempts" class="loss strike-loss">投弹 {{ report.bomb_attempts }} 发 · 0 命中</span>
-        <span v-if="hasCAP" class="loss defender-loss">CAP -{{ report.defender_losses }}</span>
+        <span v-if="hasCAP" class="loss defender-loss">{{ enemyDefenderEstimated ? `CAP 声称 -${report.defender_losses}（未确认）` : `CAP -${report.defender_losses}` }}</span>
       </div>
     </div>
 
@@ -228,29 +234,30 @@ function bomberLane(index: number) {
     </div>
 
     <section v-else class="combat-result">
-      <span class="section-kicker">AUTHORITATIVE RESULT</span>
+      <span class="section-kicker">{{ (enemyAttackerEstimated || enemyDefenderEstimated) ? 'COMBAT REPORT · 敌机损失为声称值（未确认）' : 'AUTHORITATIVE RESULT' }}</span>
       <h2>{{ winnerText }}</h2>
       <p>{{ report.summary }}</p>
       <div class="combat-result-grid">
-        <div><span>攻击方损失</span><strong>{{ report.attacker_losses }}</strong></div>
-        <div v-if="hasCAP"><span>CAP 损失</span><strong>{{ report.defender_losses }}</strong></div>
+        <div><span>{{ enemyAttackerEstimated ? '声称击落来袭（未确认）' : '攻击方损失' }}</span><strong>{{ report.attacker_losses }}</strong></div>
+        <div v-if="hasCAP"><span>{{ enemyDefenderEstimated ? '声称击落 CAP（未确认）' : 'CAP 损失' }}</span><strong>{{ report.defender_losses }}</strong></div>
         <div><span>防空命中</span><strong>{{ report.aa_hits }}</strong></div>
-        <div><span>投弹命中</span><strong>{{ report.strike_hits }}</strong></div>
-        <div v-if="!hasCAP && !isGround"><span>受损舰船</span><strong>{{ report.ships_hit ?? 0 }}</strong></div>
+        <div v-if="!attackerLostContact"><span>{{ attackerBDAPending ? '目击投弹命中（约）' : '投弹命中' }}</span><strong>{{ report.strike_hits }}</strong></div>
+        <div v-if="attackerBDAPending || attackerLostContact"><span>战损评估</span><strong>{{ attackerLostContact ? '编队失联' : '待侦察核实（BDA）' }}</strong></div>
+        <div v-if="!hasCAP && !isGround && !attackerBDAPending && !attackerLostContact"><span>受损舰船</span><strong>{{ report.ships_hit ?? 0 }}</strong></div>
         <div v-if="isSupplyStrike"><span>摧毁物资</span><strong>{{ report.supply_losses || 0 }}</strong></div>
         <div v-if="isSupplyStrike"><span>剩余物资</span><strong>{{ report.supply_before ?? 0 }} → {{ report.supply_after ?? 0 }}</strong></div>
-        <div v-if="isGround && !isSupplyStrike && report.supply_losses"><span>摧毁物资</span><strong>{{ report.supply_losses }}</strong></div>
-        <div v-if="isGround && !isSupplyStrike && report.supply_losses"><span>剩余物资</span><strong>{{ report.supply_before ?? 0 }} → {{ report.supply_after ?? 0 }}</strong></div>
-        <div v-if="isGround && !isSupplyStrike"><span>落跑道</span><strong>{{ report.airfield_runway_hits || 0 }}</strong></div>
-        <div v-if="isGround && !isSupplyStrike && report.airfield_coastal"><span>岸炮压制</span><strong>{{ report.airfield_coastal }}</strong></div>
-        <div v-if="isGround && !isSupplyStrike && (report.airfield_runways_before || 0) > 0" class="runway-loss">
+        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && report.supply_losses"><span>摧毁物资</span><strong>{{ report.supply_losses }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && report.supply_losses"><span>剩余物资</span><strong>{{ report.supply_before ?? 0 }} → {{ report.supply_after ?? 0 }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact"><span>落跑道</span><strong>{{ report.airfield_runway_hits || 0 }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && report.airfield_coastal"><span>岸炮压制</span><strong>{{ report.airfield_coastal }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && (report.airfield_runways_before || 0) > 0" class="runway-loss">
           <span>跑道</span>
           <strong>{{ report.airfield_runways_before ?? '—' }} → {{ report.airfield_runways_after ?? '—' }}</strong>
           <div class="runway-stripes">
             <i v-for="n in (report.airfield_runways_before || 0)" :key="n" :class="{ lost: n > (report.airfield_runways_after || 0) }"></i>
           </div>
         </div>
-        <div v-if="isGround && !isSupplyStrike && report.ground_losses"><span>地面飞机损失</span><strong>{{ report.ground_losses }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerLostContact && report.ground_losses"><span>{{ enemyDefenderEstimated ? '声称毁地面机（未确认）' : '地面飞机损失' }}</span><strong>{{ report.ground_losses }}</strong></div>
       </div>
       <!-- 播完停在结算结果，不自动关：玩家自己决定什么时候回地图。
            后面还排着战报时按钮改成"下一份"，点一下接着播，最后一份才真正回地图。 -->

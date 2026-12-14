@@ -20,15 +20,21 @@ func levelContactState(level int) State {
 	}
 }
 
-// TestLevel4ContactTracksRealPosition 4 级情报是"编成与状态已知"：位置也要按真实舰队刷新。
-// 以前 refreshContactMembers 把坐标钉在最后发现的那一格，4 级情报的舰队在敌情面板上
-// 越跑越远（实测差 4 hex），打击校验也还按旧 hex 放行。
+// TestLevel4ContactTracksRealPosition 有新观测（本回合刷新/跟踪机在格）时，4 级情报跟随真实位置；
+// 脱离观测后则冻结在上一次快照，不再静默透视敌舰位移。
 func TestLevel4ContactTracksRealPosition(t *testing.T) {
 	state := levelContactState(intelMaxLevel)
+	// 无新观测时保持冻结在最后观测格 0707。
+	refreshContactMembers(&state)
+	if contact := state.Contacts["A"]["MO"]; contact.Coord != "0707" || contact.DisplayCoord != "0707" {
+		t.Fatalf("脱离观测的 4 级情报应冻结在 0707：Coord=%s DisplayCoord=%s", contact.Coord, contact.DisplayCoord)
+	}
+	// 本回合获得新观测（IntelFresh）后更新到真实位置 0808。
+	state.IntelFresh = map[string]bool{"A|MO": true}
 	refreshContactMembers(&state)
 	contact := state.Contacts["A"]["MO"]
 	if contact.Coord != "0808" || contact.DisplayCoord != "0808" {
-		t.Fatalf("4 级情报应跟到真实位置 0808：Coord=%s DisplayCoord=%s", contact.Coord, contact.DisplayCoord)
+		t.Fatalf("获得新观测的 4 级情报应跟到真实位置 0808：Coord=%s DisplayCoord=%s", contact.Coord, contact.DisplayCoord)
 	}
 	if len(contact.Members) != 1 || contact.Members[0].Coord != "0808" {
 		t.Fatalf("4 级情报的舰船投影也应在真实位置：%+v", contact.Members)

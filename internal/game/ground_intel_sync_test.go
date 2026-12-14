@@ -16,6 +16,7 @@ func TestContactRefreshMovesGroundStrikeTarget(t *testing.T) {
 	state.Contacts = map[string]map[string]*FleetContact{
 		"B": {fleetID: {FleetID: fleetID, Faction: "A", Level: 4, Coord: fleet.Coord}},
 	}
+	state.IntelFresh = map[string]bool{"B|" + fleetID: true}
 	g4m := state.GroundAir["af-b-rabaul-g4m-1"]
 	g4m.Status = "attack"
 	g4m.TaskID = "g-strike"

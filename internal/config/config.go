@@ -13,6 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+
+	"generalquarters/internal/game"
 )
 
 const defaultConfigPath = "generalquarters.json"
@@ -32,6 +34,8 @@ type Config struct {
 	// WebDir 指到前端产物目录（默认 web/dist）：前端是纯静态资源，一律从磁盘读，
 	// 改完 npm run build 刷新即可，不用重新编译、也不用重启服务。目录不存在会拒绝启动。
 	WebDir string `json:"web_dir"`
+	// Fog 是后台内部迷雾特性开关（不向前端玩家暴露）；留空时默认全部启用真实迷雾。
+	Fog game.FogConfig `json:"fog,omitempty"`
 	// Source 记录实际读到的配置文件路径（空表示只用默认值 + 环境变量），仅用于启动日志。
 	Source string `json:"-"`
 }

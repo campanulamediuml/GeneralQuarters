@@ -351,14 +351,14 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子。机场上的 `coastal` / `coastal_caliber` 为岸炮门数与口径（英寸，按口径映射舰炮档次与射速，30% 基础命中），`coastal_fortified=true` 表示永备掩体岸炮（被岸轰/空袭命中仅 25% 概率摧毁 1 门，界面以橙色标出）；`supplies` 是机场所属方的物资（补给基地存货），`enemy_supplies` 是对方卸在这格上的滩头物资。`max_runways=0` 是没有跑道的空机场：不能起降，`picture` 为空 |
 | `ground_aircraft, ground_tasks` | 机场算子的通用航空投影、机场任务编队 |
 | `enemy_air` | 已发现的敌方空中编队接触，不包含其内部调度数据 |
-| `air_combats, sub_battles` | 当前阵营可见的空战报告、双方可见的潜艇战报；清滩报告的 `supply_strike=true`。清滩和打击敌方机场物资的报告都用 `supply_before/supply_after/supply_losses` 记录机场所属方物资的变化 |
-| `submarines` | 部署阶段的本方可部署潜艇；开战后仅为本方正在追踪的敌方潜艇 |
+| `air_combats, sub_battles` | 当前阵营投影后的空战报告与潜艇战报。对局中敌方飞机损失替换为带误报的声称数（`enemy_losses_estimated=true`），攻击方对敌舰/敌机场的命中替换为目击估测（`bda_pending=true`），全灭无跟踪机时标注 `lost_contact=true`；清滩报告 `supply_strike=true`。观战视图保留客观真值 |
+| `submarines, wreckages` | `submarines` 为部署阶段本方可部署潜艇或开战后正在追踪的敌方潜艇；`wreckages` 为本方沉船残骸与已被己方侦察确认的敌方海面残骸（含沉没格、舰名与舰种） |
 | `fleet_stays, fleet_sessions` | 己方舰队上一回合位置、连续停留计时 |
 | `shore_supplies, enemy_shore_supplies` | 己方投送到敌方机场的滩头物资、敌方卸在己方机场上的滩头物资（坐标 → 数量） |
-| `base_supplies, enemy_base_supplies, supply_bases` | 己方补给基地存货、敌方补给基地存货（坐标 → 数量，只列有货的基地）；`supply_bases` 是剧本给各阵营指定的补给基地坐标，没有补给基地的剧本是空表 |
+| `base_supplies, enemy_base_supplies, supply_bases` | 己方补给基地存货、敌方补给基地存货（对局中按侦察快照冻结）；`supply_bases` 是剧本给各阵营指定的补给基地坐标 |
 | `radio_used, radio_tasks` | 本方已通信任务 ID、当前可通信空中编队及状态 |
 | `weather_cells, wind, night, clock` | 天气格、风场与舰队迎风关系、夜间标记、剧本时间线 |
-| `losses, scores, score_breakdown` | 按可见性裁剪的损失台账、双方 VP、VP 逐条来源 |
+| `losses, scores, score_breakdown, scores_final` | 按迷雾裁剪的损失台账（对局中敌方仅含已确认沉船/瘫痪航母与声称击落敌机 `claimed_aircraft`）、已确认 VP 与明细；`scores_final=true` 表示终局已 100% 确认并揭晓全部真实敌损 |
 | `display` | 状态枚举和错误的展示文案字典 |
 
 客户端不得假设未返回的敌舰、敌机或潜艇不存在，也不得用其他接口绕过战争迷雾。
@@ -369,7 +369,8 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 - `units[]` 与舰队成员使用舰船 ID。`card.main_gun_count` 与 `card.main_gun_caliber` 是主炮门数与口径（英寸）；`card.fire_control_radar` 表示火控雷达（独立于 `card.surface_radar` 对海搜索雷达）。`card.speed_class` 是基础速度档，`effective_speed` 是计入损伤后的当前速度档；`card.move_cycle`、`move_cooldown` 和 `legal_moves` 用于移动展示。
 - 舰船 `damage.small_fire_turns` 和 `deck_damage_turns` 是跨回合损伤计时。小火禁止整备、升降机、起降、岸轰和卸载；甲板损伤只禁止升降机和起降，机库整备仍可继续。甲板损伤计时结束后，每回合以普通 DCT 判定修复。水面交战事件拆分为 `surprise_rolls`（突袭与鱼雷齐射）与 `initiative_rolls`（炮战先后手）。
 - `scenario` 包含 `id/name/description`；部分剧本额外包含 `aircraft_loss_vp`（按阵营覆盖单个航空算子损失分值，例如圣克鲁斯日军损机记 0.5 VP）。
-- 敌方 `fleets[]` 的 `contact_level/contact_size/contact_stale_turns` 描述情报等级、规模和未刷新回合数。低等级不会返回完整舰船卡。
+- 敌方 `fleets[]` 的 `contact_level/contact_size/contact_stale_turns/contact_confirmed/contact_bda_pending/contact_observed_turn` 描述情报等级、规模、过时回合、是否经多源/连续复核、是否待补充侦察核实战损（BDA）及上次观测回合。未复核的 1–3 级初报可能存在数量或舰型误差；4 级成员卡面默认脱敏内部生命值与损管（`damage_masked=true`），改用外部目视战损档 `observed_damage`（`intact/light/heavy/crippled`）与肉眼可见状态。
+- 敌方 `airfields[]` 在对局中冻结在 `observed_turn` 侦察快照，遭空袭或岸轰后标 `bda_pending=true`，经补充侦察或近距目视复查后刷新。
 - `aviation.carriers[]` 包含机库/甲板占用、作业状态、阻塞原因、升降机和算子。`aviation.landing_queues[].aircraft[]` 包含已经抵达舰队上空但尚未着舰的攻击、侦察和 CAP 等算子；其 `status="recovery"` 且 `returning=true`，等待期间不算入甲板或机库占用。实际着舰后离开队列并改绑 `carrier_id`。`aviation.tasks[]` 与 `ground_tasks[]` 包含任务阶段、完整算子、坐标、目标、优先级和返航预估；侦察任务没有飞机且未启用自动循环时会被删除，不返回 0/0 的空任务。`staged=true` 表示准备打击：还没选目标的打击编队，算子留在机库或甲板待命。
 - `airfields[]` 与 `ground_air[]` 中，普通机场的 `runways` 是按设施生命值计算的可用跑道；`type="seaplane"` 时表示固定的水上起降通道数，不随 `strength` 降低。水上飞机在通道数大于 0 时可正常整备、起降、转场和循环，不触发普通机场的无跑道迫降损伤。
 - 算子的 `loadout_options/loadout_label` 由服务端生成，`cycle_loadout` 记录自动循环保留的挂载（如美军带弹侦察的 `bomb+tank`）。`aircraft[].status` 是单个算子的作业状态，`tasks[].phase` 是编队阶段，两者不能混用。

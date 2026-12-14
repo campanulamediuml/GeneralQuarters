@@ -153,6 +153,16 @@ func decayContactIntel(state *State) []EngineEvent {
 				}
 				continue
 			}
+			// 恶劣天气/远圈产生的 1 级虚警：到 TTL 直接静默消散，不走正常多级衰减。
+			if contact.IsPhantom {
+				if contact.ExpiresTurn > 0 && state.Turn >= contact.ExpiresTurn {
+					delete(state.IntelStaleTurns, observer+"|"+fleetID)
+					delete(state.Contacts[observer], fleetID)
+					continue
+				}
+				contact.StaleTurns++
+				continue
+			}
 			key := observer + "|" + fleetID
 			if state.IntelFresh[key] {
 				continue

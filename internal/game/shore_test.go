@@ -144,12 +144,12 @@ func TestShoreBombardmentStopsAtAirfieldFloor(t *testing.T) {
 	}
 	reported := false
 	for _, event := range events {
-		if event.Type != "shore_bombardment" {
+		if event.Type != "shore_bombardment" || event.Audience != airfield.Faction {
 			continue
 		}
 		reported = true
 		if !strings.Contains(event.Text, "机场生命值-1") {
-			t.Fatalf("实际只扣 1 点，战报应写机场生命值-1：%s", event.Text)
+			t.Fatalf("实际只扣 1 点，防守方战报应写机场生命值-1：%s", event.Text)
 		}
 	}
 	if !reported {
@@ -169,10 +169,10 @@ func TestShoreBombardmentStopsAtAirfieldFloor(t *testing.T) {
 	}
 	fired := false
 	for _, event := range events {
-		if event.Type == "shore_bombardment" {
+		if event.Type == "shore_bombardment" && event.Audience == airfield.Faction {
 			fired = true
 			if !strings.Contains(event.Text, "机场生命值-0") || strings.Contains(event.Text, "命中0次") {
-				t.Fatalf("第二轮应有命中但没有扣到血，战报应写命中且机场生命值-0：%s", event.Text)
+				t.Fatalf("第二轮应有命中但没有扣到血，防守方战报应写命中且机场生命值-0：%s", event.Text)
 			}
 		}
 	}

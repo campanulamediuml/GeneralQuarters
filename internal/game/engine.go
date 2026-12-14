@@ -1574,8 +1574,8 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 	events = append(events, resolveReconExposure(state)...)
 	// 回合结束：脱离接触的情报按昼夜节奏衰减（规则书 587–593 行）。
 	events = append(events, decayContactIntel(state)...)
-	// 战斗之后舰船强度/损伤已经变化，情报里的成员快照要同步刷新，
-	// 否则 4 级情报会滞后一回合显示旧数据（战报说掉强度、舰队面板还是满的）。
+	decayWreckages(state)
+	// 刷新本回合获得新观测的接触成员快照（未获新观测的接触保持冻结，等待补充侦察 BDA）。
 	refreshContactMembers(state)
 	// 先结算停留计数，再记录本回合位置：trackFleetSessions 需要拿"上一回合结束时的
 	// FleetStays"和当前位置比较；顺序反了的话 FleetStays 已经被覆盖，移动永远不会清零。
@@ -1806,12 +1806,13 @@ func VisibleUnits(state State, faction string) []Unit {
 						visualContact.Count = len(members)
 						visualContact.Members = members
 					}
-					units = append(units, projectedContactUnits(visualContact)...)
+					units = append(units, projectedContactUnitsFor(state, visualContact)...)
 					visibleFleets[fleetID] = true
 					continue
 				}
 				copyUnit.ContactLevel = intelMaxLevel
 				copyUnit.ContactStaleTurns = 0
+				copyUnit = maskEnemyUnitForFog(state, copyUnit)
 			}
 			copyUnit.FleetID = fleetID
 			visibleFleets[copyUnit.FleetID] = true
@@ -1832,7 +1833,7 @@ func VisibleUnits(state State, faction string) []Unit {
 		if contact.Faction == faction || visibleFleets[contact.FleetID] {
 			continue
 		}
-		units = append(units, projectedContactUnits(*contact)...)
+		units = append(units, projectedContactUnitsFor(state, *contact)...)
 	}
 	sort.Slice(units, func(i, j int) bool { return units[i].ID < units[j].ID })
 	return units
@@ -1899,30 +1900,42 @@ func VisibleFleets(state State, faction string) []FleetGroup {
 			fleet.MoveKnots = FleetCycleKnots(state, &leader)
 		}
 		if fleet.ContactLevel > 0 {
-			// 情报未到 4 级时，规模要用情报里的真实数量算，而不是投影出来的一两个占位算子：
+			// 情报未到 4 级时，规模要用情报里报告的数量算（未复核初报可能存在数量浮动）：
 			// 1 级连规模都不显示，2-3 级只给"小/中/大"。
 			if fleet.Faction != faction {
-				if contact := state.Contacts[faction][id]; contact != nil && contact.Level < 4 {
-					if contact.Level <= 1 {
-						fleet.ContactSize = ""
+				if contact := state.Contacts[faction][id]; contact != nil {
+					fleet.ContactConfirmed = contact.Confirmed || contact.Level >= intelMaxLevel
+					fleet.ContactBDAPending = contact.BDAPending
+					fleet.ContactObservedTurn = contact.ObservedTurn
+					if contact.Level < 4 {
+						if contact.Level <= 1 {
+							fleet.ContactSize = ""
+						} else {
+							fleet.ContactSize = contactSizeClass(contactReportedCount(*contact))
+						}
 					} else {
-						fleet.ContactSize = contactSizeClass(contact.Count)
+						fleet.ContactSize = contactSizeClass(fleet.Count)
 					}
 				} else {
+					fleet.ContactConfirmed = fleet.ContactLevel >= intelMaxLevel
 					fleet.ContactSize = contactSizeClass(fleet.Count)
 				}
 			} else {
 				fleet.ContactSize = contactSizeClass(fleet.Count)
 			}
-			// 情报 3 级起能判断出有没有主力舰：只给类别，不给具体舰名和数量。
+			// 情报 3 级起能判断出有没有主力舰：未复核初报按 ReportedTypes 推导，避免初报与面板自相矛盾。
 			if fleet.Faction != faction && fleet.ContactLevel >= 3 {
-				members := fleet.Members
-				if contact := state.Contacts[faction][id]; contact != nil && len(contact.Members) > 0 {
-					members = contact.Members
+				types := []string{}
+				if contact := state.Contacts[faction][id]; contact != nil && contact.Level < intelMaxLevel {
+					types = contactReportedTypes(*contact)
+				} else {
+					for _, member := range fleet.Members {
+						types = append(types, member.Type)
+					}
 				}
 				hasCarrier, hasBattleship, hasHeavy := false, false, false
-				for _, member := range members {
-					switch member.Type {
+				for _, shipType := range types {
+					switch shipType {
 					case "CV", "CVL", "CVE":
 						hasCarrier = true
 					case "BB", "BC":

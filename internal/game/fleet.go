@@ -520,11 +520,19 @@ func VisibleBaseSupplies(state State, faction string) map[string]int {
 	return result
 }
 
-// VisibleEnemyBaseSupplies 返回敌方补给基地上的现存物资（坐标 → 点数）。
-// 基地位置是公开的：守方看得到敌人在自己机场卸了多少货，攻方同样看得到对方基地囤了多少，
-// 否则"炮击物资压低对方投送 VP"这条反制只有上帝视角玩得到。
+// VisibleEnemyBaseSupplies 返回敌方补给基地上的物资存货（坐标 → 点数）：
+// 在启用 BDA 迷雾的对局中只返回经侦察拍回的快照值，避免未侦察直接透视敌方基地囤货。
 func VisibleEnemyBaseSupplies(state State, faction string) map[string]int {
-	return VisibleBaseSupplies(state, OppositeFaction(faction))
+	if !bdaFogEnabled(state) || state.Outcome != nil {
+		return VisibleBaseSupplies(state, OppositeFaction(faction))
+	}
+	result := map[string]int{}
+	for _, contact := range VisibleAirfields(state, faction) {
+		if contact.Faction != faction && contact.Supplies > 0 {
+			result[contact.Coord] = contact.Supplies
+		}
+	}
+	return result
 }
 
 // resolveUnloading 结算本回合所有运输船的卸载：

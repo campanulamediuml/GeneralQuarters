@@ -13,10 +13,11 @@ func TestEnemyAircraftLossesHiddenUntilEnd(t *testing.T) {
 	ledger.Aircraft = append(ledger.Aircraft, AircraftLoss{Model: "F6F 地狱猫", Kind: "fighter", Count: 3})
 	ledger.AircraftTotal = 3
 
-	// 日军视角：能看到美军的沉船，但看不到飞机损失。
+	// 日军视角：经 BDA 确认的敌方沉船可见，但仍看不到真实敌方飞机损失。
+	confirmEnemyShipLoss(&state, "B", ship.ID)
 	view := VisibleLosses(state, "B")
 	if len(view["A"].Ships) != 1 {
-		t.Fatalf("敌方沉船是公开信息，应当下发：%+v", view["A"])
+		t.Fatalf("经确认的敌方沉船应当下发：%+v", view["A"])
 	}
 	if len(view["A"].Aircraft) != 0 || view["A"].AircraftTotal != 0 {
 		t.Fatalf("对局未结束时不应下发敌方飞机损失：%+v", view["A"])

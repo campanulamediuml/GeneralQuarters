@@ -107,6 +107,9 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 		if fleet.ContactSize == "large" {
 			score += 15
 		}
+		if fleet.ContactConfirmed || fleet.ContactLevel >= 4 {
+			score += 10
+		}
 		consider(strikeTarget{fleet: fleet, score: score}, fleet.Coord)
 	}
 	if fleetsOnly {

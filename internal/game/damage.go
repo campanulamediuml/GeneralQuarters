@@ -111,6 +111,12 @@ func sinkUnit(state *State, unit *Unit) []EngineEvent {
 	}
 	// 沉没即记账，战果页面直接读这份台账；不需要等到回合结束对账。
 	RecordShipLoss(state, unit)
+	wreck := recordWreckage(state, unit)
+	cause := ""
+	if state.PendingSinkCause != nil {
+		cause = state.PendingSinkCause[unit.ID]
+		delete(state.PendingSinkCause, unit.ID)
+	}
 	for id, aircraft := range state.Aircraft {
 		if aircraft.CarrierID != unit.ID {
 			continue
@@ -134,7 +140,31 @@ func sinkUnit(state *State, unit *Unit) []EngineEvent {
 		delete(state.Aircraft, id)
 	}
 	delete(state.Units, unit.ID)
-	return []EngineEvent{{Type: "unit_destroyed", Audience: "all", Text: unit.Name + "沉没，舰上航空算子一并移除"}}
+	if !bdaFogEnabled(*state) {
+		return []EngineEvent{{Type: "unit_destroyed", Audience: "all", Text: unit.Name + "沉没，舰上航空算子一并移除"}}
+	}
+	events := victimAndSpectatorEvents(*state, "unit_destroyed", unit.Faction, unit.Name+"沉没，舰上航空算子一并移除")
+	enemy := OppositeFaction(unit.Faction)
+	if hasDaytimeSurfaceWitness(*state, unit) {
+		confirmEnemyShipLoss(state, enemy, unit.ID)
+		if wreck != nil {
+			if wreck.ObservedBy == nil {
+				wreck.ObservedBy = map[string]bool{}
+			}
+			wreck.ObservedBy[enemy] = true
+		}
+		events = append(events, EngineEvent{Type: "unit_destroyed", Audience: enemy, Text: fmt.Sprintf("昼间近距目视确认敌舰%s（%s）当场沉没", unit.Name, unit.Type)})
+	} else if hasExplosionAirWitness(*state, unit, cause) && probabilityRoll(&state.RNGState) < 75 {
+		confirmEnemyShipLoss(state, enemy, unit.ID)
+		if wreck != nil {
+			if wreck.ObservedBy == nil {
+				wreck.ObservedBy = map[string]bool{}
+			}
+			wreck.ObservedBy[enemy] = true
+		}
+		events = append(events, EngineEvent{Type: "unit_destroyed", Audience: enemy, Text: fmt.Sprintf("目击敌舰%s（%s）发生剧烈殉爆，确认当场沉没", unit.Name, unit.Type)})
+	}
+	return events
 }
 
 // flushDeferredSinks 把这一轮投弹期间攒下的沉没一次性结算掉（移除、记录、发事件）。
@@ -251,7 +281,7 @@ func AdvanceShipConditions(state *State) []EngineEvent {
 			damage.Fire = ""
 			events = append(events, EngineEvent{Type: "fire_extinguished", Audience: unit.Faction, Text: fmt.Sprintf("%s扑灭大火（%d/%d ≤ %d）", unit.Name, first, second, unit.Card.DamageControl)})
 		} else if first > unit.Card.DamageControl && second > unit.Card.DamageControl {
-			events = append(events, EngineEvent{Type: "fire_out_of_control", Audience: "all", Text: fmt.Sprintf("%s大火蔓延，生命值-1（%d/%d > %d）", unit.Name, first, second, unit.Card.DamageControl)})
+			events = append(events, victimAndSpectatorEvents(*state, "fire_out_of_control", unit.Faction, fmt.Sprintf("%s大火蔓延，生命值-1（%d/%d > %d）", unit.Name, first, second, unit.Card.DamageControl))...)
 			events = append(events, damageStrength(state, unit, 1)...)
 		}
 	}
@@ -354,7 +384,7 @@ func applySevereDamageResult(state *State, unit *Unit, result string) []EngineEv
 		return nil
 	}
 	damage := EnsureDamage(unit)
-	events := []EngineEvent{{Type: "critical_damage", Audience: "all", Text: fmt.Sprintf("%s严重伤害判定：%s", unit.Name, damageName(result))}}
+	events := victimAndSpectatorEvents(*state, "critical_damage", unit.Faction, fmt.Sprintf("%s严重伤害判定：%s", unit.Name, damageName(result)))
 	switch result {
 	case "small_fire":
 		addFire(unit, "small")
@@ -368,6 +398,12 @@ func applySevereDamageResult(state *State, unit *Unit, result string) []EngineEv
 		}
 	case "ammo_explosion", "avgas_explosion", "torpedo_explosion":
 		addFire(unit, "small")
+		if unit.Strength <= 1 {
+			if state.PendingSinkCause == nil {
+				state.PendingSinkCause = map[string]string{}
+			}
+			state.PendingSinkCause[unit.ID] = result
+		}
 		events = append(events, damageStrength(state, unit, 1)...)
 	case "oil_leak":
 		damage.OilLeak = true
@@ -620,12 +656,20 @@ func shellCaliberResolutions(state *State, attacker *Unit) int {
 // 固定损失当前货物的一半。带货的驱逐舰和运输船一样算。
 // 剩余货物按 int 截断（整数除法），和防空开火次数的取法一致：1 点货被命中一次就打光，奇数货多损失半点。
 func applyTransportCargoLoss(target *Unit) []EngineEvent {
+	return applyTransportCargoLossWithState(nil, target)
+}
+
+func applyTransportCargoLossWithState(state *State, target *Unit) []EngineEvent {
 	if target == nil || target.Card.Cargo <= 0 {
 		return nil
 	}
 	before := target.Card.Cargo
 	target.Card.Cargo /= 2
-	return []EngineEvent{{Type: "cargo_loss", Audience: "all", Text: fmt.Sprintf("%s被命中，物资损失%d（%d→%d）", target.Name, before-target.Card.Cargo, before, target.Card.Cargo)}}
+	text := fmt.Sprintf("%s被命中，物资损失%d（%d→%d）", target.Name, before-target.Card.Cargo, before, target.Card.Cargo)
+	if state != nil {
+		return victimAndSpectatorEvents(*state, "cargo_loss", target.Faction, text)
+	}
+	return []EngineEvent{{Type: "cargo_loss", Audience: "all", Text: text}}
 }
 
 func hitAttacker(state *State, hit Hit) *Unit {
@@ -662,7 +706,7 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 	if target == nil {
 		return nil
 	}
-	events := applyTransportCargoLoss(target)
+	events := applyTransportCargoLossWithState(state, target)
 	target.Card.HeavyAA = reduceAA(target.Card.HeavyAA)
 	target.Card.LightAA = reduceAA(target.Card.LightAA)
 	if IsCarrier(target) && probabilityRoll(&state.RNGState) < deckDamageChance(hit.Cause, target) {
@@ -734,7 +778,7 @@ func applyTorpedoHit(state *State, hit Hit) []EngineEvent {
 	if target == nil {
 		return nil
 	}
-	events := applyTransportCargoLoss(target)
+	events := applyTransportCargoLossWithState(state, target)
 	events = append(events, damageStrength(state, target, 1)...)
 	if target.Strength <= 0 {
 		return events

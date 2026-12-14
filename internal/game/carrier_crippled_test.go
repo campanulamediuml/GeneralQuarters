@@ -54,8 +54,8 @@ func TestCrippledCarrierTriggers(t *testing.T) {
 		if len(events) != 1 || events[0].Type != "carrier_crippled" {
 			t.Fatalf("%s：应产生一条 carrier_crippled 事件，实际 %+v", testCase.name, events)
 		}
-		if events[0].Audience != "all" {
-			t.Fatalf("%s：事件应发给全场（比分本来就不是秘密），实际 %q", testCase.name, events[0].Audience)
+		if events[0].Audience != "B" {
+			t.Fatalf("%s：BDA 迷雾下事件应只发给受损方 B（观战者全量可见），实际 %q", testCase.name, events[0].Audience)
 		}
 		if scores := VictoryPoints(*state); scores["A"] != testCase.want || scores["B"] != 0 {
 			t.Fatalf("%s：对手应得 %v 分、瘫痪方 0 分，实际 %v", testCase.name, testCase.want, scores)
@@ -129,15 +129,19 @@ func TestCrippledCarrierIgnoresSunkAndNonCarriers(t *testing.T) {
 	}
 }
 
-// TestCrippledCarrierVisibleToBothSides 瘫痪记录和沉船一样是公开战果：敌方也能看到。
+// TestCrippledCarrierVisibleToBothSides 瘫痪记录己方立即知晓；敌方需经 BDA 确认后才进台账。
 func TestCrippledCarrierVisibleToBothSides(t *testing.T) {
 	state := crippledCarrierState("CV", 18, 18, 18)
 	EnsureDamage(state.Units["b-cv-01"]).DeckDestroyed = true
 	AwardCrippledCarriers(state)
-	for _, faction := range []string{"A", "B"} {
-		losses := VisibleLosses(*state, faction)
-		if len(losses["B"].Crippled) != 1 {
-			t.Fatalf("%s 视角应看到 B 方 1 条瘫痪记录，实际 %+v", faction, losses["B"])
-		}
+	if lossesB := VisibleLosses(*state, "B"); len(lossesB["B"].Crippled) != 1 {
+		t.Fatalf("B 己方视角应立即看到 1 条瘫痪记录，实际 %+v", lossesB["B"])
+	}
+	if lossesA := VisibleLosses(*state, "A"); len(lossesA["B"].Crippled) != 0 {
+		t.Fatalf("A 未做 BDA 确认前不应看到敌方瘫痪记录，实际 %+v", lossesA["B"])
+	}
+	confirmEnemyCarrierCrippled(state, "A", "b-cv-01")
+	if lossesA := VisibleLosses(*state, "A"); len(lossesA["B"].Crippled) != 1 {
+		t.Fatalf("A 完成 BDA 确认后应看到 B 方 1 条瘫痪记录，实际 %+v", lossesA["B"])
 	}
 }

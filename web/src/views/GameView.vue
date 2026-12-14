@@ -141,10 +141,24 @@ const selectedFleetCargo = computed(() => selectedFleetTransports.value.reduce((
 // 敌军面板里 1–3 级用一句话解释"现在能确认什么"，4 级才铺开兵牌。
 function enemyIntelNote(fleet: FleetGroup) {
   const level = fleet.contact_level || 0
-  if (level <= 1) return '只确认这片海域有敌方舰队，规模与编成未知。'
-  if (level === 2) return `估计为${contactSizeLabel(fleet.contact_size) || '未知规模'}，舰种与编成未知。`
+  const verify = fleet.contact_confirmed ? '（已复核）' : '（单机初报·未证实，舰数/舰种可能存在误差，建议补充侦察复核）'
+  if (level <= 1) return `只确认这片海域有敌方舰影，规模与编成未知${verify}。`
+  if (level === 2) return `估计为${contactSizeLabel(fleet.contact_size) || '未知规模'}，舰种与编成未知${verify}。`
   const capitals = contactCapitalsLabel(fleet.contact_capitals)
-  return capitals ? `已判明编成中有${capitals}，具体舰名与舰况未知。` : '已判明有水面舰艇编成，但没有确认到主力舰。'
+  return capitals ? `判明编成中有${capitals}，具体舰名与舰况未知${verify}。` : `判明有水面舰艇编成，暂未确认到主力舰${verify}。`
+}
+
+function observedDamageText(grade?: Unit['observed_damage']) {
+  switch (grade) {
+    case 'crippled':
+      return '丧失战力'
+    case 'heavy':
+      return '重创'
+    case 'light':
+      return '轻伤'
+    default:
+      return '完好'
+  }
 }
 
 const inspectedFleet = computed(() => fleets.value.find((fleet) => fleet.faction !== state.value?.you.faction && (fleet.id === selectedID.value || fleet.members.some((unit) => unit.id === selectedID.value))))
@@ -1367,7 +1381,7 @@ const aircraftScoreRule = computed(() => {
         <small>{{ clockWindowLabel }}</small>
       </div>
       <div v-if="hasScoreObjective" class="rail-vp">
-        <span>当前 VP</span><strong>{{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}</strong><small>我方 : 敌方</small>
+        <span>{{ state?.scores_final ? '最终 VP' : '已确认 VP' }}</span><strong>{{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}</strong><small>我方 : 敌方</small>
         <button class="rail-vp-detail" title="看看这些分是怎么来的" @click="scoreDetailOpen = true">得分明细</button>
       </div>
       <div v-else class="rail-vp"><span>当前 VP</span><strong>0 : 0</strong><small>本剧本不计分</small></div>
@@ -1419,7 +1433,7 @@ const aircraftScoreRule = computed(() => {
 
         <!-- 战报动画是面板链的第一优先：播放期间切到航空/日志/大地图都不会把它卸载掉。
              以前它在链中间，玩家随手点一下地图，组件被卸载、定时器清空，动画就停在半路。 -->
-        <AirCombatPanel v-if="activeAirCombat" :report="activeAirCombat" :has-next="combatQueue.length > 0" @close="closeAirCombat" />
+        <AirCombatPanel v-if="activeAirCombat" :report="activeAirCombat" :viewer-faction="state?.you?.faction" :has-next="combatQueue.length > 0" @close="closeAirCombat" />
         <div v-else-if="activePanel === 'map' || activePanel === 'submarines'" class="game-layout map-command-layout" :class="{ 'submarine-mode': activePanel === 'submarines' }">
           <section v-if="activePanel === 'submarines' && initialDeploying && deployableSubmarines.length" class="side-card submarine-card">
             <div class="side-card-head"><span class="section-kicker">SUBMARINES</span><span>{{ deployableSubmarines.length - undeployedSubmarineCount }} / {{ deployableSubmarines.length }} 已部署</span></div>
@@ -1449,7 +1463,7 @@ const aircraftScoreRule = computed(() => {
                 </template>
               </div><div v-if="strikeTargetTaskID" class="strike-map-target"><span>{{ strikeTargetSelection.verb }}：{{ strikeTargetLabel }} · {{ strikeTargetSelection.hint }}</span><button @click="cancelStrikeTarget">取消</button></div><div class="map-legend"><span><i class="legend-a"></i>A 阵营</span><span><i class="legend-b"></i>B 阵营</span><span><i class="legend-move"></i>可移动</span><span><i class="legend-wind"></i>格底箭头=风吹向</span><span><svg class="legend-wx" viewBox="-10 -10 20 20" aria-hidden="true"><circle cx="-5.4" cy="1.4" r="3.4" /><circle cx="-0.6" cy="-1.2" r="4.8" /><circle cx="3.6" cy="1.2" r="3.2" /><rect x="-8.6" y="1.2" width="12.8" height="3.6" rx="1.8" /></svg>多云</span><span><svg class="legend-wx" viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0 -7.4c0 0 3.2 4.8 3.2 7a3.2 3.2 0 0 1-6.4 0c0-2.2 3.2-7 3.2-7Z" /><path transform="translate(-7.6 4.2) scale(.76)" d="M0 -7.4c0 0 3.2 4.8 3.2 7a3.2 3.2 0 0 1-6.4 0c0-2.2 3.2-7 3.2-7Z" /><path transform="translate(7.6 4.2) scale(.76)" d="M0 -7.4c0 0 3.2 4.8 3.2 7a3.2 3.2 0 0 1-6.4 0c0-2.2 3.2-7 3.2-7Z" /></svg>降雨</span><span><svg class="legend-wx" viewBox="-10 -10 20 20" aria-hidden="true"><path d="M1.6 -9.6 L-5.6 0.9 H-1.4 L-2.4 9.6 L6 -1.2 H1.4 L4.8 -9.6 Z" /></svg>风暴</span></div></div>
             <div class="map-canvas">
-              <HexMap :map="state.map" :fleets="fleets" :player-faction="state.you.faction" :selected-unit="selectedUnit" :orders="state.orders" :recon-tasks="[...state.aviation.tasks, ...(state.ground_tasks || [])].filter((task) => task.kind === 'recon')" :air-tasks="state.aviation.tasks" :airfields="airfields" :ground-aircraft="groundAircraft" :ground-tasks="groundTasks" :enemy-air="state.enemy_air || []" :distance-reference="distanceReference" :distance-origin="distanceOrigin" :selected-air-task-id="mapAirTaskID" :locked="locked" :strike-targeting="Boolean(strikeTargetTaskID)" :nav-targeting="navTargeting" :wind-cells="state.wind?.cells || ''" :weather-cells="state.weather_cells || ''" :submarines="submarineUnits" :selected-submarine-id="subPlacementID" :sub-battles="subBattles" :turn="state.turn" @select-submarine="selectSubmarine" @select-airfield="selectAirfield" @inspect-airfield="inspectAirfield" @select-unit="selectMapUnit" @select-hex="selectHex" @manage-hex="openFleetChoices" @move="move" @notice="mapNotice" @select-air-task="selectMapAirTask" />
+              <HexMap :map="state.map" :fleets="fleets" :player-faction="state.you.faction" :selected-unit="selectedUnit" :orders="state.orders" :recon-tasks="[...state.aviation.tasks, ...(state.ground_tasks || [])].filter((task) => task.kind === 'recon')" :air-tasks="state.aviation.tasks" :airfields="airfields" :ground-aircraft="groundAircraft" :ground-tasks="groundTasks" :enemy-air="state.enemy_air || []" :distance-reference="distanceReference" :distance-origin="distanceOrigin" :selected-air-task-id="mapAirTaskID" :locked="locked" :strike-targeting="Boolean(strikeTargetTaskID)" :nav-targeting="navTargeting" :wind-cells="state.wind?.cells || ''" :weather-cells="state.weather_cells || ''" :submarines="submarineUnits" :selected-submarine-id="subPlacementID" :sub-battles="subBattles" :wreckages="state.wreckages || []" :turn="state.turn" @select-submarine="selectSubmarine" @select-airfield="selectAirfield" @inspect-airfield="inspectAirfield" @select-unit="selectMapUnit" @select-hex="selectHex" @manage-hex="openFleetChoices" @move="move" @notice="mapNotice" @select-air-task="selectMapAirTask" />
               <HexPanel
                 v-if="hexCoord"
                 :coord="hexCoord"
@@ -1509,23 +1523,28 @@ const aircraftScoreRule = computed(() => {
                 <div v-show="!fleetCardsCollapsed" class="fleet-counter-grid"><button v-for="member in selectedFleet.members" :key="member.id" class="fleet-counter-button" :class="{ active: selectedUnit?.id === member.id }" :data-ship-id="member.id" @click="selectFleetMember(member)"><ShipCounter :unit="member" :side="counterSide" /></button></div>
               </section>
               <section v-if="inspectedFleet" class="fleet-workbench enemy-fleet-workbench" :data-fleet-id="inspectedFleet.fleet_id">
-                <header><div><span class="section-kicker">ENEMY CONTACT · {{ inspectedFleet.coord }}</span><h2>{{ contactIntelLabel(inspectedFleet) }}</h2><small>情报{{ inspectedFleet.contact_level || 0 }}级{{ (inspectedFleet.contact_level || 0) >= 4 ? (enemyDamageOpen ? ' · 各舰舰况与损伤 · 点击一行查看角色卡' : ' · 编成与状态已知 · 点击舰船查看角色卡') : ' · 只能确认这一级的信息' }}<template v-if="inspectedFleet.move_knots"> · 估计航速 约{{ inspectedFleet.move_knots }}节</template></small></div><div class="fleet-workbench-actions"><button v-if="(inspectedFleet.contact_level || 0) >= 4" class="enemy-damage-toggle" :aria-pressed="enemyDamageOpen" @click="enemyDamageOpen = !enemyDamageOpen">{{ enemyDamageOpen ? '查看编成' : '查看损伤' }}</button><button v-if="(inspectedFleet.contact_level || 0) >= 4 && !enemyDamageOpen" @click="counterSide = counterSide === 'front' ? 'back' : 'front'">{{ counterSide === 'front' ? '查看兵牌背面' : '查看兵牌正面' }}</button><button aria-label="关闭" @click="selectedID = ''">×</button></div></header>
+                <header><div><span class="section-kicker">ENEMY CONTACT · {{ inspectedFleet.coord }}</span><h2>{{ contactIntelLabel(inspectedFleet) }}</h2><small>情报{{ inspectedFleet.contact_level || 0 }}级{{ (inspectedFleet.contact_level || 0) >= 4 ? (enemyDamageOpen ? ' · 外部目视战损 · 点击一行查看角色卡' : ' · 编成已判明 · 点击舰船查看角色卡') : (inspectedFleet.contact_confirmed ? ' · 已复核' : ' · 初报待核实') }}<template v-if="inspectedFleet.contact_bda_pending"> · 战损待补充侦察核实（BDA）</template><template v-if="inspectedFleet.contact_observed_turn"> · 上次观测 T{{ inspectedFleet.contact_observed_turn }}</template><template v-if="inspectedFleet.move_knots"> · 估计航速 约{{ inspectedFleet.move_knots }}节</template></small></div><div class="fleet-workbench-actions"><button v-if="(inspectedFleet.contact_level || 0) >= 4" class="enemy-damage-toggle" :aria-pressed="enemyDamageOpen" @click="enemyDamageOpen = !enemyDamageOpen">{{ enemyDamageOpen ? '查看编成' : '查看损伤' }}</button><button v-if="(inspectedFleet.contact_level || 0) >= 4 && !enemyDamageOpen" @click="counterSide = counterSide === 'front' ? 'back' : 'front'">{{ counterSide === 'front' ? '查看兵牌背面' : '查看兵牌正面' }}</button><button aria-label="关闭" @click="selectedID = ''">×</button></div></header>
                 <div v-if="(inspectedFleet.contact_level || 0) >= 4 && !enemyDamageOpen" class="fleet-counter-grid"><button v-for="member in inspectedFleet.members" :key="member.id" class="fleet-counter-button" :class="{ active: selectedUnit?.id === member.id }" :data-ship-id="member.id" @click="selectFleetMember(member)"><ShipCounter :unit="member" :side="counterSide" /></button></div>
                 <div v-else-if="(inspectedFleet.contact_level || 0) >= 4" class="enemy-damage-list">
-                  <button v-for="row in enemyDamageRows" :key="row.member.id" class="enemy-damage-row" :class="{ active: selectedUnit?.id === row.member.id, wrecked: row.member.strength <= 0 }" :data-ship-id="row.member.id" :title="row.details.length ? row.details.join('、') : '无损伤'" @click="selectFleetMember(row.member)">
+                  <button v-for="row in enemyDamageRows" :key="row.member.id" class="enemy-damage-row" :class="{ active: selectedUnit?.id === row.member.id, wrecked: !row.member.damage_masked && row.member.strength <= 0 }" :data-ship-id="row.member.id" :title="row.details.length ? row.details.join('、') : '外部目视无明显损伤'" @click="selectFleetMember(row.member)">
                     <span class="enemy-damage-name"><b>{{ row.member.name }}</b><code>{{ row.member.type }}</code></span>
-                    <span class="enemy-damage-hp" :class="{ critical: row.health <= 34 }"><i :style="{ width: row.health + '%' }"></i></span>
-                    <strong class="enemy-damage-value">{{ row.member.strength }}<small>/{{ row.member.max_strength }}</small></strong>
+                    <template v-if="row.member.damage_masked">
+                      <strong class="enemy-damage-value">{{ observedDamageText(row.member.observed_damage) }}</strong>
+                    </template>
+                    <template v-else>
+                      <span class="enemy-damage-hp" :class="{ critical: row.health <= 34 }"><i :style="{ width: row.health + '%' }"></i></span>
+                      <strong class="enemy-damage-value">{{ row.member.strength }}<small>/{{ row.member.max_strength }}</small></strong>
+                    </template>
                     <span class="enemy-damage-badges">
                       <span v-for="badge in row.badges" :key="badge.label" class="damage-badge" :class="badge.kind">{{ badge.label }}</span>
-                      <span v-if="!row.badges.length" class="damage-badge intact">完好</span>
+                      <span v-if="!row.badges.length" class="damage-badge intact">{{ row.member.damage_masked ? observedDamageText(row.member.observed_damage) : '完好' }}</span>
                     </span>
                   </button>
                 </div>
                 <div v-else class="enemy-intel-note"><p>{{ enemyIntelNote(inspectedFleet) }}</p></div>
               </section>
               <section v-if="inspectedAirfield" class="fleet-workbench enemy-fleet-workbench airfield-intel-workbench" :data-airfield-id="inspectedAirfield.id">
-                <header><div><span class="section-kicker">ENEMY AIRFIELD · {{ inspectedAirfield.coord }}</span><h2>{{ inspectedAirfield.name }}</h2><small>情报{{ inspectedAirfield.contact_level }}级 · 实时战损</small></div><div class="fleet-workbench-actions"><button aria-label="关闭机场情报" @click="inspectedAirfieldID = ''">×</button></div></header>
+                <header><div><span class="section-kicker">ENEMY AIRFIELD · {{ inspectedAirfield.coord }}</span><h2>{{ inspectedAirfield.name }}</h2><small>情报{{ inspectedAirfield.contact_level }}级 · {{ inspectedAirfield.observed_turn ? `T${inspectedAirfield.observed_turn} 侦察快照` : '战前基础情报（未侦察）' }}<template v-if="inspectedAirfield.bda_pending"> · 已遭打击，待补充侦察复查（BDA）</template></small></div><div class="fleet-workbench-actions"><button aria-label="关闭机场情报" @click="inspectedAirfieldID = ''">×</button></div></header>
                 <div class="airfield-intel-body">
                   <AirfieldCounter :airfield="airfieldContactStatus(inspectedAirfield)" :viewer="state.you.faction" />
                   <dl class="airfield-intel-stats">
@@ -1672,8 +1691,9 @@ const aircraftScoreRule = computed(() => {
          对方从我们身上拿了多少，每条都写清是哪一方的损失折算的。 -->
     <div v-if="scoreDetailOpen" class="fleet-dialog score-dialog" @click.self="scoreDetailOpen = false">
       <section class="fleet-modal score-modal" role="dialog" aria-modal="true" aria-label="战果分明细">
-        <header><div><span class="section-kicker">VICTORY POINTS · BREAKDOWN</span><h2>得分明细</h2></div><button aria-label="关闭" @click="scoreDetailOpen = false">×</button></header>
-        <p class="score-intro">总比分 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}。己方的损失同时记在对方账上，所以两边加起来不是零和——你沉一艘，我加一分。</p>
+        <header><div><span class="section-kicker">{{ state?.scores_final ? 'VICTORY POINTS · FINAL' : 'VICTORY POINTS · CONFIRMED' }}</span><h2>{{ state?.scores_final ? '最终得分明细' : '已确认得分明细' }}</h2></div><button aria-label="关闭" @click="scoreDetailOpen = false">×</button></header>
+        <p class="score-intro" v-if="state?.scores_final">最终确认比分 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}（已计入全部真实敌机损失与投送目标结算）。</p>
+        <p class="score-intro" v-else>已确认比分 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}。未确认战果与敌方飞机损失暂不计入当前 VP，真正的最终 VP 将在对局结算后 100% 确认。</p>
         <div class="score-columns">
           <article class="score-column">
             <header><span>我方得分</span><strong>{{ formatVP(scoreBoard.mine) }}</strong></header>

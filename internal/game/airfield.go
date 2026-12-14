@@ -29,11 +29,15 @@ type AirfieldContact struct {
 	// EnemySupplies 是敌方卸在这个机场上的滩头物资：只要有货，维修就停摆。
 	EnemySupplies int `json:"enemy_supplies"`
 	// Supplies 是机场所属方囤在这格上的物资（补给基地的存货）：炮击和空袭与跑道、岸炮一起摇落点。
-	Supplies     int `json:"supplies"`
-	ContactLevel int `json:"contact_level"`
+	Supplies       int    `json:"supplies"`
+	ContactLevel   int    `json:"contact_level"`
+	ObservedTurn   int    `json:"observed_turn,omitempty"`
+	StaleTurns     int    `json:"stale_turns,omitempty"`
+	BDAPending     bool   `json:"bda_pending,omitempty"`
+	ObservedStatus string `json:"observed_status,omitempty"`
 }
 
-// setAirfieldContact 记录/刷新敌方机场情报；每次发现把情报等级 +1（最高 4），并同步最新位置。
+// setAirfieldContact 记录/刷新敌方机场情报；每次侦察拍回当前最新快照并清除 BDA 待核实角标。
 func setAirfieldContact(state *State, observer string, airfield *Airfield) {
 	if state.AirfieldContacts == nil {
 		state.AirfieldContacts = map[string]map[string]*AirfieldContact{}
@@ -49,11 +53,29 @@ func setAirfieldContact(state *State, observer string, airfield *Airfield) {
 	if contact.ContactLevel < 4 {
 		contact.ContactLevel++
 	}
-	contact.Name = airfield.Name
-	contact.Coord = airfield.Coord
-	contact.Type = NormalizeAirfieldType(airfield.Type)
-	contact.Picture = airfield.PictureOrDefault()
-	contact.Runways = airfield.Runways
+	snapshotAirfieldForContact(*state, airfield, contact)
+}
+
+// refreshAirfieldContactBDA 在侦察机飞过或水面舰近距目视敌方机场时刷新 BDA 快照，
+// 仅当之前存在待核实战损（BDAPending）或尚未侦察过时返回 BDA 战报事件。
+func refreshAirfieldContactBDA(state *State, observer string, airfield *Airfield, source string) []EngineEvent {
+	if state == nil || observer == "" || airfield == nil || airfield.Faction == observer {
+		return nil
+	}
+	wasPending := false
+	if existing := state.AirfieldContacts[observer][airfield.ID]; existing != nil {
+		wasPending = existing.BDAPending
+	}
+	setAirfieldContact(state, observer, airfield)
+	if !wasPending {
+		return nil
+	}
+	status := airfieldStatusLabel(airfield.Strength, airfield.MaxStrength, airfield.Runways)
+	return []EngineEvent{{
+		Type:     "airfield_bda",
+		Audience: observer,
+		Text:     fmt.Sprintf("%s复查敌方%s（%s）：可用跑道%d/%d，岸炮%d门，状态：%s", source, airfield.Name, airfield.Coord, airfieldOperatingLanes(airfield), airfield.Runways, airfield.Coastal, status),
+	}}
 }
 
 // discoverEnemyAirfields 让侦察算子在每个距离圈上尝试发现敌方机场：
@@ -94,23 +116,52 @@ func discoverEnemyAirfields(state *State, aircraft *AirfieldAirUnit, ring int) [
 	return events
 }
 
-// VisibleAirfields 返回当前阵营能看到的机场。
-//
-// 机场是固定的地面设施，不会移动，所以位置从一开始就完全可见（与舰队不同）。
-// 以前敌方机场只暴露类型和跑道，防空、生命值、机库占用要侦察后才给；但地图上的
-// 机场算子现在直接承担"炮击/轰炸效果面板"的角色，所以当前生命值、可用跑道、
-// 防空、岸防和机库占用也实时返回。名字/类型仍按接触情报的等级展示，数值不藏。
+// VisibleAirfields 返回当前阵营能看到的机场：
+//   - 己方机场与终局视图始终返回 100% 实时真值；
+//   - 敌方机场在启用 BDA 迷雾的对局中冻结在上一次侦察/目视拍图的快照，空袭/岸轰后挂 BDAPending，
+//     需补充侦察飞过或舰船近距目视才会刷新最新跑道/岸炮/驻机/存货状态。
 func VisibleAirfields(state State, faction string) []AirfieldContact {
 	result := []AirfieldContact{}
+	fog := bdaFogEnabled(state) && state.Outcome == nil
 	for _, id := range sortedAirfieldIDs(state) {
 		airfield := state.Airfields[id]
-		base := AirfieldContact{ContactLevel: 1}
-		if airfield.Faction == faction {
-			base.ContactLevel = 4
-		} else if scouted := state.AirfieldContacts[faction][id]; scouted != nil {
-			base = *scouted
+		if airfield.Faction == faction || !fog {
+			base := AirfieldContact{ContactLevel: 1}
+			if airfield.Faction == faction {
+				base.ContactLevel = 4
+			} else if scouted := state.AirfieldContacts[faction][id]; scouted != nil {
+				base = *scouted
+			}
+			view := airfieldContactView(state, airfield, base)
+			view.ObservedStatus = airfieldStatusLabel(airfield.Strength, airfield.MaxStrength, airfield.Runways)
+			result = append(result, view)
+			continue
 		}
-		result = append(result, airfieldContactView(state, airfield, base))
+		scouted := state.AirfieldContacts[faction][id]
+		if scouted == nil {
+			view := defaultEnemyAirfieldSnapshot(airfield)
+			// 我方自己在敌方机场滩头卸载的物资，我方自己掌握。
+			view.EnemySupplies = enemySuppliesAt(state, airfield)
+			result = append(result, view)
+			continue
+		}
+		view := *scouted
+		view.ID = airfield.ID
+		view.Name = airfield.Name
+		view.Faction = airfield.Faction
+		view.Coord = airfield.Coord
+		view.Type = NormalizeAirfieldType(airfield.Type)
+		view.Picture = airfield.PictureOrDefault()
+		view.MaxRunways = airfield.Runways
+		view.MaxStrength = airfield.MaxStrength
+		view.EnemySupplies = enemySuppliesAt(state, airfield)
+		if view.ObservedTurn > 0 && state.Turn >= view.ObservedTurn {
+			view.StaleTurns = state.Turn - view.ObservedTurn
+		}
+		if view.ObservedStatus == "" {
+			view.ObservedStatus = airfieldStatusLabel(view.Strength, view.MaxStrength, view.MaxRunways)
+		}
+		result = append(result, view)
 	}
 	return result
 }
@@ -890,7 +941,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 				report.TargetAllocations[index].Hits += hits
 			}
 		}
-		events = append(events, EngineEvent{Type: "ground_strike", Audience: "all", Text: fmt.Sprintf("%s攻击%s：命中率%.1f%%，命中%d次", aircraft.Model, airfield.Name, chance, hits)})
+		events = append(events, victimAndSpectatorEvents(*state, "ground_strike", defender, fmt.Sprintf("%s攻击%s：命中率%.1f%%，命中%d次", aircraft.Model, airfield.Name, chance, hits))...)
 	}
 	// 岸炮与跑道是互斥落点；地面飞机损失来自跑道命中和战斗机扫射。
 	report.GroundLoss = groundKills
@@ -926,7 +977,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 				}
 				events = append(events, hitEvents...)
 			}
-			events = append(events, EngineEvent{Type: "ground_strafe", Audience: "all", Text: fmt.Sprintf("%s扫射%s：命中率%.1f%%，命中%d次", aircraft.Model, airfield.Name, chance, hits)})
+			events = append(events, victimAndSpectatorEvents(*state, "ground_strafe", defender, fmt.Sprintf("%s扫射%s：命中率%.1f%%，命中%d次", aircraft.Model, airfield.Name, chance, hits))...)
 		}
 	}
 	for _, group := range groups {
@@ -962,11 +1013,55 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 			RunwaysAvailable(airfield.Strength, airfield.Runways), report.AttackerLosses)
 	}
 	report.Turn = state.Turn
+	if !clearingBeach {
+		report.ClaimedStrikeHits = rollClaimedStrikeHits(state, report.StrikeHits, report.BombAttempts, coord)
+		report.LostContact = bdaFogEnabled(*state) && attackersRemaining == 0
+		if bdaFogEnabled(*state) {
+			report.BDAPending = true
+			markAirfieldBDAPending(state, faction, airfield)
+		}
+	}
+	finalizeAirCombatFog(state, &report, attackers, defenders, !clearingBeach, func(r *AirCombatReport) (string, string) {
+		if clearingBeach {
+			return r.Summary, r.Summary
+		}
+		supplyText := ""
+		if r.SupplyLosses > 0 {
+			supplyText = fmt.Sprintf("、物资-%d", r.SupplyLosses)
+		}
+		coastalBlockedText := ""
+		if coastalBlocked > 0 {
+			coastalBlockedText = fmt.Sprintf("（掩体挡住%d）", coastalBlocked)
+		}
+		capAtkText := ""
+		capDefText := ""
+		if r.DefenderCount > 0 {
+			capAtkText = fmt.Sprintf("、CAP%s", claimedAirLossText(r.ClaimedDefenderLosses))
+			capDefText = fmt.Sprintf("、CAP%s", airLossText(r, false))
+		}
+		var atkText string
+		if r.LostContact {
+			atkText = fmt.Sprintf("%s对机场%s空袭：攻击编队全部失联，未能传回战果报告（攻击方%s）", coord, airfield.Name, airLossText(r, true))
+		} else if bdaFogEnabled(*state) {
+			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，目击投弹命中约%d次、声称毁地面机%d（具体跑道/岸炮/物资毁伤待补充侦察核实），攻击方%s%s",
+				coord, airfield.Name, r.AAHits, r.ClaimedStrikeHits, r.ClaimedGroundLosses, airLossText(r, true), capAtkText)
+		} else {
+			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s、声称毁地面机%d），机场生命值%s→%s（跑道%d条），攻击方%s%s",
+				coord, airfield.Name, r.AAHits, r.BombAttempts, r.StrikeHits, r.AirfieldRunwayHits, r.AirfieldCoastal, coastalBlockedText, supplyText, r.ClaimedGroundLosses,
+				formatStrength(r.AirfieldBefore), formatStrength(r.AirfieldAfter),
+				RunwaysAvailable(airfield.Strength, airfield.Runways), airLossText(r, true), capAtkText)
+		}
+		defText := fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方%s%s",
+			coord, airfield.Name, r.AAHits, r.BombAttempts, r.StrikeHits, r.AirfieldRunwayHits, r.AirfieldCoastal, coastalBlockedText, supplyText, groundKills, strafeHits, r.GroundDamaged,
+			formatStrength(r.AirfieldBefore), formatStrength(r.AirfieldAfter),
+			RunwaysAvailable(airfield.Strength, airfield.Runways), claimedAirLossText(r.ClaimedAttackerLosses), capDefText)
+		return atkText, defText
+	})
 	state.AirCombats = append(state.AirCombats, report)
 	if len(state.AirCombats) > 20 {
 		state.AirCombats = state.AirCombats[len(state.AirCombats)-20:]
 	}
-	events = append(events, EngineEvent{Type: "air_combat_resolved", Audience: "all", Text: report.Summary})
+	events = append(events, airCombatResolvedEvents(*state, report)...)
 	for _, aircraft := range attackers {
 		if state.Aircraft[aircraft.ID] != nil {
 			aircraft.Returning = true
@@ -1042,7 +1137,7 @@ func applyGroundStrafeHit(state *State, airfield *Airfield, attackerModel string
 	case "摧毁":
 		delete(state.GroundAir, target.ID)
 	}
-	return outcome, []EngineEvent{{Type: "ground_aircraft_hit", Audience: "all", Text: fmt.Sprintf("%s扫射命中%s：%s", attackerModel, target.Model, outcome)}}
+	return outcome, []EngineEvent{{Type: "ground_aircraft_hit", Audience: target.Faction, Text: fmt.Sprintf("%s扫射命中%s：%s", attackerModel, target.Model, outcome)}}
 }
 
 // interruptAirfieldOperations 机场被命中时打断正在进行的整备（规则书 218 行"攻击会造成伤害，影响正在准备的航空任务"）：
@@ -2710,6 +2805,13 @@ func advanceGroundRecon(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
 	if aircraft.TrackingFleetID != "" {
 		members := fleetMembers(state, aircraft.TrackingFleetID)
 		if len(members) == 0 {
+			wreckEvents := confirmWreckagesAtDirect(state, aircraft.Faction, aircraft.TrackingFleetID, aircraft.Coord)
+			if len(wreckEvents) > 0 {
+				events = append(events, wreckEvents...)
+				if state.Contacts[aircraft.Faction] != nil {
+					delete(state.Contacts[aircraft.Faction], aircraft.TrackingFleetID)
+				}
+			}
 			aircraft.TrackingFleetID = ""
 			aircraft.Returning = true
 		} else {
@@ -2835,6 +2937,7 @@ func searchGroundReconStep(state *State, aircraft *AirfieldAirUnit, coords []str
 	bestReturnStrikeChance := -1.0
 	bestReturnStrikeFleet := ""
 	canReturnStrike := canTriggerReturningArmedGroundReconStrike(*state, aircraft)
+	foundAny := false
 	for _, fleetID := range sortedFleetIDs(groups) {
 		members := groups[fleetID]
 		sort.Slice(members, func(i, j int) bool { return members[i].ID < members[j].ID })
@@ -2842,8 +2945,27 @@ func searchGroundReconStep(state *State, aircraft *AirfieldAirUnit, coords []str
 		if probabilityRoll(&state.RNGState) >= chance {
 			continue
 		}
-		level := recordContact(state, aircraft.Faction, fleetID, members)
-		events = append(events, EngineEvent{Type: "recon_contact", Audience: aircraft.Faction, Text: fmt.Sprintf("%s发现敌方舰队：%d艘，情报等级%d", members[0].Coord, len(members), level)})
+		foundAny = true
+		level, fogEvents := recordContactWithSource(state, aircraft.Faction, fleetID, members, ReconSource{
+			ObserverID: aircraft.ID,
+			Kind:       "air_recon",
+			Skill:      aircraft.Skill,
+			AllowBDA:   true,
+		})
+		reportedCount := len(members)
+		confirmTag := ""
+		if c := state.Contacts[aircraft.Faction][fleetID]; c != nil {
+			reportedCount = contactReportedCount(*c)
+			if reconMisidentEnabled(*state) && level < intelMaxLevel {
+				if c.Confirmed {
+					confirmTag = "，已复核"
+				} else {
+					confirmTag = "，初报待核实"
+				}
+			}
+		}
+		events = append(events, EngineEvent{Type: "recon_contact", Audience: aircraft.Faction, Text: fmt.Sprintf("%s发现敌方舰队：%d艘，情报等级%d%s", members[0].Coord, reportedCount, level, confirmTag)})
+		events = append(events, fogEvents...)
 		if !aircraft.Returning && bestChance < chance && !fleetTrackedByOtherGround(state, aircraft, fleetID) {
 			bestChance = chance
 			bestFleet = fleetID
@@ -2852,6 +2974,11 @@ func searchGroundReconStep(state *State, aircraft *AirfieldAirUnit, coords []str
 			bestReturnStrikeChance = chance
 			bestReturnStrikeFleet = fleetID
 		}
+	}
+	events = append(events, clearPhantomContactsAt(state, aircraft.Faction, coords)...)
+	events = append(events, observeWreckagesAt(state, aircraft.Faction, coords, false)...)
+	if !foundAny && !aircraft.Returning {
+		events = append(events, maybeSpawnPhantomContact(state, aircraft.Faction, aircraft.Model, coords, ring)...)
 	}
 	if bestFleet != "" {
 		aircraft.TrackingFleetID = bestFleet
@@ -2894,8 +3021,16 @@ func resolveGroundTracking(state *State, aircraft *AirfieldAirUnit, members []Un
 	if roll >= chance {
 		return []EngineEvent{{Type: "recon_tracking", Audience: aircraft.Faction, Text: aircraft.Model + "持续跟踪目标，本回合未能提升情报"}}
 	}
-	level := recordContact(state, aircraft.Faction, aircraft.TrackingFleetID, members)
-	return []EngineEvent{{Type: "recon_tracking", Audience: aircraft.Faction, Text: fmt.Sprintf("%s持续跟踪%s的敌方舰队，情报等级提升至%d（成功率%.1f%%，判定%.1f）", aircraft.Model, members[0].Coord, level, chance, roll)}}
+	level, fogEvents := recordContactWithSource(state, aircraft.Faction, aircraft.TrackingFleetID, members, ReconSource{
+		ObserverID: aircraft.ID,
+		Kind:       "tracking",
+		Skill:      aircraft.Skill,
+		AllowBDA:   true,
+	})
+	events := []EngineEvent{{Type: "recon_tracking", Audience: aircraft.Faction, Text: fmt.Sprintf("%s持续跟踪%s的敌方舰队，情报等级提升至%d（成功率%.1f%%，判定%.1f）", aircraft.Model, members[0].Coord, level, chance, roll)}}
+	events = append(events, fogEvents...)
+	events = append(events, observeWreckagesAt(state, aircraft.Faction, []string{members[0].Coord}, false)...)
+	return events
 }
 
 // fleetTrackedByOtherGround 判断除了这架岸基侦察机之外，是否已经有人在跟同一支舰队
@@ -3293,10 +3428,16 @@ func forwardIntercept(state *State, faction, coord string, attackers []*AirUnit,
 	}
 	report.Summary = fmt.Sprintf("%s雷达截获来袭编队，CAP 前出拦截：攻击方%s，CAP%s", coord, airLossText(&report, true), airLossText(&report, false))
 	report.Turn = state.Turn
+	finalizeAirCombatFog(state, &report, attackers, defenders, true, func(r *AirCombatReport) (string, string) {
+		atkText := fmt.Sprintf("%s遭遇敌方 CAP 前出拦截：攻击方%s，CAP%s", coord, airLossText(r, true), claimedAirLossText(r.ClaimedDefenderLosses))
+		defText := fmt.Sprintf("%s雷达截获来袭编队，CAP 前出拦截：攻击方%s，CAP%s", coord, claimedAirLossText(r.ClaimedAttackerLosses), airLossText(r, false))
+		return atkText, defText
+	})
 	state.AirCombats = append(state.AirCombats, report)
 	if len(state.AirCombats) > 20 {
 		state.AirCombats = state.AirCombats[len(state.AirCombats)-20:]
 	}
+	events = append(events, airCombatResolvedEvents(*state, report)...)
 	// CAP 自动前出：记录前出点（最多 2 hex），覆盖原来的巡逻点；前出+返回都按实际距离扣航程。
 	// 被击中或弹药耗尽自动返航的 CAP 已由 resolveDogfight 置 Returning，这里不再改动；
 	// 剩余航程不够返航的也直接返航。
@@ -3712,7 +3853,9 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 	// 上岸轰的舰必须把位置和编成一次交出来，不能再靠"没被发现"藏着。
 	events = append(events, exposeFleetAtMaxIntel(state, fleetID, "对岸轰击")...)
 	leaderName := fleetID
+	attackerFaction := ""
 	for _, member := range fleetMembers(state, fleetID) {
+		attackerFaction = member.Faction
 		leaderName = member.FleetName
 		if leaderName == "" {
 			leaderName = member.Name
@@ -3731,7 +3874,14 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 	} else if coastalBlocked > 0 {
 		coastalText = fmt.Sprintf("，岸炮掩体挡住%d", coastalBlocked)
 	}
-	events = append(events, EngineEvent{Type: "shore_bombardment", Audience: "all", Text: fmt.Sprintf("%s在%s对%s岸轰：命中%d次（机场生命值-%d，摧毁地面飞机%d%s%s），舰队混乱+4", leaderName, airfield.Coord, airfield.Name, gunneryHits, airfieldDamage, groundLoss, supText, coastalText)})
+	fullText := fmt.Sprintf("%s在%s对%s岸轰：命中%d次（机场生命值-%d，摧毁地面飞机%d%s%s），舰队混乱+4", leaderName, airfield.Coord, airfield.Name, gunneryHits, airfieldDamage, groundLoss, supText, coastalText)
+	if !clearingBeach && bdaFogEnabled(*state) && attackerFaction != "" && attackerFaction != airfield.Faction {
+		markAirfieldBDAPending(state, attackerFaction, airfield)
+		events = append(events, EngineEvent{Type: "shore_bombardment", Audience: attackerFaction, Text: fmt.Sprintf("%s在%s对%s岸轰：主炮命中%d次，目击岸上起火爆炸（具体毁伤待侦察核实），舰队混乱+4", leaderName, airfield.Coord, airfield.Name, gunneryHits)})
+		events = append(events, victimAndSpectatorEvents(*state, "shore_bombardment", airfield.Faction, fullText)...)
+	} else {
+		events = append(events, EngineEvent{Type: "shore_bombardment", Audience: "all", Text: fullText})
+	}
 	return events
 }
 

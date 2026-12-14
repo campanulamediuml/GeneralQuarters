@@ -67,9 +67,29 @@ func searchStrikeHexes(state *State, faction, model string, coords []string, obs
 		if roll >= chance {
 			continue
 		}
-		level := recordContact(state, faction, fleetID, members)
-		events = append(events, EngineEvent{Type: "recon_contact", Audience: faction, Text: fmt.Sprintf("%s发现敌方舰队：%d艘，情报等级%d（发现率%.1f%%，判定%.1f）", model, len(members), level, chance, roll)})
+		observerID := model
+		skill := PilotRegular
+		if observer != nil {
+			if observer.ID != "" {
+				observerID = observer.ID
+			}
+			skill = observer.Skill
+		}
+		level, fogEvents := recordContactWithSource(state, faction, fleetID, members, ReconSource{
+			ObserverID: observerID,
+			Kind:       "air_recon",
+			Skill:      skill,
+			AllowBDA:   true,
+		})
+		reportedCount := len(members)
+		if c := state.Contacts[faction][fleetID]; c != nil {
+			reportedCount = contactReportedCount(*c)
+		}
+		events = append(events, EngineEvent{Type: "recon_contact", Audience: faction, Text: fmt.Sprintf("%s发现敌方舰队：%d艘，情报等级%d（发现率%.1f%%，判定%.1f）", model, reportedCount, level, chance, roll)})
+		events = append(events, fogEvents...)
 	}
+	events = append(events, clearPhantomContactsAt(state, faction, coords)...)
+	events = append(events, observeWreckagesAt(state, faction, coords, false)...)
 	return append(events, discoverEnemyAirfieldsAt(state, observer, coords)...)
 }
 

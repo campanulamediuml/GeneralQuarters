@@ -107,6 +107,11 @@ export interface Unit {
   destination?: string
   /** 自动航行交战设置：aggressive / advantage / avoid（规则书 362–370 行） */
   engagement?: 'aggressive' | 'advantage' | 'avoid'
+  /** 敌方 4 级目视外部战损档（intact / light / heavy / crippled） */
+  observed_damage?: 'intact' | 'light' | 'heavy' | 'crippled'
+  /** true 表示内部精确生命值与损管已脱敏 */
+  damage_masked?: boolean
+  contact_stale_turns?: number
 }
 
 export type ReconHeading = 'E' | 'SE' | 'SW' | 'W' | 'NW' | 'NE'
@@ -372,7 +377,7 @@ export interface GameEvent {
   sequence: number
   type: string
   text: string
-  audience: 'A' | 'B' | 'all'
+  audience: 'A' | 'B' | 'all' | 'spectator'
   created_at: string
 }
 
@@ -439,6 +444,13 @@ export interface AirCombatReport {
   airfield_runways_before?: number
   airfield_runways_after?: number
   attacker_hits?: AirHitDetail[]
+  claimed_attacker_losses?: number
+  claimed_defender_losses?: number
+  claimed_ground_losses?: number
+  claimed_strike_hits?: number
+  enemy_losses_estimated?: boolean
+  bda_pending?: boolean
+  lost_contact?: boolean
   winner: Player['faction'] | 'draw'
   summary: string
 }
@@ -471,6 +483,22 @@ export interface AirfieldContact {
   /** 机场所属方囤在这里的物资（补给基地存货）：会被敌方炮击或空袭摧毁 */
   supplies?: number
   contact_level: number
+  observed_turn?: number
+  stale_turns?: number
+  bda_pending?: boolean
+  observed_status?: string
+}
+
+export interface Wreckage {
+  id: string
+  ship_id: string
+  ship_name: string
+  ship_type: string
+  faction: 'A' | 'B'
+  fleet_id?: string
+  coord: string
+  turn: number
+  expires_turn: number
 }
 
 export interface GroundAirUnit {
@@ -681,6 +709,8 @@ export interface GameView {
   submarines?: Submarine[]
   /** 潜艇战战报（双方可见） */
   sub_battles?: SubmarineBattle[]
+  /** 已确认的海面沉船残骸记录 */
+  wreckages?: Wreckage[]
   wind?: {
     wind: string
     /** 逐格风向：行优先、每格一个字符，'0'..'5' 对应 NE/E/SE/SW/W/NW */
@@ -702,10 +732,12 @@ export interface GameView {
   enemy_air?: EnemyAirContact[]
   /** 战果台账：按阵营（A/B）分组的沉没舰船与飞机损失 */
   losses?: Record<string, FactionLosses>
-  /** 战果分：击沉/击落折算值 + 已完成的投送目标，剧本声明 kind:"score" 目标时用于判胜负 */
+  /** 战果分：对局中为已确认 VP（不含敌机损失），终局后为 100% 确认最终 VP */
   scores?: Record<string, number>
-  /** 战果分明细：得分阵营 → 逐条来源（击沉/瘫痪/航空算子/投送），加起来就是 scores */
+  /** 战果分明细：得分阵营 → 逐条来源，加起来就是 scores */
   score_breakdown?: Record<string, ScoreLine[]>
+  /** true 表示对局已结束、scores 已 100% 确认（含真实敌机损失与阻止分） */
+  scores_final?: boolean
   /** 对局结果：存在即表示已经结束。level 是 VP 比值给出的等级。 */
   outcome?: { winner?: string; level?: 'draw' | 'tactical' | 'strategic'; reason: string; scores: Record<string, number>; turn: number; turn_cap?: boolean }
   objectives?: { id: string; text?: string; kind: string; coord?: string; faction?: string; value?: number; points?: number; contested_vp?: boolean; bonus_vp?: boolean; penalty_vp?: number; decisive?: boolean }[]
@@ -756,6 +788,7 @@ export interface FactionLosses {
   aircraft?: AircraftLoss[]
   ship_total?: number
   aircraft_total?: number
+  claimed_aircraft?: number
 }
 
 export interface EnemyAirContact {

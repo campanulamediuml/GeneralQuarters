@@ -45,6 +45,18 @@ const aircraftPayload = computed(() => {
     title: isCarrier.value ? `机库容量：${value} 个算子` : `水上飞机位：${value} 个算子`,
   }
 })
+const maskedStrengthText = computed(() => {
+  switch (props.unit.observed_damage) {
+    case 'crippled':
+      return '瘫'
+    case 'heavy':
+      return '重'
+    case 'light':
+      return '伤'
+    default:
+      return '完'
+  }
+})
 </script>
 
 <template>
@@ -53,11 +65,11 @@ const aircraftPayload = computed(() => {
       <header class="counter-top">
         <strong>{{ unit.type }}</strong>
         <span class="counter-radars"><i v-if="unit.card.surface_radar" class="surface-radar"></i><i v-if="unit.card.air_radar" class="air-radar"></i></span>
-        <b>{{ unit.strength }}</b>
+        <b :title="unit.damage_masked ? '敌舰内部生命值未知，仅显示外部目视战损档' : undefined">{{ unit.damage_masked ? maskedStrengthText : unit.strength }}</b>
         <b v-if="unit.type === 'TRS' || unit.card.cargo" class="counter-cargo counter-cargo-strength" :title="`货物：${unit.card.cargo}`">{{ unit.card.cargo }}</b>
       </header>
       <div class="counter-middle">
-        <span class="counter-dc" title="损管能力">{{ unit.card.damage_control }}</span>
+        <span class="counter-dc" :title="unit.damage_masked ? '敌舰损管能力未知' : '损管能力'">{{ unit.damage_masked ? '?' : unit.card.damage_control }}</span>
         <span v-if="unit.type !== 'TRS'" class="counter-class" :title="shipClassLabel">{{ shipClassLabel }}</span>
         <!-- 损伤标记：橙条=失去动力、白条=推进器受损，垫在剪影后面，和实体卡牌一个画法 -->
         <i v-if="markers.disabled" class="counter-band counter-band-disabled" title="失去动力"></i>

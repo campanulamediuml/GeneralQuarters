@@ -563,7 +563,14 @@ func submarineTorpedoAttack(state *State, sub *Submarine, fleetID string, report
 		report.TorpedoHits++
 		report.TorpedoShip = target.Name
 		report.TorpedoShipType = target.Type
-		events := []EngineEvent{{Type: "submarine_torpedo", Audience: "all", Text: fmt.Sprintf("潜艇%s向%s发射鱼雷命中（命中率%.0f%%）", sub.Name, target.Name, chance)}}
+		events := []EngineEvent{}
+		if bdaFogEnabled(*state) {
+			events = append(events, EngineEvent{Type: "submarine_torpedo", Audience: sub.Faction, Text: fmt.Sprintf("潜艇%s发射鱼雷后听音捕捉到爆炸声（疑似命中，潜艇下潜规避，战果待侦察确认）", sub.Name)})
+			events = append(events, victimAndSpectatorEvents(*state, "submarine_torpedo", target.Faction, fmt.Sprintf("潜艇%s向%s发射鱼雷命中（命中率%.0f%%）", sub.Name, target.Name, chance))...)
+			markFleetBDAPending(state, sub.Faction, fleetID)
+		} else {
+			events = append(events, EngineEvent{Type: "submarine_torpedo", Audience: "all", Text: fmt.Sprintf("潜艇%s向%s发射鱼雷命中（命中率%.0f%%）", sub.Name, target.Name, chance)})
+		}
 		events = append(events, applyHits(state, []Hit{{AttackerID: sub.ID, TargetID: target.ID, Cause: HitTorpedo}})...)
 		report.TorpedoShipSunk = state.Units[target.ID] == nil
 		return events
@@ -880,9 +887,26 @@ func SpectatorSubmarines(state State) []Submarine {
 	return result
 }
 
-// VisibleSubBattles 返回潜艇战战报：交战双方的舰队与潜艇已经同格遭遇，战报对两边公开。
+// VisibleSubBattles 返回观战视角的完整潜艇战战报。
 func VisibleSubBattles(state State) []SubmarineBattle {
 	result := make([]SubmarineBattle, len(state.SubBattles))
 	copy(result, state.SubBattles)
+	return result
+}
+
+// VisibleSubBattlesFor 按玩家阵营投影潜艇战战报：
+// 在 BDA 迷雾下，潜艇发射鱼雷后即下潜规避，未获侦察确认前不向潜艇方剧透敌舰是否当场沉没。
+func VisibleSubBattlesFor(state State, faction string) []SubmarineBattle {
+	result := make([]SubmarineBattle, 0, len(state.SubBattles))
+	fog := bdaFogEnabled(state) && state.Outcome == nil
+	for _, b := range state.SubBattles {
+		if b.SubmarineFaction != faction && b.FleetFaction != faction {
+			continue
+		}
+		if fog && b.SubmarineFaction == faction && b.TorpedoShipSunk {
+			b.TorpedoShipSunk = false
+		}
+		result = append(result, b)
+	}
 	return result
 }

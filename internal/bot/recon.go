@@ -490,6 +490,16 @@ func (s *HeuristicStrategy) reconHeading(snapshot *Snapshot, memory *Memory, ori
 		score int
 	}
 	candidates := []candidate{}
+	for _, fleet := range snapshot.Contacts() {
+		if fleet.Coord == "" || fleet.ContactLevel == 0 {
+			continue
+		}
+		if fleet.ContactBDAPending {
+			candidates = append(candidates, candidate{coord: fleet.Coord, score: 80 + fleet.ContactLevel*6})
+		} else if !fleet.ContactConfirmed && fleet.ContactLevel >= 2 {
+			candidates = append(candidates, candidate{coord: fleet.Coord, score: 60 + fleet.ContactLevel*6})
+		}
+	}
 	for _, contact := range memory.Contacts {
 		if contact.Coord == "" || contact.ContactLevel == 0 {
 			continue
@@ -542,6 +552,16 @@ func (s *HeuristicStrategy) marianasReconHeading(snapshot *Snapshot, memory *Mem
 		score int
 	}
 	candidates := []candidate{}
+	for _, fleet := range snapshot.Contacts() {
+		if fleet.Coord == "" || fleet.ContactLevel == 0 {
+			continue
+		}
+		if fleet.ContactBDAPending {
+			candidates = append(candidates, candidate{coord: fleet.Coord, score: 85 + fleet.ContactLevel*6 - game.Distance(group.coord, fleet.Coord)})
+		} else if !fleet.ContactConfirmed && fleet.ContactLevel >= 2 {
+			candidates = append(candidates, candidate{coord: fleet.Coord, score: 65 + fleet.ContactLevel*6 - game.Distance(group.coord, fleet.Coord)})
+		}
+	}
 	for _, contact := range memory.Contacts {
 		if contact.Coord == "" || contact.ContactLevel == 0 {
 			continue

@@ -104,6 +104,7 @@ function commanderName(faction: 'A' | 'B') {
 }
 
 function eventFactionName(audience: GameEvent['audience']) {
+  if (audience === 'spectator') return '真实'
   return audience === 'A' || audience === 'B' ? factionName(audience) : '双方'
 }
 
@@ -403,6 +404,7 @@ onUnmounted(() => {
           :weather-cells="state.weather_cells || ''"
           :submarines="submarines"
           :sub-battles="state.sub_battles || []"
+          :wreckages="state.wreckages || []"
           :turn="state.turn"
           @select-unit="selectUnit"
           @select-airfield="selectAirfield"

@@ -647,6 +647,10 @@ type Unit struct {
 	// 整支舰队共用，写在队内首舰上。
 	Destination string `json:"destination"`
 	Engagement  string `json:"engagement"`
+	// ObservedDamage 是敌方 4 级目视/侦察所见的外部战损档（intact / light / heavy / crippled）；
+	// DamageMasked 为 true 时表示内部精确生命值与损管细节已脱敏。
+	ObservedDamage string `json:"observed_damage,omitempty"`
+	DamageMasked   bool   `json:"damage_masked,omitempty"`
 }
 
 type DistanceHex struct {
@@ -684,8 +688,11 @@ type FleetGroup struct {
 	ContactStaleTurns int    `json:"contact_stale_turns"`
 	ContactSize       string `json:"contact_size"`
 	// ContactCapitals 是情报 3 级能看出的主力舰类别：carrier / battleship / heavy_cruiser。
-	ContactCapitals []string `json:"contact_capitals"`
-	LegalMoves      []string `json:"legal_moves"`
+	ContactCapitals     []string `json:"contact_capitals"`
+	ContactConfirmed    bool     `json:"contact_confirmed,omitempty"`
+	ContactBDAPending   bool     `json:"contact_bda_pending,omitempty"`
+	ContactObservedTurn int      `json:"contact_observed_turn,omitempty"`
+	LegalMoves          []string `json:"legal_moves"`
 	Count           int      `json:"count"`
 	// Destination / Engagement 是这个舰队自己的自动航行设置（规则书 280–283、362–370 行）。
 	Destination       string             `json:"destination"`
@@ -879,7 +886,19 @@ type FleetContact struct {
 	Members      []Unit `json:"members"`
 	// StaleTurns 是这条情报已经连续几个回合没更新（0 = 本回合刚刷新）。
 	// 事件里早就有"情报已过期N回合"的文字，但 AI 读不到；这里给结构化字段。
-	StaleTurns int `json:"stale_turns"`
+	StaleTurns       int      `json:"stale_turns"`
+	ObservedTurn     int      `json:"observed_turn,omitempty"`
+	Confirmed        bool     `json:"confirmed,omitempty"`
+	ReportCount      int      `json:"report_count,omitempty"`
+	ReportedCount    int      `json:"reported_count,omitempty"`
+	ReportedTypes    []string `json:"reported_types,omitempty"`
+	Misidentified    bool     `json:"-"`
+	BDAPending       bool     `json:"bda_pending,omitempty"`
+	KnownShipIDs     []string `json:"known_ship_ids,omitempty"`
+	LastObserverID   string   `json:"last_observer_id,omitempty"`
+	LastObserverTurn int      `json:"last_observer_turn,omitempty"`
+	IsPhantom        bool     `json:"is_phantom,omitempty"`
+	ExpiresTurn      int      `json:"expires_turn,omitempty"`
 }
 
 // StrikeTarget 是本次空袭的目标类型：舰船（对舰攻击）或机场（对地攻击）。
@@ -984,8 +1003,48 @@ type AirCombatReport struct {
 	AirfieldRunwaysBefore int            `json:"airfield_runways_before"`
 	AirfieldRunwaysAfter  int            `json:"airfield_runways_after"`
 	AttackerHits          []AirHitDetail `json:"attacker_hits"`
+	ClaimedAttackerLosses int            `json:"claimed_attacker_losses,omitempty"`
+	ClaimedDefenderLosses int            `json:"claimed_defender_losses,omitempty"`
+	ClaimedGroundLosses   int            `json:"claimed_ground_losses,omitempty"`
+	ClaimedStrikeHits     int            `json:"claimed_strike_hits,omitempty"`
+	EnemyLossesEstimated  bool           `json:"enemy_losses_estimated,omitempty"`
+	BDAPending            bool           `json:"bda_pending,omitempty"`
+	LostContact           bool           `json:"lost_contact,omitempty"`
+	AttackerSummary       string         `json:"attacker_summary,omitempty"`
+	DefenderSummary       string         `json:"defender_summary,omitempty"`
 	Winner                string         `json:"winner"`
 	Summary               string         `json:"summary"`
+}
+
+// FogConfig 是后台内部迷雾特性开关（不向玩家暴露模式切换）。
+// 零值代表游戏本体默认行为（全部开启）；仅在后台显式关闭时回退旧行为。
+type FogConfig struct {
+	DisableConfirmedVP   bool `json:"disable_confirmed_vp,omitempty"`
+	DisableAirCombatFog  bool `json:"disable_air_combat_fog,omitempty"`
+	DisableBDAFog        bool `json:"disable_bda_fog,omitempty"`
+	DisableReconMisident bool `json:"disable_recon_misident,omitempty"`
+}
+
+// ConfirmedEnemyLosses 记录某观测方已确认的敌方舰船战果（经残骸格或 4 级补充侦察 BDA 核实）。
+type ConfirmedEnemyLosses struct {
+	Ships    map[string]bool `json:"ships,omitempty"`
+	Crippled map[string]bool `json:"crippled,omitempty"`
+}
+
+// Wreckage 是舰船沉没后在沉没海域留下的海面油污与漂浮残骸记录。
+// 补充侦察或水面舰经过该格发现残骸后，即可确认该敌舰已被击沉并计入已确认 VP。
+type Wreckage struct {
+	ID          string          `json:"id"`
+	ShipID      string          `json:"ship_id"`
+	ShipName    string          `json:"ship_name"`
+	ShipType    string          `json:"ship_type"`
+	Faction     string          `json:"faction"`
+	FleetID     string          `json:"fleet_id"`
+	Coord       string          `json:"coord"`
+	Turn        int             `json:"turn"`
+	ExpiresTurn int             `json:"expires_turn"`
+	Card        ShipCard        `json:"card"`
+	ObservedBy  map[string]bool `json:"observed_by,omitempty"`
 }
 
 type State struct {
@@ -1096,15 +1155,22 @@ type State struct {
 	// DeployMinCarrierDistance 是开局/进场部署时，各阵营含航母编队之间必须保持的最小六边形距离。
 	DeployMinCarrierDistance map[string]int `json:"deploy_min_carrier_distance,omitempty"`
 	// Outcome 是当前对局结果：为空表示仍在进行。
-	Outcome     *GameOutcome      `json:"outcome"`
-	RNGState    uint64            `json:"rng_state"`
-	Definitions map[string]string `json:"definition_versions"`
+	Outcome         *GameOutcome                     `json:"outcome"`
+	Fog             FogConfig                        `json:"fog,omitempty"`
+	AirClaims       map[string]int                   `json:"air_claims,omitempty"`
+	ConfirmedLosses map[string]*ConfirmedEnemyLosses `json:"confirmed_losses,omitempty"`
+	Wreckages       map[string]*Wreckage             `json:"wreckages,omitempty"`
+	RNGState        uint64                           `json:"rng_state"`
+	Definitions     map[string]string                `json:"definition_versions"`
 	// DeferredSink 为 true 时，舰船沉没先记进 PendingSinks，等这一轮投弹全部落下再真正移除。
 	// 对舰攻击按"一轮投弹里所有炸弹都会砸上去"结算：半路打沉不打断这一轮，
 	// 沉没只影响它后面的那轮轻防空、以及后面对其他舰的攻击。
-	DeferredSink bool      `json:"-"`
-	PendingSinks []*Unit   `json:"-"`
-	Timeline     *Timeline `json:"timeline"`
+	DeferredSink     bool              `json:"-"`
+	PendingSinks     []*Unit           `json:"-"`
+	PendingSinkCause map[string]string `json:"-"`
+	// ActiveStrikeSurvivors 记录当前正在结算空袭中是否有攻击机存活，用于判断殉爆目击确认。
+	ActiveStrikeHasWitness bool      `json:"-"`
+	Timeline               *Timeline `json:"timeline"`
 }
 
 type Order struct {

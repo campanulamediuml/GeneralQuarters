@@ -10,15 +10,22 @@ func TestShipLossRecordedOnSink(t *testing.T) {
 	state.Turn = 12
 	damageStrength(&state, unit, 99)
 
-	ledger := VisibleLosses(state, "A")["B"]
+	ledger := VisibleLosses(state, "B")["B"]
 	if len(ledger.Ships) != 1 {
-		t.Fatalf("应记录 1 艘沉船，实际 %d", len(ledger.Ships))
+		t.Fatalf("己方台账应记录 1 艘沉船，实际 %d", len(ledger.Ships))
 	}
 	if ledger.Ships[0].Name != unit.Name || ledger.Ships[0].Turn != 12 {
 		t.Fatalf("沉船记录不对：%+v", ledger.Ships[0])
 	}
 	if ledger.Ships[0].Type != "CA" {
 		t.Fatalf("沉船应保留舰种，实际 %q", ledger.Ships[0].Type)
+	}
+	if len(VisibleLosses(state, "A")["B"].Ships) != 0 {
+		t.Fatalf("未经 BDA 确认前，对手不应直接看到敌方沉船")
+	}
+	confirmEnemyShipLoss(&state, "A", unit.ID)
+	if len(VisibleLosses(state, "A")["B"].Ships) != 1 {
+		t.Fatalf("经 BDA 确认后，对手应看到 1 艘沉船")
 	}
 }
 

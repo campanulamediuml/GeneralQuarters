@@ -32,7 +32,7 @@ func TestRunwaysDerivedFromStrength(t *testing.T) {
 	}
 }
 
-// 敌方机场也要返回实时整备状态：炮击/轰炸后双方都能从地图算子上看到生命值和跑道变化。
+// 敌方机场在 BDA 迷雾下冻结在侦察快照：未经侦察不实时透出损毁，补充侦察拍图后返回最新状态。
 func TestVisibleAirfieldsReportDamageToEnemy(t *testing.T) {
 	state := sandboxState(t)
 	airfield := state.Airfields["af-b-sentry"]
@@ -44,8 +44,17 @@ func TestVisibleAirfieldsReportDamageToEnemy(t *testing.T) {
 		if contact.ID != airfield.ID {
 			continue
 		}
+		if contact.Strength == 4 {
+			t.Fatalf("未侦察前不应实时泄露敌方机场最新损毁：%d/%d", contact.Strength, contact.MaxStrength)
+		}
+	}
+	setAirfieldContact(&state, "A", airfield)
+	for _, contact := range VisibleAirfields(state, "A") {
+		if contact.ID != airfield.ID {
+			continue
+		}
 		if contact.Strength != 4 || contact.MaxStrength != 15 {
-			t.Fatalf("敌方机场生命值应为 4/15，实际 %d/%d", contact.Strength, contact.MaxStrength)
+			t.Fatalf("侦察复查后敌方机场生命值应为 4/15，实际 %d/%d", contact.Strength, contact.MaxStrength)
 		}
 		if contact.Runways != 1 || contact.MaxRunways != 3 {
 			t.Fatalf("4 点生命值应剩 1/3 条跑道，实际 %d/%d", contact.Runways, contact.MaxRunways)

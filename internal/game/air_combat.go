@@ -219,7 +219,7 @@ func applyAircraftHit(state *State, aircraft *AirUnit) (string, []EngineEvent) {
 	if outcome == "无效果" {
 		return outcome, nil
 	}
-	return outcome, []EngineEvent{{Type: "aircraft_hit", Audience: "all", Text: fmt.Sprintf("%s航空算子被命中：%s", aircraft.Model, outcome)}}
+	return outcome, []EngineEvent{{Type: "aircraft_hit", Audience: aircraft.Faction, Text: fmt.Sprintf("%s航空算子被命中：%s", aircraft.Model, outcome)}}
 }
 
 func randomOperationalAircraft(state *State, candidates []*AirUnit) *AirUnit {
@@ -1124,7 +1124,7 @@ func resolveBombingOn(state *State, attacker *AirUnit, target *Unit, mixed, capR
 	if tier != DiceTierNormal {
 		tierNote = fmt.Sprintf("（%s）", tier.String())
 	}
-	events = append(events, EngineEvent{Type: "strike_bombing", Audience: "all", Text: fmt.Sprintf("%s攻击%s：命中率%.1f%%，命中%d次%s", attacker.Model, target.Name, chance, hits, tierNote)})
+	events = append(events, victimAndSpectatorEvents(*state, "strike_bombing", target.Faction, fmt.Sprintf("%s攻击%s：命中率%.1f%%，命中%d次%s", attacker.Model, target.Name, chance, hits, tierNote))...)
 	// 规则书 83 行：携带炸弹或鱼雷的飞机攻击后变为轻载，剩余航程 +20%。
 	markBombed(attacker)
 	return events
@@ -1259,7 +1259,9 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 	}
 	// 目标分配前先给每艘舰备好报告条目，让动画能画出"舰队全部舰船"（即使某艘没被炸到）
 	report.Ships = shipCards(ships)
+	state.ActiveStrikeHasWitness = len(activeAircraft(state, attackers)) > 0
 	events = append(events, resolveBombingWave(state, bombers, ships, mixed, capRemaining, &report)...)
+	state.ActiveStrikeHasWitness = false
 	for _, group := range groups {
 		events = append(events, resolveWithdrawalDogfight(state, attackers, group, &report)...)
 	}
@@ -1295,6 +1297,13 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 		}
 	}
 	report.ShipsHit = fleetHits
+	report.ClaimedStrikeHits = rollClaimedStrikeHits(state, report.StrikeHits, report.BombAttempts, coord)
+	lostContact := bdaFogEnabled(*state) && attackersRemaining == 0 && !reconTrackingFleetAtTarget(*state, faction, fleetID)
+	report.LostContact = lostContact
+	if bdaFogEnabled(*state) && report.BombAttempts > 0 {
+		report.BDAPending = true
+		markFleetBDAPending(state, faction, fleetID)
+	}
 	if report.DefenderCount > 0 {
 		report.Summary = fmt.Sprintf("%s空战：攻击方%s，CAP%s；防空命中%d，投弹命中%d", coord, airLossText(&report, true), airLossText(&report, false), report.AAHits, report.StrikeHits)
 	} else if report.BombAttempts == 0 {
@@ -1303,18 +1312,54 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 		report.Summary = fmt.Sprintf("%s空袭%s：防空命中%d，投弹%d次命中%d次、其中有效损伤%d次（%d艘舰掉强度），攻击方%s", coord, report.TargetName, report.AAHits, report.BombAttempts, report.StrikeHits, report.DamageHits, fleetHits, airLossText(&report, true))
 	}
 	report.Turn = state.Turn
+	finalizeAirCombatFog(state, &report, attackers, defenders, true, func(r *AirCombatReport) (string, string) {
+		var atkText, defText string
+		if r.LostContact {
+			atkText = fmt.Sprintf("%s空袭%s：攻击编队全部失联，未能传回空袭战果报告（攻击方%s）", coord, r.TargetName, airLossText(r, true))
+		} else if r.DefenderCount > 0 {
+			if bdaFogEnabled(*state) {
+				atkText = fmt.Sprintf("%s空战：攻击方%s，CAP%s；防空命中%d，目击投弹命中约%d次（战损待侦察核实）", coord, airLossText(r, true), claimedAirLossText(r.ClaimedDefenderLosses), r.AAHits, r.ClaimedStrikeHits)
+			} else {
+				atkText = fmt.Sprintf("%s空战：攻击方%s，CAP%s；防空命中%d，投弹命中%d", coord, airLossText(r, true), claimedAirLossText(r.ClaimedDefenderLosses), r.AAHits, r.StrikeHits)
+			}
+		} else if r.BombAttempts == 0 {
+			atkText = fmt.Sprintf("%s空袭%s：防空命中%d，攻击机全部被压制未投弹，攻击方%s", coord, r.TargetName, r.AAHits, airLossText(r, true))
+		} else if bdaFogEnabled(*state) {
+			atkText = fmt.Sprintf("%s空袭%s：防空命中%d，投弹%d次，目击命中约%d次（实际战损待补充侦察核实），攻击方%s", coord, r.TargetName, r.AAHits, r.BombAttempts, r.ClaimedStrikeHits, airLossText(r, true))
+		} else {
+			atkText = fmt.Sprintf("%s空袭%s：防空命中%d，投弹%d次命中%d次、其中有效损伤%d次（%d艘舰掉强度），攻击方%s", coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, r.DamageHits, fleetHits, airLossText(r, true))
+		}
+
+		if r.DefenderCount > 0 {
+			defText = fmt.Sprintf("%s空战：攻击方%s，CAP%s；防空命中%d，投弹命中%d", coord, claimedAirLossText(r.ClaimedAttackerLosses), airLossText(r, false), r.AAHits, r.StrikeHits)
+		} else if r.BombAttempts == 0 {
+			defText = fmt.Sprintf("%s空袭%s：防空命中%d，攻击机全部被压制未投弹，攻击方%s", coord, r.TargetName, r.AAHits, claimedAirLossText(r.ClaimedAttackerLosses))
+		} else {
+			defText = fmt.Sprintf("%s空袭%s：防空命中%d，投弹%d次命中%d次、其中有效损伤%d次（%d艘舰掉强度），攻击方%s", coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, r.DamageHits, fleetHits, claimedAirLossText(r.ClaimedAttackerLosses))
+		}
+		return atkText, defText
+	})
 	state.AirCombats = append(state.AirCombats, report)
 	if len(state.AirCombats) > 20 {
 		state.AirCombats = state.AirCombats[len(state.AirCombats)-20:]
 	}
-	events = append(events, EngineEvent{Type: "air_combat_resolved", Audience: "all", Text: report.Summary})
+	events = append(events, airCombatResolvedEvents(*state, report)...)
 	for _, aircraft := range attackers {
 		if state.Aircraft[aircraft.ID] != nil {
 			aircraft.Returning = true
 			aircraft.OpportunityAttack = false
 		}
 	}
-	events = append(events, EngineEvent{Type: "air_strike_resolved", Audience: "all", Text: fmt.Sprintf("%s空袭结算完成：防空命中%d，投弹命中%d，幸存攻击机开始返航", coord, report.AAHits, report.StrikeHits)})
+	if bdaFogEnabled(*state) {
+		atkMsg := fmt.Sprintf("%s空袭结算完成：防空命中%d，目击投弹命中约%d次（战损待侦察核实），幸存攻击机开始返航", coord, report.AAHits, report.ClaimedStrikeHits)
+		if report.LostContact {
+			atkMsg = fmt.Sprintf("%s空袭编队全部失联，未能传回战果报告", coord)
+		}
+		events = append(events, EngineEvent{Type: "air_strike_resolved", Audience: faction, Text: atkMsg})
+		events = append(events, victimAndSpectatorEvents(*state, "air_strike_resolved", report.DefenderFaction, fmt.Sprintf("%s空袭结算完成：防空命中%d，投弹命中%d，幸存攻击机开始返航", coord, report.AAHits, report.StrikeHits))...)
+	} else {
+		events = append(events, EngineEvent{Type: "air_strike_resolved", Audience: "all", Text: fmt.Sprintf("%s空袭结算完成：防空命中%d，投弹命中%d，幸存攻击机开始返航", coord, report.AAHits, report.StrikeHits)})
+	}
 	return events
 }
 
@@ -1466,6 +1511,12 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 		}
 	}
 	report.ShipsHit = fleetHits
+	report.ClaimedStrikeHits = rollClaimedStrikeHits(state, report.StrikeHits, report.BombAttempts, coord)
+	report.LostContact = bdaFogEnabled(*state) && attackersRemaining == 0 && !reconTrackingFleetAtTarget(*state, aircraft.Faction, fleetID)
+	if bdaFogEnabled(*state) && report.BombAttempts > 0 {
+		report.BDAPending = true
+		markFleetBDAPending(state, aircraft.Faction, fleetID)
+	}
 	if report.DefenderCount > 0 {
 		report.Summary = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），撤离遭CAP截击（攻击方%s，CAP%s）",
 			coord, report.TargetName, report.AAHits, report.BombAttempts, report.StrikeHits, fleetHits, airLossText(&report, true), airLossText(&report, false))
@@ -1473,11 +1524,39 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 		report.Summary = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），攻击方%s",
 			coord, report.TargetName, report.AAHits, report.BombAttempts, report.StrikeHits, fleetHits, airLossText(&report, true))
 	}
+	finalizeAirCombatFog(state, &report, attackers, defenders, true, func(r *AirCombatReport) (string, string) {
+		var atkText, defText string
+		if r.LostContact {
+			atkText = fmt.Sprintf("%s带弹侦察突袭%s：侦察机失联，未能传回战果报告（攻击方%s）", coord, r.TargetName, airLossText(r, true))
+		} else if r.DefenderCount > 0 {
+			if bdaFogEnabled(*state) {
+				atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次目击命中约%d次（战损待复查），撤离遭CAP截击（攻击方%s，CAP%s）",
+					coord, r.TargetName, r.AAHits, r.BombAttempts, r.ClaimedStrikeHits, airLossText(r, true), claimedAirLossText(r.ClaimedDefenderLosses))
+			} else {
+				atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），撤离遭CAP截击（攻击方%s，CAP%s）",
+					coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, fleetHits, airLossText(r, true), claimedAirLossText(r.ClaimedDefenderLosses))
+			}
+		} else if bdaFogEnabled(*state) {
+			atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次目击命中约%d次（战损待复查），攻击方%s",
+				coord, r.TargetName, r.AAHits, r.BombAttempts, r.ClaimedStrikeHits, airLossText(r, true))
+		} else {
+			atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），攻击方%s",
+				coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, fleetHits, airLossText(r, true))
+		}
+		if r.DefenderCount > 0 {
+			defText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），撤离遭CAP截击（攻击方%s，CAP%s）",
+				coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, fleetHits, claimedAirLossText(r.ClaimedAttackerLosses), airLossText(r, false))
+		} else {
+			defText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），攻击方%s",
+				coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, fleetHits, claimedAirLossText(r.ClaimedAttackerLosses))
+		}
+		return atkText, defText
+	})
 	state.AirCombats = append(state.AirCombats, report)
 	if len(state.AirCombats) > 20 {
 		state.AirCombats = state.AirCombats[len(state.AirCombats)-20:]
 	}
-	events = append(events, EngineEvent{Type: "air_combat_resolved", Audience: "all", Text: report.Summary})
+	events = append(events, airCombatResolvedEvents(*state, report)...)
 	if state.Aircraft[aircraft.ID] != nil {
 		aircraft.Returning = true
 		aircraft.OpportunityAttack = false
@@ -1715,20 +1794,97 @@ func VisibleAirCombats(state State, faction string) []AirCombatReport {
 	reports := []AirCombatReport{}
 	for _, report := range state.AirCombats {
 		if report.AttackerFaction == faction || report.DefenderFaction == faction {
-			reports = append(reports, filterReportFor(report, faction))
+			reports = append(reports, filterReportFor(state, report, faction))
 		}
 	}
 	return reports
 }
 
-// filterReportFor 按受众裁剪面向动画的明细：
-// 攻击方看不到"自己每架飞机被防空打成什么状态"以外的防御方视角，防守方看不到分配细节和舰船身份（情报等级不足时）。
-func filterReportFor(report AirCombatReport, faction string) AirCombatReport {
-	if report.DefenderFaction != faction || report.AttackerFaction == faction {
+// filterReportFor 按视角投影空战报告：
+// 双方都只看到己方真实损机，对敌方飞机损失（含 CAP 与机场地面驻机）替换为带误报的声称击落数；
+// Phase 3 BDA 迷雾开启时，进一步隐藏敌舰精确扣血/剩余血量与敌方机场精确跑道/岸炮/存货变化。
+func filterReportFor(state State, report AirCombatReport, faction string) AirCombatReport {
+	if report.AttackerFaction == faction && report.DefenderFaction != faction {
+		if !state.Fog.DisableAirCombatFog {
+			hasEnemyAir := report.DefenderCount > 0 || (report.Target == string(StrikeTargetAir) && !report.SupplyStrike)
+			if report.DefenderCount > 0 {
+				report.DefenderLosses = report.ClaimedDefenderLosses
+				report.DefenderDisabled = 0
+			}
+			if report.Target == string(StrikeTargetAir) && !report.SupplyStrike {
+				report.GroundLoss = report.ClaimedGroundLosses
+				report.GroundDamaged = 0
+			}
+			report.EnemyLossesEstimated = hasEnemyAir
+			report.ClaimedAttackerLosses = 0
+		}
+		if bdaFogEnabled(state) && !report.SupplyStrike {
+			if report.LostContact {
+				report.StrikeHits = 0
+				report.ShipHits = 0
+				report.ShipsHit = 0
+				report.DamageHits = 0
+				report.AirfieldHit = 0
+				report.GroundLoss = 0
+				report.TargetAllocations = nil
+			} else if report.BombAttempts > 0 {
+				report.StrikeHits = report.ClaimedStrikeHits
+				report.ShipHits = report.ClaimedStrikeHits
+				report.DamageHits = 0
+				report.ShipsHit = 0
+				report.BDAPending = true
+			}
+			if len(report.Ships) > 0 {
+				maskedShips := make([]AirShipCard, len(report.Ships))
+				copy(maskedShips, report.Ships)
+				for i := range maskedShips {
+					maskedShips[i].Strength = 0
+				}
+				report.Ships = maskedShips
+			}
+			if report.Target == string(StrikeTargetAir) {
+				if !report.LostContact {
+					report.AirfieldHit = report.ClaimedStrikeHits
+				}
+				report.AirfieldRunwayHits = 0
+				report.AirfieldCoastal = 0
+				report.AirfieldBefore = 0
+				report.AirfieldAfter = 0
+				report.AirfieldRunwaysBefore = 0
+				report.AirfieldRunwaysAfter = 0
+				report.SupplyBefore = 0
+				report.SupplyAfter = 0
+				report.SupplyLosses = 0
+				if report.Airfield != nil {
+					afCopy := *report.Airfield
+					afCopy.Strength = 0
+					report.Airfield = &afCopy
+				}
+			}
+		}
+		if (!state.Fog.DisableAirCombatFog || bdaFogEnabled(state)) && report.AttackerSummary != "" {
+			report.Summary = report.AttackerSummary
+		}
 		return report
 	}
-	// 防守方视角：只要不泄露"敌方怎么分配目标"，舰船本身是防守方自己的船，名字/类型可以保留；
-	// 舰船数量属于可见信息（舰上飞机着舰时已经暴露）。分配细节只给攻击方。
-	report.TargetAllocations = nil
+	if report.DefenderFaction == faction && report.AttackerFaction != faction {
+		report.TargetAllocations = nil
+		if !state.Fog.DisableAirCombatFog {
+			report.AttackerHits = nil
+			if !report.SupplyStrike {
+				report.AttackerLosses = report.ClaimedAttackerLosses
+				report.AttackerDisabled = 0
+				report.EnemyLossesEstimated = report.AttackerCount > 0
+			}
+			report.ClaimedDefenderLosses = 0
+			report.ClaimedGroundLosses = 0
+			if report.DefenderSummary != "" {
+				report.Summary = report.DefenderSummary
+			}
+		}
+		report.BDAPending = false
+		report.LostContact = false
+		return report
+	}
 	return report
 }

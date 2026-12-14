@@ -33,8 +33,7 @@ func buildSpectateView(room store.Room, players []store.Player, events []store.E
 	stays := map[string]string{}
 	carriers := []game.CarrierAirStatus{}
 	tasks := []game.AirTask{}
-	combats := []game.AirCombatReport{}
-	seenCombat := map[string]bool{}
+	combats := game.SpectatorAirCombats(state)
 	for _, faction := range []string{"A", "B"} {
 		for _, unit := range game.VisibleUnits(state, faction) {
 			if unit.Faction == faction {
@@ -59,17 +58,17 @@ func buildSpectateView(room store.Room, players []store.Player, events []store.E
 			}
 		}
 		groundAir = append(groundAir, game.VisibleGroundAir(state, faction)...)
-		for _, report := range game.VisibleAirCombats(state, faction) {
-			if !seenCombat[report.ID] {
-				seenCombat[report.ID] = true
-				combats = append(combats, report)
-			}
-		}
 		for fleetID, coord := range game.VisibleFleetStays(state, faction) {
 			stays[fleetID] = coord
 		}
 	}
 	losses := spectatorLosses(state)
+	scores := game.VictoryPoints(state)
+	scoreBreakdown := game.ScoreBreakdown(state)
+	if state.Outcome != nil && state.Outcome.TurnCap {
+		scores = game.FinalVictoryPoints(state)
+		scoreBreakdown = game.FinalScoreBreakdown(state)
+	}
 	scenarioInfo := map[string]any{"id": state.ScenarioID, "name": state.ScenarioName, "description": state.Description}
 	if len(state.AircraftLossVP) > 0 {
 		scenarioInfo["aircraft_loss_vp"] = state.AircraftLossVP
@@ -87,14 +86,16 @@ func buildSpectateView(room store.Room, players []store.Player, events []store.E
 		"air_combats":     combats,
 		"fleet_stays":     stays,
 		"losses":          losses,
-		"scores":          game.VictoryPoints(state),
-		"score_breakdown": game.ScoreBreakdown(state),
+		"scores":          scores,
+		"score_breakdown": scoreBreakdown,
+		"scores_final":    state.Outcome != nil,
 		"objectives":      state.Objectives,
 		"supply_bases":    nonNilSupplyBases(state.SupplyBases),
 		"shore_supplies":  intMapSnapshot(state.ShoreSupplies),
 		// 观战 token 提供双方潜艇的只读全知视图；玩家快照仍使用 VisibleSubmarines。
 		"submarines":  game.SpectatorSubmarines(state),
 		"sub_battles": game.VisibleSubBattles(state),
+		"wreckages":   game.SpectatorWreckages(state),
 		"outcome":     state.Outcome,
 		"night":       state.Night,
 		"clock":       game.Clock(state),
@@ -127,19 +128,7 @@ func intMapSnapshot(source map[string]int) map[string]int {
 // 观战要按阵营分别投影再合并，而且**自己那一份必须优先**：以前后处理的 B 视图
 // 直接把 A 的飞机损失覆盖成空，观战页显示 A 一架飞机都没丢过。
 func spectatorLosses(state game.State) map[string]game.LossLedger {
-	merged := map[string]game.LossLedger{}
-	for _, faction := range []string{"A", "B"} {
-		for side, ledger := range game.VisibleLosses(state, faction) {
-			if side == faction {
-				merged[side] = ledger
-				continue
-			}
-			if _, exists := merged[side]; !exists {
-				merged[side] = ledger
-			}
-		}
-	}
-	return merged
+	return game.SpectatorLosses(state)
 }
 
 // spectatorGroundTasks 合并双方机场航空任务。观战页的基地侦察扇面、CAP 牌都从这份数据取；

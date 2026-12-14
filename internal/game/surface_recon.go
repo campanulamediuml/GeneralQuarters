@@ -104,8 +104,40 @@ func resolveSurfaceRecon(state *State) []EngineEvent {
 				// 失败不写日志：相邻舰队每回合都要掷一次，写出来会淹没真正的事件。
 				continue
 			}
-			level := recordContact(state, faction, targetID, target)
-			events = append(events, EngineEvent{Type: "surface_recon", Audience: faction, Text: fmt.Sprintf("舰队侦查发现%s在%s（%d艘），情报等级升至%d（成功率%.1f%%，判定%.1f）", target[0].FleetName, target[0].Coord, len(target), level, chance, roll)})
+			level, fogEvents := recordContactWithSource(state, faction, targetID, target, ReconSource{
+				ObserverID: observerID,
+				Kind:       "surface_recon",
+				Skill:      PilotRegular,
+				AllowBDA:   true,
+			})
+			reportedCount := len(target)
+			if c := state.Contacts[faction][targetID]; c != nil {
+				reportedCount = contactReportedCount(*c)
+			}
+			targetLabel := "敌方舰队"
+			if level >= intelMaxLevel {
+				targetLabel = target[0].FleetName
+			}
+			events = append(events, EngineEvent{Type: "surface_recon", Audience: faction, Text: fmt.Sprintf("舰队侦查发现%s在%s（%d艘），情报等级升至%d（成功率%.1f%%，判定%.1f）", targetLabel, target[0].Coord, reportedCount, level, chance, roll)})
+			events = append(events, fogEvents...)
+		}
+		// 水面舰队顺带检查本格与相邻 1 hex 内的沉船残骸、虚警与敌方机场（近距目视可更新机场 BDA）。
+		nearbyCoords := []string{observer[0].Coord}
+		for _, n := range Neighbors(observer[0].Coord) {
+			if inBounds(state.Map, n) {
+				nearbyCoords = append(nearbyCoords, n)
+			}
+		}
+		events = append(events, clearPhantomContactsAt(state, faction, nearbyCoords)...)
+		events = append(events, observeWreckagesAt(state, faction, nearbyCoords, true)...)
+		for _, id := range sortedAirfieldIDs(*state) {
+			af := state.Airfields[id]
+			if af == nil || af.Faction == faction || Distance(observer[0].Coord, af.Coord) > visualContactRange {
+				continue
+			}
+			if bdaEvents := refreshAirfieldContactBDA(state, faction, af, "近距目视"); len(bdaEvents) > 0 {
+				events = append(events, bdaEvents...)
+			}
 		}
 	}
 	// 机场侦查（规则书 575 行）：机场必须装备对海搜索雷达才能做这项工作。
@@ -128,8 +160,22 @@ func resolveSurfaceRecon(state *State) []EngineEvent {
 			if roll >= chance {
 				continue
 			}
-			level := recordContact(state, airfield.Faction, targetID, target)
-			events = append(events, EngineEvent{Type: "surface_recon", Audience: airfield.Faction, Text: fmt.Sprintf("%s对海雷达发现%s在%s（%d艘），情报等级升至%d", airfield.Name, target[0].FleetName, target[0].Coord, len(target), level)})
+			level, fogEvents := recordContactWithSource(state, airfield.Faction, targetID, target, ReconSource{
+				ObserverID: airfield.ID,
+				Kind:       "surface_recon",
+				Skill:      PilotRegular,
+				AllowBDA:   true,
+			})
+			reportedCount := len(target)
+			if c := state.Contacts[airfield.Faction][targetID]; c != nil {
+				reportedCount = contactReportedCount(*c)
+			}
+			targetLabel := "敌方舰队"
+			if level >= intelMaxLevel {
+				targetLabel = target[0].FleetName
+			}
+			events = append(events, EngineEvent{Type: "surface_recon", Audience: airfield.Faction, Text: fmt.Sprintf("%s对海雷达发现%s在%s（%d艘），情报等级升至%d", airfield.Name, targetLabel, target[0].Coord, reportedCount, level)})
+			events = append(events, fogEvents...)
 		}
 	}
 	return events

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import type { AirTask, DistanceReference, EnemyAirContact, GameMap, Order, ReconSector, Submarine, SubmarineBattle, Unit } from '../types'
+import type { AirTask, DistanceReference, EnemyAirContact, GameMap, Order, ReconSector, Submarine, SubmarineBattle, Unit, Wreckage } from '../types'
 import { contactCapitalsLabel, contactSizeLabel, fleetOrder, type FleetGroup } from '../fleet'
 import { aircraftPictureURL, shipMaskURL } from '../silhouette-masks'
 import { airfieldContactStatus } from '../airfields'
@@ -44,6 +44,8 @@ const props = defineProps<{
   selectedSubmarineId?: string
   /** 当前回合的遭遇战与持续反潜共同驱动舰队红色状态条。 */
   subBattles?: SubmarineBattle[]
+  /** 已确认的海面沉船残骸记录 */
+  wreckages?: Wreckage[]
   turn?: number
 }>()
 
@@ -712,6 +714,20 @@ const submarineEngagedFleetIDs = computed(() => {
   }
   return ids
 })
+const wreckageStacks = computed(() => {
+  const groups = new Map<string, Wreckage[]>()
+  for (const wreck of props.wreckages || []) {
+    if (!wreck.coord) continue
+    const list = groups.get(wreck.coord) || []
+    list.push(wreck)
+    groups.set(wreck.coord, list)
+  }
+  return [...groups.entries()].map(([coord, items]) => ({
+    coord,
+    items,
+    summary: items.map((w) => `${w.ship_name}（${w.ship_type} · T${w.turn}沉没）`).join('、'),
+  }))
+})
 function submarineEngaged(unit: FleetGroup) {
   return submarineEngagedFleetIDs.value.has(unit.fleet_id)
 }
@@ -1106,8 +1122,15 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
       >
         <div xmlns="http://www.w3.org/1999/xhtml" class="map-airfield-card-inner">
           <AirfieldCounter :airfield="airfieldContactStatus(airfield)" :viewer="spectate ? undefined : playerFaction" />
+          <span v-if="!spectate && airfield.faction !== playerFaction && airfield.bda_pending" class="map-bda-pill" title="已遭打击，状态冻结于上次侦察，待补充侦察复查">BDA?</span>
         </div>
       </foreignObject>
+    </g>
+    <g v-for="wreck in wreckageStacks" :key="`wreck-${wreck.coord}`" class="map-wreckage" :transform="`translate(${center(wreck.coord).x + 20}, ${center(wreck.coord).y + 20})`">
+      <circle r="8" class="wreck-oil" />
+      <path class="wreck-cross" d="M-4 -4L4 4M4 -4L-4 4" />
+      <text v-if="wreck.items.length > 1" x="7" y="-5" class="wreck-count">{{ wreck.items.length }}</text>
+      <title>已确认沉船残骸（{{ wreck.coord }}）：{{ wreck.summary }}</title>
     </g>
     <g v-for="coord in fleetCoords" :key="`units-${coord}`">
       <g
@@ -1155,9 +1178,15 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
         </template>
         <!-- 航向用锐角三角形：重心靠近顶点，一眼能看出朝哪边，等边三角形和兵牌方框容易混。 -->
         <path class="unit-heading" :transform="`translate(19 -7) rotate(${headingAngle(unit.heading)})`" d="M0 -9 L3.4 5 L-3.4 5 Z" />
+        <g v-if="!spectate && unit.faction !== playerFaction && unit.contact_bda_pending" class="map-unit-bda" transform="translate(22 -18)">
+          <rect x="-13" y="-6" width="26" height="12" rx="3" />
+          <text text-anchor="middle" y="3">BDA?</text>
+          <title>曾遭攻击，战损待补充侦察核实</title>
+        </g>
         <!-- 情报 4 级时编成已知，标记上直接写舰队/旗舰名，别再写"情报4"这种没信息量的字。 -->
         <text class="unit-name" :text-anchor="stackedAt(coord) ? (index === 0 ? 'end' : 'start') : 'middle'" :x="stackedAt(coord) ? (index === 0 ? -10 : 10) : 0" y="34">{{ unit.contact_level && unit.contact_level < 4 ? `情报${unit.contact_level}` : unit.name }}</text>
-        <text v-if="unit.contact_level && unit.contact_level < 4" class="unit-order" text-anchor="middle" y="48">{{ label('contact_level', 'unknown') }}</text>
+        <text v-if="unit.contact_level && unit.contact_level < 4" class="unit-order" text-anchor="middle" y="48">{{ unit.contact_confirmed ? '已复核' : '初报·待核实' }}</text>
+        <text v-else-if="!spectate && unit.faction !== playerFaction && unit.contact_bda_pending" class="unit-order" text-anchor="middle" y="48">战损待核实</text>
         <text v-else-if="moveOrder(unit)" class="unit-order" text-anchor="middle" y="48">预定 → {{ moveOrder(unit)?.coord }}</text>
         <!-- 冷却回合数不再画在地图上：舰队面板里已经写了"还需N回合"，地图上挂一行红字太吵。 -->
         <text v-else-if="unit.moved && !stackedAt(coord)" class="unit-order" text-anchor="middle" y="48">已移动</text>

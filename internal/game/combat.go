@@ -934,6 +934,9 @@ func resolveSurfaceBattle(state *State, coord string, factions map[string][]Unit
 			}
 			hits, volleyEvents := gunneryVolley(state, fleet.aliveMembers(state), fleet.target.aliveMembers(state), fleet.half)
 			events = append(events, volleyEvents...)
+			if state.Night && len(hits) > 0 {
+				markFleetBDAPending(state, fleet.faction, fleet.target.key)
+			}
 			for _, hit := range hits {
 				hitShips[fleet.target.key][hit.TargetID] = true
 			}

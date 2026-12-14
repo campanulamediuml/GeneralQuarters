@@ -46,6 +46,18 @@ const speedLabel = computed(() => {
   return name + ' · 约' + speedKnotsValue.value + '节'
 })
 const damageLabels = computed(() => shipDamageDetailLabels(props.unit))
+const maskedDamageLabel = computed(() => {
+  switch (props.unit.observed_damage) {
+    case 'crippled':
+      return '丧失战力'
+    case 'heavy':
+      return '重创'
+    case 'light':
+      return '轻伤'
+    default:
+      return '完好'
+  }
+})
 
 function number(value: number) {
   return Number.isInteger(value) ? String(value) : formatNumber(value)
@@ -62,9 +74,16 @@ function number(value: number) {
     <div class="ship-identity">
       <ShipSilhouette class="ship-silhouette" :picture="unit.card?.picture" />
       <div class="ship-vitals">
-        <span>结构生命值</span>
-        <strong>{{ unit.strength }}<small> / {{ unit.max_strength }}</small></strong>
-        <div class="ship-health"><i :style="{ width: `${healthPercent}%` }"></i></div>
+        <template v-if="unit.damage_masked">
+          <span>外部目视战损</span>
+          <strong>{{ maskedDamageLabel }}</strong>
+          <small class="masked-note">内部结构值与损管未知</small>
+        </template>
+        <template v-else>
+          <span>结构生命值</span>
+          <strong>{{ unit.strength }}<small> / {{ unit.max_strength }}</small></strong>
+          <div class="ship-health"><i :style="{ width: `${healthPercent}%` }"></i></div>
+        </template>
         <code>{{ unit.coord }} · {{ speedLabel }}</code>
         <div v-if="badgeList.length" class="damage-badges">
           <span v-for="badge in badgeList" :key="badge.label" class="damage-badge" :class="badge.kind">{{ badge.label }}</span>
@@ -74,7 +93,7 @@ function number(value: number) {
 
     <dl class="ship-stats">
       <div title="主炮门数决定开火次数（BB/BC ×1、CA ×1.25、CL ×1.75、DD ×2.25），口径÷5 决定命中后的伤害结算次数"><dt>主炮交战值</dt><dd>{{ unit.card.main_gun_count ? `${unit.card.main_gun_count}-${number(unit.card.main_gun_caliber)}″` : (unit.card.gunnery || 0) }}</dd></div>
-      <div><dt>损管能力</dt><dd>DCT ≤ {{ unit.card.damage_control }}</dd></div>
+      <div><dt>损管能力</dt><dd>{{ unit.damage_masked ? '未知' : `DCT ≤ ${unit.card.damage_control}` }}</dd></div>
       <div><dt>重型防空</dt><dd>{{ number(unit.card.heavy_aa) }}</dd></div>
       <div><dt>轻型防空</dt><dd>{{ number(unit.card.light_aa) }}</dd></div>
       <div><dt>雷达</dt><dd><template v-if="radarParts.length"><span v-for="(part, index) in radarParts" :key="part.label" class="radar-part" :class="{ down: part.down }" :title="part.title">{{ part.label }}<template v-if="index < radarParts.length - 1"> / </template></span></template><template v-else>无</template></dd></div>

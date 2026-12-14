@@ -45,6 +45,7 @@ type Server struct {
 	secure        bool
 	logDir        string
 	bots          *botManager
+	fog           game.FogConfig
 	resolveOrders func(*game.State, []game.Order) []game.EngineEvent
 	// 观战页已经是前端 SPA 路由（/watch/{token}），服务端只负责把 token 解析成 room_id。
 }
@@ -169,6 +170,10 @@ func roomError(status int, message string) roomReply {
 }
 
 // codedError 把带错误码的引擎错误翻成统一响应：文本按内容表渲染，同时附上 code/params。
+func (s *Server) SetFogConfig(fog game.FogConfig) {
+	s.fog = fog
+}
+
 func (s *Server) codedError(status int, err error) roomReply {
 	response := errorResponse{Error: err.Error()}
 	if coded, ok := game.AsCoded(err); ok {
@@ -573,6 +578,7 @@ func (s *Server) createRoom(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "剧本校验失败："+err.Error())
 		return
 	}
+	state.Fog = s.fog
 	if request.Solo && request.BotOpponent {
 		writeError(w, http.StatusBadRequest, "solo与bot_opponent不能同时启用")
 		return
@@ -1315,16 +1321,17 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 		"entry":       game.EntryDeploymentView(room.State, player.Faction),
 		// submarines：部署阶段是本方还没摆完的可部署潜艇；开战后只剩被本方发现的敌方潜艇。
 		"submarines":  game.VisibleSubmarines(room.State, player.Faction),
-		"sub_battles": game.VisibleSubBattles(room.State),
+		"sub_battles": game.VisibleSubBattlesFor(room.State, player.Faction),
+		"wreckages":   game.VisibleWreckages(room.State, player.Faction),
 		"night":       room.State.Night,
 		"clock":       game.Clock(room.State),
 		"enemy_air":   game.VisibleEnemyAir(room.State, player.Faction),
-		"losses":      game.VisibleLosses(room.State, player.Faction),
-		// scores 是战果分：击沉/击落 + 已完成的投送目标；剧本用 score 目标时按它判定。
-		"scores": game.VictoryPoints(room.State),
-		// score_breakdown 是同一笔分的逐条来源（击沉哪艘、瘫了哪艘、掉了多少架），
-		// 侧栏 VP 旁边那个"得分明细"按钮就是拿它渲染的。
-		"score_breakdown": game.ScoreBreakdown(room.State),
+		"losses": game.VisibleLosses(room.State, player.Faction),
+		// scores / score_breakdown 面向玩家只下发已确认战果分（未确认的敌机损失不计入当前 VP，
+		// 终局结算后才 100% 确认并揭晓完整比分）。
+		"scores":          game.ConfirmedVictoryPoints(room.State, player.Faction),
+		"score_breakdown": game.ConfirmedScoreBreakdown(room.State, player.Faction),
+		"scores_final":    room.State.Outcome != nil,
 		"outcome":         room.State.Outcome,
 		"objectives":      room.State.Objectives,
 		// supply_bases：各阵营能接收己方运输船投送的基地坐标；没配补给基地的剧本是空表。

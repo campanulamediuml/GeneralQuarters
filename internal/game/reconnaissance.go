@@ -327,8 +327,16 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 	}
 	events := []EngineEvent{}
 	if aircraft.TrackingFleetID != "" {
-		members := fleetMembers(state, aircraft.TrackingFleetID)
+		trackedID := aircraft.TrackingFleetID
+		members := fleetMembers(state, trackedID)
 		if len(members) == 0 {
+			wreckEvents := confirmWreckagesAtDirect(state, aircraft.Faction, trackedID, aircraft.Coord)
+			if len(wreckEvents) > 0 {
+				events = append(events, wreckEvents...)
+				if state.Contacts[aircraft.Faction] != nil {
+					delete(state.Contacts[aircraft.Faction], trackedID)
+				}
+			}
 			aircraft.TrackingFleetID = ""
 			aircraft.Returning = true
 		} else {
@@ -646,6 +654,7 @@ func searchReconStep(state *State, aircraft *AirUnit, forward string, scannedRin
 	bestReturnStrikeChance := -1.0
 	bestReturnStrikeFleet := ""
 	canReturnStrike := canTriggerReturningArmedReconStrike(*state, aircraft)
+	foundAny := false
 	for _, fleetID := range keys {
 		members := groups[fleetID]
 		sort.Slice(members, func(i, j int) bool { return members[i].ID < members[j].ID })
@@ -654,8 +663,27 @@ func searchReconStep(state *State, aircraft *AirUnit, forward string, scannedRin
 		if roll >= chance {
 			continue
 		}
-		level := recordContact(state, aircraft.Faction, fleetID, members)
-		events = append(events, EngineEvent{Type: "recon_contact", Audience: aircraft.Faction, Text: fmt.Sprintf("%s发现敌方舰队：%d艘，情报等级%d（发现率%.1f%%，判定%.1f）", members[0].Coord, len(members), level, chance, roll)})
+		foundAny = true
+		level, fogEvents := recordContactWithSource(state, aircraft.Faction, fleetID, members, ReconSource{
+			ObserverID: aircraft.ID,
+			Kind:       "air_recon",
+			Skill:      aircraft.Skill,
+			AllowBDA:   true,
+		})
+		reportedCount := len(members)
+		confirmTag := ""
+		if c := state.Contacts[aircraft.Faction][fleetID]; c != nil {
+			reportedCount = contactReportedCount(*c)
+			if reconMisidentEnabled(*state) && level < intelMaxLevel {
+				if c.Confirmed {
+					confirmTag = "，已复核"
+				} else {
+					confirmTag = "，初报待核实"
+				}
+			}
+		}
+		events = append(events, EngineEvent{Type: "recon_contact", Audience: aircraft.Faction, Text: fmt.Sprintf("%s发现敌方舰队：%d艘，情报等级%d%s（发现率%.1f%%，判定%.1f）", members[0].Coord, reportedCount, level, confirmTag, chance, roll)})
+		events = append(events, fogEvents...)
 		// 正在返航的编队只记录情报、不重新转入跟踪：它的油已经不够再跟下去了，
 		// 否则每经过一次敌舰格都会被重新锁定，永远回不了母舰。
 		if !aircraft.Returning && bestChance < chance && !fleetTrackedByOther(state, aircraft, fleetID) {
@@ -668,6 +696,11 @@ func searchReconStep(state *State, aircraft *AirUnit, forward string, scannedRin
 			bestReturnStrikeChance = chance
 			bestReturnStrikeFleet = fleetID
 		}
+	}
+	events = append(events, clearPhantomContactsAt(state, aircraft.Faction, coords)...)
+	events = append(events, observeWreckagesAt(state, aircraft.Faction, coords, false)...)
+	if !foundAny && !aircraft.Returning {
+		events = append(events, maybeSpawnPhantomContact(state, aircraft.Faction, aircraft.Model, coords, ring)...)
 	}
 	if bestFleet != "" {
 		aircraft.TrackingFleetID = bestFleet
@@ -719,8 +752,17 @@ func discoverEnemyAirfieldsAt(state *State, aircraft *AirfieldAirUnit, coords []
 		if probabilityRoll(&state.RNGState) >= chance {
 			continue
 		}
+		wasPending := false
+		if existing := state.AirfieldContacts[aircraft.Faction][airfield.ID]; existing != nil {
+			wasPending = existing.BDAPending
+		}
 		setAirfieldContact(state, aircraft.Faction, airfield)
-		events = append(events, EngineEvent{Type: "airfield_discovered", Audience: aircraft.Faction, Text: fmt.Sprintf("在%s发现敌方机场%s（%d条跑道）", airfield.Coord, airfield.Name, airfield.Runways)})
+		if wasPending {
+			status := airfieldStatusLabel(airfield.Strength, airfield.MaxStrength, airfield.Runways)
+			events = append(events, EngineEvent{Type: "airfield_bda", Audience: aircraft.Faction, Text: fmt.Sprintf("补充侦察拍回%s（%s）最新状态：可用跑道%d/%d，岸炮%d门，状态：%s", airfield.Name, airfield.Coord, airfieldOperatingLanes(airfield), airfield.Runways, airfield.Coastal, status)})
+		} else {
+			events = append(events, EngineEvent{Type: "airfield_discovered", Audience: aircraft.Faction, Text: fmt.Sprintf("在%s发现敌方机场%s（可用跑道%d/%d）", airfield.Coord, airfield.Name, airfieldOperatingLanes(airfield), airfield.Runways)})
+		}
 	}
 	return events
 }
@@ -795,8 +837,16 @@ func resolveTracking(state *State, aircraft *AirUnit, members []Unit) []EngineEv
 	if roll >= chance {
 		return []EngineEvent{{Type: "recon_tracking", Audience: aircraft.Faction, Text: aircraft.Model + "持续跟踪目标，本回合未能提升情报"}}
 	}
-	level := recordContact(state, aircraft.Faction, aircraft.TrackingFleetID, members)
-	return []EngineEvent{{Type: "recon_tracking", Audience: aircraft.Faction, Text: fmt.Sprintf("%s持续跟踪%s的敌方舰队，情报等级提升至%d（成功率%.1f%%，判定%.1f）", aircraft.Model, members[0].Coord, level, chance, roll)}}
+	level, fogEvents := recordContactWithSource(state, aircraft.Faction, aircraft.TrackingFleetID, members, ReconSource{
+		ObserverID: aircraft.ID,
+		Kind:       "tracking",
+		Skill:      aircraft.Skill,
+		AllowBDA:   true,
+	})
+	events := []EngineEvent{{Type: "recon_tracking", Audience: aircraft.Faction, Text: fmt.Sprintf("%s持续跟踪%s的敌方舰队，情报等级提升至%d（成功率%.1f%%，判定%.1f）", aircraft.Model, members[0].Coord, level, chance, roll)}}
+	events = append(events, fogEvents...)
+	events = append(events, observeWreckagesAt(state, aircraft.Faction, []string{members[0].Coord}, false)...)
+	return events
 }
 
 func isCapitalShip(shipType string) bool {
@@ -880,8 +930,19 @@ func upsertContact(state *State, observer, fleetID string, members []Unit) *Flee
 // +1 是按回合算的，不是按"命中了几个侦查手段"累加，所以同一回合第二次以后的命中
 // 只刷新位置、不再涨级——等级必须是 1-2-3-4 一级一级走。
 func recordContact(state *State, observer, fleetID string, members []Unit) int {
+	level, _ := recordContactWithSource(state, observer, fleetID, members, ReconSource{
+		Kind:     "recon",
+		Skill:    PilotRegular,
+		AllowBDA: true,
+	})
+	return level
+}
+
+// recordContactWithSource 是带观测来源的完整发现/复核入口：
+// 同时应用 Phase 4 初报误报/复核修正，以及 Phase 3 的补充侦察 BDA 战损确认。
+func recordContactWithSource(state *State, observer, fleetID string, members []Unit, src ReconSource) (int, []EngineEvent) {
 	if len(members) == 0 {
-		return 0
+		return 0, nil
 	}
 	contact := upsertContact(state, observer, fleetID, members)
 	key := observer + "|" + fleetID
@@ -893,40 +954,72 @@ func recordContact(state *State, observer, fleetID string, members []Unit) int {
 	}
 	// 有新情报才重新落定显示位置：等级提高时向真实位置收敛，坐标更新时跟着最后一次目击走。
 	contact.DisplayCoord = projectedIntelCoord(*contact)
-	return contact.Level
+	events := applyReconObservationFog(state, observer, contact, members, src)
+	events = append(events, reconcileFleetBDA(state, observer, contact, members, src.AllowBDA)...)
+	return contact.Level, events
 }
 
 // raiseContactToMax 把情报直接拉满：空袭接敌、岸轰/卸载暴露这类事件不走 +1 的节奏。
 // 必须直接写 4，不能循环调用 recordContact —— 后者每回合只升一级，循环会空转。
 func raiseContactToMax(state *State, observer, fleetID string, members []Unit) int {
+	level, _ := raiseContactToMaxWithSource(state, observer, fleetID, members, ReconSource{
+		Kind:      "expose",
+		Skill:     PilotRegular,
+		DirectMax: true,
+		AllowBDA:  false,
+	})
+	return level
+}
+
+func raiseContactToMaxWithSource(state *State, observer, fleetID string, members []Unit, src ReconSource) (int, []EngineEvent) {
 	if len(members) == 0 {
-		return 0
+		return 0, nil
 	}
 	contact := upsertContact(state, observer, fleetID, members)
 	contact.Level = intelMaxLevel
 	state.IntelRaised[observer+"|"+fleetID] = true
 	// 满级情报误差为 0：显示位置就是真实位置。
 	contact.DisplayCoord = members[0].Coord
-	return contact.Level
+	src.DirectMax = true
+	events := applyReconObservationFog(state, observer, contact, members, src)
+	if !src.AllowBDA {
+		// 空袭/暴露刷新瞬间同步已知名单，便于下回合补充侦察或跟踪机复查对比沉没，但不跳过 BDA 直接确认。
+		if len(contact.KnownShipIDs) == 0 {
+			known := make([]string, 0, len(members))
+			for _, m := range members {
+				known = append(known, m.ID)
+			}
+			sort.Strings(known)
+			contact.KnownShipIDs = known
+		}
+		return contact.Level, events
+	}
+	events = append(events, reconcileFleetBDA(state, observer, contact, members, true)...)
+	return contact.Level, events
 }
 
-// refreshContactMembers 用舰队当前真实成员刷新情报里的成员快照。
-// 等级与"最后发现位置"由侦察决定；但 4 级情报是"编成与状态已知"，
-// 位置也要跟着真实舰队走（见函数里的说明）。
+// refreshContactMembers 在启用 BDA 迷雾时仅刷新本回合实际被观测或持续盯梢的接触，
+// 未获得新观测的接触冻结在上一次观测快照（不再自动同步敌舰离开后的位移或战斗沉没）。
 func refreshContactMembers(state *State) {
+	fog := bdaFogEnabled(*state)
 	for observer, fleets := range state.Contacts {
-		_ = observer
 		for fleetID, contact := range fleets {
-			if contact == nil || contact.Level <= 0 {
+			if contact == nil || contact.Level <= 0 || contact.IsPhantom {
 				continue
 			}
 			members := fleetMembers(state, fleetID)
 			if len(members) == 0 {
 				continue
 			}
-			// 1–3 级：只刷新强度/损伤这类会变的字段，坐标钉在最后发现位置上（误差按等级收敛）。
-			// 4 级：编成与状态已知，位置也按真实舰队刷新——4 级情报就是"看得见船在哪"，
-			// 地图、敌情面板和打击校验都必须用同一个真实 hex，不能还停在最后发现的那一格。
+			key := observer + "|" + fleetID
+			observed := !fog || state.IntelFresh[key] || reconTrackingFleetAtTarget(*state, observer, fleetID) || fleetHasVisualContact(*state, observer, members[0].Coord)
+			if fog && contact.BDAPending && !reconTrackingFleetAtTarget(*state, observer, fleetID) && !fleetHasVisualContact(*state, observer, members[0].Coord) {
+				// 刚被空袭但无跟踪机/水面目视的接触：保持冻结快照等待补充侦察，不泄露本回合空袭后的即时沉船减员。
+				continue
+			}
+			if !observed {
+				continue
+			}
 			display := intelDisplayCoord(*contact)
 			if contact.Level >= intelMaxLevel {
 				display = members[0].Coord
@@ -964,7 +1057,23 @@ func refreshContactMembers(state *State) {
 	}
 }
 
+func fleetHasVisualContact(state State, observer, coord string) bool {
+	if coord == "" {
+		return false
+	}
+	for _, unit := range state.Units {
+		if unit != nil && unit.Faction == observer && unit.Strength > 0 && Distance(unit.Coord, coord) <= visualContactRange {
+			return true
+		}
+	}
+	return false
+}
+
 func projectedContactUnits(contact FleetContact) []Unit {
+	return projectedContactUnitsFor(State{Fog: FogConfig{DisableBDAFog: true}}, contact)
+}
+
+func projectedContactUnitsFor(state State, contact FleetContact) []Unit {
 	level := contact.Level
 	heading := contact.Heading
 	if heading == "" {
@@ -974,13 +1083,10 @@ func projectedContactUnits(contact FleetContact) []Unit {
 		units := make([]Unit, len(contact.Members))
 		copy(units, contact.Members)
 		for index := range units {
-			// 情报 4 级编成完全已知，舰队名也用真名（以前这里覆盖成"侦察接触 · 情报4"，
-			// 于是地图和敌军面板上永远看不到对方到底叫 TF17 还是 MO 机动部队）。
 			units[index].ContactLevel = 4
-			// 情报等级 4 也可能已经放了几回合：把"多少回合没刷新"一起带出去，
-			// 否则 AI 只知道等级满，不知道坐标已经飘了。
 			units[index].ContactStaleTurns = contact.StaleTurns
 			units[index].LegalMoves = nil
+			units[index] = maskEnemyUnitForFog(state, units[index])
 		}
 		return units
 	}
@@ -991,17 +1097,21 @@ func projectedContactUnits(contact FleetContact) []Unit {
 		// 1 级只显示一个算子（连规模都不给）；2 级只给编队大小。
 		marker.ID = fmt.Sprintf("contact-%s-marker", contact.FleetID)
 		marker.Name = "敌方舰队"
-		// 2 级的"编队大小"由舰队投影的 contact_size 给出（VisibleFleets 按情报数量计算）。
 		return []Unit{marker}
 	}
-	// 3 级：船只类型可见，但具体身份、属性和编成顺序仍然未知。
-	units := make([]Unit, 0, contact.Count)
-	for index := 0; index < contact.Count; index++ {
+	// 3 级：船只类型可见（未复核初报按 ReportedTypes 展示），具体身份与属性仍然未知。
+	types := contactReportedTypes(contact)
+	count := contactReportedCount(contact)
+	if len(types) > count {
+		count = len(types)
+	}
+	units := make([]Unit, 0, count)
+	for index := 0; index < count; index++ {
 		unit := marker
 		unit.ID = fmt.Sprintf("contact-%s-%02d", contact.FleetID, index+1)
 		unit.Name = "未知舰船"
-		if index < len(contact.Members) {
-			unit.Type = contact.Members[index].Type
+		if index < len(types) {
+			unit.Type = types[index]
 		}
 		units = append(units, unit)
 	}

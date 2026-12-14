@@ -118,13 +118,13 @@ func AwardCrippledCarriers(state *State) []EngineEvent {
 		if !RecordCrippledCarrier(state, unit, reason) {
 			continue
 		}
-		// 战果分对双方都是公开的（快照里本来就有比分），所以事件发给全场：
-		// 受害方看得见"我的船废了"，得分方看得见"这分是怎么来的"。
-		events = append(events, EngineEvent{
-			Type:     "carrier_crippled",
-			Audience: "all",
-			Text:     fmt.Sprintf("%s丧失作战能力（%s），战果分 +%s", unit.Name, reason, formatVPScore(CrippledCarrierVictoryPoints(unit.Card))),
-		})
+		// BDA 迷雾下，航母瘫痪只通知受损方与观战者；敌方需经补充侦察 4 级复查后才能确认并计分。
+		events = append(events, victimAndSpectatorEvents(
+			*state,
+			"carrier_crippled",
+			unit.Faction,
+			fmt.Sprintf("%s丧失作战能力（%s），战果分 +%s", unit.Name, reason, formatVPScore(CrippledCarrierVictoryPoints(unit.Card))),
+		)...)
 	}
 	return events
 }
@@ -146,12 +146,8 @@ type ScoreLine struct {
 	Points  float64 `json:"points"`
 }
 
-// ScoreBreakdown 返回 得分阵营 → 逐条明细。VictoryPoints 就是它的求和，
-// 这样"总分"和"明细"永远不会对不上——两个函数各算一遍是最容易出岔子的写法。
-//
-// 关于保密：敌方的飞机损失在终局前本来就不进 VisibleLosses，但战果分本身是公开的，
-// 而"击落敌机"这一项可以直接从比分里反解出来（自己的击沉战果是可见的），
-// 所以明细里如实写架数并不会多泄露一分情报。
+// ScoreBreakdown 返回客观真实的 得分阵营 → 逐条明细（用于观战视角与终局对账）。
+// 玩家在对局中只能看到 ConfirmedScoreBreakdown，未确认的敌机损失不计入实时 VP。
 func ScoreBreakdown(state State) map[string][]ScoreLine {
 	lines := map[string][]ScoreLine{"A": {}, "B": {}}
 	// 固定按 A、B 遍历：明细要参与"逐字节判重"的推送，不能带 map 随机序。
@@ -251,9 +247,77 @@ func ScoreBreakdown(state State) map[string][]ScoreLine {
 	return lines
 }
 
-// VictoryPoints 返回双方已经拿到的战果分：击沉/击落对方舰船与航空算子的分数之和，
-// 加上投送目标 VP。普通目标只在完成后计分；ContestedVP 目标初始由对方持有，完成后易主；
-// BonusVP 目标只有完成后才加分，未完成时双方都没有这笔分；PenaltyVP 由对方初始持有，完成后扣除。
+// FinalScoreBreakdown 是终局时的完整确认明细：在 ScoreBreakdown 基础上补齐未完成普通投送目标的阻止分。
+func FinalScoreBreakdown(state State) map[string][]ScoreLine {
+	lines := ScoreBreakdown(state)
+	for _, objective := range state.Objectives {
+		if objective.Kind != ObjectiveSupplies || objective.Faction == "" || objective.ContestedVP || objective.BonusVP || objective.PenaltyVP > 0 || objective.PerUnitVP > 0 {
+			continue
+		}
+		if objectiveCompleted(state, objective.Faction, objective) {
+			continue
+		}
+		holder := OppositeFaction(objective.Faction)
+		lines[holder] = append(lines[holder], ScoreLine{
+			Kind:   "supply",
+			Faction: holder,
+			Text:   "阻止投送目标：" + objectiveLabel(objective),
+			Points: float64(supplyObjectivePoints(objective)),
+		})
+	}
+	return lines
+}
+
+// ConfirmedScoreBreakdown 返回观测方 observer 视角下的「已确认得分明细」：
+//   - 终局结算后（Outcome != nil）返回 100% 确认的真实最终明细（含真实敌机损失与阻止分）；
+//   - 对局进行中，不计入任何未确认战果：特别是敌方航空算子损失（因空战/防空存在误报且无法核实
+//     随舰沉没/机库损毁/缺油坠毁）不计入我方实时 VP，留待终局结算统一揭晓；
+//   - 若状态显式登记了 ConfirmedLosses[observer]，敌方舰船击沉/航母瘫痪仅计入已确认条目。
+func ConfirmedScoreBreakdown(state State, observer string) map[string][]ScoreLine {
+	if state.Outcome != nil {
+		if state.Outcome.TurnCap {
+			return FinalScoreBreakdown(state)
+		}
+		return ScoreBreakdown(state)
+	}
+	if state.Fog.DisableConfirmedVP || (observer != "A" && observer != "B") {
+		return ScoreBreakdown(state)
+	}
+	raw := ScoreBreakdown(state)
+	confirmed := state.ConfirmedLosses[observer]
+	enforceBDA := bdaFogEnabled(state)
+	out := map[string][]ScoreLine{"A": {}, "B": {}}
+	for _, scorer := range []string{"A", "B"} {
+		for _, line := range raw[scorer] {
+			if line.Kind == "aircraft" && line.Faction != observer {
+				continue
+			}
+			if line.Faction != observer && (enforceBDA || confirmed != nil) {
+				if line.Kind == "ship" && (confirmed == nil || confirmed.Ships == nil || !confirmed.Ships[line.ShipID]) {
+					continue
+				}
+				if line.Kind == "crippled" && (confirmed == nil || confirmed.Crippled == nil || !confirmed.Crippled[line.ShipID]) {
+					continue
+				}
+			}
+			out[scorer] = append(out[scorer], line)
+		}
+	}
+	return out
+}
+
+// ConfirmedVictoryPoints 是 ConfirmedScoreBreakdown 的逐项求和，供对局中玩家侧显示。
+func ConfirmedVictoryPoints(state State, observer string) map[string]float64 {
+	scores := map[string]float64{"A": 0, "B": 0}
+	for faction, breakdown := range ConfirmedScoreBreakdown(state, observer) {
+		for _, line := range breakdown {
+			scores[faction] += line.Points
+		}
+	}
+	return scores
+}
+
+// VictoryPoints 返回双方客观真实战果分（观战视角与终局对账使用）。
 func VictoryPoints(state State) map[string]float64 {
 	scores := map[string]float64{"A": 0, "B": 0}
 	for faction, breakdown := range ScoreBreakdown(state) {
@@ -264,19 +328,13 @@ func VictoryPoints(state State) map[string]float64 {
 	return scores
 }
 
-// FinalVictoryPoints 是对局结束时的最终 VP：在 VictoryPoints 的基础上，
-// 把没有完成的普通投送目标按目标分值判给阻止方。ContestedVP 和 PenaltyVP 目标已有持有方，
-// BonusVP 目标未完成后无人得分，这些目标都不另发阻止分。
+// FinalVictoryPoints 是对局结束时的最终 100% 确认 VP，与 FinalScoreBreakdown 严格一致。
 func FinalVictoryPoints(state State) map[string]float64 {
-	scores := VictoryPoints(state)
-	for _, objective := range state.Objectives {
-		if objective.Kind != ObjectiveSupplies || objective.Faction == "" || objective.ContestedVP || objective.BonusVP || objective.PenaltyVP > 0 || objective.PerUnitVP > 0 {
-			continue
+	scores := map[string]float64{"A": 0, "B": 0}
+	for faction, breakdown := range FinalScoreBreakdown(state) {
+		for _, line := range breakdown {
+			scores[faction] += line.Points
 		}
-		if objectiveCompleted(state, objective.Faction, objective) {
-			continue
-		}
-		scores[OppositeFaction(objective.Faction)] += float64(supplyObjectivePoints(objective))
 	}
 	return scores
 }

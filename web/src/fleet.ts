@@ -12,9 +12,13 @@ export interface FleetGroup extends Unit {
   withdrawing?: boolean
   confusion?: number
   contact_level?: 1 | 2 | 3 | 4
+  contact_stale_turns?: number
   contact_size?: 'small' | 'medium' | 'large'
   /** 情报 3 级起能看出的主力舰类别：carrier / battleship / heavy_cruiser。 */
   contact_capitals?: string[]
+  contact_confirmed?: boolean
+  contact_bda_pending?: boolean
+  contact_observed_turn?: number
   distance_reference?: DistanceReference
   /** 自动航行目的地与交战设置（规则书 280–283、362–370 行） */
   destination?: string
