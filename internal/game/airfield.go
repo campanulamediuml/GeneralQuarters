@@ -815,6 +815,9 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		report.DefenderCount += len(group)
 	}
 	report.DefenderModels, report.DefenderPictures = aircraftModelCards(defenders)
+	if len(defenders) > 0 {
+		recordCAPAirEngagement(state, defender, attackers, coord)
+	}
 	events := []EngineEvent{}
 	for _, group := range groups {
 		events = append(events, resolveDogfight(state, attackers, group, &report)...)
@@ -3403,6 +3406,9 @@ func forwardIntercept(state *State, faction, coord string, attackers []*AirUnit,
 		report.DefenderCount += len(group)
 	}
 	report.DefenderModels, report.DefenderPictures = aircraftModelCards(defenders)
+	if len(defenders) > 0 {
+		recordCAPAirEngagement(state, defender, attackers, coord)
+	}
 	events := []EngineEvent{}
 	for _, group := range groups {
 		events = append(events, resolveDogfight(state, attackers, group, &report)...)

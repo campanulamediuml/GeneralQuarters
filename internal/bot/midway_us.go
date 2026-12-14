@@ -49,10 +49,10 @@ func (s *HeuristicStrategy) midwayUSShouldEnter(snapshot *Snapshot, memory *Memo
 // midwayUSMidwayRaidDetected 判断中途岛雷达/防空网是否截获了南云第一波空袭中途岛的攻击编队，或东岛已经遇袭受损。
 func midwayUSMidwayRaidDetected(snapshot *Snapshot) bool {
 	for _, air := range coralUSEnemyAirContacts(snapshot) {
-		if air.Kind != "attack" || air.Count < 3 || air.Returning {
+		if !enemyAirIsLarge(air) || air.Returning {
 			continue
 		}
-		if air.DetectedBy == "radar" {
+		if air.DetectedBy == "radar" || air.DetectedBy == "cap" {
 			return true
 		}
 		if air.TargetCoord == midwayIslandCoord {
@@ -267,7 +267,7 @@ func midwayUSNagumoReconCoverage(snapshot *Snapshot, memory *Memory, nagumoCoord
 	}
 
 	for _, air := range coralUSEnemyAirContacts(snapshot) {
-		if air.Kind == "recon" {
+		if enemyAirIsSmall(air) {
 			considerRecon(air.TaskID, air.Coord, air.Heading, air.Returning, 0)
 		}
 	}
@@ -318,7 +318,7 @@ func midwayHexDirection(from, to string) string {
 
 func midwayUSInferredNagumoCoord(snapshot *Snapshot) string {
 	for _, air := range coralUSEnemyAirContacts(snapshot) {
-		if air.Kind != "attack" || air.Coord == "" || air.Heading == "" {
+		if !enemyAirIsLarge(air) || air.Coord == "" || air.Heading == "" {
 			continue
 		}
 		dir := air.Heading

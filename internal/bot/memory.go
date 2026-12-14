@@ -188,7 +188,7 @@ func (m *Memory) Update(snapshot *Snapshot) {
 		m.EnemyRecons = map[string]EnemyReconSighting{}
 	}
 	for _, air := range coralUSEnemyAirContacts(snapshot) {
-		if air.Kind != "recon" || air.TaskID == "" || air.Coord == "" {
+		if !enemyAirIsSmall(air) || air.TaskID == "" || air.Coord == "" {
 			continue
 		}
 		m.EnemyRecons[air.TaskID] = EnemyReconSighting{

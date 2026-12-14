@@ -668,7 +668,7 @@ func santaCruzUSTF64HeavyEnemyAt(snapshot *Snapshot, coord string) bool {
 // 绝不因路过的敌方侦察机（recon）反复吓退华盛顿导致折返跑。
 func santaCruzUSTF64UnderAirAttack(snapshot *Snapshot, fleet game.FleetGroup) bool {
 	for _, air := range coralUSEnemyAirContacts(snapshot) {
-		if air.Kind != "attack" {
+		if !enemyAirIsLarge(air) {
 			continue
 		}
 		if air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 4 {

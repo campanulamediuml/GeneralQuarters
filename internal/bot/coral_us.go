@@ -892,6 +892,26 @@ func (s *HeuristicStrategy) coralUSPatrolWaypoint(snapshot *Snapshot) string {
 	return coralUSMainPatrolWaypoints[(snapshot.Turn/14)%len(coralUSMainPatrolWaypoints)]
 }
 
+func enemyAirIsLarge(air game.AirContact) bool {
+	if air.Kind == "attack" {
+		return true
+	}
+	if air.SizeBand == game.AirSizeLarge {
+		return true
+	}
+	return air.Count >= 5
+}
+
+func enemyAirIsSmall(air game.AirContact) bool {
+	if air.Kind == "recon" {
+		return true
+	}
+	if air.SizeBand == game.AirSizeSmall {
+		return true
+	}
+	return air.Count > 0 && air.Count < 5
+}
+
 func coralUSEnemyAirContacts(snapshot *Snapshot) []game.AirContact {
 	if len(snapshot.EnemyAir) == 0 || string(snapshot.EnemyAir) == "null" {
 		return nil
@@ -902,7 +922,10 @@ func coralUSEnemyAirContacts(snapshot *Snapshot) []game.AirContact {
 	}
 	result := make([]game.AirContact, 0, len(contacts))
 	for _, contact := range contacts {
-		if contact.Count > 0 && (contact.Kind == "attack" || contact.Kind == "recon") {
+		if contact.Coord == "" || contact.Kind == "cap" {
+			continue
+		}
+		if contact.Count > 0 || contact.SizeBand != "" {
 			result = append(result, contact)
 		}
 	}
@@ -911,7 +934,7 @@ func coralUSEnemyAirContacts(snapshot *Snapshot) []game.AirContact {
 
 func coralUSSurfaceUnderAirThreat(snapshot *Snapshot, fleet game.FleetGroup) bool {
 	for _, air := range coralUSEnemyAirContacts(snapshot) {
-		if air.Kind == "attack" {
+		if enemyAirIsLarge(air) {
 			if air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 4 {
 				return true
 			}
@@ -919,7 +942,7 @@ func coralUSSurfaceUnderAirThreat(snapshot *Snapshot, fleet game.FleetGroup) boo
 				return true
 			}
 		}
-		if air.Kind == "recon" && air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 4 {
+		if enemyAirIsSmall(air) && air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 4 {
 			return true
 		}
 	}
@@ -927,8 +950,8 @@ func coralUSSurfaceUnderAirThreat(snapshot *Snapshot, fleet game.FleetGroup) boo
 }
 
 // coralUSUnderBlindAirAttack 判断航母白天是否正在“看不见敌航母却暴露在空袭/侦察之下”的盲区劣势中：
-// 1) 雷达/目视截获敌方攻击波逼近本舰队 4 hex 内（或目标 2 hex 内）；
-// 2) 发现敌方侦察机（recon）进入本舰队 3 hex 以内（已被点亮，1–3 回合内可能遭长程风筝打击）；
+// 1) 雷达/目视截获敌方大编队逼近本舰队 4 hex 内；
+// 2) 发现敌方小编队（疑似侦察机）进入本舰队 3 hex 以内（已被点亮，1–3 回合内可能遭长程风筝打击）；
 // 3) 无任何敌航母接触却已吃伤掉血。
 // 若我方 8 hex 内已有可还手的 3 级敌航母则不撤退，直接按接战逻辑处理。
 func coralUSUnderBlindAirAttack(snapshot *Snapshot, fleet game.FleetGroup, threats []estimatedContact) bool {
@@ -943,7 +966,7 @@ func coralUSUnderBlindAirAttack(snapshot *Snapshot, fleet game.FleetGroup, threa
 		return false
 	}
 	for _, air := range coralUSEnemyAirContacts(snapshot) {
-		if air.Kind == "attack" {
+		if enemyAirIsLarge(air) {
 			if air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 4 {
 				return true
 			}
@@ -951,7 +974,7 @@ func coralUSUnderBlindAirAttack(snapshot *Snapshot, fleet game.FleetGroup, threa
 				return true
 			}
 		}
-		if air.Kind == "recon" && air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 3 {
+		if enemyAirIsSmall(air) && air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 3 {
 			return true
 		}
 	}
@@ -1006,7 +1029,7 @@ func coralUSInferredAirThreatHeading(snapshot *Snapshot, origin string) string {
 			continue
 		}
 		score := 100 - dist*8
-		if air.Kind == "attack" {
+		if enemyAirIsLarge(air) {
 			score += 60
 		}
 		if air.Returning {

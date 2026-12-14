@@ -1220,6 +1220,9 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 		report.DefenderCount += len(group)
 	}
 	report.DefenderModels, report.DefenderPictures = aircraftModelCards(defenders)
+	if len(defenders) > 0 {
+		recordCAPAirEngagement(state, ships[0].Faction, attackers, coord)
+	}
 	report.Target = string(StrikeTargetGroup)
 	report.TargetName = "混合舰队"
 	if len(ships) == 1 {
@@ -1486,6 +1489,7 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 	events = append(events, resolveBombingWave(state, attackers, ships, false, false, &report)...)
 	// 投弹并穿过撤离轻防空后，才吃一次撤离阶段 CAP 截击。
 	if len(defenders) > 0 && operationalAircraft(state, aircraft) {
+		recordCAPAirEngagement(state, report.DefenderFaction, attackers, coord)
 		events = append(events, resolveWithdrawalDogfight(state, attackers, defenders, &report)...)
 	}
 

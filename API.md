@@ -350,7 +350,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `aviation` | 舰载航空：`carriers` 为母舰设施与算子，`tasks` 为任务编队，`landing_queues` 为按 `fleet_id` 分组的共享等待降落队列 |
 | `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子。机场上的 `coastal` / `coastal_caliber` 为岸炮门数与口径（英寸，按口径映射舰炮档次与射速，30% 基础命中），`coastal_fortified=true` 表示永备掩体岸炮（被岸轰/空袭命中仅 25% 概率摧毁 1 门，界面以橙色标出）；`supplies` 是机场所属方的物资（补给基地存货），`enemy_supplies` 是对方卸在这格上的滩头物资。`max_runways=0` 是没有跑道的空机场：不能起降，`picture` 为空 |
 | `ground_aircraft, ground_tasks` | 机场算子的通用航空投影、机场任务编队 |
-| `enemy_air` | 已发现的敌方空中编队接触，不包含其内部调度数据 |
+| `enemy_air` | 本回合实时探测到的敌方空中编队接触：未与我方 CAP 接敌前仅给出 `size_band`（`small` 小编队 / `large` 大编队，`identified=false`），隐藏精确 `count`、`models`、`pictures`、`kind` 与 `target_coord`；当回合 CAP 接敌后才判明 `identified=true`、迎战数量与机型。已脱离返航或飞出探测范围的编队不再可见 |
 | `air_combats, sub_battles` | 当前阵营投影后的空战报告与潜艇战报。对局中敌方飞机损失替换为带误报的声称数（`enemy_losses_estimated=true`），攻击方对敌舰/敌机场的命中替换为目击估测（`bda_pending=true`），全灭无跟踪机时标注 `lost_contact=true`；清滩报告 `supply_strike=true`。观战视图保留客观真值 |
 | `submarines, wreckages` | `submarines` 为部署阶段本方可部署潜艇或开战后正在追踪的敌方潜艇；`wreckages` 为本方沉船残骸与已被己方侦察确认的敌方海面残骸（含沉没格、舰名与舰种） |
 | `fleet_stays, fleet_sessions` | 己方舰队上一回合位置、连续停留计时 |

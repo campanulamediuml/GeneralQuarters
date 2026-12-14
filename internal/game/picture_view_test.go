@@ -2,8 +2,7 @@ package game
 
 import "testing"
 
-// 敌机图标要用服务端下发的素材：接触里必须带 pictures，
-// 前端不该再按机型名去猜内置矢量剪影。
+// CAP 接敌判明后，敌机接触才下发机型素材；纯雷达未接敌接触只给规模档位，不下发素材。
 func TestEnemyAirContactCarriesPictures(t *testing.T) {
 	state := State{
 		Turn: 3,
@@ -16,8 +15,13 @@ func TestEnemyAirContactCarriesPictures(t *testing.T) {
 	if len(contacts) != 1 {
 		t.Fatalf("应当发现 1 支敌机编队，实际 %d", len(contacts))
 	}
-	if len(contacts[0].Pictures) != 1 || contacts[0].Pictures[0] != "misc/image/aircraft/b5n2.png" {
-		t.Fatalf("敌机接触应带素材路径，实际 %v", contacts[0].Pictures)
+	if contacts[0].Identified || len(contacts[0].Pictures) != 0 || contacts[0].SizeBand != AirSizeSmall {
+		t.Fatalf("纯雷达未接敌不应下发机型素材，实际 %+v", contacts[0])
+	}
+	revealAirTask(&state, "A", state.Aircraft["b-strike"], "cap")
+	contacts = VisibleEnemyAir(state, "A")
+	if len(contacts) != 1 || !contacts[0].Identified || len(contacts[0].Pictures) != 1 || contacts[0].Pictures[0] != "misc/image/aircraft/b5n2.png" {
+		t.Fatalf("CAP 接敌判明后应带素材路径，实际 %+v", contacts)
 	}
 }
 

@@ -312,7 +312,24 @@ function taskPictureFile(task: AirTask) {
   return task.aircraft?.[0]?.picture || ''
 }
 function enemyAirPicture(contact: EnemyAirContact) {
+  if (!contact.identified) return ''
   return aircraftPictureURL(contact.pictures?.[0])
+}
+function enemyAirSizeLabel(contact: EnemyAirContact) {
+  const band = contact.size_band || ((contact.count || 0) >= 5 ? 'large' : 'small')
+  return label('air_size_band', band) || (band === 'large' ? '大编队' : '小编队')
+}
+function enemyAirLabel(contact: EnemyAirContact) {
+  if (contact.identified && (contact.count || 0) > 0) return String(contact.count)
+  return enemyAirSizeLabel(contact)
+}
+function enemyAirTitle(contact: EnemyAirContact) {
+  const via = label('detected_by', contact.detected_by)
+  if (contact.identified) {
+    const models = contact.models?.length ? `${contact.models.join('/')} · ` : ''
+    return `敌方编队 · ${models}${contact.count || 0} 个算子 · ${contact.coord} · 由${via}判明`
+  }
+  return `敌方${enemyAirSizeLabel(contact)} · ${contact.coord} · 由${via}发现（未与 CAP 接敌，机型与数量未明）`
 }
 
 // 距离一律按 hex 数算，而且整张图都算：服务端下发的 distance_reference 只覆盖
@@ -1303,16 +1320,30 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
         v-for="(contact, index) in enemyAirAt(coord)"
         :key="contact.task_id"
         class="map-enemy-air"
-        :class="[`kind-${contact.kind}`, `faction-${contact.faction.toLowerCase()}`, { converging: contact.returning }]"
+        :class="[
+          `faction-${contact.faction.toLowerCase()}`,
+          contact.identified ? 'identified' : 'unidentified',
+          contact.size_band ? `size-${contact.size_band}` : '',
+        ]"
         :data-enemy-air-id="contact.task_id"
         :data-display-coord="contact.coord"
         :data-detected-by="contact.detected_by"
-        :transform="`translate(${center(coord).x - 34 + index * 22}, ${center(coord).y + 30})`"
+        :data-identified="contact.identified ? 'true' : 'false'"
+        :data-size-band="contact.size_band || ''"
+        :transform="`translate(${center(coord).x - 34 + index * 24}, ${center(coord).y + 30})`"
       >
-        <rect x="-10" y="-7" width="20" height="14" rx="2" />
+        <rect x="-11" y="-7" width="22" height="14" rx="2" />
         <image v-if="enemyAirPicture(contact)" class="flight-task-picture enemy-air-picture" :href="enemyAirPicture(contact)" x="-9" y="-6" width="18" height="12" preserveAspectRatio="xMidYMid meet" :data-aircraft-picture="contact.pictures?.[0] || ''" />
-        <text x="0" y="13">{{ contact.count }}</text>
-        <title>敌方编队 · {{ contact.models?.join('/') }} · 约 {{ contact.count }} 个算子 · {{ contact.coord }} · 由{{ label('detected_by', contact.detected_by) }}发现</title>
+        <g v-else class="enemy-air-blip" aria-hidden="true">
+          <template v-if="contact.size_band === 'large'">
+            <path d="M-6 2 L-3 -3 L0 2 Z M0 -1 L3 -5 L6 -1 Z M-2 4 L2 4 L0 0 Z" />
+          </template>
+          <template v-else>
+            <path d="M-4 3 L0 -4 L4 3 L0 1 Z" />
+          </template>
+        </g>
+        <text x="0" y="14">{{ enemyAirLabel(contact) }}</text>
+        <title>{{ enemyAirTitle(contact) }}</title>
       </g>
     </g>
     <g v-if="dragging && draggedUnit" ref="ghostElement" class="map-unit drag-ghost" :class="`faction-${draggedUnit.faction.toLowerCase()}`" transform="translate(-1000, -1000)">

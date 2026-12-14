@@ -1310,6 +1310,7 @@ func resolveReconExposure(state *State) []EngineEvent {
 		if probabilityRoll(&state.RNGState) > chance {
 			continue
 		}
+		recordCAPAirEngagement(state, enemy, []*AirUnit{recon}, recon.Coord)
 		trackedFleetID := recon.TrackingFleetID
 		outcome, hitEvents := applyAircraftHit(state, recon)
 		events = append(events, hitEvents...)

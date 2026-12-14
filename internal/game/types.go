@@ -1126,8 +1126,10 @@ type State struct {
 	UnloadInterval int `json:"unload_interval,omitempty"`
 	// Turn 是当前回合号（1 起），由服务端每回合结算后递增；引擎内部的胜负判定要用到它。
 	Turn int `json:"turn"`
-	// AirContacts 是"某个阵营已经发现的敌方飞行编队"（键：观察者 → 任务 ID）。
+	// AirContacts 是"某个阵营本回合探测到的敌方飞行编队"（键：观察者 → 任务 ID）。
 	AirContacts map[string]map[string]*AirContact `json:"air_contacts"`
+	// AirCAPEngagements 记录本回合我方 CAP 与敌方飞行编队接敌时判明的机型与规模（键：观察者 → 任务 ID）。
+	AirCAPEngagements map[string]map[string]*AirCAPEngagement `json:"air_cap_engagements,omitempty"`
 	// Submarines 是运行时潜艇：部署阶段各阵营只看得见自己那几艘，开战后从双方视图里
 	// 消失，只有被发现时才对舰队方显示。
 	Submarines map[string]*Submarine `json:"submarines"`

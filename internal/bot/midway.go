@@ -460,7 +460,7 @@ func midwayJapanUnderBlindAirAttack(snapshot *Snapshot, fleet game.FleetGroup, t
 		}
 	}
 	for _, air := range coralUSEnemyAirContacts(snapshot) {
-		if air.Kind == "attack" {
+		if enemyAirIsLarge(air) {
 			if air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 4 {
 				return true
 			}
@@ -468,7 +468,7 @@ func midwayJapanUnderBlindAirAttack(snapshot *Snapshot, fleet game.FleetGroup, t
 				return true
 			}
 		}
-		if air.Kind == "recon" && air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 3 {
+		if enemyAirIsSmall(air) && air.Coord != "" && game.Distance(fleet.Coord, air.Coord) <= 3 {
 			return true
 		}
 	}

@@ -794,15 +794,19 @@ export interface FactionLosses {
 export interface EnemyAirContact {
   task_id: string
   faction: 'A' | 'B'
-  kind: string
-  models: string[]
-  /** 机型素材（content 相对路径）：敌机图标直接用它，前端不按机型名猜剪影。 */
+  kind?: string
+  models?: string[]
+  /** 机型素材（content 相对路径）：仅在 CAP 接敌判明后下发。 */
   pictures?: string[]
-  count: number
+  count?: number
+  /** 未与 CAP 接敌时仅给出规模档位：small（小编队）/ large（大编队）。 */
+  size_band?: 'small' | 'large'
+  /** true 表示本回合已与我方 CAP 接敌，判明机型与数量。 */
+  identified?: boolean
   coord: string
   heading?: string
   target_coord?: string
-  detected_by: 'radar' | 'recon' | 'visual'
+  detected_by: 'radar' | 'recon' | 'visual' | 'cap'
   turn: number
   returning?: boolean
   attack_holding?: boolean

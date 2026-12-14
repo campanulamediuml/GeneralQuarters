@@ -141,7 +141,12 @@
     "detected_by": {
       "radar": "雷达",
       "recon": "侦察机",
-      "visual": "目视"
+      "visual": "目视",
+      "cap": "CAP 接敌"
+    },
+    "air_size_band": {
+      "small": "小编队",
+      "large": "大编队"
     }
   },
   "errors": {
