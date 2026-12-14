@@ -193,7 +193,7 @@ func applyReconObservationFog(state *State, observer string, contact *FleetConta
 
 	verifiedBySecondSource := prevObserver != "" && src.ObserverID != "" && src.ObserverID != prevObserver
 	verifiedByFollowUpTurn := prevTurn > 0 && turn > prevTurn && contact.ReportCount >= 2
-	if contact.Level >= intelMaxLevel || src.DirectMax || verifiedBySecondSource || verifiedByFollowUpTurn {
+	if contact.Level >= intelMaxLevel || src.DirectMax || src.Kind == "visual" || verifiedBySecondSource || verifiedByFollowUpTurn {
 		contact.Confirmed = true
 	}
 

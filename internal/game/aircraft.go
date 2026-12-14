@@ -30,6 +30,8 @@ type AircraftState struct {
 	TorpedoCapable     bool    `json:"torpedo_capable"`
 	HighAltitudeBomber bool    `json:"high_altitude_bomber"`
 	Seaplane           bool    `json:"seaplane"`
+	Biplane            bool    `json:"biplane,omitempty"`
+	SingleSeat         *bool   `json:"single_seat,omitempty"`
 	TaskID             string  `json:"task_id"`
 	TaskKind           string  `json:"task_kind"`
 	Priority           int     `json:"priority"`

@@ -64,13 +64,14 @@ func engageChanceForFormation(state State, faction, coord, fleetID, fleetCoord s
 		return 0
 	}
 	for _, unit := range enemy {
-		if EnsureDamage(&unit).OilLeak {
-			chance += 50
+		if EnsureDamage(&unit).Fire != "" {
+			return 100 // 规则书 9.2：目标舰队有起火舰船时直接接敌成功
 		}
 	}
 	for _, unit := range enemy {
-		if EnsureDamage(&unit).Fire != "" {
-			return chance // 有起火舰船时直接接敌成功
+		if EnsureDamage(&unit).OilLeak {
+			chance += 50 // 规则书 9.2：目标舰队有漏油舰船 +50%（按舰队计一次）
+			break
 		}
 	}
 	for _, unit := range enemy {
@@ -134,17 +135,60 @@ func unitsAtFleet(state State, coord string) []Unit {
 	return result
 }
 
-// engageFleetAt 找出攻击编队这次搜索真正面对的敌方舰队：
-// 优先用下达命令时认领的 TargetFleetID（它多半已经离开最后已知 hex），
-// 认领不到时退回"目标 hex 上的敌方舰队"。返回舰队 ID 和它当前所在 hex。
-func engageFleetAt(state State, source Aircraft) (string, string) {
-	aircraft := source.Core()
-	candidates := []string{}
-	if aircraft.TargetFleetID != "" {
-		candidates = append(candidates, aircraft.TargetFleetID)
+func formationReturnDistance(state State, source Aircraft) (int, bool) {
+	switch unit := source.(type) {
+	case *AirUnit:
+		return carrierReturnDistance(state, unit)
+	case *AirfieldAirUnit:
+		if af := state.Airfields[unit.AirfieldID]; af != nil {
+			return Distance(unit.Coord, af.Coord), true
+		}
+		return 0, false
+	default:
+		return 0, false
 	}
-	if fleetID := fleetAtCoord(state, aircraft.TargetCoord); fleetID != "" {
+}
+
+func enemyFleetAtCoord(state State, faction, coord string) string {
+	if coord == "" {
+		return ""
+	}
+	for _, id := range sortedUnitIDs(state.Units) {
+		unit := state.Units[id]
+		if unit != nil && unit.Coord == coord && unit.Faction != faction {
+			return FleetKey(unit)
+		}
+	}
+	return ""
+}
+
+// engageFleetAt 找出攻击编队这次搜索真正面对的敌方舰队：
+// 若显式指定了 TargetFleetID，仅针对该目标舰队接敌（不擅自换打其他舰队）；
+// 未指定舰队时依次检查目标格、当前格与周围 1 hex 内的敌方舰队。
+func engageFleetAt(state State, source Aircraft, coord string) (string, string) {
+	aircraft := source.Core()
+	if aircraft.TargetFleetID != "" {
+		members := fleetMembers(&state, aircraft.TargetFleetID)
+		if len(members) > 0 && members[0].Faction != aircraft.Faction {
+			return aircraft.TargetFleetID, members[0].Coord
+		}
+		return "", ""
+	}
+	candidates := []string{}
+	if fleetID := enemyFleetAtCoord(state, aircraft.Faction, aircraft.TargetCoord); fleetID != "" {
 		candidates = append(candidates, fleetID)
+	}
+	if coord != "" && coord != aircraft.TargetCoord {
+		if fleetID := enemyFleetAtCoord(state, aircraft.Faction, coord); fleetID != "" {
+			candidates = append(candidates, fleetID)
+		}
+	}
+	if coord != "" {
+		for _, neighbor := range Neighbors(coord) {
+			if fleetID := enemyFleetAtCoord(state, aircraft.Faction, neighbor); fleetID != "" {
+				candidates = append(candidates, fleetID)
+			}
+		}
 	}
 	for _, fleetID := range candidates {
 		members := fleetMembers(&state, fleetID)
@@ -155,10 +199,17 @@ func engageFleetAt(state State, source Aircraft) (string, string) {
 	return "", ""
 }
 
-// tryEngage 在攻击编队抵达目标 hex 前做接敌判定：
-// 成功则标记"已接敌、下一回合才能发起空袭"；失败则本回合不结算，按规则继续搜索。
-// 接敌成功即视为目视发现（规则书 606 行：接敌成功情报直接到 4），所以同时把目标
-// 改到舰队的真实位置——下一回合从这里空袭，而不是对着几回合前的旧坐标丢炸弹。
+// canAttemptFleetEngageAt 判断非机场打击编队在 coord 时是否已经进入目标舰队 1 hex 接敌范围内。
+func canAttemptFleetEngageAt(state State, source Aircraft, coord string) bool {
+	if source == nil || coord == "" {
+		return false
+	}
+	fleetID, fleetCoord := engageFleetAt(state, source, coord)
+	return fleetID != "" && Distance(coord, fleetCoord) <= 1
+}
+
+// tryEngage 在攻击编队进入目标 1 hex 内或抵达目标格时做接敌判定：
+// 成功则标记"已接敌、下一回合才能进入目标上空发起空袭"；失败则本回合不结算，按规则继续搜索。
 func tryEngage(state *State, source Aircraft, coord string) []EngineEvent {
 	aircraft := source.Core()
 	attacks := []Aircraft{source}
@@ -169,9 +220,9 @@ func tryEngage(state *State, source Aircraft, coord string) []EngineEvent {
 		state.EngageTried = map[string]bool{}
 	}
 	state.EngageTried[aircraft.TaskID] = true
-	fleetID, fleetCoord := engageFleetAt(*state, source)
+	fleetID, fleetCoord := engageFleetAt(*state, source, coord)
 	chance := engageChanceForFormation(*state, aircraft.Faction, coord, fleetID, fleetCoord, attacks, func(member Aircraft) (int, bool) {
-		return carrierReturnDistance(*state, member)
+		return formationReturnDistance(*state, member)
 	})
 	roll := probabilityRoll(&state.RNGState)
 	if fleetID == "" {
@@ -192,7 +243,7 @@ func tryEngage(state *State, source Aircraft, coord string) []EngineEvent {
 	}
 	// 接敌成功：情报直逼 4，并记录下一回合进入目标上空
 	members := fleetMembers(state, fleetID)
-	// 接敌成功：情报直接 4 级（规则书 624 行），同样不进每回合 +1 的节奏。
+	// 接敌成功：情报直接 4 级（规则书 9.2），同样不进每回合 +1 的节奏。
 	raiseContactToMax(state, aircraft.Faction, fleetID, members)
 	for _, attacker := range attacks {
 		core := attacker.Core()

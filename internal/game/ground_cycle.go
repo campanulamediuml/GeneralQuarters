@@ -61,8 +61,8 @@ func canRestartGroundCycle(state State, aircraft *AirfieldAirUnit) (bool, string
 			return false, "战斗机不能执行反潜巡逻"
 		}
 	case MissionRecon:
-		if aircraft.Kind == "fighter" {
-			return false, "战斗机不能执行扇面搜索"
+		if isSingleSeatAircraft(&aircraft.AircraftState) {
+			return false, "单座飞机不能执行扇面搜索"
 		}
 		// 侦察半径不存旧值：每次都由机型上限重算（和舰载侦察一致），
 		// 拿老半径去比上限会把循环判成"航程不够"直接掐掉。

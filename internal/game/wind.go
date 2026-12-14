@@ -6,30 +6,27 @@ import (
 	"strings"
 )
 
-// —— 风向与甲板长度（规则书 815–825 行）——
+// —— 风向、在航操作点数与甲板作业（规则书 13.4）——
 //
-// 剧本里的风向是"来向"（气象习惯：SE = 风从东南吹来，吹向西北）。
-// 甲板长度修正看舰艏与风的夹角：
-//   para  逆风：舰艏朝着来风方向，甲板相对风速最大    +1
-//   same  顺风：舰艏与风同向跑，几乎没有相对风速      -2
-//   ortho 侧逆风：偏离来风 60°，仍有迎面分量         +1
-//   meta  侧顺风：偏离来风 120°，带顺风分量           -1
-// 修正后的甲板长度是本回合起飞/降落的基础容量，最低为 0；为 0 时无法进行相应航空作业。
-// 每回合玩家操作阶段可以调整一次舰队朝向，本回合自动结算期间不再改变。
+// 风向按气象惯例记录来向（SE = 风从东南吹来，吹向西北）。
+// 舰艏与风的夹角分四档：para 逆风、ortho 侧逆风（60°）、meta 侧顺风（120°）、same 顺风（180°）。
+//
+// 甲板长度分两层：
+//   BaseLength（真实长度）：标准整备停机区。停满即无法起降，但逆风可临时超停 1 个算子。
+//   Length（等效作业长度）：本回合可起飞/降落数与升降机可提升的空间上限。
+//
+// 每次移动后获得等于移动冷却回合数的在航操作点数（WindPoints）。
+// 到下一个可移动回合点数归零，失去全速自造甲板风：
+//   para 在航作业长度 +1，ortho 不变，meta -1（占 1 真实空位），same -2（占 2 真实空位）；
+//   停船 para 失去加成，ortho/meta 降一档，same 只能操作 1 单位且必须甲板全空。
 
-// windHeadings 是六个朝向在 hex 平面上的角度（与侦察扇面共用同一套角度定义）。
 func windHeadingAngle(heading string) (float64, bool) {
 	angle, ok := reconHeadings[strings.ToUpper(heading)]
 	return angle, ok
 }
 
-// windRelation 计算风向与舰艏的关系：same / para / ortho / meta。
-// 以 60° 为一档：0° 同向（same）、60°/300° 侧顺风（ortho）、
-// 120°/240° 侧逆风（meta）、180° 逆风（para）。
 func windRelation(wind, heading string) string {
 	windAngle, okWind := windHeadingAngle(wind)
-	// 无风（剧本没设 wind）不该被当成"侧向顺风 +1"：以前这里一律回落到 ortho，
-	// 导致"没写风向"的剧本反而给所有航母白加一格甲板。没有风就没有修正。
 	if !okWind {
 		return "none"
 	}
@@ -44,41 +41,36 @@ func windRelation(wind, heading string) string {
 	for diff >= 360 {
 		diff -= 360
 	}
-	// 风向按"来向"记（气象习惯：东南风 = 风从东南吹来）。
-	// 因此舰艏朝着风向 = 顶着风跑 = 逆风（甲板更长），反向才是顺风。
 	step := int((diff+30)/60) % 6
 	switch step {
 	case 0:
-		return "para" // 顶着风：逆风 +1
+		return "para"
 	case 1, 5:
-		return "ortho" // 侧向，仍带一点迎面分量 +1
+		return "ortho"
 	case 2, 4:
-		return "meta" // 侧向，带一点顺风分量 -1
+		return "meta"
 	default:
-		return "same" // 与风同跑：顺风 -2
+		return "same"
 	}
 }
 
-// windDeckModifier 返回某种风向关系对甲板长度的修正值。
-func windDeckModifier(wind, heading string) int {
-	// 甲板是 4（护航航母）/6（轻航母）/8（舰队航母）这种小整数，+2 在 4 上就是 +50%、
-	// 在 8 上只有 +25%，比例完全不一样；调成 +1/0/-1/-2 之后顶风收益收窄，
-	// 顺风仍然是腰斩级别的代价，风更像约束而不是白送。
-	switch windRelation(wind, heading) {
-	case "same":
-		return -2
-	case "para":
-		return 1
-	case "ortho":
-		return 0
-	case "meta":
-		return -1
+func FleetUnderway(state State, fleetID string) bool {
+	for _, unit := range state.Units {
+		if unit != nil && FleetKey(unit) == fleetID && unit.WindPoints > 0 {
+			return true
+		}
 	}
-	return 0
+	return false
 }
 
-// deckLengthFor 计算某艘舰本回合的修正后甲板长度：基础容量 + 风向修正，最低 0。
-// 非航母（只有吊车或水上飞机）不参与风向修正。
+func carrierUnderway(state State, carrier *Unit) bool {
+	if carrier == nil {
+		return false
+	}
+	return FleetUnderway(state, FleetKey(carrier))
+}
+
+// deckLengthFor 计算本回合等效作业长度（dummy）；BaseLength 保持真实长度不变。
 func deckLengthFor(state State, unit *Unit) int {
 	if unit == nil || unit.Deck == nil {
 		return 0
@@ -97,7 +89,6 @@ func deckLengthFor(state State, unit *Unit) int {
 	if heading == "" {
 		heading = "NE"
 	}
-	// 风向按船所在的 hex 取：同一支舰队在同一个格，但不同海区的风不一样。
 	direction, hasWind := state.WindDirectionAt(unit.Coord)
 	if !hasWind {
 		if base < 0 {
@@ -105,26 +96,193 @@ func deckLengthFor(state State, unit *Unit) int {
 		}
 		return base
 	}
-	length := base + windDeckModifier(direction, heading)
+	relation := windRelation(direction, heading)
+	underway := carrierUnderway(state, unit)
+	length := base
+	if underway {
+		switch relation {
+		case "para":
+			length = base + 1
+		case "ortho":
+			length = base
+		case "meta":
+			length = base - 1
+		case "same":
+			length = base - 2
+		}
+	} else {
+		switch relation {
+		case "para":
+			length = base
+		case "ortho":
+			length = base - 1
+		case "meta":
+			length = base - 2
+		case "same":
+			length = 1
+		}
+	}
 	if length < 0 {
 		return 0
 	}
 	return length
 }
 
-// RefreshDeckLengths 每回合按当前风向与舰队朝向重算所有舰船的甲板长度。
-// 规则书 825 行：朝向在自动结算期间不再改变，因此这里在结算开始时统一刷新一次即可。
+// deckReserveFor 返回当前风向/在航状态下，为起降跑道预留的真实甲板空位。
+func deckReserveFor(state State, unit *Unit) int {
+	if unit == nil || !IsCarrier(unit) || unit.Deck == nil {
+		return 0
+	}
+	direction, hasWind := state.WindDirectionAt(unit.Coord)
+	if !hasWind {
+		return 0
+	}
+	// 无风场设置（旧测试/自定义场景）保留旧行为：只算等效长度，不占额外真实停机位。
+	if state.Wind == "" && state.WindField == nil {
+		return 0
+	}
+	if !hasWind {
+		return 0
+	}
+	relation := windRelation(direction, unit.Heading)
+	underway := carrierUnderway(state, unit)
+	reserve := 1
+	if underway {
+		switch relation {
+		case "para", "ortho":
+			reserve = 1
+		case "meta":
+			reserve = 1
+		case "same":
+			reserve = 2
+		}
+	} else {
+		switch relation {
+		case "para":
+			reserve = 1
+		case "ortho":
+			reserve = 1
+		case "meta":
+			reserve = 2
+		case "same":
+			reserve = unit.Deck.BaseLength
+		}
+	}
+	if reserve < 0 {
+		return 0
+	}
+	return reserve
+}
+
+// deckParkingLimit 返回允许停放在甲板上的最大算子数：真实长度，逆风在航可超停 1。
+func deckParkingLimit(state State, unit *Unit) int {
+	if unit == nil || unit.Deck == nil {
+		return 0
+	}
+	limit := unit.Deck.BaseLength
+	if limit <= 0 {
+		limit = unit.Deck.Length
+	}
+	if state.Wind == "" && state.WindField == nil {
+		return limit
+	}
+	if !IsCarrier(unit) {
+		return limit
+	}
+	direction, hasWind := state.WindDirectionAt(unit.Coord)
+	if hasWind && carrierUnderway(state, unit) && windRelation(direction, unit.Heading) == "para" {
+		limit++
+	}
+	return limit
+}
+
+// deckLaunchSpace 返回本回合可用于起飞作业的等效空间。
+func deckLaunchSpace(state State, carrier *Unit) int {
+	if carrier == nil || carrier.Deck == nil {
+		return 0
+	}
+	if carrier.Deck.OverparkLocked {
+		return 0
+	}
+	if !IsCarrier(carrier) {
+		// 巡洋舰水上飞机吊车不受风向影响（规则书 13.4）。
+		space := carrier.Deck.Length - deckUsed(state, carrier.ID)
+		if space < 0 {
+			return 0
+		}
+		return space
+	}
+	reserve := deckReserveFor(state, carrier)
+	direction, hasWind := state.WindDirectionAt(carrier.Coord)
+	if hasWind && !carrierUnderway(state, carrier) && windRelation(direction, carrier.Heading) == "same" {
+		// 停船顺风：作业长度只有 1，且必须甲板全空（仅本架要起飞的算子可占位）。
+		if deckUsed(state, carrier.ID) > 1 {
+			return 0
+		}
+		return 1
+	}
+	if carrier.Deck.BaseLength-deckUsed(state, carrier.ID) < reserve {
+		return 0
+	}
+	space := carrier.Deck.Length - deckUsed(state, carrier.ID)
+	if space < 0 {
+		return 0
+	}
+	return space
+}
+
+func deckLandingSpace(state State, carrier *Unit) int {
+	if carrier == nil || carrier.Deck == nil {
+		return 0
+	}
+	if carrier.Deck.OverparkLocked {
+		return 0
+	}
+	reserve := deckReserveFor(state, carrier)
+	direction, hasWind := state.WindDirectionAt(carrier.Coord)
+	if hasWind && !carrierUnderway(state, carrier) && windRelation(direction, carrier.Heading) == "same" {
+		if deckUsed(state, carrier.ID) > 0 {
+			return 0
+		}
+		return 1
+	}
+	if carrier.Deck.BaseLength-deckUsed(state, carrier.ID) < reserve {
+		return 0
+	}
+	space := carrier.Deck.Length - deckUsed(state, carrier.ID)
+	if space < 0 {
+		return 0
+	}
+	return space
+}
+
+func deckLiftSpace(state State, carrier *Unit) int {
+	if carrier == nil || carrier.Deck == nil {
+		return 0
+	}
+	space := deckLaunchSpace(state, carrier)
+	if space <= 0 {
+		return 0
+	}
+	parking := deckParkingLimit(state, carrier) - deckUsed(state, carrier.ID)
+	if parking < space {
+		space = parking
+	}
+	if space < 0 {
+		return 0
+	}
+	return space
+}
+
 func RefreshDeckLengths(state *State) {
 	for _, unit := range state.Units {
 		if unit.Deck == nil {
 			continue
 		}
-		// 只改本回合可用长度；卡面的 DeckCapacity 保留基础值，供兵牌/角色卡显示。
 		unit.Deck.Length = deckLengthFor(*state, unit)
 	}
 }
 
-// SetFleetHeading 调整一条舰队（整队）的朝向，每回合每支舰队只能调整一次。
 func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
 	if FleetWithdrawing(*state, fleetID) {
 		return nil
@@ -139,8 +297,6 @@ func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
 	if state.HeadingChanged[fleetID] {
 		return nil
 	}
-	// 本回合移动过的舰队不能再改朝向：移动已经决定了朝向（校验里也有同一道闸，
-	// 这里再挡一次，防止绕过 ValidateOrder 的直接调用）。
 	for _, id := range sortedUnitIDs(state.Units) {
 		unit := state.Units[id]
 		if unit != nil && FleetKey(unit) == fleetID && unit.Moved {
@@ -161,6 +317,7 @@ func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
 		return nil
 	}
 	RefreshDeckLengths(state)
+	updateOverparkLocks(state)
 	faction := ""
 	fleetCoord := ""
 	for _, id := range sortedUnitIDs(state.Units) {
@@ -170,14 +327,11 @@ func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
 			break
 		}
 	}
-	// 风向按这支舰队所在的 hex 取，不再用全局值。
 	direction, hasWind := state.WindDirectionAt(fleetCoord)
 	relation := "none"
 	if hasWind {
 		relation = windRelation(direction, heading)
 	}
-	// 没有航母的舰队（巡洋舰水侦、驱逐舰）不受风力影响，事件里别提"甲板修正"，
-	// 否则玩家会以为转个向能改变起飞能力。
 	hasCarrier := false
 	for _, id := range sortedUnitIDs(state.Units) {
 		if unit := state.Units[id]; unit != nil && FleetKey(unit) == fleetID && IsCarrier(unit) {
@@ -187,7 +341,8 @@ func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
 	}
 	note := windRelationName(relation)
 	if hasCarrier && hasWind {
-		note = fmt.Sprintf("%s，甲板长度修正%+d", note, windDeckModifier(direction, heading))
+		unit := &Unit{Heading: heading, Coord: fleetCoord, Deck: &FlightDeck{BaseLength: 8}}
+		note = fmt.Sprintf("%s，等效作业长度%d", note, deckLengthFor(*state, unit))
 	}
 	windLabel := "无风"
 	if hasWind {
@@ -199,6 +354,20 @@ func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
 	}}
 }
 
+func windDeckModifier(wind, heading string) int {
+	switch windRelation(wind, heading) {
+	case "same":
+		return -2
+	case "para":
+		return 1
+	case "ortho":
+		return 0
+	case "meta":
+		return -1
+	}
+	return 0
+}
+
 func windRelationName(relation string) string {
 	switch relation {
 	case "none":
@@ -208,14 +377,13 @@ func windRelationName(relation string) string {
 	case "para":
 		return "逆风"
 	case "ortho":
-		return "侧向顺风"
-	case "meta":
 		return "侧向逆风"
+	case "meta":
+		return "侧向顺风"
 	}
 	return relation
 }
 
-// validateHeadingOrder 校验朝向调整命令。
 func validateHeadingOrder(state State, faction string, order Order) error {
 	unit, ok := state.Units[order.UnitID]
 	if !ok || unit.Faction != faction {
@@ -230,17 +398,12 @@ func validateHeadingOrder(state State, faction string, order Order) error {
 	if state.HeadingChanged[FleetKey(unit)] {
 		return fmt.Errorf("该舰队本回合已经调整过朝向")
 	}
-	// 朝向不能免费改：本回合移动过的舰队，朝向已经由移动方向决定了。
-	// 这条和"每回合一次"是两回事——移动本身就会把朝向设成移动方向，
-	// 允许事后再调一次等于白送半个转向，追击和脱离都能凭空占便宜。
 	if unit.Moved {
 		return fmt.Errorf("该舰队本回合已经移动，朝向由移动方向决定，下回合未移动时再调整")
 	}
 	return nil
 }
 
-// VisibleWind 把风向和每个己方舰队的风向关系告诉前端。
-// PrevailingWind 返回盛行风名（有风场取风场，没有就用剧本值）。
 func PrevailingWind(state State) string {
 	if state.WindField != nil {
 		return windDirectionName(state.WindField.BaseDeg)
@@ -277,10 +440,9 @@ func VisibleWind(state State, faction string) WindView {
 		if heading == "" {
 			heading = "NE"
 		}
-		// 风力只影响航母甲板：没有航母的舰队（巡洋舰水上飞机、驱逐舰）风向对他们
-		// 只是"风从哪来"，甲板修正不适用，前端不该显示"+1 甲板"这种误导数字。
 		hasCarrier := false
 		moved := false
+		windPoints := 0
 		for _, id := range sortedUnitIDs(state.Units) {
 			unit := state.Units[id]
 			if FleetKey(unit) != fleetID {
@@ -292,6 +454,9 @@ func VisibleWind(state State, faction string) WindView {
 			if unit.Moved {
 				moved = true
 			}
+			if unit.WindPoints > windPoints {
+				windPoints = unit.WindPoints
+			}
 		}
 		direction, hasWind := state.WindDirectionAt(leader.Coord)
 		relation := "none"
@@ -299,39 +464,168 @@ func VisibleWind(state State, faction string) WindView {
 		if hasWind {
 			relation = windRelation(direction, heading)
 			if hasCarrier {
-				deckModifier = windDeckModifier(direction, heading)
+				base := 0
+				for _, id := range sortedUnitIDs(state.Units) {
+					unit := state.Units[id]
+					if unit == nil || FleetKey(unit) != fleetID || !IsCarrier(unit) || unit.Deck == nil {
+						continue
+					}
+					if unit.Deck.BaseLength > base {
+						base = unit.Deck.BaseLength
+					}
+				}
+				if base <= 0 {
+					base = 8
+				}
+				underway := windPoints > 0
+				if underway {
+					switch relation {
+					case "para":
+						deckModifier = 1
+					case "meta":
+						deckModifier = -1
+					case "same":
+						deckModifier = -2
+					}
+				} else {
+					switch relation {
+					case "ortho":
+						deckModifier = -1
+					case "meta":
+						deckModifier = -2
+					case "same":
+						deckModifier = 1 - base
+					}
+				}
 			}
 		}
 		view.Fleets = append(view.Fleets, FleetWind{
 			FleetID: fleetID, Heading: heading, Relation: relation, Direction: direction,
 			DeckModifier: deckModifier, HasCarrier: hasCarrier, Changed: state.HeadingChanged[fleetID], Moved: moved,
+			WindPoints: windPoints, Underway: windPoints > 0,
 		})
 	}
 	return view
 }
 
-// WindView 是前端用的风向投影。
 type WindView struct {
-	// Wind 是盛行风（六方位之一）；每格的实际风向见 Cells。
 	Wind string `json:"wind"`
-	// Cells 是逐格风向：行优先、每格一个字符，'0'..'5' 对应 NE/E/SE/SW/W/NW。
-	// 没有风场（老存档、剧本没设风向）时为空串。
 	Cells  string      `json:"cells"`
 	Fleets []FleetWind `json:"fleets"`
 }
 
-// FleetWind 是单支舰队与风向的关系。
 type FleetWind struct {
 	FleetID  string `json:"fleet_id"`
 	Heading  string `json:"heading"`
 	Relation string `json:"relation"`
-	// Direction 是这支舰队所在 hex 的风向（六方位）；无风时为空。
 	Direction string `json:"direction"`
-	// HasCarrier：这支舰队里有没有航母。风力只修正航母甲板，
-	// 没有航母时 DeckModifier 恒为 0，前端只显示风向关系。
 	HasCarrier   bool `json:"has_carrier"`
 	DeckModifier int  `json:"deck_modifier"`
 	Changed      bool `json:"changed"`
-	// Moved：这支舰队本回合已经移动过。移动决定朝向，所以移动过的舰队不能再单独调朝向。
 	Moved bool `json:"moved"`
+	WindPoints int  `json:"wind_points"`
+	Underway   bool `json:"underway"`
+}
+
+func updateOverparkLocks(state *State) {
+	for _, unit := range state.Units {
+		if unit == nil || unit.Deck == nil || !IsCarrier(unit) {
+			continue
+		}
+		overparked := deckUsed(*state, unit.ID) > unit.Deck.BaseLength
+		unit.Deck.OverparkLocked = overparked
+		if overparked {
+			// 超停算子立即用空闲升降机下降（规则书 13.4）：下回合未降完前锁定起降。
+			for _, elevator := range unit.Deck.Elevators {
+				if elevator == nil || elevator.Status != "idle" || deckUsed(*state, unit.ID) <= unit.Deck.BaseLength {
+					continue
+				}
+				elevator.Status = "lowering"
+				elevator.TaskID = ""
+				elevator.AircraftIDs = []string{}
+				for _, aircraft := range state.Aircraft {
+					if aircraft == nil || aircraft.CarrierID != unit.ID || airborne(aircraft) || aircraft.Status == "elevator" {
+						continue
+					}
+					if aircraft.Status != "deck" && aircraft.Status != "ready" && !(aircraft.Status == "service" && aircraft.DeckService) {
+						continue
+					}
+					aircraft.Status = "elevator"
+					aircraft.DeckService = false
+					aircraft.ServiceTurns = 0
+					aircraft.LiftRequested = false
+					aircraft.ElevatorID = elevator.ID
+					disarmTaskCycle(aircraft)
+					clearAirTask(aircraft)
+					elevator.AircraftIDs = append(elevator.AircraftIDs, aircraft.ID)
+					if len(elevator.AircraftIDs) >= elevator.Capacity || deckUsed(*state, unit.ID) <= unit.Deck.BaseLength {
+						break
+					}
+				}
+				if len(elevator.AircraftIDs) == 0 {
+					elevator.Status = "idle"
+				}
+			}
+			unit.Deck.OverparkLocked = deckUsed(*state, unit.ID) > unit.Deck.BaseLength
+		}
+	}
+}
+
+func updateOverparkLockAfterLower(state *State, carrier *Unit) {
+	if carrier == nil || carrier.Deck == nil {
+		return
+	}
+	carrier.Deck.OverparkLocked = deckUsed(*state, carrier.ID) > carrier.Deck.BaseLength
+}
+
+func PlannedWindPreview(state State, orders []Order) State {
+	if len(orders) == 0 && !hasAutoNavigation(state) {
+		return state
+	}
+	preview := state
+	preview.Units = map[string]*Unit{}
+	for id, unit := range state.Units {
+		copyUnit := *unit
+		if unit.Deck != nil {
+			copyDeck := *unit.Deck
+			copyUnit.Deck = &copyDeck
+		}
+		preview.Units[id] = &copyUnit
+	}
+	for fleetID := range plannedMovingFleets(state, orders) {
+		heading := plannedMoveHeading(state, orders, fleetID)
+		for _, unit := range preview.Units {
+			if unit == nil || FleetKey(unit) != fleetID {
+				continue
+			}
+			if heading != "" {
+				unit.Heading = heading
+			}
+		}
+		leader := fleetNavLeader(&preview, fleetID)
+		if leader != nil {
+			cycle := FleetMoveCycle(preview, leader)
+			pos := leader.CyclePos
+			if pos < 0 || pos >= len(cycle) {
+				pos = 0
+			}
+			points := cycle[pos] + 1
+			for _, unit := range preview.Units {
+				if unit != nil && FleetKey(unit) == fleetID {
+					unit.WindPoints = points
+				}
+			}
+		}
+	}
+	RefreshDeckLengths(&preview)
+	return preview
+}
+
+func hasAutoNavigation(state State) bool {
+	for _, unit := range state.Units {
+		if unit != nil && unit.Destination != "" {
+			return true
+		}
+	}
+	return false
 }

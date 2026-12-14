@@ -98,8 +98,9 @@ func TestFogPhase12PlayerVsSpectatorSnapshots(t *testing.T) {
 	if status := a.call(t, http.MethodGet, "/api/v1/rooms/"+created.RoomID+"/state", nil, &aFinal); status != http.StatusOK {
 		t.Fatalf("读取 A 终局视图失败：%d", status)
 	}
-	if !aFinal.ScoresFinal || aFinal.Scores["A"] != 1.5 || aFinal.Losses["B"].AircraftTotal != 6 || aFinal.Losses["B"].ClaimedAircraft != 9 {
-		t.Fatalf("终局视图应解锁真实 VP（1.5）与真实敌机损失（6）并保留声称（9）：%+v", aFinal)
+	// 终局后（B 投降），A 视图立刻解锁 100% 确认的最终 VP（含真实敌机 1.5 + 阻止未完成投送 3 = 4.5）与真实敌机损失，同时保留声称数供对照。
+	if !aFinal.ScoresFinal || aFinal.Scores["A"] != 4.5 || aFinal.Losses["B"].AircraftTotal != 6 || aFinal.Losses["B"].ClaimedAircraft != 9 {
+		t.Fatalf("终局视图应解锁终局真实 VP（4.5）与真实敌机损失（6）并保留声称（9）：%+v", aFinal)
 	}
 }
 

@@ -1454,8 +1454,11 @@ const aircraftScoreRule = computed(() => {
                 <span v-if="selectedFleetWind && selectedFleetWind.direction">本格 <b>{{ selectedFleetWind.direction }}</b></span>
                 <template v-if="selectedFleetWind">
                   <i>朝向 {{ selectedFleetWind.heading }}</i>
+                  <span v-if="selectedFleetWind.has_carrier" :class="selectedFleetWind.underway ? 'gain' : 'loss'" class="wind-status">
+                    {{ selectedFleetWind.underway ? `在航·操作点 ${selectedFleetWind.wind_points}` : '停船' }}
+                  </span>
                   <!-- 风力只影响航母甲板：没有航母的舰队（巡洋舰水侦、驱逐舰）只显示风从哪来。 -->
-                  <em v-if="selectedFleetWind.has_carrier" :class="selectedFleetWind.deck_modifier > 0 ? 'gain' : selectedFleetWind.deck_modifier < 0 ? 'loss' : ''">{{ label('wind_relation', selectedFleetWind.relation) }} {{ selectedFleetWind.deck_modifier > 0 ? '+' : '' }}{{ selectedFleetWind.deck_modifier }} 甲板</em>
+                  <em v-if="selectedFleetWind.has_carrier" :class="selectedFleetWind.deck_modifier > 0 ? 'gain' : selectedFleetWind.deck_modifier < 0 ? 'loss' : ''">{{ label('wind_relation', selectedFleetWind.relation) }} {{ selectedFleetWind.deck_modifier > 0 ? '+' : '' }}{{ selectedFleetWind.deck_modifier }} 作业</em>
                   <em v-else class="wind-neutral">{{ label('wind_relation', selectedFleetWind.relation) }}（无航母，甲板不受风向影响）</em>
                   <span class="heading-picker" :class="{ spent: selectedFleetWind.changed || selectedFleetWind.moved }">
                     <button v-for="h in headingChoices" :key="h" :disabled="selectedFleetWind.changed || selectedFleetWind.moved || actionBusy || locked || deploying" :title="headingButtonTitle(h)" @click.stop="setFleetHeading(h)">{{ h }}</button>

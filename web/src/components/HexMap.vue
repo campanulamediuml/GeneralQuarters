@@ -1034,7 +1034,7 @@ function singleMask(unit: Unit) {
 }
 
 function headingAngle(heading?: string) {
-  return { E: 90, SE: 150, SW: 210, W: 270, NW: 300, NE: 30 }[heading || 'NE'] ?? 30
+  return { E: 90, SE: 150, SW: 210, W: 270, NW: 330, NE: 30 }[heading || 'NE'] ?? 30
 }
 
 // 服务端下发的是 small/medium/large（同时也是中文"小型舰队"等），两种都兼容。

@@ -522,6 +522,10 @@ func buyFleetEffect(state *State, sub *Submarine, fleetID string, cost int, repo
 	}
 	switch cost {
 	case 4:
+		if len(fleetASWShips(fleet)) == 0 {
+			report.Effects = append(report.Effects, "舰队没有可用反潜舰，未能攻击潜艇")
+			return nil
+		}
 		chance := 10
 		if aswAirPatrolAt(*state, fleet[0].Faction, sub.Coord) {
 			chance = 20
@@ -705,11 +709,11 @@ func sinkSubmarine(state *State, sub *Submarine) {
 
 // ———————————————— 舰队特征 ————————————————
 
-// fleetASWShips 挑出反潜舰：装备深水炸弹且剩余数量不为 0。
+// fleetASWShips 挑出可用反潜舰：装备深水炸弹、剩余数量不为 0 且声呐未损坏。
 func fleetASWShips(fleet []Unit) []Unit {
 	result := []Unit{}
 	for _, unit := range fleet {
-		if unit.Card.DepthCharges > 0 && unit.Strength > 0 {
+		if unit.Card.DepthCharges > 0 && unit.Strength > 0 && !EnsureDamage(&unit).SonarDisabled {
 			result = append(result, unit)
 		}
 	}
@@ -780,7 +784,7 @@ func aswAirPatrolAt(state State, faction, coord string) bool {
 		if aircraft.Faction != faction || aircraft.TaskKind != "asw" || !airborne(aircraft) || !armed(aircraft.Loadout) {
 			continue
 		}
-		if Distance(aircraft.Coord, coord) <= 1 {
+		if aircraft.Coord == coord {
 			return true
 		}
 	}
@@ -788,7 +792,7 @@ func aswAirPatrolAt(state State, faction, coord string) bool {
 		if aircraft.Faction != faction || aircraft.TaskKind != "asw" || !airborne(aircraft) || !armed(aircraft.Loadout) {
 			continue
 		}
-		if Distance(aircraft.Coord, coord) <= 1 {
+		if aircraft.Coord == coord {
 			return true
 		}
 	}

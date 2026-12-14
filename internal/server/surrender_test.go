@@ -29,7 +29,7 @@ func TestSurrenderIsImmediateAndAllowedAfterReady(t *testing.T) {
 	if aView.Outcome == nil || aView.Outcome.Winner != "B" || aView.Outcome.Level != "strategic" {
 		t.Fatalf("A 投降后应由 B 战略胜利：%+v", aView.Outcome)
 	}
-	if !strings.Contains(aView.Outcome.Reason, "A方投降") || !strings.Contains(aView.Outcome.Reason, "当前 VP") {
+	if !strings.Contains(aView.Outcome.Reason, "A方投降") || !strings.Contains(aView.Outcome.Reason, "终局 VP") {
 		t.Fatalf("终局原因缺少投降和积分总结：%q", aView.Outcome.Reason)
 	}
 	for faction, score := range aView.Outcome.Scores {

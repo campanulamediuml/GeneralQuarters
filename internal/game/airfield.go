@@ -592,8 +592,11 @@ func groundHitChance(state State, target *Airfield, attacker *AirfieldAirUnit, c
 	if attacker.Damaged {
 		chance -= 5
 	}
-	if chance < 5 {
-		return 5
+	if chance < 0 {
+		return 0
+	}
+	if chance > 100 {
+		return 100
 	}
 	return chance
 }
@@ -648,11 +651,8 @@ func airfieldCAPGroups(state State, defender, coord string) [][]*AirUnit {
 func airfieldHeavyAA(state *State, attackers []*AirUnit, airfield *Airfield, report *AirCombatReport) []EngineEvent {
 	events := []EngineEvent{}
 	chance := aaHitChance(*state, airfield.Coord, true, airfield.Faction)
-	shots := int(airfield.HeavyAA)
-	// 规则书 692 行：小数部分作为追加一次判定的概率。
-	if probabilityRoll(&state.RNGState) <= (airfield.HeavyAA - float64(shots)) {
-		shots++
-	}
+	// 规则书 9.7：整数部分逐点判定，小数部分按百分比概率追加一次判定。
+	shots := rollFractionalCount(state, airfield.HeavyAA)
 	for ; shots > 0; shots-- {
 		if probabilityRoll(&state.RNGState) < chance {
 			target := randomOperationalAircraft(state, attackers)
@@ -683,11 +683,8 @@ func airfieldLightAAPool(state *State, attackers []*AirUnit, airfield *Airfield,
 	events := []EngineEvent{}
 	chance := aaHitChance(*state, airfield.Coord, false, airfield.Faction)
 	value := airfield.LightAA
-	shots := int(value)
-	// 小数防空：整数部分逐点判定，小数部分作为追加一次判定的概率
-	if probabilityRoll(&state.RNGState) <= (value - float64(shots)) {
-		shots++
-	}
+	// 小数防空：整数部分逐点判定，小数部分按百分比概率追加一次判定。
+	shots := rollFractionalCount(state, value)
 	for ; shots > 0; shots-- {
 		pool := activeAircraft(state, attackers)
 		if len(pool) == 0 {
@@ -1018,7 +1015,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	report.Turn = state.Turn
 	if !clearingBeach {
 		report.ClaimedStrikeHits = rollClaimedStrikeHits(state, report.StrikeHits, report.BombAttempts, coord)
-		report.LostContact = bdaFogEnabled(*state) && attackersRemaining == 0
+		report.LostContact = bdaFogEnabled(*state) && survivingAttackers(state, attackers) == 0
 		if bdaFogEnabled(*state) {
 			report.BDAPending = true
 			markAirfieldBDAPending(state, faction, airfield)
@@ -1367,8 +1364,8 @@ func ValidateGroundAirOrder(state State, order Order) error {
 			if order.Type == "LAUNCH_ASW" && aircraft.Kind == "fighter" {
 				return fmt.Errorf("战斗机不能执行反潜巡逻")
 			}
-			if order.Type == "LAUNCH_RECON" && (aircraft.Kind == "fighter") {
-				return fmt.Errorf("战斗机不能执行扇面搜索")
+			if order.Type == "LAUNCH_RECON" && isSingleSeatAircraft(&aircraft.AircraftState) {
+				return fmt.Errorf("单座飞机不能执行扇面搜索")
 			}
 			// 单架战斗机不能自己组成攻击编队（它没有投弹能力）。但"给已有攻击编队补一架战斗机"
 			// 是正常操作——以前这里不看 task_id，补一架 P-40 会被当成单架战斗机建新编队，
@@ -1436,8 +1433,10 @@ func ValidateGroundAirOrder(state State, order Order) error {
 		if dest != nil && dest.ID == airfield.ID {
 			return fmt.Errorf("不能转场到同一个机场")
 		}
-		if dest != nil && airfieldOperatingLanes(dest) == 0 {
-			return fmt.Errorf("%s已经没有可用跑道，无法接收转场", dest.Name)
+		// 规则书 7.8：原本有跑道但受损至无可用跑道的普通机场仍允许降落（60% 迫降损伤），
+		// 只有天生 0 跑道的纯空基地不能接收转场。
+		if dest != nil && dest.Type != AirfieldSeaplane && dest.Runways == 0 {
+			return fmt.Errorf("%s没有跑道设施，无法接收转场", dest.Name)
 		}
 		if dest != nil && airfield.Type == AirfieldSeaplane && dest.Type != AirfieldSeaplane {
 			return fmt.Errorf("水上飞机基地的算子只能转场到另一个水上飞机基地")
@@ -2146,7 +2145,7 @@ func groundAirSpeed(state State, aircraft *AirfieldAirUnit) int {
 	}
 	// 规则书 200 行：水上飞机和双翼机每回合移动 1 hex，其他飞机 2 hex。
 	// 按机种本身判断，而不是只看基地类型——水机停在陆上机场时同样是 1 hex。
-	if unitIsSeaplane(state, aircraft) {
+	if unitIsSeaplane(state, aircraft) || aircraft.Biplane {
 		return 1
 	}
 	return 2
@@ -2227,7 +2226,32 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 	// 编队认的是"那支舰队"，不是起飞时那一格 hex：出航途中每一回合都按最新情报
 	// 校正一次目标，再朝它飞。以前只在抵达之后才校正，于是整队对着旧坐标飞一整段、
 	// 扑空、再掉头去追——白扔航程，还经常追不上。
-	events := retargetGroundStrikeToContact(state, aircraft, members)
+	events := []EngineEvent{}
+	// 已经接敌成功的陆基编队：本回合进入目标上空并发动空袭（与舰载编队一致，规则书 9.2）。
+	if aircraft.Engaged && !aircraft.Returning {
+		for _, member := range members {
+			if member.Status == "attack" && !member.Returning && member.Coord != member.TargetCoord && member.TargetCoord != "" {
+				member.Coord = member.TargetCoord
+				member.Spend(1)
+			}
+		}
+		restore := projectGroundTaskIntoAircraft(state, aircraft.TaskID)
+		var strikeEvents []EngineEvent
+		if aircraft.TargetFleetID == "" && strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil {
+			strikeEvents = resolveGroundStrike(state, aircraft.TaskID, aircraft.TargetCoord)
+		} else {
+			strikeEvents = resolveAirStrike(state, aircraft.TaskID, aircraft.TargetCoord)
+		}
+		restore()
+		if len(strikeEvents) > 0 {
+			return strikeEvents
+		}
+		for _, member := range members {
+			member.Engaged = false
+		}
+		events = append(events, EngineEvent{Type: "attack_target_lost", Audience: aircraft.Faction, Text: fmt.Sprintf("%s的目标%s已无敌军，重新搜索", aircraft.Model, aircraft.TargetCoord)})
+	}
+	events = append(events, retargetGroundStrikeToContact(state, aircraft, members)...)
 	if aircraft.Coord != aircraft.TargetCoord {
 		events = append(events, interceptGroundStrike(state, aircraft)...)
 		// 前出拦截可能打掉领队：剩下的成员接着飞，不能留着一个已经不存在的指针往下走。
@@ -2237,30 +2261,23 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 		}
 		aircraft = members[0]
 	}
-	// 本回合已经飞了几格：接敌失败后的外扩搜索同样受"每回合不超过 2 hex"限制。
+	isAirfieldTarget := aircraft.TargetFleetID == "" && strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil
+	alreadyInEngageRange := aircraft.Coord == aircraft.TargetCoord || (!isAirfieldTarget && canAttemptFleetEngageAt(*state, aircraft, aircraft.Coord))
+	// 本回合已经飞了几格：接敌失败后的外扩搜索同样受本回合航速限制。
 	groundStepsFlown := 0
 	for _, member := range members {
-		// 只推进已经离场的成员：混在编队里的 attack_holding（后加入还没起飞/还在等编队）
-		// 以前会被一起拖着飞，最后停在目标上空却还是"等待编队"，既不打也回不去。
-		if member.Returning || member.Status != "attack" {
+		if member.Returning || member.Status != "attack" || member.Coord == member.TargetCoord || alreadyInEngageRange {
 			continue
 		}
-		// 规则书 197 行：水上飞机和双翼机每回合移动 1 hex，其他飞机 2 hex。
-		// 这里以前固定只走 1 格，拉包尔到莫尔兹比（19 hex）要 19 回合单程，
-		// 于是任何一次陆攻都在入夜召回判定里"走完任务再加返航要 38 回合"——
-		// 表现就是刚起飞就掉头，永远打不到莫尔兹比。
-		groundStepsFlown = 0
+		steps := 0
 		for step := 0; step < groundAirSpeed(*state, member) && member.Coord != member.TargetCoord; step++ {
 			next := nextGroundFlightCoord(*state, member, member.Coord, member.TargetCoord)
 			if next == "" {
 				break
 			}
-			// 剩余航程 <= 回到机场所需距离时停止前进并返航（规则书 618 行），用路径距离而非直线距离。
 			probe := *member
 			probe.Coord = next
 			probe.Spend(1)
-			// 抵达目标的那一步不做返航预判（与舰载机一致）：到了目标上空就算完成任务，
-			// 否则编队会在离目标 1 hex 的地方掉头，永远打不到。
 			if next != member.TargetCoord && airfieldFor(state, member.AirfieldID) != nil && probe.AvailableRange() <= airfieldRtbDistance(*state, &probe) {
 				need := airfieldRtbDistance(*state, member)
 				member.Returning = true
@@ -2269,36 +2286,46 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 			}
 			member.Coord = next
 			member.Spend(1)
-			groundStepsFlown++
+			steps++
+			if !isAirfieldTarget && canAttemptFleetEngageAt(*state, member, member.Coord) {
+				break
+			}
+		}
+		if member.ID == aircraft.ID {
+			groundStepsFlown = steps
 		}
 	}
-	if aircraft.Coord != aircraft.TargetCoord {
-		// 还没到目标：把本回合已经攒下的战报（改向、接敌之类）带出去，不能吞掉。
+	inEngageRange := aircraft.Coord == aircraft.TargetCoord || (!isAirfieldTarget && canAttemptFleetEngageAt(*state, aircraft, aircraft.Coord))
+	if !inEngageRange {
 		return events
 	}
-	// 空袭结算（对舰/对地）都按 state.Aircraft 里的舰载机算子实现。
-	// 机场编队住在 state.GroundAir，直接调用会找不到攻击者，所以先投影进去、
-	// 结算完再同步回机场算子（航程、损伤、投弹标记都要回写）。
 	events = append(events, retargetGroundStrikeToContact(state, aircraft, members)...)
-	// 目标格上已经没有敌舰：不能原地干等（既不搜索也不返航），
-	// 按舰载编队的规则继续外扩搜索，燃油不够就掉头。
-	if aircraft.Coord == aircraft.TargetCoord && !groundStrikeTargetPresent(*state, aircraft.Faction, aircraft.TargetCoord) {
+	if isAirfieldTarget {
+		// 机场为固定目标：抵达后直接标记已接敌，下一回合发起对地攻击或清滩（规则书 9.2）。
 		for _, member := range members {
-			member.OpportunityAttack = !member.Returning && !member.Bombed
+			member.Engaged = true
 		}
-		budget := groundAirSpeed(*state, aircraft) - groundStepsFlown
-		if budget < 0 {
-			budget = 0
-		}
-		return append(events, groundStrikeSearch(state, aircraft, budget)...)
+		return append(events, EngineEvent{Type: "attack_engaged", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抵达%s目标机场上空，下回合发起对地攻击或清滩", aircraft.Model, aircraft.TargetCoord)})
 	}
-	restore := projectGroundTaskIntoAircraft(state, aircraft.TaskID)
-	if aircraft.TargetFleetID == "" && strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil {
-		events = append(events, resolveGroundStrike(state, aircraft.TaskID, aircraft.TargetCoord)...)
-	} else {
-		events = append(events, resolveAirStrike(state, aircraft.TaskID, aircraft.TargetCoord)...)
+	if state.EngageTried == nil || !state.EngageTried[aircraft.TaskID] {
+		events = append(events, tryEngage(state, aircraft, aircraft.Coord)...)
 	}
-	restore()
+	if aircraft.Engaged {
+		return events
+	}
+	// 接敌失败：沿航向继续搜索移动，移动后再次判定接敌（规则书 9.2）。
+	for _, member := range members {
+		member.OpportunityAttack = !member.Returning && !member.Bombed
+	}
+	budget := groundAirSpeed(*state, aircraft) - groundStepsFlown
+	if budget < 0 {
+		budget = 0
+	}
+	beforeCoord := aircraft.Coord
+	events = append(events, groundStrikeSearch(state, aircraft, budget)...)
+	if !aircraft.Returning && aircraft.Coord != beforeCoord && canAttemptFleetEngageAt(*state, aircraft, aircraft.Coord) {
+		events = append(events, tryEngage(state, aircraft, aircraft.Coord)...)
+	}
 	return events
 }
 
@@ -2531,7 +2558,7 @@ func advanceGroundAirReturn(state *State, aircraft *AirfieldAirUnit) (result []E
 	} else {
 		pending = append(pending, events...)
 	}
-	for steps := 0; steps < 2 && aircraft.Coord != airfield.Coord; steps++ {
+	for steps := 0; steps < groundAirSpeed(*state, aircraft) && aircraft.Coord != airfield.Coord; steps++ {
 		next := nextGroundFlightCoord(*state, aircraft, aircraft.Coord, airfield.Coord)
 		if next == "" {
 			break
@@ -2643,7 +2670,7 @@ func advanceGroundPatrol(state *State, aircraft *AirfieldAirUnit, kind string) [
 			continue
 		}
 		if member.Coord != member.TargetCoord {
-			for steps := 0; steps < 2 && member.Coord != member.TargetCoord; steps++ {
+			for steps := 0; steps < groundAirSpeed(*state, member) && member.Coord != member.TargetCoord; steps++ {
 				next := nextGroundFlightCoord(*state, member, member.Coord, member.TargetCoord)
 				if next == "" {
 					break
@@ -3008,6 +3035,14 @@ func resolveGroundTracking(state *State, aircraft *AirfieldAirUnit, members []Un
 		} else {
 			chance++
 		}
+		if unit.Damage != nil {
+			if unit.Damage.OilLeak {
+				chance += 10
+			}
+			if unit.Damage.Fire != "" {
+				chance += 20
+			}
+		}
 	}
 	chance *= weatherFactor(weatherAt(state.Map, members[0].Coord))
 	// 和发现率同一条夜间规则：水上飞机基地的水上飞机，夜间跟踪成功率最终 ×50%。
@@ -3052,19 +3087,29 @@ func fleetTrackedByOtherGround(state *State, aircraft *AirfieldAirUnit, fleetID 
 	return false
 }
 func groundReconChance(state State, aircraft *AirfieldAirUnit, members []Unit) float64 {
-	// 与舰载侦察同源：美军侦察基础值 +10%。
-	chance := 25.0 + rulesFor(state, aircraft.Faction).ReconBaseBonus
+	// 与舰载侦察同源：美军侦察基础值 +10%，1942 年及以前日军精锐机组 +10%（规则书 8.5）。
+	chance := 25.0 + rulesFor(state, aircraft.Faction).ReconBaseBonus + rulesFor(state, aircraft.Faction).EarlyWarReconBonus
 	for _, unit := range members {
 		if isCapitalShip(unit.Type) {
 			chance += 5
 		} else {
 			chance++
 		}
+		if unit.Damage != nil {
+			if unit.Damage.OilLeak {
+				chance += 10
+			}
+			if unit.Damage.Fire != "" {
+				chance += 20
+			}
+		}
 	}
 	if len(members) > 0 {
-		// 与舰载侦察一致：每 hex -1%（规则书原值 -2%，实测有效半径太短）。
-		// 天气不在这里扣点，统一放到最后乘系数。
+		// 与舰载侦察一致：每 hex -1%；已有情报等级 ≥ 1 时 +5%。
 		chance -= float64(Distance(aircraft.OriginCoord, members[0].Coord))
+		if contact := state.Contacts[aircraft.Faction][FleetKey(&members[0])]; contact != nil && contact.Level >= 1 {
+			chance += 5
+		}
 	}
 	// 与舰载侦察一致：水上飞机最终发现率 ×2（飞得慢，但驻空久、效率高）。
 	if unitIsSeaplane(state, aircraft) {
@@ -3311,7 +3356,7 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround, BombCapable: aircraft.BombCapable,
 		// 陆基机型标记必须带出去：前端靠它区分"航母舰载机"和"机场起降的陆基机"，
 		// 漏掉这面旗子，陆攻的航程块会被画成舰载机的蓝底样式，看着像从航母上起飞的。
-		AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber,
+		AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber, Biplane: aircraft.Biplane, SingleSeat: aircraft.SingleSeat,
 		// 水机标记也要投影：挂载表按它给"侦察/转场"两项，丢了这一位水机会拿到轰炸机的选项。
 		Seaplane: aircraft.Seaplane,
 		TaskID:   aircraft.TaskID, TaskKind: aircraft.TaskKind, Priority: aircraft.Priority,
@@ -3801,11 +3846,13 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 	gunneryHits, airfieldDamage, groundLoss, coastalLoss, coastalBlocked := 0, 0, 0, 0, 0
 	supplyHits := 0
 	bombardFaction := ""
+	firedShips := []*Unit{}
 	for _, member := range fleetMembers(state, fleetID) {
 		ship := state.Units[member.ID]
 		if !shipHasMainGuns(ship) || unitSmoking(ship) {
 			continue
 		}
+		firedShips = append(firedShips, ship)
 		bombardFaction = ship.Faction
 		enemyFaction := OppositeFaction(bombardFaction)
 		chance := 25.0 + hexHitModifier(*state, airfield.Coord)
@@ -3849,11 +3896,17 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 			}
 		}
 	}
-	// 岸轰后获得 4 点混乱，必须等混乱衰减完才能再次岸轰
-	for _, member := range fleetMembers(state, fleetID) {
-		if ship := state.Units[member.ID]; ship != nil {
+	// 岸轰后仅参与岸轰的舰船获得 4 点混乱，必须等混乱衰减完才能再次岸轰（规则书 10.4）。
+	for _, ship := range firedShips {
+		if ship != nil {
 			ship.Confusion += 4
 		}
+	}
+	if len(firedShips) > 0 {
+		if state.ShoreBombardedFleets == nil {
+			state.ShoreBombardedFleets = map[string]bool{}
+		}
+		state.ShoreBombardedFleets[fleetID] = true
 	}
 	// 炮击的舰队对敌方完全暴露（规则书 535 行），无论白天黑夜：
 	// 上岸轰的舰必须把位置和编成一次交出来，不能再靠"没被发现"藏着。
@@ -3917,8 +3970,8 @@ func resolvePortSupply(state *State) []EngineEvent {
 			continue
 		}
 		fleetID := FleetKey(unit)
-		// 港口里有正在燃烧的舰船时无法补给：着火的舰队顾不上组织补给作业。
-		if fleetBurning(*state, fleetID) {
+		// 本回合刚刚在该格执行清滩/岸轰的舰队不能同回合立刻由港口补给清零混乱，否则绕过 4 回合间隔。
+		if state.ShoreBombardedFleets[fleetID] {
 			continue
 		}
 		if state.FleetStays[fleetID] != unit.Coord {

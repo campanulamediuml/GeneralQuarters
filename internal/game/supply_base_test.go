@@ -637,17 +637,28 @@ func TestAntiAirValuesStayIntegers(t *testing.T) {
 			t.Fatalf("%s 的防空值应恒为整数：%v / %v", unit.Name, unit.Card.HeavyAA, unit.Card.LightAA)
 		}
 	}
-	for steps, want := range map[float64]float64{16: 14, 14: 12, 5: 4, 2: 1, 1: 0, 0: 0} {
+	for steps, want := range map[float64]float64{16: 14.4, 14.4: 12.96, 5: 4.5, 2: 1.8, 1: 0.9, 0: 0} {
 		if got := reduceAA(steps); got != want {
-			t.Fatalf("%v 点防空被打掉 10%% 后应为 %v，实际 %v", steps, want, got)
+			t.Fatalf("%v 点防空被打掉 10%% 后应保留小数为 %v，实际 %v", steps, want, got)
 		}
 	}
 	ship := &Unit{ID: "aa-probe", FleetID: "aa-probe", Name: "探针", Type: "DD", Faction: "A", Strength: 5, MaxStrength: 5,
 		Coord: "0101", Card: ShipCard{HeavyAA: 1, LightAA: 16, DamageControl: 99}}
 	probe := State{RNGState: 3, Units: map[string]*Unit{ship.ID: ship}}
 	applyGunOrBombHit(&probe, Hit{TargetID: ship.ID, Cause: HitShell})
-	if ship.Card.HeavyAA != 0 || ship.Card.LightAA != 14 {
-		t.Fatalf("命中后防空应按 int 截断：重 %v 轻 %v", ship.Card.HeavyAA, ship.Card.LightAA)
+	if ship.Card.HeavyAA != 0.9 || ship.Card.LightAA != 14.4 {
+		t.Fatalf("命中后防空应保留小数：重 %v 轻 %v", ship.Card.HeavyAA, ship.Card.LightAA)
+	}
+	// 验证 0.5 点小数防空在多次结算中按约 50% 概率追加 1 次判定（而非旧的 0.5%）。
+	extra := 0
+	for seed := uint64(1); seed <= 400; seed++ {
+		s := State{RNGState: seed * 9973}
+		if rollFractionalCount(&s, 2.5) == 3 {
+			extra++
+		}
+	}
+	if extra < 160 || extra > 240 {
+		t.Fatalf("2.5 点防空应约 50%% 概率判定 3 次，400 次中实际 %d 次", extra)
 	}
 }
 

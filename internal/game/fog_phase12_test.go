@@ -65,14 +65,14 @@ func TestConfirmedVPHidesEnemyAircraftUntilFinished(t *testing.T) {
 		t.Fatalf("确认敌舰沉没后应立即计入已确认 VP：got=%.2f want=%.2f", got, aShipVP)
 	}
 
-	// 普通终局（如投降）：立刻解锁 100% 确认的真实 VP（不含回合上限阻止分）。
-	state.Outcome = &GameOutcome{Winner: "A", Reason: "test", Scores: trueVP}
-	if got := ConfirmedVictoryPoints(state, "A"); got["A"] != trueVP["A"] || got["B"] != trueVP["B"] {
-		t.Fatalf("普通终局应解锁完整真实 VP：got=%v want=%v", got, trueVP)
+	// 任意终局（投降、目标达成或达到回合上限）：统一按 FinalVictoryPoints 100% 确认结算（规则书 14.1）。
+	finalVP := FinalVictoryPoints(state)
+	state.Outcome = &GameOutcome{Winner: "A", Reason: "test", Scores: finalVP}
+	if got := ConfirmedVictoryPoints(state, "A"); got["A"] != finalVP["A"] || got["B"] != finalVP["B"] {
+		t.Fatalf("终局应解锁完整终局真实 VP：got=%v want=%v", got, finalVP)
 	}
 
-	// 打满回合上限终局（TurnCap=true）：包含未完成普通投送目标的阻止分，与 FinalVictoryPoints 一致。
-	finalVP := FinalVictoryPoints(state)
+	// 打满回合上限终局（TurnCap=true）：同样与 FinalVictoryPoints 一致。
 	state.Outcome = &GameOutcome{Winner: "A", Reason: "turn cap", Scores: finalVP, TurnCap: true}
 	if got := ConfirmedVictoryPoints(state, "A"); got["A"] != finalVP["A"] || got["B"] != finalVP["B"] {
 		t.Fatalf("回合上限终局应与 FinalVictoryPoints 严格一致：got=%v want=%v", got, finalVP)

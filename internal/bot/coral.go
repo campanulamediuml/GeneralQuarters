@@ -466,7 +466,7 @@ func bestCoralMainTarget(snapshot *Snapshot, memory *Memory, fleet game.FleetGro
 	return best
 }
 
-func (s *HeuristicStrategy) coralFleetTargetScoreForRole(origin, role string, fleet game.FleetGroup) int {
+func (s *HeuristicStrategy) coralFleetTargetScoreForRole(snapshot *Snapshot, origin, role string, fleet game.FleetGroup) int {
 	score := 20 + fleet.ContactLevel*12 - fleet.ContactStaleTurns*12
 	for _, capital := range fleet.ContactCapitals {
 		score += s.profile.TargetValues[capital]
@@ -491,7 +491,16 @@ func (s *HeuristicStrategy) coralFleetTargetScoreForRole(origin, role string, fl
 	priority := 1000000
 	if fleetHasCarrierContact(fleet) {
 		priority = 3000000
-	} else if fleetHasCapitalContact(fleet, "battleship") {
+	} else if snapshot != nil && fleet.ContactLevel >= 3 && fleet.ContactStaleTurns <= 2 && fleet.Coord != "" {
+		// 若敌水面舰队逼近己方运输队（如 TF44 堵在 6DS 航线 4 hex 内），航母优先清空拦路敌舰（高于压机场、低于敌航母）。
+		for _, own := range snapshot.OwnFleets() {
+			if fleetHasTransport(own) && own.Coord != "" && game.Distance(own.Coord, fleet.Coord) <= 4 {
+				priority = 2500000
+				break
+			}
+		}
+	}
+	if priority < 2000000 && fleetHasCapitalContact(fleet, "battleship") {
 		priority = 2000000
 	}
 	return priority + score

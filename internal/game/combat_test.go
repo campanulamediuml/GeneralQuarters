@@ -136,6 +136,11 @@ func TestDamageRepairsAndOrganizationConfusion(t *testing.T) {
 	}
 	AdvanceShipConditions(&state)
 	AdvanceMovementCooldown(&state)
+	// 规则书 6.5：到期进水在下一回合结束时修复，回合初移动阶段仍应保留。
+	if len(unit.Damage.Flooding) != 1 {
+		t.Fatalf("进水应在回合结束时修复，不应在移动前提前移除：%+v", unit.Damage.Flooding)
+	}
+	ResolveTurnEndFlooding(&state)
 	if unit.Damage.Fire != "" || unit.Damage.DeckDamaged || len(unit.Damage.Flooding) != 0 || unit.Confusion != 1 {
 		t.Fatalf("回合状态修复错误：%+v", unit)
 	}

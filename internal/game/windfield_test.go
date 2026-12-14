@@ -150,8 +150,8 @@ func TestDeckModifierUsesLocalWind(t *testing.T) {
 	if second == "" {
 		t.Fatal("风场里找不到两个修正不同的格子")
 	}
-	unitA := &Unit{ID: "a1", Faction: "A", Type: "CV", Coord: first, Heading: heading, Deck: &FlightDeck{BaseLength: 6}}
-	unitB := &Unit{ID: "a2", Faction: "A", Type: "CV", Coord: second, Heading: heading, Deck: &FlightDeck{BaseLength: 6}}
+	unitA := &Unit{ID: "a1", Faction: "A", Type: "CV", Coord: first, Heading: heading, WindPoints: 1, Deck: &FlightDeck{BaseLength: 6}}
+	unitB := &Unit{ID: "a2", Faction: "A", Type: "CV", Coord: second, Heading: heading, WindPoints: 1, Deck: &FlightDeck{BaseLength: 6}}
 	state.Units[unitA.ID] = unitA
 	state.Units[unitB.ID] = unitB
 	if got, want := deckLengthFor(state, unitA), 6+windDeckModifier(state.WindField.DirectionAt(first), heading); got != want {
@@ -199,6 +199,8 @@ func TestNoWindFieldMeansNoModifier(t *testing.T) {
 // 风向场按 6–12 回合的节奏推进：不是每回合都动，也不会一直不动。
 func TestWindStepCadence(t *testing.T) {
 	state := sandboxState(t)
+	state.Wind = "SE"
+	state.WindField = newWindField("SE", 42)
 	if state.WindField == nil {
 		t.Fatal("沙盒剧本应该有风场")
 	}

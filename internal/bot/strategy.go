@@ -85,6 +85,7 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 	}
 	used := map[string]bool{}
 	orders := s.planMovement(snapshot, memory)
+	orders = append(orders, s.planCarrierWindHeading(snapshot, memory)...)
 	orders = append(orders, s.planRecon(snapshot, memory, used)...)
 	if s.usesCampaignDoctrine() {
 		orders = append(orders, s.planCAP(snapshot, used)...)

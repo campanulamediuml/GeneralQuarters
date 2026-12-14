@@ -18,8 +18,18 @@ func ValidReconHeading(heading string) bool {
 	return ok
 }
 
+func isSingleSeatAircraft(a *AircraftState) bool {
+	if a == nil {
+		return false
+	}
+	if a.SingleSeat != nil {
+		return *a.SingleSeat
+	}
+	return a.Kind == "fighter"
+}
+
 func canSearch(aircraft AirUnit) bool {
-	return aircraft.Kind == "recon" || aircraft.Kind == "dive_bomber" || aircraft.Kind == "torpedo_bomber"
+	return !isSingleSeatAircraft(&aircraft.AircraftState)
 }
 
 // ReconRadiusLimit 是侦察机的最远搜索半径：按侦察任务“副油箱航程”的一半计算，
@@ -307,7 +317,7 @@ func aircraftSpeed(aircraft *AirUnit) int {
 	if aircraft == nil {
 		return 2
 	}
-	if aircraft.Seaplane {
+	if aircraft.Seaplane || aircraft.Biplane {
 		return 1
 	}
 	return 2
@@ -828,6 +838,14 @@ func resolveTracking(state *State, aircraft *AirUnit, members []Unit) []EngineEv
 			chance += 2
 		} else {
 			chance++
+		}
+		if unit.Damage != nil {
+			if unit.Damage.OilLeak {
+				chance += 10
+			}
+			if unit.Damage.Fire != "" {
+				chance += 20
+			}
 		}
 	}
 	// 和发现率一样，天气只乘系数（多云 ×0.5、降雨 ×0.35、风暴 ×0.2），不再按档扣点。

@@ -91,11 +91,14 @@ func detectVisualContacts(state *State) []EngineEvent {
 			if len(members) == 0 {
 				continue
 			}
-			// 目视只是"确认这里有敌人"，情报等级仍按正常节奏每回合 +1 级（上限 4 级），
-			// 不直接跳满：等级决定成员表能不能看全，位置则按真实坐标记录，
-			// 这样"地图上画出来的位置"和"能点打击的位置"始终是同一个 hex。
-			level := recordContact(state, friendly.Faction, fleetID, members)
+			// 近距目视接触：按正常节奏每回合 +1 级（上限 4 级），且立即将初报转为已复核。
+			level, fogEvents := recordContactWithSource(state, friendly.Faction, fleetID, members, ReconSource{
+				ObserverID: friendly.ID,
+				Kind:       "visual",
+				AllowBDA:   true,
+			})
 			events = append(events, EngineEvent{Type: "visual_contact", Audience: friendly.Faction, Text: fmt.Sprintf("目视发现%s在%s（%d艘），情报等级升至%d", enemy.FleetName, enemy.Coord, len(members), level)})
+			events = append(events, fogEvents...)
 		}
 	}
 	return events

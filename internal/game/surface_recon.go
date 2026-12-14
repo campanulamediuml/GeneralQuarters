@@ -153,9 +153,9 @@ func resolveSurfaceRecon(state *State) []EngineEvent {
 			if Distance(airfield.Coord, target[0].Coord) != 1 {
 				continue
 			}
-			// 机场没有舰船，observer 传空：少掉"己方舰队船只每艘+1%"那一项。
-			// 侦察基础加成要按机场阵营补上（surfaceReconChance 拿不到 observer 的阵营）。
-			chance := surfaceReconChance(*state, nil, target) + rulesFor(*state, airfield.Faction).ReconBaseBonus
+			// 机场没有舰船，observer 传空：少掉"己方舰队船只每艘+1%"，但机场已校验装备对海雷达（+20%）
+			// 并按机场阵营补上侦察基础加成。
+			chance := math.Min(100, surfaceReconChance(*state, nil, target)+20+rulesFor(*state, airfield.Faction).ReconBaseBonus)
 			roll := probabilityRoll(&state.RNGState)
 			if roll >= chance {
 				continue

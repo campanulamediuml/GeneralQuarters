@@ -275,10 +275,7 @@ func FinalScoreBreakdown(state State) map[string][]ScoreLine {
 //   - 若状态显式登记了 ConfirmedLosses[observer]，敌方舰船击沉/航母瘫痪仅计入已确认条目。
 func ConfirmedScoreBreakdown(state State, observer string) map[string][]ScoreLine {
 	if state.Outcome != nil {
-		if state.Outcome.TurnCap {
-			return FinalScoreBreakdown(state)
-		}
-		return ScoreBreakdown(state)
+		return FinalScoreBreakdown(state)
 	}
 	if state.Fog.DisableConfirmedVP || (observer != "A" && observer != "B") {
 		return ScoreBreakdown(state)

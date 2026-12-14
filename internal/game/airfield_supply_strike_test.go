@@ -153,6 +153,11 @@ func TestGroundAircraftCanResolveSupplyStrike(t *testing.T) {
 	if got := groundTaskTargetKind(state, plane); got != StrikeTargetAir {
 		t.Fatalf("陆基清滩应使用对地目标类型，实际 %s", got)
 	}
+	// 第 1 回合抵达机场标记接敌，第 2 回合发起清滩空袭（规则书 9.2）。
+	advanceGroundAttack(&state, plane)
+	if !plane.Engaged {
+		t.Fatal("陆基清滩抵达机场后应先标记接敌")
+	}
 	advanceGroundAttack(&state, plane)
 	if len(state.AirCombats) != 1 || !state.AirCombats[0].SupplyStrike {
 		t.Fatalf("陆基清滩没有进入物资空袭结算：%+v", state.AirCombats)

@@ -269,6 +269,16 @@ func ammunitionDepletionChance(state State, faction string, own, opposing int) f
 	return rulesFor(state, faction).AmmunitionDepletionChance(own, opposing)
 }
 
+func countFighters(group []*AirUnit) int {
+	n := 0
+	for _, unit := range group {
+		if unit != nil && unit.Kind == "fighter" {
+			n++
+		}
+	}
+	return n
+}
+
 func resolveAmmunition(state *State, attackers, defenders []*AirUnit, report *AirCombatReport) []EngineEvent {
 	events := []EngineEvent{}
 	groups := []struct {
@@ -278,8 +288,9 @@ func resolveAmmunition(state *State, attackers, defenders []*AirUnit, report *Ai
 		ownCount   int
 		otherCount int
 	}{
-		{own: attackers, opposing: defenders, ownSide: true, ownCount: len(attackers), otherCount: len(defenders)},
-		{own: defenders, opposing: attackers, ownSide: false, ownCount: len(defenders), otherCount: len(attackers)},
+		// 规则书 9.4：空战弹药比例分子为本方战斗机算子数，分母为对方飞机算子数。
+		{own: attackers, opposing: defenders, ownSide: true, ownCount: countFighters(attackers), otherCount: len(defenders)},
+		{own: defenders, opposing: attackers, ownSide: false, ownCount: countFighters(defenders), otherCount: len(attackers)},
 	}
 	for _, group := range groups {
 		for _, aircraft := range group.own {
@@ -410,7 +421,10 @@ func resolveDogfightPhase(state *State, attackers, defenders []*AirUnit, report 
 			}
 		}
 	}
-	for _, aircraft := range bombers {
+	for _, aircraft := range attackers {
+		if !strikeBomber(aircraft) {
+			continue
+		}
 		if operationalAircraft(state, aircraft) && !hitUnits[aircraft.ID] && !aircraft.Confusion && probabilityRoll(&state.RNGState) < 25 {
 			aircraft.Confusion = true
 			events = append(events, EngineEvent{Type: "air_confusion", Audience: aircraft.Faction, Text: aircraft.Model + "在空战中被打散编队"})
@@ -586,12 +600,8 @@ func resolveHeavyAA(state *State, attackers []*AirUnit, defenders []Unit, coord 
 	}
 	chance := aaHitChance(*state, coord, true, faction)
 	hits := 0
-	shots := int(heavy)
-	// 防空值恒为整数，这里就是"X 点防空进行 X 次判定"。
-	// 小数部分那一支只会在手搭的测试数据里出现：整数部分逐点判定，小数部分作为追加一次判定的概率。
-	if probabilityRoll(&state.RNGState) <= (heavy - float64(shots)) {
-		shots++
-	}
+	// 防空值支持小数：整数部分逐点判定，小数部分按对应百分比概率追加一次判定。
+	shots := rollFractionalCount(state, heavy)
 	for ; shots > 0; shots-- {
 		if probabilityRoll(&state.RNGState) < chance {
 			target := randomOperationalAircraft(state, attackers)
@@ -621,8 +631,9 @@ func carrierLightAABoost(state State, target *Unit) float64 {
 		return 0
 	}
 	highest := 0.0
+	targetFleet := FleetKey(target)
 	for _, unit := range state.Units {
-		if unit.Faction == target.Faction && unit.Coord == target.Coord && unit.ID != target.ID && unit.Card.LightAA > highest {
+		if unit.Faction == target.Faction && unit.Coord == target.Coord && FleetKey(unit) == targetFleet && unit.ID != target.ID && unit.Card.LightAA > highest {
 			highest = unit.Card.LightAA
 		}
 	}
@@ -673,11 +684,8 @@ func resolveLightAAPool(state *State, attackers []*AirUnit, target *Unit, mixed 
 	}
 	events := []EngineEvent{}
 	value := lightAAPoolValue(*state, target)
-	shots := int(value)
-	// 小数防空：整数部分逐点判定，小数部分作为追加一次判定的概率（0–1 → 0–100%）
-	if probabilityRoll(&state.RNGState) <= (value - float64(shots)) {
-		shots++
-	}
+	// 小数防空：整数部分逐点判定，小数部分按百分比概率追加一次判定。
+	shots := rollFractionalCount(state, value)
 	for ; shots > 0; shots-- {
 		pool := activeAircraft(state, attackers)
 		if len(pool) == 0 {
@@ -797,11 +805,11 @@ func strikeHitChance(state State, attacker *AirUnit, target *Unit, mixed, capRem
 	case isLevelBomber(attacker) && !isTorpedoAttack(attacker):
 		chance *= levelBomberShipPenalty
 	}
-	if chance < 5 {
-		return 5
+	if chance < 0 {
+		return 0
 	}
-	if chance > 95 {
-		return 95
+	if chance > 100 {
+		return 100
 	}
 	return chance
 }
@@ -1130,6 +1138,16 @@ func resolveBombingOn(state *State, attacker *AirUnit, target *Unit, mixed, capR
 	return events
 }
 
+func survivingAttackers(state *State, attackers []*AirUnit) int {
+	n := 0
+	for _, a := range attackers {
+		if a != nil && state.Aircraft[a.ID] != nil {
+			n++
+		}
+	}
+	return n
+}
+
 func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 	members := taskAircraft(*state, taskID)
 	attackers := []*AirUnit{}
@@ -1164,9 +1182,9 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 		}
 		ships = append(ships, unit)
 	}
-	// 没有认领舰队（旧存档里的编队、或者认领的舰队已经不在这一格）时才退回整格结算，
-	// 免得空袭对着一个已经没有目标的位置空转。
-	if len(ships) == 0 {
+	// 未指定目标舰队时（如旧存档或机会攻击），才匹配同格敌舰；
+	// 明确指定了目标舰队且该舰队已离开或被歼灭时，不得擅自转打同格其他未指定舰队（规则书 8.4、9.5）。
+	if len(ships) == 0 && targetFleet == "" {
 		for _, unit := range unitsAt(*state, coord) {
 			if unit.Faction != faction {
 				ships = append(ships, unit)
@@ -1240,12 +1258,15 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 			continue
 		}
 		bombers = append(bombers, aircraft)
-		kind := aircraft.Kind
-		if kind == "fighter" {
-			// 挂弹战斗机走炸弹波，编队判定也按炸弹机算，不额外算一种"战斗机"编队。
-			kind = "dive_bomber"
+		// 规则书 9.5：水平／战略轰炸机、俯冲轰炸机、鱼雷机中任意两种混编 +10%。
+		switch {
+		case isTorpedoAttack(aircraft):
+			mixedKinds["torpedo"] = true
+		case aircraft.Kind == "dive_bomber":
+			mixedKinds["dive"] = true
+		case isHighAltitudeBomber(aircraft) || isLevelBomber(aircraft) || aircraft.Kind == "level_bomber" || aircraft.Kind == "strategic_bomber" || aircraft.Kind == "medium_bomber":
+			mixedKinds["level"] = true
 		}
-		mixedKinds[kind] = true
 	}
 	mixed := len(mixedKinds) > 1
 	// 规则书 865 行：重型防空从“当前参与空袭的算子”里随机选目标——护航战斗机同样会被打，
@@ -1301,7 +1322,7 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 	}
 	report.ShipsHit = fleetHits
 	report.ClaimedStrikeHits = rollClaimedStrikeHits(state, report.StrikeHits, report.BombAttempts, coord)
-	lostContact := bdaFogEnabled(*state) && attackersRemaining == 0 && !reconTrackingFleetAtTarget(*state, faction, fleetID)
+	lostContact := bdaFogEnabled(*state) && survivingAttackers(state, attackers) == 0 && !reconTrackingFleetAtTarget(*state, faction, fleetID)
 	report.LostContact = lostContact
 	if bdaFogEnabled(*state) && report.BombAttempts > 0 {
 		report.BDAPending = true
@@ -1516,7 +1537,7 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 	}
 	report.ShipsHit = fleetHits
 	report.ClaimedStrikeHits = rollClaimedStrikeHits(state, report.StrikeHits, report.BombAttempts, coord)
-	report.LostContact = bdaFogEnabled(*state) && attackersRemaining == 0 && !reconTrackingFleetAtTarget(*state, aircraft.Faction, fleetID)
+	report.LostContact = bdaFogEnabled(*state) && survivingAttackers(state, attackers) == 0 && !reconTrackingFleetAtTarget(*state, aircraft.Faction, fleetID)
 	if bdaFogEnabled(*state) && report.BombAttempts > 0 {
 		report.BDAPending = true
 		markFleetBDAPending(state, aircraft.Faction, fleetID)
@@ -1602,9 +1623,48 @@ func landingFailureChance(reserve int) float64 {
 	}
 }
 
+// triggerDeckCrashAccident 结算规则书 7.8 甲板事故：
+// 剩余航程 <= -2 的飞机降落失败撞上甲板时，摧毁甲板上随机 1–2 个航空算子，并使航母暂停作业 1 回合。
+func triggerDeckCrashAccident(state *State, carrier *Unit) []EngineEvent {
+	if state == nil || carrier == nil || carrier.Deck == nil || !IsCarrier(carrier) {
+		return nil
+	}
+	onDeck := []string{}
+	for _, id := range sortedAirUnitIDs(*state) {
+		a := state.Aircraft[id]
+		if a == nil || a.CarrierID != carrier.ID {
+			continue
+		}
+		if a.Status == "deck" || a.Status == "ready" || a.Status == "recovery" || (a.Status == "service" && a.DeckService) {
+			onDeck = append(onDeck, id)
+		}
+	}
+	destroyed := 0
+	if len(onDeck) > 0 {
+		want := 1 + int(nextUint64(&state.RNGState)%2)
+		if want > len(onDeck) {
+			want = len(onDeck)
+		}
+		for i := 0; i < want; i++ {
+			pick := int(nextUint64(&state.RNGState) % uint64(len(onDeck)))
+			victimID := onDeck[pick]
+			onDeck = append(onDeck[:pick], onDeck[pick+1:]...)
+			delete(state.Aircraft, victimID)
+			destroyed++
+		}
+	}
+	// 本回合余下阶段立即停摆，回合末递减 1 后下一整回合仍保持暂停作业（共暂停 1 个完整回合）。
+	carrier.Deck.AccidentSuspendTurns = 2
+	carrier.Deck.Operation = "recover"
+	if destroyed > 0 {
+		return []EngineEvent{{Type: "deck_crash_accident", Audience: carrier.Faction, Text: fmt.Sprintf("%s发生严重甲板着舰事故，摧毁甲板上%d个航空算子并暂停作业 1 回合", carrier.Name, destroyed)}}
+	}
+	return []EngineEvent{{Type: "deck_crash_accident", Audience: carrier.Faction, Text: fmt.Sprintf("%s发生严重甲板着舰事故，暂停作业 1 回合", carrier.Name)}}
+}
+
 // resolveLandingRisk 在着舰前结算备用油透支。crashed 为 true 表示算子已经在着舰时损失，
-// 调用方不能再继续走落地流程。
-func resolveLandingRisk(state *State, aircraft *AirUnit) (bool, []EngineEvent) {
+// 调用方不能再继续走落地流程。host 非空且为航母时，剩余航程 <= -2 着舰失败会触发甲板事故（规则书 7.8）。
+func resolveLandingRisk(state *State, aircraft *AirUnit, host *Unit) (bool, []EngineEvent) {
 	if state == nil || aircraft == nil {
 		return false, nil
 	}
@@ -1620,7 +1680,11 @@ func resolveLandingRisk(state *State, aircraft *AirUnit) (bool, []EngineEvent) {
 	// 摔毁的算子从来没有真正上舰：它在放飞时就已经从 Card.Aircraft 里扣掉了，
 	// 这里再加回去等于凭空多出一架，机库计数会一路涨到"21/18"，还会挡住后续转场和回收。
 	delete(state.Aircraft, aircraft.ID)
-	return true, []EngineEvent{{Type: "air_landing_crash", Audience: aircraft.Faction, Text: fmt.Sprintf("%s备用油透支（剩余%d），着舰失败，算子损毁", model, reserve)}}
+	events := []EngineEvent{{Type: "air_landing_crash", Audience: aircraft.Faction, Text: fmt.Sprintf("%s备用油透支（剩余%d），着舰失败，算子损毁", model, reserve)}}
+	if host != nil && IsCarrier(host) && !aircraft.Seaplane && reserve <= -2 {
+		events = append(events, triggerDeckCrashAccident(state, host)...)
+	}
+	return true, events
 }
 
 // resolveGroundLandingRisk 是机场飞机的同一套判定。
@@ -1729,7 +1793,7 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 		delete(state.Aircraft, aircraft.ID)
 		return []EngineEvent{{Type: "air_destroyed", Audience: aircraft.Faction, Text: aircraft.Model + "失去母舰且无可用甲板或机场，燃油耗尽，航空算子被摧毁"}}
 	}
-	for steps := 0; steps < 2 && aircraft.Coord != carrier.Coord; steps++ {
+	for steps := 0; steps < aircraftSpeed(aircraft) && aircraft.Coord != carrier.Coord; steps++ {
 		next := nextFlightCoord(*state, aircraft, carrier.Coord)
 		if next == "" {
 			break
@@ -1751,6 +1815,18 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 	}
 	aircraft.LandingWait = false
 	host := landingCarrier(state, aircraft, carrier)
+	emergencyEvents := []EngineEvent{}
+	if host == nil {
+		if emerg := emergencyLandingCarrier(state, aircraft, carrier); emerg != nil {
+			host = emerg
+			host.Deck.Operation = "recover"
+			emergencyEvents = append(emergencyEvents, EngineEvent{
+				Type:     "emergency_recovery",
+				Audience: aircraft.Faction,
+				Text:     fmt.Sprintf("%s燃油告急（剩余%d），打断%s起飞作业执行紧急回收", aircraft.Model, aircraft.ReserveLeft(), host.Name),
+			})
+		}
+	}
 	if host == nil {
 		// 没有实际接收舰时不判事故。只在永久失去甲板时启动备降，其余情况继续盘旋耗油。
 		landIfCapacity(state, aircraft, carrier)
@@ -1767,26 +1843,28 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 	if aircraft.Faction == "B" && aircraft.Damaged && host.ID != aircraft.OriginCarrierID {
 		model := aircraft.Model
 		delete(state.Aircraft, aircraft.ID)
-		return []EngineEvent{{Type: "damaged_diversion_crash", Audience: aircraft.Faction, Text: fmt.Sprintf("%s受损，备降非出击母舰%s时因舰务协同失败坠毁", model, host.Name)}}
+		return append(emergencyEvents, EngineEvent{Type: "damaged_diversion_crash", Audience: aircraft.Faction, Text: fmt.Sprintf("%s受损，备降非出击母舰%s时因舰务协同失败坠毁", model, host.Name)})
 	}
-	// 夜航摔毁判定（规则书 520–524 行）：夜间实际着舰时每个算子额外 70% 摔毁。
+	// 规则书 7.3：降落顺序为 备用油 → 跑道/甲板 → 夜间，算子被摧毁后停止后续判定。
+	crashed, riskEvents := resolveLandingRisk(state, aircraft, host)
+	if crashed {
+		return append(emergencyEvents, riskEvents...)
+	}
+	// 夜航摔毁判定（规则书 12.1）：夜间实际着舰时每个算子额外 70% 摔毁。
 	// 舰队自带的水上飞机也走这条；水上飞机基地的回场由 landAtAirfield 单独处理。
 	if state.Night && probabilityRoll(&state.RNGState) < 70 {
 		model := aircraft.Model
 		delete(state.Aircraft, aircraft.ID)
-		return []EngineEvent{{Type: "night_landing_crash", Audience: aircraft.Faction, Text: model + "夜间降落失败，撞上甲板"}}
-	}
-	crashed, riskEvents := resolveLandingRisk(state, aircraft)
-	if crashed {
-		return riskEvents
+		return append(append(emergencyEvents, riskEvents...), EngineEvent{Type: "night_landing_crash", Audience: aircraft.Faction, Text: model + "夜间降落失败，撞上甲板"})
 	}
 	aircraft.CarrierID = host.ID
 	landOnCarrier(state, aircraft, host)
 	aircraft.OriginCarrierID = host.ID
 	aircraft.Confusion = false
 	if aircraft.TaskKind == "recon" {
-		return append(riskEvents, reconRecoveredEvent(aircraft, host))
+		return append(append(emergencyEvents, riskEvents...), reconRecoveredEvent(aircraft, host))
 	}
+	riskEvents = append(emergencyEvents, riskEvents...)
 	landing := "，等待升降机下降"
 	if aircraft.DeckCycle {
 		landing = "，留在甲板热加油整备"

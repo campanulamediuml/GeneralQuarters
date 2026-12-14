@@ -93,6 +93,10 @@ func TestAvoidEngagementStopsWhenNoDetour(t *testing.T) {
 	enemy := &Unit{ID: "blocker", FleetID: "blocker", Faction: "B", Type: "CA", Name: "堵路舰", Coord: next,
 		Strength: 5, MaxStrength: 5, MoveCooldown: 99, Card: ShipCard{SpeedClass: "normal"}}
 	state.Units[enemy.ID] = enemy
+	if state.Contacts["A"] == nil {
+		state.Contacts["A"] = map[string]*FleetContact{}
+	}
+	state.Contacts["A"]["blocker"] = &FleetContact{FleetID: "blocker", Faction: "B", Level: 3, Count: 1, ReportedCount: 1, Confirmed: true, Coord: next}
 	for _, neighbor := range Neighbors(attacker.Coord) {
 		if neighbor == next || !inBounds(state.Map, neighbor) {
 			continue
@@ -125,13 +129,14 @@ func TestAdvantageEngagementNeedsSuperiority(t *testing.T) {
 		Strength: 5, MaxStrength: 5, MoveCooldown: 99, Card: ShipCard{SpeedClass: "normal"}}
 	unit.Destination = "0205"
 	unit.Engagement = string(EngageAdvantage)
-	// 情报显示对方很大：停下来。
-	state.Contacts["A"] = map[string]*FleetContact{"enemy-x": {FleetID: "enemy-x", Faction: "B", Level: 2, Count: 99, Coord: next}}
+	// 情报显示对方在 next 格且规模很大：停下来。
+	state.Contacts["A"] = map[string]*FleetContact{"enemy-x": {FleetID: "enemy-x", Faction: "B", Level: 3, Count: 99, ReportedCount: 99, Confirmed: true, Coord: next}}
 	if got, _ := autoNavStep(&state, unit); got != "" {
 		t.Fatalf("兵力不占优势时不应进入：%s", got)
 	}
 	// 情报显示对方只有 1 艘：进入。
 	state.Contacts["A"]["enemy-x"].Count = 1
+	state.Contacts["A"]["enemy-x"].ReportedCount = 1
 	if got, _ := autoNavStep(&state, unit); got != next {
 		t.Fatalf("兵力占优时应进入 %s，实际 %q", next, got)
 	}

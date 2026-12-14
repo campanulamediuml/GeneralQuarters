@@ -247,6 +247,8 @@ func ApplyMoveCooldown(state *State, leader *Unit) int {
 			unit.MoveCooldown = cooldown
 		}
 		unit.CyclePos = next
+		// 移动获得等于冷却回合数的在航操作点数（规则书 13.4）。
+		unit.WindPoints = cooldown + 1
 	}
 	return cooldown
 }
@@ -285,6 +287,10 @@ func AdvanceMovementCooldown(state *State) {
 		unit.Moved = false
 		if unit.MoveCooldown > 0 {
 			unit.MoveCooldown--
+		}
+		// 到下一个可移动回合操作点数归零：停船失去全速甲板风（规则书 13.4）。
+		if unit.MoveCooldown <= 0 {
+			unit.WindPoints = 0
 		}
 		if unit.Confusion > 0 {
 			unit.Confusion--

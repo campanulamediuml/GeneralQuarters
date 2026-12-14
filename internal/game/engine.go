@@ -326,8 +326,8 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		fleetHomes[fleetID] = home
 		card := definition.Card
 		// 防空值进对局时就是整数：老单位库里写了小数的（0.7、1.4、2.8 这类）按 int 截断。
-		card.HeavyAA = intAA(card.HeavyAA)
-		card.LightAA = intAA(card.LightAA)
+		card.HeavyAA = roundAA(card.HeavyAA)
+		card.LightAA = roundAA(card.LightAA)
 		// 剪影路径随卡下发：前端不再靠舰名硬编码映射。
 		if card.Picture == "" {
 			card.Picture = definition.Picture
@@ -377,10 +377,10 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 				card.ElevatorCount = *o.ElevatorCount
 			}
 			if o.HeavyAA != nil {
-				card.HeavyAA = intAA(*o.HeavyAA)
+				card.HeavyAA = roundAA(*o.HeavyAA)
 			}
 			if o.LightAA != nil {
-				card.LightAA = intAA(*o.LightAA)
+				card.LightAA = roundAA(*o.LightAA)
 			}
 			if o.MainGunCount != nil {
 				card.MainGunCount = *o.MainGunCount
@@ -442,7 +442,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		state.Aircraft[deployment.ID] = &AirUnit{AircraftState: AircraftState{ID: deployment.ID, DefinitionID: definition.ID, Faction: carrier.Faction,
 			Model: definition.Model, Kind: definition.Kind, Skill: skill, Picture: definition.Picture, PictureMode: definition.PictureMode, Status: "hangar", Strength: definition.Strength,
 			BaseRange: definition.Range, Loadout: initialLoadout,
-			MaxRange: fuel.Available(), Fuel: fuel, RemainingRange: fuel.Available(), AirCombat: definition.AirCombat, AntiShip: definition.AntiShip, AntiGround: definition.AntiGround, BombCapable: definition.BombCapable, Seaplane: definition.Seaplane, AirfieldOnly: definition.AirfieldOnly, TorpedoCapable: definition.TorpedoCapable, HighAltitudeBomber: definition.HighAltitudeBomber}, CarrierID: carrier.ID,
+			MaxRange: fuel.Available(), Fuel: fuel, RemainingRange: fuel.Available(), AirCombat: definition.AirCombat, AntiShip: definition.AntiShip, AntiGround: definition.AntiGround, BombCapable: definition.BombCapable, Seaplane: definition.Seaplane, AirfieldOnly: definition.AirfieldOnly, TorpedoCapable: definition.TorpedoCapable, HighAltitudeBomber: definition.HighAltitudeBomber, Biplane: definition.Biplane, SingleSeat: definition.SingleSeat}, CarrierID: carrier.ID,
 			Name: definition.Name,
 		}
 		carrier.Card.Aircraft++
@@ -527,7 +527,7 @@ func deployAirfields(state *State, scenario ScenarioDefinition, airDefinitions a
 			Type: definition.Type, Picture: picture,
 			Runways: definition.Runways, MaxStrength: definition.Runways * 5,
 			HangarCapacity: definition.HangarCapacity,
-			Radar:          definition.Radar, HeavyAA: intAA(definition.HeavyAA), LightAA: intAA(definition.LightAA),
+			Radar:          definition.Radar, HeavyAA: roundAA(definition.HeavyAA), LightAA: roundAA(definition.LightAA),
 			Coastal: definition.Coastal, CoastalCaliber: coastalCaliber, CoastalFortified: definition.CoastalFortified && definition.Coastal > 0,
 			// 弹药供给跟着机场定义走：剧本写"这个基地不提供鱼雷"就只发炸弹。
 			Supply: definition.Supply,
@@ -562,7 +562,7 @@ func deployAirfields(state *State, scenario ScenarioDefinition, airDefinitions a
 				BaseRange: aircraftDef.Range, Loadout: initialGroundLoadout,
 				MaxRange: fuel.Available(), RemainingRange: fuel.Available(),
 				AirCombat: aircraftDef.AirCombat, AntiShip: aircraftDef.AntiShip, AntiGround: aircraftDef.AntiGround, BombCapable: aircraftDef.BombCapable,
-				AirfieldOnly: aircraftDef.AirfieldOnly, Seaplane: aircraftDef.Seaplane, TorpedoCapable: aircraftDef.TorpedoCapable, HighAltitudeBomber: aircraftDef.HighAltitudeBomber,
+				AirfieldOnly: aircraftDef.AirfieldOnly, Seaplane: aircraftDef.Seaplane, TorpedoCapable: aircraftDef.TorpedoCapable, HighAltitudeBomber: aircraftDef.HighAltitudeBomber, Biplane: aircraftDef.Biplane, SingleSeat: aircraftDef.SingleSeat,
 				// 侦察半径按"不含备用油"的航程折半：备用油只够回家，不能用来搜索（规则书 69 行）。
 				ReconRadiusLimit: max(1, fuel.Available()/2)}, AirfieldID: airfield.ID,
 			}
@@ -883,7 +883,7 @@ func boxCoords(gameMap MapDefinition, box DeployBox, carrier bool, airfieldCoord
 
 // groundAirView 把舰载侦察算子投影成机场算子形态，用于复用机场发现逻辑。
 func groundAirView(aircraft *AirUnit) *AirfieldAirUnit {
-	return &AirfieldAirUnit{AircraftState: AircraftState{ID: aircraft.ID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind, Heading: aircraft.Heading, SectorWidth: aircraft.SectorWidth, OriginCoord: aircraft.OriginCoord, BombCapable: aircraft.BombCapable, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber}}
+	return &AirfieldAirUnit{AircraftState: AircraftState{ID: aircraft.ID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind, Heading: aircraft.Heading, SectorWidth: aircraft.SectorWidth, OriginCoord: aircraft.OriginCoord, BombCapable: aircraft.BombCapable, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber, Biplane: aircraft.Biplane, SingleSeat: aircraft.SingleSeat}}
 }
 
 func ValidateOrder(state State, faction string, order Order) error {
@@ -965,9 +965,6 @@ func ValidateOrder(state State, faction string, order Order) error {
 		}
 		if FleetWithdrawing(state, FleetKey(unit)) {
 			return fmt.Errorf("强制撤离中的舰队不受玩家控制")
-		}
-		if FleetHasCarrier(state, FleetKey(unit)) {
-			return fmt.Errorf("含航母的舰队固定为消极避战，不能改为主动交战")
 		}
 		switch EngagementSetting(order.Engagement) {
 		case "", "aggressive", "advantage", "avoid":
@@ -1223,6 +1220,7 @@ func ApplyImmediateMove(state *State, order Order) []EngineEvent {
 		events = append(events, EngineEvent{Type: "unit_moved", Audience: unit.Faction, Text: fmt.Sprintf("%s从%s移动至%s（约%d节）", unit.Name, from, order.Coord, knots)})
 	}
 	ApplyMoveCooldown(state, leader)
+	RefreshDeckLengths(state)
 	// 移动后岸轰停留计时重新开始
 	clearFleetStay(state, FleetKey(leader))
 	syncEmbarkedAircraft(state)
@@ -1435,6 +1433,83 @@ func airOrderIsGround(state State, order Order) bool {
 	return false
 }
 
+func prepareWindAndHeadingForTurn(state *State, orders []Order) {
+	for fleetID := range plannedMovingFleets(*state, orders) {
+		heading := plannedMoveHeading(*state, orders, fleetID)
+		for _, unit := range state.Units {
+			if unit == nil || FleetKey(unit) != fleetID {
+				continue
+			}
+			if heading != "" {
+				unit.Heading = heading
+			}
+		}
+		leader := fleetNavLeader(state, fleetID)
+		if leader != nil {
+			cycle := FleetMoveCycle(*state, leader)
+			pos := leader.CyclePos
+			if pos < 0 || pos >= len(cycle) {
+				pos = 0
+			}
+			points := cycle[pos] + 1
+			for _, unit := range state.Units {
+				if unit != nil && FleetKey(unit) == fleetID {
+					unit.WindPoints = points
+				}
+			}
+		}
+	}
+}
+
+func plannedMovingFleets(state State, orders []Order) map[string]bool {
+	moving := map[string]bool{}
+	for _, order := range orders {
+		if order.Type != "SET_MOVE" {
+			continue
+		}
+		unit := state.Units[order.UnitID]
+		if unit == nil || MovementBlocked(state, unit) {
+			continue
+		}
+		moving[FleetKey(unit)] = true
+	}
+	for _, unit := range state.Units {
+		if unit == nil || unit.Destination == "" {
+			continue
+		}
+		if FleetWithdrawing(state, FleetKey(unit)) || MovementBlocked(state, unit) {
+			continue
+		}
+		next, _ := autoNavStep(&state, unit)
+		if next != "" {
+			moving[FleetKey(unit)] = true
+		}
+	}
+	return moving
+}
+
+func plannedMoveHeading(state State, orders []Order, fleetID string) string {
+	for _, order := range orders {
+		if order.Type != "SET_MOVE" {
+			continue
+		}
+		unit := state.Units[order.UnitID]
+		if unit == nil || FleetKey(unit) != fleetID {
+			continue
+		}
+		return headingBetween(unit.Coord, order.Coord)
+	}
+	leader := fleetNavLeader(&state, fleetID)
+	if leader == nil {
+		return ""
+	}
+	next, _ := autoNavStep(&state, leader)
+	if next == "" {
+		return ""
+	}
+	return headingBetween(leader.Coord, next)
+}
+
 func ResolveOrders(state *State, orders []Order) []EngineEvent {
 	if state.DeferCooldown {
 		state.DeferCooldown = false
@@ -1447,7 +1522,8 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 	// 潜艇：先按 1d6 相位随机巡逻，再结算同格潜艇战/反潜作业（规则书〈猎杀潜航〉）。
 	AdvanceSubmarines(state)
 	events = append(events, ResolveSubmarinePhase(state)...)
-	// 朝向已定，按风向重算甲板长度；本回合起飞/降落容量以此为基准（规则书 824 行）。
+	// 朝向已定，按风向与在航操作点数重算甲板作业长度；本回合起降容量以此为基准（规则书 13.4）。
+	prepareWindAndHeadingForTurn(state, orders)
 	RefreshDeckLengths(state)
 	events = append(events, AdvanceShipConditions(state)...)
 	// 上回合可能留下了 0 生命值的幽灵舰（延迟沉没没被 flush），先清干净再结算航空与编队。
@@ -1590,6 +1666,11 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 	// 天色收尾：快照里的 night 对应下一回合（服务端紧接着会 turn+1），
 	// 入夜后仍在天上的算子继续返航，实际着舰时才判夜间事故。
 	events = append(events, settleDayNightAtTurnEnd(state)...)
+	// 回合结束：到期进水在下一回合结束时修复（规则书 6.5）。
+	ResolveTurnEndFlooding(state)
+	// 回合结束：动态天气与风场按规则书结算顺序在回合末推进（规则书 2.2、13.2、13.3）。
+	events = append(events, StepWeather(state)...)
+	events = append(events, StepWind(state)...)
 	// 胜利条件（DESIGN.md 49 行）：每回合结算后统一判定一次。
 	// 回合结束对账：花名册里有、现在不在编的算子记为损失（击落/油箱耗尽/随舰沉没/机库被炸）。
 	settleAircraftLosses(state)
@@ -1672,17 +1753,14 @@ func advanceTurnStart(state *State) {
 	// 空袭打断起降只作用于发生空袭的当回合，新回合开始时清空。
 	state.AirAttackedFleets = map[string]int{}
 	state.AirAttackedAirfields = map[string]int{}
+	state.ShoreBombardedFleets = map[string]bool{}
 }
 
 // advanceTurnStartWithEvents 在 advanceTurnStart 的基础上返回昼夜切换等回合开始事件。
 func advanceTurnStartWithEvents(state *State) []EngineEvent {
 	advanceTurnStart(state)
 	// 回合开始状态处理：按剧本的昼夜循环刷新白天/夜间（规则书 199、587–593 行）。
-	events := UpdateDayNight(state)
-	// 动态天气（规则书 313–314、815 行）：剧本开启天气系统时按间隔刷新。
-	events = append(events, StepWeather(state)...)
-	// 风向场单独一条节奏：每 6–12 回合缓慢挪一次，不受天气格刷新间隔约束。
-	return append(events, StepWind(state)...)
+	return UpdateDayNight(state)
 }
 
 // AdvanceTurnStart 是服务端可见的回合开始钩子：刷新昼夜等回合级状态并返回事件。
@@ -1873,6 +1951,12 @@ func VisibleFleets(state State, faction string) []FleetGroup {
 			fleet.MoveKnots = FleetCycleKnots(state, &leader)
 			fleet.MoveCycle = FleetMoveCycle(state, &leader)
 			fleet.MoveCooldown = FleetMoveCooldown(state, id)
+			for _, unit := range members {
+				if unit.WindPoints > fleet.WindPoints {
+					fleet.WindPoints = unit.WindPoints
+				}
+			}
+			fleet.Underway = FleetUnderway(state, id)
 			fleet.Confusion = FleetConfusion(state, id)
 			// 自动航行信息只给自己看，敌方不该看到对方的航线规划。
 			fleet.Destination = FleetDestination(state, id)

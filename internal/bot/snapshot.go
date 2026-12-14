@@ -72,6 +72,7 @@ type Snapshot struct {
 	Entry              Entry
 	EnemyAir           json.RawMessage
 	RadioUsed          []string
+	Wind               *game.WindView
 	pendingLaunch      map[string]int
 	objectiveETAs      map[string]int
 }
@@ -111,6 +112,7 @@ func loadSnapshot(ctx context.Context, client *cliClient) (*Snapshot, error) {
 			{"deploy_zone", &snapshot.DeployZone},
 			{"entry", &snapshot.Entry},
 			{"enemy_air", &snapshot.EnemyAir},
+			{"wind", &snapshot.Wind},
 		}
 		torn := false
 		for _, section := range sections {

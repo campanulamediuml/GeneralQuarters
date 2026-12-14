@@ -128,10 +128,13 @@ func AviationAvailable(unit *Unit) bool {
 	if unit == nil || unit.Deck == nil {
 		return false
 	}
+	if unit.Deck.AccidentSuspendTurns > 0 {
+		return false
+	}
 	damage := EnsureDamage(unit)
 	// 甲板损伤停止升降机和起降，但机库整备继续；起降另由 launchBlockReason / landingBlockReason 判定。
-	// 小型火灾连整备也停止；起火燃烧只禁止起降，整备和升降机调度照常。
-	if damage.Disabled || damage.Tilt || damage.DeckDestroyed || damage.Fire == "small" {
+	// 小型火灾连整备和升降机一起停止；起火燃烧与倾斜只禁止起降，整备和升降机调度照常（规则书 7.5、7.6）。
+	if damage.Disabled || damage.DeckDestroyed || damage.Fire == "small" {
 		return false
 	}
 	available := 0
@@ -518,7 +521,15 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 				return fmt.Errorf("CAP算子各自独立，不能加入侦察组或攻击编队")
 			}
 		} else if order.Type == "LAUNCH_RECON" {
-			// 只数"还在用"的组：已经全部落地/下降中的旧组不该继续占名额，
+			// 无风场（旧夹具/无风剧本）时甲板长度直接作为容量，保持旧行为。
+		if state.Wind == "" && state.WindField == nil {
+			for _, aircraft := range aircraftList {
+				if ship := state.Units[aircraft.CarrierID]; ship != nil && ship.Deck != nil && ship.Deck.Length > 0 {
+					// no-op: legacy path handled in validateLaunchCapacity
+				}
+			}
+		}
+		// 只数"还在用"的组：已经全部落地/下降中的旧组不该继续占名额，
 			// 否则打完一轮就再也开不了新组，玩家会觉得"侦察任务不能换了"。
 			active := map[string][]*AirUnit{}
 			for _, aircraft := range state.Aircraft {
@@ -740,8 +751,14 @@ func launchBlockReason(state State, carrier *Unit) string {
 	if carrier == nil || carrier.Deck == nil || carrier.Deck.Length <= 0 {
 		return "没有可用飞行甲板"
 	}
+	if carrier.Deck.OverparkLocked {
+		return "逆风超停飞机尚未降回机库，暂停起降"
+	}
 	if carrier.Withdrawing || FleetWithdrawing(state, FleetKey(carrier)) {
 		return "正在强制撤离，无法起飞"
+	}
+	if carrier.Deck.AccidentSuspendTurns > 0 {
+		return "甲板发生事故，暂停作业清理中"
 	}
 	if fleetUnderAirAttack(state, FleetKey(carrier)) {
 		return "本回合遭到空袭，暂停起降作业"
@@ -779,7 +796,14 @@ func launchCapacityFor(state State, carrierID string) int {
 			used++
 		}
 	}
-	capacity := carrier.Deck.Length - used
+	capacity := deckLaunchSpace(state, carrier) - used
+	if capacity < 0 {
+		return 0
+	}
+	// 无风设置的场景保留旧行为：甲板长度直接作为单回合起飞容量。
+	if state.Wind == "" && state.WindField == nil {
+		capacity = carrier.Deck.Length - used
+	}
 	if capacity < 0 {
 		return 0
 	}
@@ -810,7 +834,10 @@ func validateLaunchCapacity(state State, aircraftList []*AirUnit) error {
 				used++
 			}
 		}
-		if used+len(group) > carrier.Deck.Length {
+		if used+len(group) > deckLaunchSpace(state, carrier) && (state.Wind != "" || state.WindField != nil) {
+			return fmt.Errorf("%s本回合甲板起飞空间不足：真实停机位与风向占用了起降跑道", carrier.Name)
+		}
+		if state.Wind == "" && state.WindField == nil && used+len(group) > carrier.Deck.Length {
 			return fmt.Errorf("%s本回合甲板起飞容量不足", carrier.Name)
 		}
 	}
@@ -1999,7 +2026,7 @@ func scheduleElevators(state *State) []EngineEvent {
 				events = append(events, EngineEvent{Type: "elevator_started", Audience: carrier.Faction, Text: fmt.Sprintf("%s的%s开始下降%d个回收算子", carrier.Name, elevator.ID, len(selected))})
 				continue
 			}
-			available := carrier.Deck.Length - deckUsed(*state, carrierID) - reserved
+			available := deckLiftSpace(*state, carrier) - reserved
 			if available <= 0 {
 				delayed = true
 				continue
@@ -2197,9 +2224,14 @@ func advanceCarrierRecoveryAndLaunch(state *State, pendingLandings []string) []E
 		if unit.Deck != nil {
 			unit.Deck.Operation = ""
 			unit.Deck.LoweringCompleted = false
+			unit.Deck.LandedThisTurn = 0
+			if unit.Deck.AccidentSuspendTurns > 0 {
+				unit.Deck.AccidentSuspendTurns--
+			}
 		}
 	}
 	closeFinishedTasks(state)
+	updateOverparkLocks(state)
 	// 回收后的算子会一直挂着 TaskID（分组需要），但 TaskKind 已经被 clearAirTask 清空；
 	// 分组关闭只认 TaskKind，于是这些算子在 ValidateAirOrder 里被当成"已经属于其他任务"，
 	// 而 RETURN_TO_HANGAR 又不接受 hangar 状态——飞机降落之后就永久不能再出击了。
@@ -2247,7 +2279,8 @@ func advanceSingleCarrierAircraft(state *State, aircraft *AirUnit, processedAtta
 				aircraft.Maintenance--
 			}
 			// 已经落到机库、又没有在整备的算子，整备进度归零。
-			// 甲板上的算子不能归零：甲板待命的算子已经整备好了，归零会让它掉回"未整备"，
+		// 回合开始时甲板上的算子度过了独立待命阶段；新提升的算子会重新标为 DeckArrived。
+	// 这里也同步解除因手动修改容量/测试夹具遗留的甲板到达标记。
 			// 再拖进任务栏就要多等一轮；回收中的算子本来就先走 recovery → hangar 这一趟。
 			if !airborne(aircraft) && aircraft.Status == "hangar" {
 				aircraft.ServiceTurns = 0
@@ -2413,7 +2446,7 @@ func advanceCarrierlessRecon(state *State, aircraft *AirUnit) []EngineEvent {
 	if airfield == nil {
 		return nil
 	}
-	for steps := 0; steps < 2; steps++ {
+	for steps := 0; steps < aircraftSpeed(aircraft); steps++ {
 		if aircraft.Coord == airfield.Coord {
 			break
 		}
@@ -2445,6 +2478,9 @@ func aviationBlockReason(state State, unit *Unit) string {
 	if unit == nil || unit.Deck == nil {
 		return ""
 	}
+	if unit.Deck.AccidentSuspendTurns > 0 {
+		return "甲板发生事故，暂停作业清理中"
+	}
 	damage := EnsureDamage(unit)
 	switch {
 	case damage.Disabled:
@@ -2465,8 +2501,19 @@ func elevatorBlockReason(state State, unit *Unit) string {
 	if unit == nil || unit.Deck == nil {
 		return "母舰没有可用升降机"
 	}
-	if reason := aviationBlockReason(state, unit); reason != "" {
-		return reason
+	if unit.Deck.AccidentSuspendTurns > 0 {
+		return "甲板发生事故，暂停作业清理中"
+	}
+	damage := EnsureDamage(unit)
+	switch {
+	case damage.Disabled:
+		return "失去动力，无法进行航空作业"
+	case damage.DeckDestroyed:
+		return "飞行甲板已被摧毁，无法作业"
+	case damage.DeckDamaged:
+		return "飞行甲板受损，暂停升降机和起降作业"
+	case damage.Fire == "small":
+		return "舰上发生小型火灾，暂停整备与升降机作业"
 	}
 	if !AviationAvailable(unit) {
 		return "没有可用升降机"
@@ -2491,8 +2538,15 @@ func aboardAircraft(state State, carrierID string) int {
 }
 
 func landingBlockReason(state State, carrier *Unit) string {
+	return landingBlockReasonWithEmergency(state, carrier, false)
+}
+
+func landingBlockReasonWithEmergency(state State, carrier *Unit, emergency bool) string {
 	if carrier == nil || carrier.Deck == nil {
 		return "母舰不存在"
+	}
+	if carrier.Deck.AccidentSuspendTurns > 0 {
+		return "甲板发生事故，暂停作业清理中"
 	}
 	if fleetUnderAirAttack(state, FleetKey(carrier)) {
 		return "本回合遭到空袭，暂停起降作业"
@@ -2509,16 +2563,23 @@ func landingBlockReason(state State, carrier *Unit) string {
 		return "舰上起火，暂停起降作业"
 	case damage.Disabled:
 		return "失去动力，无法进行航空作业"
-	case carrier.Deck.Operation == "launch":
+	case carrier.Deck.OverparkLocked:
+		return "逆风超停飞机尚未降回机库，暂停起降"
+	case carrier.Deck.Operation == "launch" && !emergency:
 		return "本回合正在放飞，甲板不能同时回收"
 	case carrier.Deck.LoweringCompleted:
 		return "本回合升降机已完成下降，下一批飞机从下一回合开始着舰"
-	case deckUsed(state, carrier.ID) >= carrier.Deck.Length:
-		return fmt.Sprintf("甲板已满（%d/%d），需要先清出整备或回收位置", deckUsed(state, carrier.ID), carrier.Deck.Length)
+	case deckUsed(state, carrier.ID) >= deckParkingLimit(state, carrier):
+		return fmt.Sprintf("甲板真实停机位已满（%d/%d），需要先清出位置", deckUsed(state, carrier.ID), deckParkingLimit(state, carrier))
+	case deckLandingSpace(state, carrier) <= 0:
+		return "风向与甲板空间不足以降落：需保留起降跑道真实空位，停船顺风必须甲板全空"
 	case carrier.Card.HangarCapacity > 0 && aboardAircraft(state, carrier.ID) >= carrier.Card.HangarCapacity:
 		// 机库满了就收不回来：还空着的甲板只是作业位，飞机落下来没处整备。
 		// 编队里先到的那批会逐架填满机库，剩下的只能挂在舰队头顶盘旋、照常耗油。
 		return fmt.Sprintf("机库已满（%d/%d），无法继续回收", aboardAircraft(state, carrier.ID), carrier.Card.HangarCapacity)
+	}
+	if carrier.Deck.LandedThisTurn >= carrier.Deck.Length {
+		return "本回合风向作业长度已用尽，无法继续降落"
 	}
 	return ""
 }
@@ -2585,6 +2646,7 @@ func LandAircraft(state *State, aircraft *AirUnit, carrier *Unit) {
 	}
 	carrier.Card.Aircraft++
 	carrier.Deck.Operation = "recover"
+	carrier.Deck.LandedThisTurn++
 }
 
 // ReconcileCarrierAircraftCounts 把 Card.Aircraft 拉回真实在舰数。
@@ -2733,7 +2795,7 @@ func americanFleetLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit)
 		if candidate == nil || !IsCarrier(candidate) || candidate.Faction != aircraft.Faction || FleetKey(candidate) != fleetID || !CanLandAircraft(*state, candidate) {
 			continue
 		}
-		deckFree := candidate.Deck.Length - deckUsed(*state, candidate.ID)
+		deckFree := deckParkingLimit(*state, candidate) - deckUsed(*state, candidate.ID)
 		hangarFree := candidate.Card.HangarCapacity - aboardAircraft(*state, candidate.ID)
 		if best == nil || deckFree > bestDeck || (deckFree == bestDeck && hangarFree > bestHangar) ||
 			(deckFree == bestDeck && hangarFree == bestHangar && candidate == carrier && best != carrier) {
@@ -2797,6 +2859,29 @@ func landingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
 	return nil
 }
 
+// emergencyLandingCarrier 在返航机剩余航程 <= -1 时寻找可被打断起飞执行紧急回收的航母（规则书 7.8）。
+func emergencyLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
+	if aircraft == nil || aircraft.Seaplane || aircraft.ReserveLeft() > -1 {
+		return nil
+	}
+	canInterrupt := func(c *Unit) bool {
+		return IsCarrier(c) && c.Deck != nil && c.Deck.Operation == "launch" && landingBlockReasonWithEmergency(*state, c, true) == ""
+	}
+	if canInterrupt(carrier) {
+		return carrier
+	}
+	if carrier != nil && aircraft.Faction == "A" {
+		fleetID := FleetKey(carrier)
+		for _, id := range sortedUnitIDs(state.Units) {
+			alt := state.Units[id]
+			if alt != nil && alt.ID != carrier.ID && alt.Faction == aircraft.Faction && FleetKey(alt) == fleetID && canInterrupt(alt) {
+				return alt
+			}
+		}
+	}
+	return nil
+}
+
 // landIfCapacity 统一着舰入口：先确认甲板真的有空间，再落地，避免同一回合多架返航飞机叠加上限。
 // 暂时没有接收舰只返回 false；是否因母舰失去航空能力而备降，由返航推进统一决定。
 func landIfCapacity(state *State, aircraft *AirUnit, carrier *Unit) bool {
@@ -2848,7 +2933,7 @@ func advanceAirfieldDivert(state *State, aircraft *AirUnit) (result []EngineEven
 		return nil
 	}
 	model := aircraft.Model
-	for steps := 0; steps < 2 && aircraft.Coord != airfield.Coord; steps++ {
+	for steps := 0; steps < aircraftSpeed(aircraft) && aircraft.Coord != airfield.Coord; steps++ {
 		next := nextFlightCoord(*state, aircraft, airfield.Coord)
 		if next == "" {
 			break
@@ -2863,6 +2948,14 @@ func advanceAirfieldDivert(state *State, aircraft *AirUnit) (result []EngineEven
 	}
 	if aircraft.Coord != airfield.Coord {
 		return nil
+	}
+	if airfieldUnderAirAttack(*state, airfield.ID) {
+		aircraft.Spend(1)
+		return []EngineEvent{{Type: "airfield_landing_delayed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s本回合遭到空袭，暂停降落，%s继续盘旋等待（剩余航程%d）", airfield.Name, model, aircraft.Range())}}
+	}
+	if airfieldOperatingLanes(airfield) > 0 && !useRunwayOperation(airfield, runwayDirectionRecovery) {
+		aircraft.Spend(1)
+		return []EngineEvent{{Type: "airfield_congested", Audience: aircraft.Faction, Text: fmt.Sprintf("%s降落跑道作业已满，%s继续等待（剩余航程%d）", airfield.Name, model, aircraft.Range())}}
 	}
 	// 到了才发现机场停满（只可能发生在剧本显式设了小上限的机场）：不硬塞，继续盘旋等位。
 	if err := airfieldHangarFull(*state, airfield, 1); err != nil {
@@ -2879,7 +2972,7 @@ func advanceAirfieldDivert(state *State, aircraft *AirUnit) (result []EngineEven
 
 // landAtAirfield 让舰载机在机场降落：转为机场地面算子（状态 recovery，下一回合进机库），
 // 并从舰载机列表移除，避免同一算子同时存在于航母和机场两套数据里。
-// 返回非空事件表示夜间降落摔毁，算子已经从 state.Aircraft 移除。
+// 结算顺序严格遵循规则书 7.3：航程不足（备用油）→ 跑道状况 → 夜间降落；算子摧毁后立即停止后续判定。
 func landAtAirfield(state *State, aircraft *AirUnit, airfield *Airfield) []EngineEvent {
 	if state.GroundAir == nil {
 		state.GroundAir = map[string]*AirfieldAirUnit{}
@@ -2887,6 +2980,10 @@ func landAtAirfield(state *State, aircraft *AirUnit, airfield *Airfield) []Engin
 	if _, exists := state.GroundAir[aircraft.ID]; exists {
 		delete(state.Aircraft, aircraft.ID)
 		return nil
+	}
+	crashed, riskEvents := resolveLandingRisk(state, aircraft, nil)
+	if crashed {
+		return riskEvents
 	}
 	// 普通机场无跑道时按规则判定迫降损伤；水上飞机在海面降落。
 	damaged := false
@@ -2901,7 +2998,7 @@ func landAtAirfield(state *State, aircraft *AirUnit, airfield *Airfield) []Engin
 		BaseRange: aircraft.BaseRange, Loadout: aircraft.Loadout,
 		MaxRange: aircraft.MaxRange, RemainingRange: aircraft.MaxRange,
 		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround, BombCapable: aircraft.BombCapable,
-		Seaplane: aircraft.Seaplane, AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber,
+		Seaplane: aircraft.Seaplane, AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber, Biplane: aircraft.Biplane, SingleSeat: aircraft.SingleSeat,
 		Coord: airfield.Coord, Damaged: damaged, ReconRadiusLimit: max(1, aircraft.MaxRange/2)}, AirfieldID: airfield.ID,
 	}
 	delete(state.Aircraft, aircraft.ID)
@@ -2909,7 +3006,7 @@ func landAtAirfield(state *State, aircraft *AirUnit, airfield *Airfield) []Engin
 	// 水上飞机基地例外：水机贴水面降落，没有冲出道面的风险。
 	if state.Night && NormalizeAirfieldType(airfield.Type) != AirfieldSeaplane && probabilityRoll(&state.RNGState) < 20 {
 		delete(state.GroundAir, aircraft.ID)
-		return []EngineEvent{{Type: "night_landing_crash", Audience: aircraft.Faction, Text: aircraft.Model + "夜间降落失败，冲出跑道"}}
+		return append(riskEvents, EngineEvent{Type: "night_landing_crash", Audience: aircraft.Faction, Text: aircraft.Model + "夜间降落失败，冲出跑道"})
 	}
 	return nil
 }
@@ -3062,7 +3159,7 @@ func VisibleAviation(state State, faction string) AviationView {
 		if unit.Faction != faction || unit.Deck == nil {
 			continue
 		}
-		carrier := CarrierAirStatus{UnitID: unit.ID, Faction: unit.Faction, Name: unit.Name, Type: unit.Type, HangarCapacity: unit.Card.HangarCapacity, DeckLength: unit.Deck.Length, DeckCapacity: unit.Deck.Length, Operation: unit.Deck.Operation, Elevators: []AircraftElevator{}, Aircraft: []AirUnit{}}
+		carrier := CarrierAirStatus{UnitID: unit.ID, Faction: unit.Faction, Name: unit.Name, Type: unit.Type, HangarCapacity: unit.Card.HangarCapacity, DeckLength: unit.Deck.Length, DeckCapacity: unit.Deck.BaseLength, Operation: unit.Deck.Operation, Elevators: []AircraftElevator{}, Aircraft: []AirUnit{}}
 		// 把"为什么不能起降"直接投影给客户端：倾斜/起火/甲板摧毁这类状态以前只能通过
 		// 命令被 400 拒绝才知道，玩家会以为飞机卡死了。
 		carrier.BlockedReason = aviationBlockReason(state, unit)

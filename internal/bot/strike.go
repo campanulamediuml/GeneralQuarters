@@ -92,7 +92,7 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 		if s.marianasCampaign() {
 			score = s.marianasFleetTargetScore(snapshot, role, fleet)
 		} else if s.coralJapan() {
-			score = s.coralFleetTargetScoreForRole(origin, role, fleet)
+			score = s.coralFleetTargetScoreForRole(snapshot, origin, role, fleet)
 		} else if s.coralUS() {
 			score = s.coralUSFleetTargetScore(snapshot, role, fleet)
 		} else if s.midwayJapan() {

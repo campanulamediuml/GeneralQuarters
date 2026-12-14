@@ -106,16 +106,10 @@ func TestAttackMovesTowardTargetAndConsumesRange(t *testing.T) {
 		t.Fatalf("攻击编队移动或耗油错误：%+v", aircraft)
 	}
 	advanceAttack(&state, aircraft)
-	events := advanceAttack(&state, aircraft)
-	arrived := false
-	for _, event := range events {
-		if event.Type == "attack_arrived" {
-			arrived = true
-		}
-	}
-	// 同一回合里还可能有雷达拦截/改追目标的事件，不能要求事件列表恰好只有一条。
-	if aircraft.Coord != "0202" || aircraft.Range() != 6 || !arrived {
-		t.Fatalf("攻击编队没有抵达目标：%+v %+v", aircraft, events)
+	// 第 3 回合进入距 0202 目标舰队 1 hex（0203）时，按规则书 9.2 停步执行接敌判定（下回合进入目标上空）。
+	advanceAttack(&state, aircraft)
+	if aircraft.Coord != "0203" || aircraft.Range() != 7 || !aircraft.Engaged {
+		t.Fatalf("攻击编队应在相距 1 hex（0203）处接敌成功：%+v", aircraft)
 	}
 }
 

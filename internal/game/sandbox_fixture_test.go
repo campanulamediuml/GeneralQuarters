@@ -39,6 +39,16 @@ func sandboxState(t *testing.T) State {
 	// 留着会把靶场的天气变成不可控，所以这里清掉、天气系统也不推进。
 	state.WeatherTurns = 0
 	state.Map.Clouds = ""
+	// 夹具风向固定为与默认舰艏一致（侧逆风），且不设置真实停机位预留，保持原有测试节奏。
+	state.WindField = nil
+	state.Wind = ""
+	for _, unit := range state.Units {
+		if unit != nil && IsCarrier(unit) {
+			unit.Heading = "NE"
+			unit.WindPoints = 1
+		}
+	}
+	RefreshDeckLengths(&state)
 	return state
 }
 

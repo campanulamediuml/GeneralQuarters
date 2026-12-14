@@ -365,6 +365,10 @@ type AircraftDefinition struct {
 	TorpedoCapable bool `json:"torpedo_capable"`
 	// HighAltitudeBomber：挂炸弹攻击舰船时按高空轰炸结算，免疫轻防空但吃高空命中惩罚。
 	HighAltitudeBomber bool `json:"high_altitude_bomber"`
+	// Biplane：双翼机，与水上飞机同样按每回合 1 hex 飞行（规则书 8.1）。
+	Biplane bool `json:"biplane,omitempty"`
+	// SingleSeat：是否单座；为空时战斗机默认单座、其他机型默认多座。单座飞机不能执行侦察任务。
+	SingleSeat *bool `json:"single_seat,omitempty"`
 }
 
 // AirfieldType 是机场规模：小型 / 中型 / 大型，决定能起降哪些机型；
@@ -574,10 +578,16 @@ type FlightDeck struct {
 	Length    int                 `json:"length"`
 	Operation string              `json:"operation"`
 	Elevators []*AircraftElevator `json:"elevators"`
-	// BaseLength 是不含风向修正的基础甲板长度；Length 是加上风向修正后的本回合容量（规则书 815–825 行）
+	// BaseLength 是真实甲板长度（标准整备停机区）；Length 是经风向与在航状态修正后的本回合等效作业长度（dummy）。
 	BaseLength int `json:"base_length"`
+	// OverparkLocked 表示上回合遗留的逆风超停（deckUsed > BaseLength）尚未降回机库，解锁前禁止起降。
+	OverparkLocked bool `json:"overpark_locked,omitempty"`
 	// LoweringCompleted 只在本回合结算内使用：下降完成后，下一批飞机从下一回合开始着舰。
 	LoweringCompleted bool `json:"-"`
+	// LandedThisTurn 只在本回合结算内使用：记录本回合已经着舰的算子数。
+	LandedThisTurn int `json:"-"`
+	// AccidentSuspendTurns 记录甲板着舰事故导致的暂停作业剩余回合数（规则书 7.8）。
+	AccidentSuspendTurns int `json:"accident_suspend_turns,omitempty"`
 }
 
 type ShipDamage struct {
@@ -622,6 +632,9 @@ type Unit struct {
 	MaxStrength  int    `json:"max_strength"`
 	Moved        bool   `json:"moved"`
 	MoveCooldown int    `json:"move_cooldown"`
+	// WindPoints 是移动后获得的在航操作点数（等于移动冷却回合数），到下一个可移动回合归零。
+	// 开局部署后默认为 0（停船状态）；持有操作点数时享受全速航行风向修正。
+	WindPoints int `json:"wind_points"`
 	// CyclePos 是整支舰队在移动节奏里走到第几格：交替周期靠它决定这次挂几回合冷却。
 	// 队内所有船共用同一个值，移动时一起推进。
 	CyclePos int `json:"cycle_pos"`
@@ -678,6 +691,8 @@ type FleetGroup struct {
 	Moved        bool   `json:"moved"`
 	Withdrawing  bool   `json:"withdrawing"`
 	MoveCooldown int    `json:"move_cooldown"`
+	WindPoints   int    `json:"wind_points"`
+	Underway     bool   `json:"underway"`
 	MoveInterval int    `json:"move_interval"`
 	// MoveKnots 是按移动节奏折算出来的平均航速，面板上直接显示"约 N 节"。
 	MoveKnots    int   `json:"move_knots"`
@@ -1089,6 +1104,8 @@ type State struct {
 	WindNextTurn int `json:"wind_next_turn"`
 	// HeadingChanged 记录本回合已经调整过朝向的舰队（每回合每队一次）
 	HeadingChanged map[string]bool `json:"heading_changed"`
+	// TurnMovingFleets 仅在单回合结算/预览期间标记本回合计划移动（SET_MOVE 或自动航行）的舰队。
+	TurnMovingFleets map[string]bool `json:"-"`
 	// IntelFresh 记录本回合是否获得过某舰队的新情报（键为 "观察者|舰队"），用于情报过时判定
 	IntelFresh map[string]bool `json:"intel_fresh"`
 	// IntelRaised 记录本回合哪些"观察者|舰队"已经升过级：同回合目视/雷达/搜索/跟踪
@@ -1171,8 +1188,9 @@ type State struct {
 	PendingSinks     []*Unit           `json:"-"`
 	PendingSinkCause map[string]string `json:"-"`
 	// ActiveStrikeSurvivors 记录当前正在结算空袭中是否有攻击机存活，用于判断殉爆目击确认。
-	ActiveStrikeHasWitness bool      `json:"-"`
-	Timeline               *Timeline `json:"timeline"`
+	ActiveStrikeHasWitness bool            `json:"-"`
+	ShoreBombardedFleets   map[string]bool `json:"-"`
+	Timeline               *Timeline       `json:"timeline"`
 }
 
 type Order struct {

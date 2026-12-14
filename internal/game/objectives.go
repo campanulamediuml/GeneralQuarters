@@ -477,21 +477,21 @@ func formatVPRatio(value float64) string {
 	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.2f", value), "0"), ".")
 }
 
-// Surrender 立即结束对局：对方获胜，比分保留投降瞬间已经取得的 VP。
-// 不调用 FinalVictoryPoints，避免把尚未完成的投送目标提前折算成阻止分。
+// Surrender 立即结束对局：对方获胜，按剧本终局规则（含全部真实损失与未完成普通投送阻止分）100% 确认结算。
 func Surrender(state *State, faction string) []EngineEvent {
 	if state.Outcome != nil {
 		return nil
 	}
 	winner := OppositeFaction(faction)
-	scores := VictoryPoints(*state)
-	reason := fmt.Sprintf("%s方投降；当前 VP %s:%s，%s方战略胜利", faction, formatVPScore(scores["A"]), formatVPScore(scores["B"]), winner)
+	scores := FinalVictoryPoints(*state)
+	reason := fmt.Sprintf("%s方投降；终局 VP %s:%s，%s方战略胜利", faction, formatVPScore(scores["A"]), formatVPScore(scores["B"]), winner)
 	return recordOutcome(state, &GameOutcome{
-		Winner: winner,
-		Level:  VictoryLevelStrategic,
-		Reason: reason,
-		Scores: scores,
-		Turn:   state.Turn,
+		Winner:  winner,
+		Level:   VictoryLevelStrategic,
+		Reason:  reason,
+		Scores:  scores,
+		Turn:    state.Turn,
+		TurnCap: true,
 	})
 }
 

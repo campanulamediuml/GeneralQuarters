@@ -37,7 +37,8 @@ func TestLandedAircraftCanBeRetasked(t *testing.T) {
 // 编队不能永久停在空海面——必须清掉接敌状态、回到搜索/返航流程。
 func TestEngagedStrikeDoesNotFreezeOnEmptyTarget(t *testing.T) {
 	state := sandboxState(t)
-	empty := emptyHexForTest(t, state)
+	// 选一个远离所有敌舰（距离 > 1 hex）的空海格，避免编队在相邻 1 hex 处立刻接敌隔壁真实敌舰队。
+	empty := "0405"
 	for _, id := range []string{"b-cv-01-dive_bomber-x1", "b-cv-01-torpedo_bomber-x1"} {
 		aircraft := state.Aircraft[id]
 		aircraft.Status = "attack"

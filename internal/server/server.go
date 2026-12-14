@@ -1289,6 +1289,8 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 	for _, record := range orders {
 		ownOrders = append(ownOrders, record.Order)
 	}
+	viewState := room.State
+	windPreview := game.PlannedWindPreview(viewState, ownOrders)
 	scenarioInfo := map[string]any{"id": room.State.ScenarioID, "name": room.State.ScenarioName, "description": room.State.Description}
 	if len(room.State.AircraftLossVP) > 0 {
 		scenarioInfo["aircraft_loss_vp"] = room.State.AircraftLossVP
@@ -1296,8 +1298,8 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 	response := map[string]any{
 		"room_id": room.ID, "status": room.Status, "turn": room.Turn,
 		"scenario": scenarioInfo,
-		"map":      game.MapForView(room.State.Map), "units": game.VisibleUnits(room.State, player.Faction), "fleets": game.VisibleFleets(room.State, player.Faction),
-		"aviation":             game.VisibleAviation(room.State, player.Faction),
+		"map":      game.MapForView(room.State.Map), "units": game.VisibleUnits(viewState, player.Faction), "fleets": game.VisibleFleets(windPreview, player.Faction),
+		"aviation":             game.VisibleAviation(windPreview, player.Faction),
 		"airfields":            game.VisibleAirfields(room.State, player.Faction),
 		"ground_air":           game.VisibleGroundAir(room.State, player.Faction),
 		"ground_tasks":         game.GroundAviationView(room.State, player.Faction).Tasks,
@@ -1311,7 +1313,7 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 		"enemy_base_supplies":  game.VisibleEnemyBaseSupplies(room.State, player.Faction),
 		"radio_used":           game.VisibleRadioUsage(room.State, player.Faction),
 		"radio_tasks":          game.AirborneRadioTasks(room.State, player.Faction),
-		"wind":                 game.VisibleWind(room.State, player.Faction),
+		"wind":                 game.VisibleWind(windPreview, player.Faction),
 		// weather_cells：行优先、每格一个字符 '0'..'3'（晴/多云/降雨/风暴）。
 		// 内部记的是层数，4 层以上一律按风暴显示，所以这里要过一遍 CloudCells。
 		"weather_cells": game.CloudCells(room.State.Map),

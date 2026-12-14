@@ -247,13 +247,11 @@ func AdvanceShipConditions(state *State) []EngineEvent {
 				events = append(events, EngineEvent{Type: "deck_repair_failed", Audience: unit.Faction, Text: fmt.Sprintf("%s的飞行甲板损伤未修复（%d > %d）", unit.Name, roll, unit.Card.DamageControl)})
 			}
 		}
-		flooding := make([]int, 0, len(damage.Flooding))
-		for _, timer := range damage.Flooding {
-			if timer > 1 {
-				flooding = append(flooding, timer-1)
+		for i := range damage.Flooding {
+			if damage.Flooding[i] > 0 {
+				damage.Flooding[i]--
 			}
 		}
-		damage.Flooding = flooding
 		// 漏油：每 3 回合掷一次 d10，≤ 当前损管值即修复，失败就再等 3 回合。
 		if damage.OilLeak {
 			if damage.OilLeakTurns > 0 {
@@ -328,8 +326,15 @@ func severeDamageTableFrom(cause HitCause, unit *Unit, attacker *Unit) []string 
 	if unit.Card.AirRadar {
 		table = append(table, "air_radar_damage")
 	}
+	hasFC := unit.Card.SurfaceRadar
+	if unit.Card.FireControlRadar != nil {
+		hasFC = *unit.Card.FireControlRadar
+	}
+	if hasFC {
+		table = append(table, "fire_control_radar_damage")
+	}
 	if unit.Card.SurfaceRadar {
-		table = append(table, "fire_control_radar_damage", "surface_radar_damage")
+		table = append(table, "surface_radar_damage")
 	}
 	if unit.Card.MainGunCount > 0 {
 		table = append(table, "main_gun_damage")
@@ -689,16 +694,17 @@ func hitAttacker(state *State, hit Hit) *Unit {
 // applyGunOrBombHit 结算炮弹和炸弹命中：两者共用防空、甲板与 DCT 流程，
 // 差别在装甲航母的甲板损坏概率（炸弹 25%，规则书 490 行），
 // 以及"整装待发飞机被摧毁"只有炸弹才会发生（规则书 421–423 行）。
-// intAA 把防空值收成整数：防空恒为整数，不存在 x.y 的防空值。
-// 剧本数据、部署覆盖和每次受损后的结果都走它。
-func intAA(value float64) float64 {
-	return float64(int(value))
+// roundAA 把防空值规整到 2 位小数：支持小数防空结算（仅货物保持整数），同时避免浮点尾数毛刺。
+func roundAA(value float64) float64 {
+	if value <= 0 {
+		return 0
+	}
+	return math.Round(value*100) / 100
 }
 
-// reduceAA 是防空值被打掉 10% 之后的取值：先乘 0.9 再按 int 截断。
-// 16 → 14，5 → 4，1 → 0：只剩 1 点防空的舰船被命中一次就再也打不出防空火力。
+// reduceAA 是防空值被打掉 10% 之后的取值：乘 0.9 并保留小数。
 func reduceAA(value float64) float64 {
-	return intAA(value * 0.9)
+	return roundAA(value * 0.9)
 }
 
 func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
@@ -709,8 +715,10 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 	events := applyTransportCargoLossWithState(state, target)
 	target.Card.HeavyAA = reduceAA(target.Card.HeavyAA)
 	target.Card.LightAA = reduceAA(target.Card.LightAA)
-	if IsCarrier(target) && probabilityRoll(&state.RNGState) < deckDamageChance(hit.Cause, target) {
-		damageFlightDeck(target)
+	if IsCarrier(target) {
+		if probabilityRoll(&state.RNGState) < deckDamageChance(hit.Cause, target) {
+			damageFlightDeck(target)
+		}
 		destroyChance := rulesFor(*state, target.Faction).DeckDestroyChance
 		if probabilityRoll(&state.RNGState) < destroyChance {
 			destroyFlightDeck(target)
@@ -786,6 +794,9 @@ func applyTorpedoHit(state *State, hit Hit) []EngineEvent {
 	if d10(state) > dctValue(state, target, hit.Warned) {
 		events = append(events, applyTilt(state, target)...)
 	}
+	if target.Strength <= 0 || state.Units[target.ID] == nil {
+		return events
+	}
 	if d10(state) > dctValue(state, target, hit.Warned) {
 		damage := EnsureDamage(target)
 		damage.Flooding = append(damage.Flooding, 1)
@@ -798,6 +809,26 @@ func applyTorpedoHit(state *State, hit Hit) []EngineEvent {
 		}
 	}
 	return events
+}
+
+// ResolveTurnEndFlooding 在回合结束时移除已到期的进水层（规则书 6.5：进水在下一回合结束时修复）。
+func ResolveTurnEndFlooding(state *State) {
+	if state == nil {
+		return
+	}
+	for _, id := range sortedUnitIDs(state.Units) {
+		unit := state.Units[id]
+		if unit == nil || unit.Damage == nil || len(unit.Damage.Flooding) == 0 {
+			continue
+		}
+		remaining := make([]int, 0, len(unit.Damage.Flooding))
+		for _, timer := range unit.Damage.Flooding {
+			if timer > 0 {
+				remaining = append(remaining, timer)
+			}
+		}
+		unit.Damage.Flooding = remaining
+	}
 }
 
 func applyHits(state *State, hits []Hit) []EngineEvent {

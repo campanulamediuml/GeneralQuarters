@@ -95,6 +95,7 @@ func BeginEntryDeployment(state *State, faction string) []EngineEvent {
 		unit := state.ReserveUnits[id]
 		unit.Moved = false
 		unit.MoveCooldown = 0
+		unit.WindPoints = 0
 		unit.CyclePos = 0
 		state.Units[id] = unit
 		delete(state.ReserveUnits, id)
@@ -462,11 +463,20 @@ func DeployMoves(state State, unit *Unit) []string {
 		return nil
 	}
 	carrierFleet := IsCarrier(unit) || FleetHasCarrier(state, FleetKey(unit))
+	occupied := map[string]bool{}
+	for _, other := range state.Units {
+		if other != nil && other.Faction == unit.Faction && FleetKey(other) != fleetID && other.Coord != "" {
+			occupied[other.Coord] = true
+		}
+	}
 	moves := []string{}
 	seen := map[string]bool{}
 	for _, zone := range zones {
 		for _, coord := range DeployZoneCoords(state, zone, carrierFleet) {
 			if !seen[coord] {
+				if occupied[coord] {
+					continue
+				}
 				if carrierFleet && deployCoordViolatesCarrierSpacing(state, unit, coord) {
 					continue
 				}
@@ -508,6 +518,7 @@ func ApplyDeployMove(state *State, order Order) []EngineEvent {
 		unit.Coord = target
 		unit.Moved = false
 		unit.MoveCooldown = 0
+		unit.WindPoints = 0
 		unit.CyclePos = 0
 		moved++
 	}
@@ -531,6 +542,7 @@ func StartBattle(state *State) []EngineEvent {
 	for _, unit := range state.Units {
 		unit.Moved = false
 		unit.MoveCooldown = 0
+		unit.WindPoints = 0
 		unit.CyclePos = 0
 	}
 	state.FleetStays = map[string]string{}

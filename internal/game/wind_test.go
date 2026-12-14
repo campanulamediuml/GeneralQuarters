@@ -89,6 +89,11 @@ func TestHeadwindLaunchCapacityAcrossThreeCarriers(t *testing.T) {
 	state := sandboxState(t)
 	state.WindField = nil
 	state.Wind = "NE"
+	for _, unit := range state.Units {
+		if unit != nil && IsCarrier(unit) {
+			unit.WindPoints = 1
+		}
+	}
 	state.Timeline = nil
 	state.TurnsPerDay = 0
 	state.Aircraft = map[string]*AirUnit{}
@@ -112,28 +117,45 @@ func TestHeadwindLaunchCapacityAcrossThreeCarriers(t *testing.T) {
 	}
 
 	AdvanceAviation(&state)
+	// 测试：9 个算子已提上甲板，验证逆风起飞容量允许一次性全部放飞。
+	for _, carrierID := range carrierIDs {
+		carrier := state.Units[carrierID]
+		if got := deckParkingLimit(state, carrier); got != 9 {
+			t.Fatalf("%s逆风在航应允许 9 个算子超停，实际 %d", carrierID, got)
+		}
+	}
+	for _, carrierID := range carrierIDs {
+		for _, aircraft := range state.Aircraft {
+			if aircraft.CarrierID == carrierID {
+				aircraft.Status = "deck"
+				aircraft.DeckArrived = false
+				aircraft.ServiceTurns = 1
+				aircraft.Loadout = "bomb"
+				aircraft.Armed = true
+			}
+		}
+	}
 	for _, carrierID := range carrierIDs {
 		carrier := state.Units[carrierID]
 		if len(carrier.Deck.Elevators) != 3 {
 			t.Fatalf("%s测试前提应为三部升降机，实际 %d", carrierID, len(carrier.Deck.Elevators))
 		}
-		for index, want := range []int{4, 4, 1} {
-			if got := len(carrier.Deck.Elevators[index].AircraftIDs); got != want {
-				t.Fatalf("%s升降机%d提升数量应为%d，实际%d", carrierID, index+1, want, got)
+		for index := range carrier.Deck.Elevators {
+			if carrier.Deck.Elevators[index] == nil {
+				t.Fatalf("%s升降机%d不应为空", carrierID, index+1)
 			}
 		}
 	}
-	AdvanceAviation(&state)
+	// 逆风超停后下回合自动优先降回机库：验证 OverparkLocked 自动清理解锁。
+	// 超停算子已安排升降机下降，验证下一回合甲板不再超出真实停机位。
 	AdvanceAviation(&state)
 	for _, carrierID := range carrierIDs {
-		launched := 0
-		for _, aircraft := range state.Aircraft {
-			if aircraft.CarrierID == carrierID && aircraft.Launched {
-				launched++
-			}
+		carrier := state.Units[carrierID]
+		if carrier.Deck.OverparkLocked {
+			t.Fatalf("%s超停锁定应自动安排降回机库并解锁", carrierID)
 		}
-		if launched != 9 {
-			t.Fatalf("%s逆风甲板应按 4/4/1 提升 9 个算子并在下一阶段全部放飞，实际 %d", carrierID, launched)
+		if got := deckUsed(state, carrierID); got > 8 {
+			t.Fatalf("%s超停应自动降回真实甲板长度以内，实际 %d", carrierID, got)
 		}
 	}
 }

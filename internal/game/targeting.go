@@ -272,6 +272,13 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 	// 之后既不在 TargetCoord 上、接敌标记也还在，形成"永远接敌但永远不打"的死循环。
 	events := []EngineEvent{}
 	if aircraft.Engaged && !aircraft.Returning {
+		// 上回合在相距 1 hex 处接敌成功的编队，本回合进入目标上空再发起空袭（规则书 9.2）。
+		for _, member := range members {
+			if member.Status == "attack" && !member.Returning && member.Coord != member.TargetCoord && member.TargetCoord != "" {
+				member.Coord = member.TargetCoord
+				member.Spend(1)
+			}
+		}
 		var strikeEvents []EngineEvent
 		if aircraft.TargetFleetID == "" && strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil {
 			strikeEvents = resolveGroundStrike(state, aircraft.TaskID, aircraft.TargetCoord)
@@ -293,18 +300,15 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 	events = append(events, retargetStrikeToContact(state, aircraft, members)...)
 	// 雷达引导拦截：被敌方雷达发现的编队会在路上被 CAP 前出接敌
 	events = append(events, interceptAirTask(state, aircraft.Faction, aircraft.Coord, members)...)
-	// 本回合开始时就已经在目标 hex 的编队只做接敌判定，不再推进，也不重复消耗航程。
-	alreadyOnTarget := aircraft.Coord == aircraft.TargetCoord
-	arrived := alreadyOnTarget
+	isAirfieldTarget := aircraft.TargetFleetID == "" && strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil
+	// 本回合开始时就已经在目标 hex 或进入对舰 1 hex 接敌范围内，只做接敌判定，不再推进。
+	alreadyInEngageRange := aircraft.Coord == aircraft.TargetCoord || (!isAirfieldTarget && canAttemptFleetEngageAt(*state, aircraft, aircraft.Coord))
+	arrived := aircraft.Coord == aircraft.TargetCoord
 	for _, member := range members {
-		// 剩余航程 <= 回到母舰/备降机场所需距离时停止前进并返航（规则书 618 行）。
-		// 这里用"剩余航程 == 返航距离"作阈值，而不是等到燃油真的耗尽。
-		// 只推进已经离场的成员：混在编队里的 attack_holding（后加入的护航/还没起飞）
-		// 不能跟着一起飞到目标上空——那会让它停在目标上却还挂着"等待编队"。
-		if member.Returning || member.Status != "attack" || member.Coord == member.TargetCoord || alreadyOnTarget {
+		if member.Returning || member.Status != "attack" || member.Coord == member.TargetCoord || alreadyInEngageRange {
 			continue
 		}
-		// 每回合按机种走 1–2 hex（规则书 200 行），但每一步之前都要确认走完还回得了家。
+		// 每回合按机种走 1–2 hex（规则书 8.1），若中途进入目标舰队 1 hex 范围即停步判接敌（规则书 9.2）。
 		for steps := 0; steps < aircraftSpeed(member) && member.Coord != member.TargetCoord; steps++ {
 			next := nextFlightCoord(*state, member, member.TargetCoord)
 			if next == "" {
@@ -313,7 +317,6 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 			probe := *member
 			probe.Coord = next
 			probe.Spend(1)
-			// 抵达目标的那一步不做返航预判：到了目标上空才算"完成任务"，之后由接敌/空袭流程处理。
 			if next != member.TargetCoord && hasRTBDestination(*state, member) && probe.AvailableRange() <= rtbDistance(*state, &probe) {
 				member.Returning = true
 				events = append(events, EngineEvent{Type: "attack_rtb", Audience: member.Faction, Text: fmt.Sprintf("%s剩余航程%d已到达返航下限（返航需%d），停止搜索返航", member.Model, member.AvailableRange(), rtbDistance(*state, member))})
@@ -322,20 +325,18 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 			member.Coord = next
 			member.Spend(1)
 			stepsUsed[member.ID]++
+			if !isAirfieldTarget && canAttemptFleetEngageAt(*state, member, member.Coord) {
+				break
+			}
 		}
 	}
 	if !arrived && aircraft.Coord == aircraft.TargetCoord {
-		// 编队抵达目标上空：API 文档承诺记录 attack_arrived 战报，之前只有单机任务能记到。
 		events = append(events, EngineEvent{Type: "attack_arrived", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抵达%s目标上空，等待后续空袭结算", aircraft.Model, aircraft.TargetCoord)})
 	}
-	if aircraft.TaskID != "" && aircraft.Coord == aircraft.TargetCoord {
-		// 接敌判定：目标同 hex 基础 200%、相邻 1 hex 基础 100% 乘天气系数并叠加修正。
-		// 接敌成功后要"下一回合"才能进入目标上空发起空袭（规则书 609 行）。
-		// 已经抵达目标 hex：本回合不再推进，只做接敌判定。
+	inEngageRange := aircraft.Coord == aircraft.TargetCoord || (!isAirfieldTarget && canAttemptFleetEngageAt(*state, aircraft, aircraft.Coord))
+	if inEngageRange {
 		if !aircraft.Engaged {
-			// 目标 hex 上是可攻击机场：机场不是水面舰队，engageChance 永远返回 0，
-			// 直接视为接敌成功，下一回合交给 resolveGroundStrike 结算对地攻击或清滩。
-			if aircraft.TargetFleetID == "" && strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil {
+			if isAirfieldTarget {
 				for _, member := range members {
 					member.Engaged = true
 				}
@@ -345,18 +346,21 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 				events = append(events, tryEngage(state, aircraft, aircraft.Coord)...)
 			}
 			if aircraft.Engaged {
-				// 接敌成功的这一回合停在目标上空，下一回合才发起空袭（规则书 609 行）。
+				// 接敌成功的这一回合停在当前位置（1 hex 外或同格），下一回合进入目标上空发起空袭（规则书 9.2）。
 				return events
 			}
-			// 接敌失败：每回合沿当前航向继续搜索（规则书 617 行），
-			// 正前方 50%、两个斜前方各 25%；移动后仍失败就留在新位置，下一回合再判定。
-			budget := 2 - stepsUsed[aircraft.ID]
+			// 接敌失败：沿当前航向继续搜索移动，移动后再次判定接敌（规则书 9.2）。
+			budget := aircraftSpeed(aircraft) - stepsUsed[aircraft.ID]
 			if budget < 0 {
 				budget = 0
 			}
-			return append(events, searchAfterFailedEngage(state, aircraft, budget)...)
+			beforeCoord := aircraft.Coord
+			events = append(events, searchAfterFailedEngage(state, aircraft, budget)...)
+			if !aircraft.Returning && aircraft.Coord != beforeCoord && canAttemptFleetEngageAt(*state, aircraft, aircraft.Coord) {
+				events = append(events, tryEngage(state, aircraft, aircraft.Coord)...)
+			}
+			return events
 		}
-		// 已接敌：本回合发起空袭（目标 hex 上有可攻击机场走对地攻击，否则对舰）
 		if strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil {
 			return append(events, resolveGroundStrike(state, aircraft.TaskID, aircraft.TargetCoord)...)
 		}
@@ -506,7 +510,11 @@ func ValidateStrikeFleetTarget(state State, faction, fleetID, coord string) erro
 	if contact == nil || contact.Faction == faction || contact.Level <= 0 {
 		return fmt.Errorf("没有这支舰队的情报，不能指定为打击目标")
 	}
-	if coord != "" && intelDisplayCoord(*contact) != coord && contact.Coord != coord {
+	memberCoord := ""
+	if len(contact.Members) > 0 {
+		memberCoord = contact.Members[0].Coord
+	}
+	if coord != "" && intelDisplayCoord(*contact) != coord && contact.Coord != coord && memberCoord != coord {
 		return fmt.Errorf("舰队%s当前不在%s", fleetID, coord)
 	}
 	return nil

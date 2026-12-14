@@ -19,8 +19,8 @@ func TestLightCarrierMergesFleetLightAA(t *testing.T) {
 	state := State{
 		Doctrines: map[string]string{"A": "us"},
 		Units: map[string]*Unit{
-			"cve": {ID: "cve", Faction: "A", Type: "CVE", Coord: "0101", Card: ShipCard{LightAA: 3}},
-			"ca":  {ID: "ca", Faction: "A", Type: "CA", Coord: "0101", Card: ShipCard{LightAA: 8}},
+			"cve": {ID: "cve", FleetID: "tf-1", Faction: "A", Type: "CVE", Coord: "0101", Card: ShipCard{LightAA: 3}},
+			"ca":  {ID: "ca", FleetID: "tf-1", Faction: "A", Type: "CA", Coord: "0101", Card: ShipCard{LightAA: 8}},
 		},
 	}
 	cve := state.Units["cve"]

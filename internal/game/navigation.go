@@ -81,11 +81,10 @@ func FleetHasCarrier(state State, fleetID string) bool {
 }
 
 func FleetEngagementSetting(state State, fleetID string) EngagementSetting {
-	if FleetHasCarrier(state, fleetID) {
-		return EngageAvoid
-	}
 	if leader := fleetNavLeader(&state, fleetID); leader != nil {
-		return NormalizeEngagementSetting(EngagementSetting(leader.Engagement))
+		if leader.Engagement != "" {
+			return NormalizeEngagementSetting(EngagementSetting(leader.Engagement))
+		}
 	}
 	return EngageAggressive
 }
@@ -188,6 +187,35 @@ func intelShipCount(state State, faction, fleetID string) (int, bool) {
 	return contact.Count, true
 }
 
+// knownEnemyAt 按观测方当前情报（state.Contacts）判断 coord 是否存在已知敌方舰队，以及格内全部已知敌舰总数。
+// 未被发现的敌舰不会被自动航行提前感知；1–2 级低等级情报按其带误差的显示位置与报告规模参与判断。
+func knownEnemyAt(state State, faction, coord string) (hasEnemy bool, totalShips int, allCountsKnown bool) {
+	allCountsKnown = true
+	for _, contact := range state.Contacts[faction] {
+		if contact == nil || contact.Faction == faction || contact.Level <= 0 {
+			continue
+		}
+		if intelDisplayCoord(*contact) != coord {
+			continue
+		}
+		hasEnemy = true
+		if contact.Level < 2 {
+			allCountsKnown = false
+			continue
+		}
+		count := contact.Count
+		if reconMisidentEnabled(state) && !contact.Confirmed && contact.ReportedCount > 0 {
+			count = contact.ReportedCount
+		}
+		if count <= 0 {
+			allCountsKnown = false
+			continue
+		}
+		totalShips += count
+	}
+	return hasEnemy, totalShips, allCountsKnown
+}
+
 // autoNavStep 为舰队计算本回合的自动航行目标格。
 // 返回空字符串表示本回合不移动（已抵达、被交战设置拦下或没有航线）。
 func autoNavStep(state *State, unit *Unit) (string, string) {
@@ -200,7 +228,7 @@ func autoNavStep(state *State, unit *Unit) (string, string) {
 	setting := FleetEngagementSetting(*state, FleetKey(unit))
 	blocked := map[string]bool{}
 	for {
-		// 避免近战时把有敌军的格子当成障碍；逢敌必战/优势交战则先看下一格是谁。
+		// 避免近战时把已知有敌军的格子当成障碍；逢敌必战/优势交战则先看下一格情报。
 		path, ok := shortestFleetPathAvoiding(*state, unit.Coord, destination, carrierFleet, blocked)
 		if !ok {
 			if len(blocked) == 0 {
@@ -212,16 +240,14 @@ func autoNavStep(state *State, unit *Unit) (string, string) {
 			return "", ""
 		}
 		next := path[0]
-		if enemy := enemyUnitsAt(*state, faction, next); len(enemy) > 0 {
+		if hasEnemy, totalEnemyShips, allCountsKnown := knownEnemyAt(*state, faction, next); hasEnemy {
 			switch setting {
 			case EngageAvoid:
 				// 尝试绕开：把这一格当障碍重新寻路。
 				blocked[next] = true
 				continue
 			case EngageAdvantage:
-				enemyFleet := FleetKey(&enemy[0])
-				count, known := intelShipCount(*state, faction, enemyFleet)
-				if !known || count >= fleetShipCount(*state, FleetKey(unit)) {
+				if !allCountsKnown || totalEnemyShips >= fleetShipCount(*state, FleetKey(unit)) {
 					return "", "下一格敌军兵力不占优势，停止移动"
 				}
 			}
@@ -303,6 +329,7 @@ func resolveAutoNavigation(state *State) []EngineEvent {
 		if fresh := state.Units[leader.ID]; fresh != nil {
 			ApplyMoveCooldown(state, fresh)
 		}
+		RefreshDeckLengths(state)
 		clearFleetStay(state, fleetID)
 		arrived := next == leader.Destination
 		if arrived {
