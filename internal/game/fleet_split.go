@@ -187,12 +187,7 @@ func fleetExists(state State, fleetID string) bool {
 	return false
 }
 
-// fleetHasASWShips 判断一支舰队里还有没有反潜舰（深弹 > 0）。
+// fleetHasASWShips 与正式反潜结算共用可用反潜舰定义：有剩余深弹、未沉没且声呐未损坏。
 func fleetHasASWShips(state State, fleetID string) bool {
-	for _, unit := range state.Units {
-		if unit != nil && FleetKey(unit) == fleetID && unit.Card.DepthCharges > 0 {
-			return true
-		}
-	}
-	return false
+	return len(fleetASWShips(fleetMembers(&state, fleetID))) > 0
 }

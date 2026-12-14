@@ -12,13 +12,13 @@ import (
 // 舰艏与风的夹角分四档：para 逆风、ortho 侧逆风（60°）、meta 侧顺风（120°）、same 顺风（180°）。
 //
 // 甲板长度分两层：
-//   BaseLength（真实长度）：标准整备停机区。停满即无法起降，但逆风可临时超停 1 个算子。
+//   BaseLength（真实长度）：标准整备停机区。停满后不能继续提升或降落，但已有算子仍可起飞；逆风可临时超停 1 个算子。
 //   Length（等效作业长度）：本回合可起飞/降落数与升降机可提升的空间上限。
 //
 // 每次移动后获得等于移动冷却回合数的在航操作点数（WindPoints）。
 // 到下一个可移动回合点数归零，失去全速自造甲板风：
 //   para 在航作业长度 +1，ortho 不变，meta -1（占 1 真实空位），same -2（占 2 真实空位）；
-//   停船 para 失去加成，ortho/meta 降一档，same 只能操作 1 单位且必须甲板全空。
+//   停船 para 失去加成，ortho/meta 降一档，same 每回合只能操作 1 个单位，已有算子先放飞再继续提升。
 
 func windHeadingAngle(heading string) (float64, bool) {
 	angle, ok := reconHeadings[strings.ToUpper(heading)]
@@ -196,7 +196,8 @@ func deckParkingLimit(state State, unit *Unit) int {
 	return limit
 }
 
-// deckLaunchSpace 返回本回合可用于起飞作业的等效空间。
+// deckLaunchSpace 返回本回合可用于放飞甲板上已有算子的等效空间。
+// 停放数量只限制继续提升和降落，不阻止已经在甲板上的飞机起飞。
 func deckLaunchSpace(state State, carrier *Unit) int {
 	if carrier == nil || carrier.Deck == nil {
 		return 0
@@ -205,30 +206,14 @@ func deckLaunchSpace(state State, carrier *Unit) int {
 		return 0
 	}
 	if !IsCarrier(carrier) {
-		// 巡洋舰水上飞机吊车不受风向影响（规则书 13.4）。
-		space := carrier.Deck.Length - deckUsed(state, carrier.ID)
-		if space < 0 {
-			return 0
-		}
-		return space
+		return max(0, carrier.Deck.Length)
 	}
-	reserve := deckReserveFor(state, carrier)
 	direction, hasWind := state.WindDirectionAt(carrier.Coord)
 	if hasWind && !carrierUnderway(state, carrier) && windRelation(direction, carrier.Heading) == "same" {
-		// 停船顺风：作业长度只有 1，且必须甲板全空（仅本架要起飞的算子可占位）。
-		if deckUsed(state, carrier.ID) > 1 {
-			return 0
-		}
+		// 停船顺风每回合只放飞一个已有算子，腾出位置后再继续提升。
 		return 1
 	}
-	if carrier.Deck.BaseLength-deckUsed(state, carrier.ID) < reserve {
-		return 0
-	}
-	space := carrier.Deck.Length - deckUsed(state, carrier.ID)
-	if space < 0 {
-		return 0
-	}
-	return space
+	return max(0, carrier.Deck.Length)
 }
 
 func deckLandingSpace(state State, carrier *Unit) int {
@@ -257,21 +242,20 @@ func deckLandingSpace(state State, carrier *Unit) int {
 }
 
 func deckLiftSpace(state State, carrier *Unit) int {
-	if carrier == nil || carrier.Deck == nil {
+	if carrier == nil || carrier.Deck == nil || carrier.Deck.OverparkLocked {
 		return 0
 	}
-	space := deckLaunchSpace(state, carrier)
-	if space <= 0 {
+	used := deckUsed(state, carrier.ID)
+	direction, hasWind := state.WindDirectionAt(carrier.Coord)
+	if hasWind && IsCarrier(carrier) && !carrierUnderway(state, carrier) && windRelation(direction, carrier.Heading) == "same" && used > 1 {
 		return 0
 	}
-	parking := deckParkingLimit(state, carrier) - deckUsed(state, carrier.ID)
-	if parking < space {
-		space = parking
-	}
-	if space < 0 {
+	if carrier.Deck.BaseLength-used < deckReserveFor(state, carrier) {
 		return 0
 	}
-	return space
+	space := carrier.Deck.Length - used
+	parking := deckParkingLimit(state, carrier) - used
+	return max(0, min(space, parking))
 }
 
 func RefreshDeckLengths(state *State) {
@@ -509,22 +493,22 @@ func VisibleWind(state State, faction string) WindView {
 }
 
 type WindView struct {
-	Wind string `json:"wind"`
+	Wind   string      `json:"wind"`
 	Cells  string      `json:"cells"`
 	Fleets []FleetWind `json:"fleets"`
 }
 
 type FleetWind struct {
-	FleetID  string `json:"fleet_id"`
-	Heading  string `json:"heading"`
-	Relation string `json:"relation"`
-	Direction string `json:"direction"`
-	HasCarrier   bool `json:"has_carrier"`
-	DeckModifier int  `json:"deck_modifier"`
-	Changed      bool `json:"changed"`
-	Moved bool `json:"moved"`
-	WindPoints int  `json:"wind_points"`
-	Underway   bool `json:"underway"`
+	FleetID      string `json:"fleet_id"`
+	Heading      string `json:"heading"`
+	Relation     string `json:"relation"`
+	Direction    string `json:"direction"`
+	HasCarrier   bool   `json:"has_carrier"`
+	DeckModifier int    `json:"deck_modifier"`
+	Changed      bool   `json:"changed"`
+	Moved        bool   `json:"moved"`
+	WindPoints   int    `json:"wind_points"`
+	Underway     bool   `json:"underway"`
 }
 
 func updateOverparkLocks(state *State) {

@@ -599,7 +599,7 @@ func resolveUnloading(state *State) []EngineEvent {
 		// 往敌方机场卸货的舰队对敌方完全暴露（规则书 535 行），无论白天黑夜。
 		// 放在卸载战报之后：玩家先看到"卸了多少"，再看到"因此暴露了"。
 		// 在自家补给基地卸货不触发暴露：基地位置本来就是公开的，情报照常靠侦查取得。
-		if !resupply {
+		if !resupply && delivered > 0 {
 			events = append(events, exposeFleetAtMaxIntel(state, fleetID, "卸载物资")...)
 		}
 		// 舰队的货全部卸空后强制撤离

@@ -6,8 +6,8 @@ import "testing"
 
 func windUnderwayState(relation string, underway bool) (State, *Unit) {
 	state := State{
-		Wind: "SE",
-		Units: map[string]*Unit{},
+		Wind:     "SE",
+		Units:    map[string]*Unit{},
 		Aircraft: map[string]*AirUnit{},
 	}
 	heading := "SE"
@@ -57,7 +57,7 @@ func TestWindPointsStoppedParaNoBoost(t *testing.T) {
 	}
 }
 
-func TestWindPointsStoppedSameRequiresEmptyDeck(t *testing.T) {
+func TestWindPointsStoppedSameAllowsSingleSortie(t *testing.T) {
 	state, carrier := windUnderwayState("same", false)
 	RefreshDeckLengths(&state)
 	if got := carrier.Deck.Length; got != 1 {
@@ -74,10 +74,10 @@ func TestWindPointsStoppedSameRequiresEmptyDeck(t *testing.T) {
 	if got := deckLandingSpace(state, carrier); got != 0 {
 		t.Fatalf("停船顺风甲板有飞机时不应再允许降落，实际 %d", got)
 	}
-	// 甲板上有 2 架：起飞也被锁死。
+	// 甲板上有 2 架：本回合仍可先放飞 1 架，后续再逐架提升。
 	state.Aircraft["p2"] = &AirUnit{AircraftState: AircraftState{ID: "p2", Status: "deck"}, CarrierID: carrier.ID}
-	if got := deckLaunchSpace(state, carrier); got != 0 {
-		t.Fatalf("停船顺风甲板有 2 架时不应允许起飞，实际 %d", got)
+	if got := deckLaunchSpace(state, carrier); got != 1 {
+		t.Fatalf("停船顺风甲板有 2 架时仍应允许单架起飞，实际 %d", got)
 	}
 }
 
@@ -155,15 +155,15 @@ func TestStoppedOrthoReserveOneSlot(t *testing.T) {
 	}
 }
 
-func TestStoppedSameFullDeckBlocked(t *testing.T) {
+func TestStoppedSameFullDeckAllowsSingleLaunch(t *testing.T) {
 	state, carrier := windUnderwayState("same", false)
 	RefreshDeckLengths(&state)
 	for i := 0; i < 8; i++ {
 		id := "p" + string(rune('0'+i))
 		state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Status: "deck"}, CarrierID: carrier.ID}
 	}
-	if got := deckLaunchSpace(state, carrier); got != 0 {
-		t.Fatalf("停船顺风甲板停满时不应允许起飞，实际 %d", got)
+	if got := deckLaunchSpace(state, carrier); got != 1 {
+		t.Fatalf("停船顺风甲板停满时仍应允许单架起飞，实际 %d", got)
 	}
 	if got := deckLandingSpace(state, carrier); got != 0 {
 		t.Fatalf("停船顺风甲板停满时不应允许降落，实际 %d", got)

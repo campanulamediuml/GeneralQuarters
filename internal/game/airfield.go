@@ -335,12 +335,19 @@ func NormalizeAirfieldHangar(state *State) {
 // friendlyCarrierHostAt 在指定 hex 找一艘能接收这架机场算子的己方航母（有空余机库、且该机型能上舰）。
 // 陆基侦察机/轰炸机和带浮筒的水机不能上舰；舰载型的 F4F、SBD 这些可以从陆地机场补上航母。
 func friendlyCarrierHostAt(state State, faction, coord string, aircraft *AirfieldAirUnit, incoming int) *Unit {
+	return friendlyCarrierHostForFleetAt(state, faction, coord, "", aircraft, incoming)
+}
+
+func friendlyCarrierHostForFleetAt(state State, faction, coord, fleetID string, aircraft *AirfieldAirUnit, incoming int) *Unit {
 	if aircraft == nil || coord == "" || aircraft.AirfieldOnly || unitIsSeaplane(state, aircraft) {
 		return nil
 	}
 	for _, id := range sortedUnitIDs(state.Units) {
 		unit := state.Units[id]
 		if unit == nil || unit.Faction != faction || unit.Coord != coord || !IsCarrier(unit) {
+			continue
+		}
+		if fleetID != "" && FleetKey(unit) != fleetID {
 			continue
 		}
 		if unit.Card.HangarCapacity <= 0 || unit.Card.Aircraft+incoming > unit.Card.HangarCapacity {
@@ -1420,11 +1427,14 @@ func ValidateGroundAirOrder(state State, order Order) error {
 			return nil
 		}
 		dest := friendlyAirfieldAtCoord(state, airfield.Faction, order.Coord)
+		if order.TargetFleetID != "" {
+			dest = nil
+		}
 		// 目的地不是机场时，允许舰载型飞机补上航母：陆基机场起飞（或从别的机场转来）的
 		// F4F/SBD 这类机型可以落在己方航母上，这条以前完全没实现，任务建了却永远设不上目标。
 		var host *Unit
 		if dest == nil {
-			host = friendlyCarrierHostAt(state, airfield.Faction, order.Coord, list[0], len(list))
+			host = friendlyCarrierHostForFleetAt(state, airfield.Faction, order.Coord, order.TargetFleetID, list[0], len(list))
 			if host == nil {
 				return fmt.Errorf("转场目的地必须是己方机场或还有机库空位的航母")
 			}
@@ -1439,7 +1449,7 @@ func ValidateGroundAirOrder(state State, order Order) error {
 			if err := validateAirfieldTransferCompatibility(dest, aircraft.Kind, unitIsSeaplane(state, aircraft), aircraft.Model); err != nil {
 				return err
 			}
-			if dest == nil && friendlyCarrierHostAt(state, airfield.Faction, order.Coord, aircraft, len(list)) == nil {
+			if dest == nil && friendlyCarrierHostForFleetAt(state, airfield.Faction, order.Coord, order.TargetFleetID, aircraft, len(list)) == nil {
 				return fmt.Errorf("%s无法在%s的航母上降落（机库已满或机型不能上舰）", aircraft.Model, order.Coord)
 			}
 			limit := SortieRangeForTask(aircraft.BaseRange, LoadoutTank, "transfer")
@@ -1475,9 +1485,12 @@ func ValidateGroundAirOrder(state State, order Order) error {
 		case "transfer":
 			// 转场改目的地：己方机场，或者有空余机库的己方航母（舰载型飞机）。
 			dest := friendlyAirfieldAtCoord(state, airfield.Faction, order.Coord)
+			if order.TargetFleetID != "" {
+				dest = nil
+			}
 			members := groundTaskAircraft(state, list[0].TaskID)
 			if dest == nil {
-				if host := friendlyCarrierHostAt(state, airfield.Faction, order.Coord, list[0], len(members)); host == nil {
+				if host := friendlyCarrierHostForFleetAt(state, airfield.Faction, order.Coord, order.TargetFleetID, list[0], len(members)); host == nil {
 					return fmt.Errorf("转场目的地必须是己方机场或还有机库空位的航母")
 				}
 			}
@@ -2700,7 +2713,13 @@ func advanceGroundPatrol(state *State, aircraft *AirfieldAirUnit, kind string) [
 // 目的地中途被敌方打掉（机场被占）就返航原基地，而不是凭空消失。
 // 落地沿用 landGroundAircraft，所以无跑道迫降、损伤这些判定和正常回收一致。
 func advanceGroundTransfer(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
-	members := groundTaskAircraft(*state, aircraft.TaskID)
+	allMembers := groundTaskAircraft(*state, aircraft.TaskID)
+	members := make([]*AirfieldAirUnit, 0, len(allMembers))
+	for _, member := range allMembers {
+		if !member.Returning {
+			members = append(members, member)
+		}
+	}
 	if len(members) == 0 {
 		return nil
 	}
@@ -2717,10 +2736,13 @@ func advanceGroundTransfer(state *State, aircraft *AirfieldAirUnit) []EngineEven
 		}
 	}
 	dest := friendlyAirfieldAtCoord(*state, aircraft.Faction, aircraft.TargetCoord)
+	if aircraft.TargetFleetID != "" {
+		dest = nil
+	}
 	// 目的地也可以是己方航母：陆基机场的舰载型飞机补上航母就是这条路径。
 	var host *Unit
 	if dest == nil {
-		host = friendlyCarrierHostAt(*state, aircraft.Faction, aircraft.TargetCoord, aircraft, 1)
+		host = friendlyCarrierHostForFleetAt(*state, aircraft.Faction, aircraft.TargetCoord, aircraft.TargetFleetID, aircraft, 1)
 		if host == nil {
 			for _, member := range members {
 				member.Returning = true

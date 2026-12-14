@@ -142,7 +142,7 @@ func submarineCanEnter(state State, coord string) bool {
 	if terrain != TerrainIsland {
 		return false
 	}
-	if _, ok := state.Airfields[coord]; !ok {
+	if airfieldHexAt(state, coord) == nil {
 		return false
 	}
 	for _, neighbor := range Neighbors(coord) {
@@ -151,6 +151,11 @@ func submarineCanEnter(state State, coord string) bool {
 		}
 	}
 	return false
+}
+
+// submarineBeachHex 浅滩与机场滩头共用潜艇战和深弹命中修正。
+func submarineBeachHex(state State, coord string) bool {
+	return terrainAt(state.Map, coord) == TerrainShoal || airfieldHexAt(state, coord) != nil
 }
 
 // submarineSpawnCoord 随机挑一个能潜伏的海格；优先避开敌方舰队当前所在格。
@@ -363,7 +368,7 @@ func ResolveSubmarinePhase(state *State) []EngineEvent {
 // subBattleModifiers 是潜艇方 d10 的修正（规则书〈潜艇战〉）。
 func subBattleModifiers(state State, sub *Submarine, fleet []Unit) int {
 	bonus := 0
-	if terrainAt(state.Map, sub.Coord) == TerrainShoal {
+	if submarineBeachHex(state, sub.Coord) {
 		bonus += 2
 	}
 	if fleetHasDistressedShip(state, fleet) {
@@ -655,7 +660,7 @@ func resolveDepthChargeTracking(state *State, sub *Submarine) []EngineEvent {
 		ship.Card.DepthCharges--
 	}
 	chance := float64(depthChargeBaseChance)
-	if terrainAt(state.Map, sub.Coord) == TerrainShoal {
+	if submarineBeachHex(*state, sub.Coord) {
 		chance += depthChargeShoalBonus
 	}
 	if len(fleet) > 0 && doctrineOf(*state, fleet[0].Faction) == DoctrineUS {
