@@ -1642,6 +1642,7 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 	// 岸炮先开火（每回合对停在格内的敌舰），然后才结算岸轰和运输卸载（规则书 178 行）
 	events = append(events, resolveCoastalFire(state)...)
 	events = append(events, resolveShoreBombardment(state)...)
+	events = append(events, resolveDetachments(state)...)
 	events = append(events, resolveUnloading(state)...)
 	events = append(events, resolvePortSupply(state)...)
 	// 回合结束：跟踪中的侦察机可能被敌方发现并被 CAP 攻击（规则书 551–559 行）

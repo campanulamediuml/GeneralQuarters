@@ -613,8 +613,10 @@ type ShipDamage struct {
 	// Flooding 每项记录剩余完整回合数；新进水为 2，回合末递减，降至 0 时修复。
 	Flooding []int `json:"flooding"`
 	Disabled bool  `json:"disabled"`
-	Tilt     bool  `json:"tilt"`
-	OilLeak  bool  `json:"oil_leak"`
+	// MainGunLoss 累计本场战斗损毁的主炮门数；与剩余门数相加得到交战前的初始门数。
+	MainGunLoss int  `json:"main_gun_loss"`
+	Tilt        bool `json:"tilt"`
+	OilLeak     bool `json:"oil_leak"`
 	// OilLeakTurns 是漏油修复判定的倒计时：漏油后每 3 回合掷一次 d10，
 	// 小于等于当前损管值即修复；失败则重置为 3 再等一轮。
 	OilLeakTurns int  `json:"oil_leak_turns"`

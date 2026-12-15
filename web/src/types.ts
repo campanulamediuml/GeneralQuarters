@@ -71,6 +71,7 @@ export interface ShipDamage {
   small_fire_turns?: number
   flooding?: number[]
   disabled?: boolean
+  main_gun_loss?: number
   tilt?: boolean
   oil_leak?: boolean
   deck_damaged?: boolean

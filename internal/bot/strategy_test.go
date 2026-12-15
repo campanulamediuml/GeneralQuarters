@@ -203,6 +203,20 @@ func TestFirstCarrierReconUsesFleetSeaplane(t *testing.T) {
 	}
 }
 
+func TestReconSkipsAircraftOnWithdrawingShip(t *testing.T) {
+	strategy := coralStrategy(t)
+	snapshot := battleSnapshot()
+	bb := game.Unit{ID: "bb", Type: "BB", FleetID: "F-withdraw-bb", Faction: "A", Coord: "1010", Withdrawing: true}
+	snapshot.Fleets = []game.FleetGroup{{ID: bb.FleetID, FleetID: bb.FleetID, Faction: "A", Coord: bb.Coord, Withdrawing: true, Members: []game.Unit{bb}}}
+	snapshot.Aviation.Carriers = []game.CarrierAirStatus{{UnitID: bb.ID, Aircraft: []game.AirUnit{{
+		AircraftState: game.AircraftState{ID: "os2u", Faction: "A", Kind: "recon", Status: "hangar", BaseRange: 9, Coord: bb.Coord, Seaplane: true}, CarrierID: bb.ID,
+	}}}}
+	orders := strategy.planRecon(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, map[string]bool{})
+	if len(orders) != 0 {
+		t.Fatalf("强制撤离舰上的飞机不应再收到侦察起飞命令：%+v", orders)
+	}
+}
+
 func TestReconFillsTwoSourceLanesWithoutAutomaticCycle(t *testing.T) {
 	strategy := coralStrategy(t)
 	snapshot := battleSnapshot()

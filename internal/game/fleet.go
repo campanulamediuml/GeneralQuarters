@@ -19,7 +19,35 @@ func FleetWithdrawing(state State, fleetID string) bool {
 	return false
 }
 
-// resolveDetachments 结算强制撤离：主队只剩航母时，整个主队强制撤离。
+func combatWithdrawalReason(unit *Unit) string {
+	if unit == nil || IsCarrier(unit) || unit.Withdrawing {
+		return ""
+	}
+	if unit.MaxStrength > 0 && unit.Strength*5 < unit.MaxStrength {
+		return "生命值低于20%"
+	}
+	if EffectiveSpeedClass(unit) == "disabled" {
+		return "失去动力"
+	}
+	damage := EnsureDamage(unit)
+	initialGuns := unit.Card.MainGunCount + damage.MainGunLoss
+	if initialGuns > 0 && damage.MainGunLoss*4 > initialGuns*3 {
+		return "主炮损失超过75%"
+	}
+	return ""
+}
+
+func detachCrippledUnit(state *State, unit *Unit, reason string) EngineEvent {
+	originFleet := FleetKey(unit)
+	unit.FleetID = originFleet + "-withdraw-" + unit.ID
+	unit.FleetName = unit.Name + "·撤离"
+	unit.Withdrawing = true
+	unit.Destination = ""
+	clearFleetStay(state, FleetKey(unit))
+	return EngineEvent{Type: "unit_detached", Audience: unit.Faction, Text: fmt.Sprintf("%s%s，脱离主队并强制撤离", unit.Name, reason)}
+}
+
+// resolveDetachments 在交战损伤结算后处理单舰强制撤离，再检查主队是否只剩航母。
 func resolveDetachments(state *State) []EngineEvent {
 	events := []EngineEvent{}
 	fleetIDs := map[string]bool{}
@@ -36,7 +64,13 @@ func resolveDetachments(state *State) []EngineEvent {
 		if len(members) == 0 {
 			continue
 		}
-		events = append(events, forceCarrierOnlyWithdrawal(state, fleetID, members)...)
+		for _, member := range members {
+			unit := state.Units[member.ID]
+			if reason := combatWithdrawalReason(unit); reason != "" {
+				events = append(events, detachCrippledUnit(state, unit, reason))
+			}
+		}
+		events = append(events, forceCarrierOnlyWithdrawal(state, fleetID, fleetMembers(state, fleetID))...)
 	}
 	return events
 }

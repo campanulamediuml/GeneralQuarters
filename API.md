@@ -366,7 +366,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 ### 5.2 常用结构
 
 - `fleets[]` 以 `fleet_id` 为稳定编队标识，`id` 是当前代表舰 ID。成员位于 `members[]`；`count/strength/max_strength` 是服务端汇总值。
-- `units[]` 与舰队成员使用舰船 ID。`card.main_gun_count` 与 `card.main_gun_caliber` 是主炮门数与口径（英寸）；`card.fire_control_radar` 表示火控雷达（独立于 `card.surface_radar` 对海搜索雷达）。`card.speed_class` 是基础速度档，`effective_speed` 是计入损伤与断油后的当前速度档；`card.move_cycle`、`move_cooldown` 和 `legal_moves` 用于移动展示。
+- `units[]` 与舰队成员使用舰船 ID。`card.main_gun_count` 与 `card.main_gun_caliber` 是当前主炮门数与口径（英寸），`damage.main_gun_loss` 是累计损毁门数；`card.fire_control_radar` 表示火控雷达（独立于 `card.surface_radar` 对海搜索雷达）。`card.speed_class` 是基础速度档，`effective_speed` 是计入损伤与断油后的当前速度档；`card.move_cycle`、`move_cooldown` 和 `legal_moves` 用于移动展示。
 - 舰船燃料是可选机制：`card.fuel_capacity > 0` 时 `fuel` 为当前自身燃料，0 表示断油并按 8 节／极慢结算；容量未配置或为 0 表示不限燃料。油轮以 `card.oil_capacity` 启用可转运库存，`oil` 是当前库存。剧本部署的 `overrides.fuel_capacity` 可为单舰设置燃料上限，`initial_fuel` / `initial_oil` 可表示未整补进场，省略则默认装满，显式 0 表示空；超过对应上限会被拒绝。敌方视图不暴露实时燃料和油轮库存。
 - 舰船 `damage.small_fire_turns` 和 `deck_damage_turns` 是跨回合损伤计时。小火禁止整备、升降机、起降、岸轰和卸载；甲板损伤只禁止升降机和起降，机库整备仍可继续。甲板损伤计时结束后，每回合以普通 DCT 判定修复。水面交战事件拆分为 `surprise_rolls`（突袭与鱼雷齐射）与 `initiative_rolls`（炮战先后手）。
 - `scenario` 包含 `id/name/description`；部分剧本额外包含 `aircraft_loss_vp`（按阵营覆盖单个航空算子损失分值，例如圣克鲁斯日军损机记 0.5 VP）。

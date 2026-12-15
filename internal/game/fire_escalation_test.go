@@ -70,7 +70,7 @@ func TestDeckDamageFailedDCTPersists(t *testing.T) {
 	}
 }
 
-// TestCarrierNeverWithdraws 航母不因受损自动脱离：掉 80% 强度、起火燃烧、失去动力都留在场上。
+// TestCarrierNeverWithdraws 航母不适用非航母的单舰重创撤离条件。
 func TestCarrierNeverWithdraws(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["a2-cv-01"]

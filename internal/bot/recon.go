@@ -460,14 +460,15 @@ func reconCandidates(snapshot *Snapshot, used map[string]bool) []reconGroup {
 	fleetByCarrier := carrierFleets(snapshot)
 	groups := []reconGroup{}
 	for _, carrier := range snapshot.Aviation.Carriers {
-		if !carrierAvailable(carrier) {
+		fleetID := fleetByCarrier[carrier.UnitID]
+		if !carrierAvailable(carrier) || fleetID == "" {
 			continue
 		}
 		for _, aircraft := range carrier.Aircraft {
 			if used[aircraft.ID] || aircraft.TaskID != "" || aircraft.Damaged || aircraft.Maintenance > 0 || !searchAircraft(aircraft.Kind) || !assignableStatus(aircraft.Status) {
 				continue
 			}
-			groups = append(groups, reconGroup{fleetID: fleetByCarrier[carrier.UnitID], definition: aircraft.DefinitionID, kind: aircraft.Kind, status: aircraft.Status, carrier: []game.AirUnit{aircraft}, coord: aircraft.Coord, baseRange: aircraft.BaseRange, seaplane: aircraft.Seaplane})
+			groups = append(groups, reconGroup{fleetID: fleetID, definition: aircraft.DefinitionID, kind: aircraft.Kind, status: aircraft.Status, carrier: []game.AirUnit{aircraft}, coord: aircraft.Coord, baseRange: aircraft.BaseRange, seaplane: aircraft.Seaplane})
 		}
 	}
 	for _, aircraft := range snapshot.GroundAircraft {
@@ -682,7 +683,9 @@ func carrierFleets(snapshot *Snapshot) map[string]string {
 	result := map[string]string{}
 	for _, fleet := range snapshot.OwnFleets() {
 		for _, unit := range fleet.Members {
-			result[unit.ID] = fleet.FleetID
+			if !unit.Withdrawing {
+				result[unit.ID] = fleet.FleetID
+			}
 		}
 	}
 	return result

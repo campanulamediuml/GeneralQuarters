@@ -454,6 +454,7 @@ func applySevereDamageResult(state *State, unit *Unit, result string) []EngineEv
 		if unit.Card.MainGunCount > 0 {
 			before := unit.Card.MainGunCount
 			unit.Card.MainGunCount--
+			damage.MainGunLoss++
 			// 按剩余炮塔比例削减炮击值：这样 JSON 里显式写的 gunnery 也不会被折算公式覆盖，
 			// 拆掉一座炮塔就按 "剩下的炮塔/原来的炮塔" 等比掉。
 			unit.Card.Gunnery = int(math.Round(float64(unit.Card.Gunnery) * float64(unit.Card.MainGunCount) / float64(before)))
