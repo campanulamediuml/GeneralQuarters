@@ -8,13 +8,13 @@ import (
 )
 
 const (
-	santaCruzBukaCoord         = "2613"
-	santaCruzRabaulCoord       = "2208"
-	santaCruzRabaulSPCoord     = "2307"
-	santaCruzShortlandCoord    = "2815"
-	santaCruzRekataCoord       = "3121"
-	santaCruzDeboyneCoord      = "3907"
-	santaCruzIndispCoord       = "4425"
+	santaCruzBukaCoord      = "2613"
+	santaCruzRabaulCoord    = "2208"
+	santaCruzRabaulSPCoord  = "2307"
+	santaCruzShortlandCoord = "2815"
+	santaCruzRekataCoord    = "3121"
+	santaCruzDeboyneCoord   = "3907"
+	santaCruzIndispCoord    = "4425"
 
 	santaCruzBukaAirfieldID      = "af-b-buka"
 	santaCruzRabaulAirfieldID    = "af-b-rabaul"
@@ -24,15 +24,14 @@ const (
 	santaCruzDeboyneAirfieldID   = "af-b-deboyne"
 	santaCruzIndispAirfieldID    = "af-b-indispensable"
 
-	santaCruzJPWithdrawAnchor    = "1324"
-	santaCruzJPKondoHoldCoord    = "2823"
-	santaCruzJPTokyoHoldCoord    = "2918"
-	santaCruzJPConvoyHoldCoord   = "2816"
-	santaCruzJPTransportSafe     = "2614"
-	santaCruzJPConvoyCommitTurn  = 180
-	santaCruzJPCarrierStandoff   = 10
-	santaCruzJPCarrierMinRange   = 8
-	santaCruzJPNightStandoff     = 11
+	santaCruzJPWithdrawAnchor  = "1324"
+	santaCruzJPKondoHoldCoord  = "2823"
+	santaCruzJPTokyoHoldCoord  = "2918"
+	santaCruzJPConvoyHoldCoord = "2816"
+	santaCruzJPTransportSafe   = "2614"
+	santaCruzJPCarrierStandoff = 10
+	santaCruzJPCarrierMinRange = 8
+	santaCruzJPNightStandoff   = 11
 )
 
 var santaCruzJPMainPatrolWaypoints = []string{"2634", "2835", "2536", "2432"}
@@ -48,7 +47,7 @@ func (s *HeuristicStrategy) santaCruzCampaign() bool {
 func santaCruzJPHendersonSuppressed(snapshot *Snapshot) bool {
 	for _, af := range snapshot.Airfields {
 		if af.Coord == santaCruzHendersonCoord || af.ID == santaCruzHendersonAirfieldID {
-			return af.Runways <= 0 || af.Strength <= -2
+			return !af.BDAPending && af.StaleTurns <= 6 && (af.Runways <= 0 || af.Strength <= -2)
 		}
 	}
 	return false
@@ -93,12 +92,13 @@ func (s *HeuristicStrategy) santaCruzJapanTransportDestination(snapshot *Snapsho
 	}
 
 	// 拉包尔慢速运输船队（6 艘运输船 36 点货）：
-	// 先推进到肖特兰外海 2816 待命，待亨德森被布卡陆攻/近藤压瘫（或美航母远离且进入中后期冲刺窗口）再南下卸货。
-	hold := true
-	if snapshot.Turn >= santaCruzJPConvoyCommitTurn {
-		hold = false
-	} else if santaCruzJPHendersonSuppressed(snapshot) && !heavyUSNear {
-		hold = false
+	// 先推进到肖特兰外海 2816 待命，共享近藤岸轰窗口，或在亨德森确认瘫痪、TF64 被航空兵牵制时南下。
+	hold := !santaCruzJPSlowConvoyWindow(snapshot, memory) || heavyUSNear
+	if !hold && memory != nil {
+		if memory.SantaCruzJapan == nil {
+			memory.SantaCruzJapan = &SantaCruzJapanState{}
+		}
+		memory.SantaCruzJapan.ConvoyCommitted = true
 	}
 	if !hold && !night {
 		for _, threat := range threats {
@@ -109,6 +109,9 @@ func (s *HeuristicStrategy) santaCruzJapanTransportDestination(snapshot *Snapsho
 		}
 	}
 	if hold {
+		if memory != nil && memory.SantaCruzJapan != nil {
+			memory.SantaCruzJapan.ConvoyCommitted = false
+		}
 		if len(threats) > 0 {
 			return s.scoredMovementDestination(snapshot, fleet, MovementIntent{}, func(coord string) int {
 				score := game.Distance(coord, santaCruzJPConvoyHoldCoord) * 8
@@ -221,6 +224,23 @@ func (s *HeuristicStrategy) newSantaCruzJPNagumoIntent(snapshot *Snapshot, memor
 				for _, threat := range threats {
 					if d := game.Distance(coord, threat.coord); d < 13 {
 						score += (13 - d) * 550
+					}
+				}
+				return score
+			}),
+		}
+	}
+
+	if santaCruzJPProtectingScore(snapshot) && (contact.id == "" || game.Distance(fleet.Coord, contact.coord) > radius) {
+		return MovementIntent{
+			Kind:       movementManeuver,
+			Objective:  santaCruzTassafarongaCoord,
+			ReplanTurn: snapshot.Turn + 2,
+			Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+				score := game.Distance(coord, santaCruzJPKondoHoldCoord) * 8
+				for _, threat := range threats {
+					if d := game.Distance(coord, threat.coord); d < 12 {
+						score += (12 - d) * 500
 					}
 				}
 				return score
@@ -454,8 +474,18 @@ func (s *HeuristicStrategy) newSantaCruzJPVanguardIntent(snapshot *Snapshot, mem
 func (s *HeuristicStrategy) newSantaCruzJPKondoIntent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
 	night := nightOps(snapshot)
 	threats := coralCarrierThreats(snapshot, memory)
+	var operation *SantaCruzJapanState
+	if memory != nil {
+		if memory.SantaCruzJapan == nil {
+			memory.SantaCruzJapan = &SantaCruzJapanState{}
+		}
+		operation = memory.SantaCruzJapan
+	}
 
 	if night && dawnApproaching(snapshot, 8) {
+		if operation != nil {
+			operation.KondoCommitted = false
+		}
 		return s.newSantaCruzJPSurfaceRetreatIntent(snapshot, memory, fleet, previous, movementDawnWithdraw)
 	}
 
@@ -468,8 +498,13 @@ func (s *HeuristicStrategy) newSantaCruzJPKondoIntent(snapshot *Snapshot, memory
 		}
 	}
 
+	if operation != nil && operation.KondoCommitted && santaCruzJPKondoBlocked(snapshot, fleet) {
+		operation.KondoCommitted = false
+		return s.newSantaCruzJPSurfaceRetreatIntent(snapshot, memory, fleet, previous, movementWithdraw)
+	}
+
 	// 夜间或黄昏冲刺窗（16:40 后，确保抵达瓜岛时已入夜）
-	approachWindow := night
+	approachWindow := night || operation != nil && operation.KondoCommitted
 	if !approachWindow && snapshot.Clock != nil && snapshot.Clock.NightInTurns >= 0 && snapshot.Clock.NightInTurns <= 9 {
 		// 确保不会白天先撞进美航母 10 hex 圈
 		safe := true
@@ -515,9 +550,22 @@ func (s *HeuristicStrategy) newSantaCruzJPKondoIntent(snapshot *Snapshot, memory
 			}
 		}
 
+		if operation != nil && operation.KondoCommitted && fleet.Coord == santaCruzHendersonCoord {
+			return MovementIntent{
+				Kind:        movementNightIntercept,
+				Objective:   santaCruzHendersonCoord,
+				Destination: santaCruzHendersonCoord,
+				ReplanTurn:  snapshot.Turn + 1,
+			}
+		}
+
 		// 2. 夜间岸轰亨德森（3725）：只要亨德森尚有可用跑道或存有美军增援物资，南下炮击清物资砸跑道！
 		hendersonNeedsShelling := !santaCruzJPHendersonSuppressed(snapshot) || snapshot.EnemyBaseSupplies[santaCruzHendersonCoord] > 0
-		if hendersonNeedsShelling && fleet.Confusion <= 1 {
+		fuelAllows := operation != nil && operation.KondoCommitted || santaCruzJPKondoFuelAllows(fleet)
+		if hendersonNeedsShelling && !santaCruzJPProtectingScore(snapshot) && fleet.Confusion <= 1 && fuelAllows && !santaCruzJPKondoBlocked(snapshot, fleet) {
+			if operation != nil {
+				operation.KondoCommitted = true
+			}
 			return MovementIntent{
 				Kind:        movementNightIntercept,
 				Objective:   santaCruzHendersonCoord,
@@ -586,6 +634,9 @@ func (s *HeuristicStrategy) santaCruzJapanFleetTargetScore(snapshot *Snapshot, o
 		if hasCarrier {
 			return 3500000 + score
 		}
+		if hasBB && game.Distance(fleet.Coord, santaCruzTassafarongaCoord) <= 8 {
+			return 3400000 + score
+		}
 		if hasTransport {
 			return 3200000 + score
 		}
@@ -595,9 +646,12 @@ func (s *HeuristicStrategy) santaCruzJapanFleetTargetScore(snapshot *Snapshot, o
 		return 1800000 + score
 	}
 
-	// 南云 + 隼鹰主力航母：最高优先级击沉 TF61 双航母，次选美军运输队与战列舰！
+	// 南云 + 隼鹰主力航母：最高优先级击沉 TF61 双航母；威胁塔萨法隆加的战列舰优先于普通运输队。
 	if hasCarrier {
 		return 3800000 + score
+	}
+	if hasBB && game.Distance(fleet.Coord, santaCruzTassafarongaCoord) <= 8 {
+		return 3400000 + score
 	}
 	if hasTransport {
 		return 2800000 + score
@@ -608,17 +662,11 @@ func (s *HeuristicStrategy) santaCruzJapanFleetTargetScore(snapshot *Snapshot, o
 	return 1500000 + score
 }
 
-func (s *HeuristicStrategy) santaCruzJapanMainHoldsAirfieldStrikes(snapshot *Snapshot) bool {
-	// 只要已知仍有健康美军航母在战区活动或开局前两天决战期，南云主力航母专注对舰抓 TF61，把炸亨德森交给布卡 G4M 与近藤夜间岸轰！
-	if snapshot.Turn < 160 {
+func (s *HeuristicStrategy) santaCruzJapanMainHoldsAirfieldStrikes(snapshot *Snapshot, memory *Memory) bool {
+	if memory != nil && memory.SantaCruzJapan != nil && memory.SantaCruzJapan.Phase == santaCruzJPCarrierPhase {
 		return true
 	}
-	for _, contact := range snapshot.Contacts() {
-		if contact.ContactLevel >= 3 && fleetHasCarrierContact(contact) {
-			return true
-		}
-	}
-	return false
+	return santaCruzJapanHasFreshCarrierContact(snapshot)
 }
 
 func santaCruzJapanEnemyAirfieldTargetScore(snapshot *Snapshot, airfield game.Airfield, role string) (int, bool) {
@@ -884,6 +932,19 @@ func (s *HeuristicStrategy) santaCruzJapanReconSector(snapshot *Snapshot, memory
 			}
 			candidates = append(candidates, reconCandidate{coord: coord, score: score})
 		}
+	}
+	for _, airfield := range snapshot.Airfields {
+		if airfield.Coord != santaCruzHendersonCoord && airfield.ID != santaCruzHendersonAirfieldID {
+			continue
+		}
+		if !airfield.BDAPending && airfield.StaleTurns <= 6 {
+			continue
+		}
+		dist := game.Distance(source.coord, airfield.Coord)
+		if !source.ground && dist > 14 {
+			continue
+		}
+		candidates = append(candidates, reconCandidate{coord: santaCruzHendersonCoord, score: 320 + airfield.StaleTurns - dist})
 	}
 	offset := memory.ReconOffset + stableSourceOffset(source.id)
 	if len(candidates) > 0 {

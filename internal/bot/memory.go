@@ -86,14 +86,22 @@ type EnemyReconSighting struct {
 	LastSeenTurn int    `json:"last_seen_turn"`
 }
 
+type SantaCruzJapanState struct {
+	Phase                string `json:"phase,omitempty"`
+	CarrierTargetFleetID string `json:"carrier_target_fleet_id,omitempty"`
+	KondoCommitted       bool   `json:"kondo_committed,omitempty"`
+	ConvoyCommitted      bool   `json:"convoy_committed,omitempty"`
+}
+
 type Memory struct {
-	Contacts    map[string]ContactMemory      `json:"contacts"`
-	Movements   map[string]MovementIntent     `json:"movements"`
-	Objectives  map[string]ObjectiveMemory    `json:"objectives,omitempty"`
-	EnemyRecons map[string]EnemyReconSighting `json:"enemy_recons,omitempty"`
-	ReconOffset int                           `json:"recon_offset"`
-	StrikePlan  *CoordinatedStrikePlan        `json:"strike_plan,omitempty"`
-	Rationale   string                        `json:"rationale,omitempty"`
+	Contacts       map[string]ContactMemory      `json:"contacts"`
+	Movements      map[string]MovementIntent     `json:"movements"`
+	Objectives     map[string]ObjectiveMemory    `json:"objectives,omitempty"`
+	EnemyRecons    map[string]EnemyReconSighting `json:"enemy_recons,omitempty"`
+	ReconOffset    int                           `json:"recon_offset"`
+	StrikePlan     *CoordinatedStrikePlan        `json:"strike_plan,omitempty"`
+	SantaCruzJapan *SantaCruzJapanState          `json:"santa_cruz_japan,omitempty"`
+	Rationale      string                        `json:"rationale,omitempty"`
 }
 
 func loadMemory(stateDir string) (*Memory, error) {

@@ -3422,8 +3422,9 @@ func sortedGroundAirIDsByFaction(state State, faction string) []string {
 }
 
 // forwardIntercept 处理"雷达截获 + CAP 自动前出"：
-// 截获成功 → 2 hex 内的 CAP 自动前出（最多 2 hex）到攻击编队所在 hex，与本回合打一次空战；
-// 截获失败 → 不拦截，攻击编队继续飞，最终只承受目标头顶的舰队/机场防空。
+// 截获成功 → 再过一次年度引导判定（美军 5→75%，日军 2→10%）→ 2 hex 内的 CAP 自动前出（最多 2 hex）
+// 到攻击编队所在 hex，与本回合打一次空战；
+// 截获失败或引导失败 → 不拦截，攻击编队继续飞，最终只承受目标头顶的舰队/机场防空。
 // 每回合最多一次，直到攻击机进入目标上空发起攻击。
 func interceptIncoming(state *State, faction, coord string, attackers []*AirUnit, defender string) []EngineEvent {
 	events := []EngineEvent{}
@@ -3439,10 +3440,16 @@ func interceptIncoming(state *State, faction, coord string, attackers []*AirUnit
 		events = append(events, EngineEvent{Type: "radar_missed", Audience: defender, Text: "雷达未能截获来袭编队，CAP 未能前出"})
 		return events
 	}
-	events = append(events, EngineEvent{Type: "radar_contact", Audience: defender, Text: "雷达截获来袭编队，CAP 自动前出拦截"})
+	events = append(events, EngineEvent{Type: "radar_contact", Audience: defender, Text: "雷达截获来袭编队"})
 	// 记录"已被提前发现"：后续空袭命中的 DCT 临时 +1（规则书 408 行）
 	for _, attacker := range attackers {
 		attacker.WarnedIntercept = true
+	}
+	// 截获只是"看见"，把 CAP 引导到截获点是另一回事：被发现的编队每回合过一次年度引导判定。
+	chance := rulesFor(*state, defender).RadarCAPChance
+	if probabilityRoll(&state.RNGState) >= chance {
+		events = append(events, EngineEvent{Type: "radar_cap_held", Audience: defender, Text: fmt.Sprintf("雷达已截获来袭编队，但引导不畅（%d%%），CAP 未能前出", int(chance))})
+		return events
 	}
 	return append(events, forwardIntercept(state, faction, coord, attackers, defender)...)
 }

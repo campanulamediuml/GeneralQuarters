@@ -39,6 +39,23 @@ func TestSantaCruzScenarioLoadsAndMatchesSpec(t *testing.T) {
 		}
 	}
 
+	// 近藤本队带 110 点燃料进场，但可在锚地/油轮补到 400；共用船卡和同部署区的第二航空战队不受影响。
+	kondoShips := 0
+	for _, unit := range state.Units {
+		if unit.FleetID == "KONDO" {
+			kondoShips++
+			if unit.Card.FuelCapacity != 400 || unit.Fuel != 110 {
+				t.Fatalf("近藤舰队 %s 应为 110/400 点燃料，实际 %d/%d", unit.Name, unit.Fuel, unit.Card.FuelCapacity)
+			}
+		}
+		if unit.FleetID == "CARVDIV2" && (unit.Card.FuelCapacity != 0 || unit.Fuel != 0) {
+			t.Fatalf("第二航空战队不应跟着近藤本队限制燃料：%+v", unit)
+		}
+	}
+	if kondoShips != 15 {
+		t.Fatalf("近藤本队应为 15 艘，实际 %d", kondoShips)
+	}
+
 	// 核对机场岸炮：按 1942 年 10 月各基地史实配置门数与口径，塔萨法隆加及水上飞机基地为 0
 	wantCoastal := map[string]struct {
 		count     int

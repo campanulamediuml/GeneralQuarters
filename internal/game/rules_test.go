@@ -92,6 +92,35 @@ func TestFactionRuleYearAndNightGates(t *testing.T) {
 	}
 }
 
+// 舰队重防空除数按阵营（美军 2、日军 4、中立 2）；雷达引导 CAP 的成功率按阵营与年份分表。
+func TestHeavyAADivisorAndRadarCAPYearGate(t *testing.T) {
+	if jp := rulesForDoctrine("japan", 1942, false); jp.HeavyAADivisor != 4 {
+		t.Fatalf("日军重防空应除以 4，实际 %v", jp.HeavyAADivisor)
+	}
+	if us := rulesForDoctrine("us", 1942, false); us.HeavyAADivisor != 2 {
+		t.Fatalf("美军重防空应除以 2，实际 %v", us.HeavyAADivisor)
+	}
+	if neutral := rulesForDoctrine("", 1942, false); neutral.HeavyAADivisor != 2 {
+		t.Fatalf("中立重防空应除以 2，实际 %v", neutral.HeavyAADivisor)
+	}
+	years := []int{0, 1941, 1942, 1943, 1944, 1945, 1946}
+	for doctrine, want := range map[string][7]float64{
+		"us":    {100, 5, 10, 30, 60, 75, 75},
+		"":      {100, 5, 10, 30, 60, 75, 75},
+		"japan": {100, 2, 4, 6, 8, 10, 10},
+	} {
+		for index, year := range years {
+			if got := rulesForDoctrine(doctrine, year, false).RadarCAPChance; got != want[index] {
+				t.Fatalf("%s %d 年雷达引导成功率应为 %v，实际 %v", doctrine, year, want[index], got)
+			}
+		}
+	}
+	// 远距离交战的鱼雷减半只压美军。
+	if !rulesForDoctrine("japan", 1942, false).OxygenTorpedo || rulesForDoctrine("us", 1944, false).OxygenTorpedo {
+		t.Fatal("远距离鱼雷免减半应只属于日军")
+	}
+}
+
 // 对手阵营只在一处算：以前每个文件各写一遍 "B"; if faction=="B" {"A"}。
 func TestOpposingFaction(t *testing.T) {
 	if got := opposingFaction("A"); got != "B" {

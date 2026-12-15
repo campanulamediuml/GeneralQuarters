@@ -394,6 +394,9 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 			if o.HangarAdvantage != nil {
 				card.HangarAdvantage = *o.HangarAdvantage
 			}
+			if o.FuelCapacity != nil {
+				card.FuelCapacity = *o.FuelCapacity
+			}
 		}
 		fuel, oil, err := initialShipFuelAndOil(deployment, card)
 		if err != nil {

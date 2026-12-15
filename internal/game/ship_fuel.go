@@ -159,63 +159,53 @@ func resolveAnchoredFuel(state *State) []EngineEvent {
 	return events
 }
 
-func fleetNeedsOilFrom(state State, fleetID, oilerID string) bool {
-	for _, member := range fleetMembers(&state, fleetID) {
-		ship := state.Units[member.ID]
-		if ship != nil && ship.ID != oilerID && ship.Card.FuelCapacity > 0 && ship.Fuel < ship.Card.FuelCapacity {
-			return true
+// leastFueledShip 挑选同阵营、同格且舰队已停满三回合的有限燃料船中燃料最少的一艘；并列时按 ID 顺序。
+func leastFueledShip(state State, oiler *Unit) *Unit {
+	ready := map[string]bool{}
+	var best *Unit
+	for _, id := range sortedUnitIDs(state.Units) {
+		ship := state.Units[id]
+		if ship == nil || ship.ID == oiler.ID || ship.Faction != oiler.Faction || ship.Coord != oiler.Coord || ship.Card.FuelCapacity <= 0 || ship.Fuel >= ship.Card.FuelCapacity {
+			continue
+		}
+		fleetID := FleetKey(ship)
+		if _, ok := ready[fleetID]; !ok {
+			ready[fleetID] = fleetReadyForRefuel(state, fleetID)
+		}
+		if !ready[fleetID] {
+			continue
+		}
+		if best == nil || ship.Fuel < best.Fuel {
+			best = ship
 		}
 	}
-	return false
+	return best
 }
 
 // resolveOilerFuel 让同格、同阵营且都停满三回合的油轮自动供油。
-// 每支受油舰队每回合只选一艘油轮，多艘油轮不叠加速度；油轮不能凭空给自己转运燃油。
+// 每艘油轮每回合只给同格燃料最少的一艘船补给至多 5 点，多艘油轮各自独立同时工作；
+// 没有燃料上限的船不参与，油轮也不能凭空给自己转运燃油。
 func resolveOilerFuel(state *State) []EngineEvent {
 	events := []EngineEvent{}
-	for _, fleetID := range fuelFleetIDs(*state) {
-		receiver := fuelFleetLeader(*state, fleetID)
-		if receiver == nil || !fleetReadyForRefuel(*state, fleetID) {
+	for _, id := range sortedUnitIDs(state.Units) {
+		oiler := state.Units[id]
+		if oiler == nil || oiler.Card.OilCapacity <= 0 || oiler.Oil <= 0 || !fleetReadyForRefuel(*state, FleetKey(oiler)) {
 			continue
 		}
-		var oiler *Unit
-		for _, id := range sortedUnitIDs(state.Units) {
-			candidate := state.Units[id]
-			if candidate == nil || candidate.Faction != receiver.Faction || candidate.Coord != receiver.Coord || candidate.Card.OilCapacity <= 0 || candidate.Oil <= 0 {
-				continue
-			}
-			if !fleetReadyForRefuel(*state, FleetKey(candidate)) || !fleetNeedsOilFrom(*state, fleetID, candidate.ID) {
-				continue
-			}
-			oiler = candidate
-			break
-		}
-		if oiler == nil {
+		receiver := leastFueledShip(*state, oiler)
+		if receiver == nil {
 			continue
 		}
-		transferred := 0
-		for _, member := range fleetMembers(state, fleetID) {
-			ship := state.Units[member.ID]
-			if ship == nil || ship.ID == oiler.ID || ship.Card.FuelCapacity <= 0 || ship.Fuel >= ship.Card.FuelCapacity {
-				continue
-			}
-			amount := fuelRefuelPerTurn
-			if remaining := ship.Card.FuelCapacity - ship.Fuel; amount > remaining {
-				amount = remaining
-			}
-			if amount > oiler.Oil {
-				amount = oiler.Oil
-			}
-			ship.Fuel += amount
-			oiler.Oil -= amount
-			transferred += amount
-			if oiler.Oil == 0 {
-				break
-			}
+		amount := fuelRefuelPerTurn
+		if remaining := receiver.Card.FuelCapacity - receiver.Fuel; amount > remaining {
+			amount = remaining
 		}
-		if transferred > 0 {
-			events = append(events, EngineEvent{Type: "fuel_transferred", Audience: receiver.Faction, Text: fmt.Sprintf("%s由%s补充燃料%d点（油轮剩余%d点）", receiver.FleetName, oiler.Name, transferred, oiler.Oil)})
+		if amount > oiler.Oil {
+			amount = oiler.Oil
 		}
+		receiver.Fuel += amount
+		oiler.Oil -= amount
+		events = append(events, EngineEvent{Type: "fuel_transferred", Audience: oiler.Faction, Text: fmt.Sprintf("%s为%s补充燃料%d点（油轮剩余%d点）", oiler.Name, receiver.Name, amount, oiler.Oil)})
 	}
 	return events
 }

@@ -640,7 +640,8 @@ func torpedoVolleyAtRange(state *State, attackers, enemies []Unit, longRange boo
 		}
 		target := enemies[nextUint64(&state.RNGState)%uint64(len(enemies))]
 		chance := torpedoChance(*state, weapon, &target)
-		if longRange {
+		// 远距离交战压低命中率，但日军氧气鱼雷射程够远，不吃这一刀。
+		if longRange && !rulesFor(*state, weapon.Faction).OxygenTorpedo {
 			chance *= 0.5
 		}
 		weapon.Card.TorpedoSalvos--
@@ -905,6 +906,15 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 				events = append(events, torpedoEvents...)
 				for _, hit := range torpedoHits {
 					hitShips[low.key][hit.TargetID] = true
+				}
+				// 夜里氧气鱼雷从远处就开始放：突袭方再补一轮，仍按剩余鱼雷库存结算。
+				if state.Night && rulesFor(*state, top.faction).OxygenTorpedo && torpedoReady(state, top.members) && low.alive(state) > 0 {
+					events = append(events, EngineEvent{Type: "surprise_second_torpedo", Audience: "all", Text: fmt.Sprintf("%s自远处持续放雷，再齐射一轮鱼雷", top.name)})
+					torpedoHits, torpedoEvents = torpedoVolleyAtRange(state, top.members, low.members, longRange)
+					events = append(events, torpedoEvents...)
+					for _, hit := range torpedoHits {
+						hitShips[low.key][hit.TargetID] = true
+					}
 				}
 			}
 		}

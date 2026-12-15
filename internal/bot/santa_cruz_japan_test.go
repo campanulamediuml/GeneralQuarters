@@ -63,6 +63,12 @@ func TestSantaCruzUSTF64HuntsTransportsAndAvoidsHeavyJPStack(t *testing.T) {
 	if intent.Kind == movementNightIntercept {
 		t.Fatalf("华盛顿 TF64 不应拿单队硬撞日军 28 艘主力大集群，实际 %+v", intent)
 	}
+
+	snapshot.Fleets = []game.FleetGroup{tf64, snapshot.Fleets[1]}
+	intent = strategy.newSantaCruzUSTF64Intent(snapshot, mem, tf64, MovementIntent{})
+	if intent.Kind != movementNightIntercept || intent.TargetFleetID != "KONDO" {
+		t.Fatalf("加强后的 TF64 应在亨德森近郊拦截单独逼近的近藤，实际 %+v", intent)
+	}
 }
 
 func TestSantaCruzJapanTransfersRabaulToBukaAndFlyingBoatsToRekata(t *testing.T) {
@@ -178,11 +184,38 @@ func runSantaCruzMatchupSim(t *testing.T, seed uint64) (winner, level string, vp
 	jpRej += runSide("B", jpBot, jpMem)
 	game.StartBattle(&state)
 
+	peakUSSupplies, peakJPSupplies := 0, 0
+	minHendersonHP := 10
+	kondoHendersonTurns, tokyoBaseTurns, convoyBaseTurns := 0, 0, 0
+	phaseTurns := map[string]int{}
 	for step := 0; step < 360 && state.Outcome == nil; step++ {
 		usRej += runSide("A", usBot, usMem)
 		jpRej += runSide("B", jpBot, jpMem)
+		if jpMem.SantaCruzJapan != nil {
+			phaseTurns[jpMem.SantaCruzJapan.Phase]++
+		}
 		game.ResolveOrders(&state, nil)
 		state.Turn++
+		peakUSSupplies = maxInt(peakUSSupplies, game.VisibleBaseSupplies(state, "A")[santaCruzHendersonCoord])
+		peakJPSupplies = maxInt(peakJPSupplies, game.VisibleBaseSupplies(state, "B")[santaCruzTassafarongaCoord])
+		if af := state.Airfields[santaCruzHendersonAirfieldID]; af != nil {
+			minHendersonHP = minInt(minHendersonHP, af.Strength)
+		}
+		at := map[string]string{}
+		for _, unit := range state.Units {
+			if unit != nil && unit.Strength > 0 {
+				at[unit.FleetID] = unit.Coord
+			}
+		}
+		if at["KONDO"] == santaCruzHendersonCoord {
+			kondoHendersonTurns++
+		}
+		if at["TOKYO-EXPRESS"] == santaCruzTassafarongaCoord {
+			tokyoBaseTurns++
+		}
+		if at["RABAUL-CONVOY"] == santaCruzTassafarongaCoord {
+			convoyBaseTurns++
+		}
 	}
 	scores := game.VictoryPoints(state)
 	vpA, vpB = scores["A"], scores["B"]
@@ -207,8 +240,12 @@ func runSantaCruzMatchupSim(t *testing.T, seed uint64) (winner, level string, vp
 		hendHP = af.Strength
 	}
 	washAlive := state.Units["a-bb-washington"] != nil && state.Units["a-bb-washington"].Strength > 0
-	t.Logf("圣克鲁斯双边实盘 seed=%d：winner=%s(%s) VP(A=%.1f, B=%.1f) 物资(美=%d, 日=%d) 亨德森HP=%d 存活航母(美CV=%d/2, 日=%d/4) 华盛顿存活=%v 拒绝(A=%d, B=%d)",
-		seed, winner, level, vpA, vpB, usSup, jpSup, hendHP, usCVs, jpCVs, washAlive, usRej, jpRej)
+	kondoFuel, kondoCoord := -1, ""
+	if kondo := state.Units["b-bc-kongo"]; kondo != nil {
+		kondoFuel, kondoCoord = kondo.Fuel, kondo.Coord
+	}
+	t.Logf("圣克鲁斯双边实盘 seed=%d：winner=%s(%s) VP(A=%.1f, B=%.1f) 物资(美=%d/%d, 日=%d/%d) 亨德森HP(最低=%d,终局=%d) 近藤岛格=%d 东京泊港=%d 慢船泊港=%d 近藤终局=%s油%d 阶段=%v 存活航母(美CV=%d/2, 日=%d/4) 华盛顿存活=%v 拒绝(A=%d, B=%d)",
+		seed, winner, level, vpA, vpB, usSup, peakUSSupplies, jpSup, peakJPSupplies, minHendersonHP, hendHP, kondoHendersonTurns, tokyoBaseTurns, convoyBaseTurns, kondoCoord, kondoFuel, phaseTurns, usCVs, jpCVs, washAlive, usRej, jpRej)
 	return
 }
 
@@ -220,5 +257,178 @@ func TestSantaCruzUSVsJapanFullMatchup(t *testing.T) {
 				t.Fatalf("seed=%d 存在被拒绝命令：美军=%d 日军=%d", seed, usRej, jpRej)
 			}
 		})
+	}
+}
+
+func TestSantaCruzJapanOperationUsesFreshContactsInsteadOfFixedTurns(t *testing.T) {
+	strategy := santaCruzJapanStrategy(t)
+	snapshot := santaCruzJapanSnapshot()
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	strategy.updateSantaCruzJapanOperation(snapshot, memory)
+	if memory.SantaCruzJapan.Phase != santaCruzJPSearchPhase {
+		t.Fatalf("开局没有接触时应处于搜索展开，实际 %s", memory.SantaCruzJapan.Phase)
+	}
+	if strategy.santaCruzJapanMainHoldsAirfieldStrikes(snapshot, memory) {
+		t.Fatal("没有新鲜航母接触时，不应再因固定回合禁止攻击亨德森")
+	}
+
+	snapshot.Turn = 200
+	snapshot.Fleets = []game.FleetGroup{{FleetID: "TF16", Faction: "A", Coord: "3436", ContactLevel: 3, ContactStaleTurns: 0, ContactCapitals: []string{"carrier"}}}
+	strategy.updateSantaCruzJapanOperation(snapshot, memory)
+	if memory.SantaCruzJapan.Phase != santaCruzJPCarrierPhase || memory.SantaCruzJapan.CarrierTargetFleetID != "TF16" {
+		t.Fatalf("新鲜航母接触应进入航母决战并锁定目标：%+v", memory.SantaCruzJapan)
+	}
+	if !strategy.santaCruzJapanMainHoldsAirfieldStrikes(snapshot, memory) {
+		t.Fatal("新鲜航母接触出现时应保留主力舰载机用于对舰")
+	}
+
+	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{FleetID: "TF17", Faction: "A", Coord: "2733", ContactLevel: 4, ContactStaleTurns: 0, ContactCapitals: []string{"carrier"}})
+	strategy.updateSantaCruzJapanOperation(snapshot, memory)
+	if memory.SantaCruzJapan.CarrierTargetFleetID != "TF16" {
+		t.Fatalf("更近的新接触不应立即打断既有齐射目标，实际 %+v", memory.SantaCruzJapan)
+	}
+
+	snapshot.Fleets[0].ContactStaleTurns = 3
+	strategy.updateSantaCruzJapanOperation(snapshot, memory)
+	if memory.SantaCruzJapan.CarrierTargetFleetID != "TF17" {
+		t.Fatalf("原目标情报过期后应切换到仍有新鲜情报的航母，实际 %+v", memory.SantaCruzJapan)
+	}
+}
+
+func TestSantaCruzJapanCoordinatesCarrierArrival(t *testing.T) {
+	strategy := santaCruzJapanStrategy(t)
+	memory := &Memory{}
+	target := strikeTarget{fleet: game.FleetGroup{FleetID: "TF16", Coord: "3436"}}
+	prepared := []preparedCarrierStrike{
+		{candidate: carrierStrikeCandidate{target: target, coordinated: true}, eta: 3},
+		{candidate: carrierStrikeCandidate{target: target, coordinated: true}, eta: 5},
+	}
+	plan := strategy.coordinatedArrivalPlan(memory, prepared)
+	if plan == nil || plan.TargetFleetID != "TF16" || plan.ArriveTurn != 5 {
+		t.Fatalf("圣克鲁斯日军应协调四航母到达时间，实际 %+v", plan)
+	}
+}
+
+func TestSantaCruzJapanConvoyWaitsForConfirmedWindow(t *testing.T) {
+	strategy := santaCruzJapanStrategy(t)
+	snapshot := santaCruzJapanSnapshot()
+	snapshot.Turn = 200
+	snapshot.Airfields = []game.Airfield{{ID: santaCruzHendersonAirfieldID, Faction: "A", Coord: santaCruzHendersonCoord, Type: game.AirfieldMedium, Runways: 2, Strength: 10}}
+	convoy := game.FleetGroup{
+		ID: "b-ap-azumasan", FleetID: "RABAUL-CONVOY", Faction: "B", Coord: santaCruzJPConvoyHoldCoord,
+		Members: []game.Unit{{ID: "b-ap-azumasan", Type: "TRS", Faction: "B", Coord: santaCruzJPConvoyHoldCoord, Strength: 2, Card: game.ShipCard{Cargo: 6}}},
+	}
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	if destination := strategy.santaCruzJapanTransportDestination(snapshot, memory, convoy); destination != santaCruzJPConvoyHoldCoord {
+		t.Fatalf("亨德森完好时慢船不应因超过固定回合出击，实际 %s", destination)
+	}
+
+	snapshot.Airfields[0].Runways = 0
+	snapshot.Airfields[0].Strength = -3
+	snapshot.Airfields[0].ObservedTurn = snapshot.Turn
+	if destination := strategy.santaCruzJapanTransportDestination(snapshot, memory, convoy); destination != santaCruzTassafarongaCoord {
+		t.Fatalf("最新侦察确认亨德森瘫痪后慢船应出击，实际 %s", destination)
+	}
+	if !memory.SantaCruzJapan.ConvoyCommitted {
+		t.Fatal("慢船进入窗口后应记录作战承诺")
+	}
+
+	snapshot.Airfields[0].BDAPending = true
+	if destination := strategy.santaCruzJapanTransportDestination(snapshot, memory, convoy); destination != santaCruzTassafarongaCoord {
+		t.Fatalf("已经出航的慢船不应仅因 BDA 待核实而反复改令，实际 %s", destination)
+	}
+	freshMemory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	if destination := strategy.santaCruzJapanTransportDestination(snapshot, freshMemory, convoy); destination == santaCruzTassafarongaCoord {
+		t.Fatal("岸轰后的旧情报不能让尚未出击的慢船把目标视为已确认瘫痪")
+	}
+	freshMemory.SantaCruzJapan = &SantaCruzJapanState{KondoCommitted: true}
+	if destination := strategy.santaCruzJapanTransportDestination(snapshot, freshMemory, convoy); destination != santaCruzTassafarongaCoord {
+		t.Fatalf("近藤已经开始岸轰时，慢船应共享同一作战窗口，实际 %s", destination)
+	}
+}
+
+func TestSantaCruzJapanKondoHonorsFuelAndNightCommitment(t *testing.T) {
+	strategy := santaCruzJapanStrategy(t)
+	snapshot := santaCruzJapanSnapshot()
+	snapshot.Clock = &Clock{Night: true, Time: "00:20", LaunchStart: "05:20", TurnMinutes: 20}
+	snapshot.Airfields = []game.Airfield{{ID: santaCruzHendersonAirfieldID, Faction: "A", Coord: santaCruzHendersonCoord, Type: game.AirfieldMedium, Runways: 2, Strength: 8}}
+	kondo := game.FleetGroup{
+		ID: "b-bc-kongo", FleetID: "KONDO", Faction: "B", Coord: "3124", MoveInterval: 2,
+		Members: []game.Unit{{ID: "b-bc-kongo", Type: "BC", FleetID: "KONDO", Faction: "B", Coord: "3124", Strength: 5, Fuel: 10, Card: game.ShipCard{FuelCapacity: 400}}},
+	}
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	if intent := strategy.newSantaCruzJPKondoIntent(snapshot, memory, kondo, MovementIntent{}); intent.Destination == santaCruzHendersonCoord {
+		t.Fatalf("燃料不足以完成往返时不应承诺岸轰：%+v", intent)
+	}
+
+	kondo.Coord = santaCruzHendersonCoord
+	kondo.Confusion = 4
+	kondo.Members[0].Coord = santaCruzHendersonCoord
+	kondo.Members[0].Fuel = 60
+	memory.SantaCruzJapan.KondoCommitted = true
+	intent := strategy.newSantaCruzJPKondoIntent(snapshot, memory, kondo, MovementIntent{})
+	if intent.Kind != movementNightIntercept || intent.Destination != santaCruzHendersonCoord {
+		t.Fatalf("近藤应在安全夜间窗口等待混乱消退并继续岸轰，实际 %+v", intent)
+	}
+}
+
+func TestSantaCruzJapanHendersonStrikeRequiresEscort(t *testing.T) {
+	strategy := santaCruzJapanStrategy(t)
+	snapshot := santaCruzJapanSnapshot()
+	snapshot.Airfields = []game.Airfield{
+		{ID: santaCruzBukaAirfieldID, Faction: "B", Coord: santaCruzBukaCoord, Type: game.AirfieldMedium, Runways: 2, Strength: 10},
+		{ID: santaCruzHendersonAirfieldID, Faction: "A", Coord: santaCruzHendersonCoord, Type: game.AirfieldMedium, Runways: 2, Strength: 10},
+	}
+	for i := 1; i <= 2; i++ {
+		snapshot.GroundAircraft = append(snapshot.GroundAircraft, game.AirUnit{
+			AircraftState: game.AircraftState{ID: fmt.Sprintf("buka-g4m-%d", i), DefinitionID: "g4m", Faction: "B", Kind: "torpedo_bomber", Status: "ready", BaseRange: 40, AntiGround: 2, BombCapable: true, AirfieldOnly: true},
+			CarrierID:     santaCruzBukaAirfieldID,
+		})
+	}
+	if orders := strategy.planGroundStrikes(snapshot, map[string]bool{}); len(orders) != 0 {
+		t.Fatalf("没有零战护航时不应派 G4M 强闯亨德森，实际 %+v", orders)
+	}
+	snapshot.GroundAircraft = append(snapshot.GroundAircraft, game.AirUnit{
+		AircraftState: game.AircraftState{ID: "buka-zero-1", DefinitionID: "a6m", Faction: "B", Kind: "fighter", Status: "ready", BaseRange: 32, AirCombat: 3},
+		CarrierID:     santaCruzBukaAirfieldID,
+	})
+	orders := strategy.planGroundStrikes(snapshot, map[string]bool{})
+	if len(orders) == 0 || orders[0].Type != "LAUNCH_STRIKE" || len(orders[0].AircraftIDs) != 3 {
+		t.Fatalf("有护航后应组织两架 G4M 与零战共同出击，实际 %+v", orders)
+	}
+}
+
+func TestSantaCruzJapanReconPrioritizesHendersonBDA(t *testing.T) {
+	strategy := santaCruzJapanStrategy(t)
+	snapshot := santaCruzJapanSnapshot()
+	snapshot.Airfields = []game.Airfield{{ID: santaCruzHendersonAirfieldID, Faction: "A", Coord: santaCruzHendersonCoord, Runways: 0, Strength: -3, BDAPending: true}}
+	source := marianasReconSource{id: santaCruzRekataAirfieldID, coord: santaCruzRekataCoord, ground: true}
+	heading, width := strategy.santaCruzJapanReconSector(snapshot, &Memory{Contacts: map[string]ContactMemory{}}, source, nil)
+	expected := fanHeading(headingBetween(source.coord, santaCruzHendersonCoord), stableSourceOffset(source.id))
+	if heading != expected || width != 60 {
+		t.Fatalf("亨德森战损待核实后应安排朝向机场的窄扇区补充侦察，实际 heading=%s width=%d，期望 %s", heading, width, expected)
+	}
+}
+
+func TestSantaCruzJapanOperationEndgamePosture(t *testing.T) {
+	strategy := santaCruzJapanStrategy(t)
+	snapshot := santaCruzJapanSnapshot()
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	snapshot.Turn = 250
+	snapshot.Scores = map[string]float64{"A": 20, "B": 30}
+	snapshot.BaseSupplies[santaCruzTassafarongaCoord] = 12
+	strategy.updateSantaCruzJapanOperation(snapshot, memory)
+	if memory.SantaCruzJapan.Phase != santaCruzJPProtectPhase {
+		t.Fatalf("领先且已有基地物资时应转入护分，实际 %s", memory.SantaCruzJapan.Phase)
+	}
+
+	snapshot.Turn = 310
+	snapshot.Scores["B"] = 10
+	strategy.updateSantaCruzJapanOperation(snapshot, memory)
+	if memory.SantaCruzJapan.Phase != santaCruzJPLastGamblePhase {
+		t.Fatalf("终局落后时应转入最后抢分，实际 %s", memory.SantaCruzJapan.Phase)
+	}
+	if !santaCruzJPSlowConvoyWindow(snapshot, &Memory{}) {
+		t.Fatal("终局落后应允许慢船承担风险出击")
 	}
 }

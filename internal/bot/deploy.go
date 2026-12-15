@@ -17,6 +17,12 @@ func (s *HeuristicStrategy) planDeploymentWithMemory(snapshot *Snapshot, memory 
 	orders := []game.Order{}
 	used := map[string]bool{}
 	fleets := snapshot.OwnFleets()
+	if s.santaCruzUS() {
+		if assembly, ok := s.planSantaCruzUSAssembly(snapshot); ok {
+			orders = append(orders, assembly...)
+			fleets = nil
+		}
+	}
 	sort.Slice(fleets, func(i, j int) bool { return fleets[i].FleetID < fleets[j].FleetID })
 	for _, fleet := range fleets {
 		coord := s.bestDeploymentCoord(snapshot, fleet, used)

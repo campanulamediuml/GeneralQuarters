@@ -103,10 +103,21 @@ func buildSpectateView(room store.Room, players []store.Player, events []store.E
 		"wind":          game.WindView{Wind: game.PrevailingWind(state), Cells: game.WindCells(state)},
 		"weather_cells": game.CloudCells(state.Map),
 		"players":       playersSnapshot(players),
-		"events":        events,
+		"events":        spectatorEvents(events),
 		"spectator":     true,
 	}
 	return response
+}
+
+// spectatorEvents 只给全知观战者真实战报和公共战报；A/B 的声称值与侦察情报只属于自己的视图。
+func spectatorEvents(events []store.Event) []store.Event {
+	filtered := make([]store.Event, 0, len(events))
+	for _, event := range events {
+		if event.Audience == "spectator" || event.Audience == "all" {
+			filtered = append(filtered, event)
+		}
+	}
+	return filtered
 }
 
 // intMapSnapshot 拷贝一份 map 给视图用：岸头物资会被卸载/岸轰改掉，

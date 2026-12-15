@@ -51,6 +51,7 @@ func farWaterCoord(t *testing.T, state State, near, defender string, within int)
 // "提前发现 → 损管 +1" 也从不生效。
 func TestGroundStrikeInterceptedByRadar(t *testing.T) {
 	state := sandboxState(t)
+	state.Year = 1944 // 1944 年美军引导成功率 60%；夹具剧本是 1942 年，只有 10%
 	// 美军航母停在 0606：机载雷达 1 格内 90%，再加一座 1 格内 100% 的机场雷达兜底，
 	// 这条用例要的是"必定截获"，不靠运气。
 	state.Units["a2-cv-01"].Coord = "0606"

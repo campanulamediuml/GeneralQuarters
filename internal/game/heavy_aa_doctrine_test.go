@@ -50,19 +50,32 @@ func heavyAAProbe(t *testing.T, setup func(state *State, target, sponsor *Unit))
 	return state.AirCombats[len(state.AirCombats)-1]
 }
 
-func TestEffectiveFleetHeavyAAHalvesFleetTotal(t *testing.T) {
+func TestEffectiveFleetHeavyAAUsesFactionDivisor(t *testing.T) {
+	state := sandboxState(t)
 	defenders := []Unit{
-		{Card: ShipCard{HeavyAA: 3}},
-		{Card: ShipCard{HeavyAA: 2.5}},
-		{Card: ShipCard{HeavyAA: 1}},
+		{Faction: "B", Card: ShipCard{HeavyAA: 3}},
+		{Faction: "B", Card: ShipCard{HeavyAA: 2.5}},
+		{Faction: "B", Card: ShipCard{HeavyAA: 1}},
 	}
-	if got := effectiveFleetHeavyAA(defenders); got != 3.25 {
-		t.Fatalf("舰队重防空应为 (3+2.5+1)/2=3.25，实际 %.2f", got)
+	if got := effectiveFleetHeavyAA(state, defenders); got != 1.625 {
+		t.Fatalf("日军舰队重防空应为 (3+2.5+1)/4=1.625，实际 %.3f", got)
+	}
+	for index := range defenders {
+		defenders[index].Faction = "A"
+	}
+	if got := effectiveFleetHeavyAA(state, defenders); got != 3.25 {
+		t.Fatalf("美军舰队重防空应为 (3+2.5+1)/2=3.25，实际 %.2f", got)
+	}
+	for index := range defenders {
+		defenders[index].Faction = "C"
+	}
+	if got := effectiveFleetHeavyAA(State{}, defenders); got != 3.25 {
+		t.Fatalf("未配 doctrine 的势力应除以 2，实际 %.2f", got)
 	}
 }
 
-// 重防空对双方都是"整队求和后减半"：有效值对整支来袭机队结算一次。
-// 阵营差别只在命中率——美军后期 +2%（VT 引信与雷达火控），不在"能不能合并"。
+// 重防空对双方都是"整队求和后按阵营除数折算"：有效值对整支来袭机队结算一次。
+// 阵营差别只在除数（美军 /2、日军 /4）和命中率——美军后期 +2%（VT 引信与雷达火控）。
 func TestHeavyAAStacksFleetWide(t *testing.T) {
 	combat := heavyAAProbe(t, func(_ *State, target, sponsor *Unit) {
 		if sponsor.Coord != target.Coord {

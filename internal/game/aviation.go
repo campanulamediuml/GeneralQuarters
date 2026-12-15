@@ -2572,7 +2572,7 @@ func landingBlockReasonWithEmergency(state State, carrier *Unit, emergency bool)
 	case deckUsed(state, carrier.ID) >= deckParkingLimit(state, carrier):
 		return fmt.Sprintf("甲板真实停机位已满（%d/%d），需要先清出位置", deckUsed(state, carrier.ID), deckParkingLimit(state, carrier))
 	case deckLandingSpace(state, carrier) <= 0:
-		return "风向与甲板空间不足以降落：需保留起降跑道真实空位，停船顺风必须甲板全空"
+		return "风向与甲板空间不足以降落：需保留起降跑道真实空位；停船顺风作业长度随停留回合递减"
 	case carrier.Card.HangarCapacity > 0 && aboardAircraft(state, carrier.ID) >= carrier.Card.HangarCapacity:
 		// 机库满了就收不回来：还空着的甲板只是作业位，飞机落下来没处整备。
 		// 编队里先到的那批会逐架填满机库，剩下的只能挂在舰队头顶盘旋、照常耗油。

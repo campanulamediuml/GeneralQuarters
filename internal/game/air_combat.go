@@ -588,17 +588,20 @@ func confuseRandomAircraft(state *State, candidates []*AirUnit) {
 	}
 }
 
-func effectiveFleetHeavyAA(defenders []Unit) float64 {
+// effectiveFleetHeavyAA 把整支舰队的重防空相加后按阵营除以 2（美军）或 4（日军）。
+func effectiveFleetHeavyAA(state State, defenders []Unit) float64 {
 	total := 0.0
+	faction := ""
 	for _, unit := range defenders {
 		total += unit.Card.HeavyAA
+		faction = unit.Faction
 	}
-	return total / 2
+	return total / rulesFor(state, faction).HeavyAADivisor
 }
 
 func resolveHeavyAA(state *State, attackers []*AirUnit, defenders []Unit, coord string, report *AirCombatReport) []EngineEvent {
 	events := []EngineEvent{}
-	heavy := effectiveFleetHeavyAA(defenders)
+	heavy := effectiveFleetHeavyAA(*state, defenders)
 	faction := ""
 	for _, unit := range defenders {
 		faction = unit.Faction

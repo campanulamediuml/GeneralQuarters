@@ -253,8 +253,9 @@ func ApplyMoveCooldown(state *State, leader *Unit) int {
 			unit.MoveCooldown = cooldown
 		}
 		unit.CyclePos = next
-		// 移动获得等于冷却回合数的在航操作点数（规则书 13.4）。
+		// 移动获得等于冷却回合数的在航操作点数（规则书 13.4），并重置停船顺风递减。
 		unit.WindPoints = cooldown
+		unit.TailwindStopTurns = 0
 	}
 	return cooldown
 }
@@ -290,6 +291,7 @@ func LockFleetMovement(state *State, fleetID string, turns int) {
 // AdvanceMovementCooldown 在回合开始时递减各类回合计时：移动冷却、混乱。
 func AdvanceMovementCooldown(state *State) {
 	for _, unit := range state.Units {
+		advanceTailwindStopTurn(*state, unit)
 		unit.Moved = false
 		if unit.MoveCooldown > 0 {
 			unit.MoveCooldown--

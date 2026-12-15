@@ -567,3 +567,61 @@ func TestSantaCruzUSVilaTransfersPBYAndTF64IgnoresReconAndMainAmbushesEastOfSant
 		t.Fatalf("埋伏点 %s 应处于日军 E13A(16 hex) 侦察范围之外，实际距 2835=%d", wp, game.Distance(wp, "2835"))
 	}
 }
+
+func TestSantaCruzUSOpeningAssemblyMergesTF61AndReinforcesTF64(t *testing.T) {
+	scenario, gameMap, catalog, err := game.LoadScenario("../../content", "_santa_cruz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := game.NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	strategy := santaCruzUSStrategy(t)
+	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}, Objectives: map[string]ObjectiveMemory{}}
+	orders := strategy.Plan(snapshotFromEngineState(state, "A"), memory)
+	reorganizations := 0
+	for _, order := range orders {
+		if order.Type == "REORGANIZE_HEX" {
+			reorganizations++
+		}
+		if err := applyBotOrderInSim(&state, "A", order); err != nil {
+			t.Fatalf("开局集结命令 %s 被拒：%v", order.Type, err)
+		}
+	}
+	if reorganizations != 1 {
+		t.Fatalf("开局应只执行一次三队整编，实际 %d", reorganizations)
+	}
+
+	counts := map[string]int{}
+	coords := map[string]string{}
+	for _, unit := range state.Units {
+		if unit.Faction != "A" || unit.Strength <= 0 {
+			continue
+		}
+		switch unit.FleetID {
+		case "TF16", "TF17", "TF64":
+			counts[unit.FleetID]++
+			coords[unit.FleetID] = unit.Coord
+		}
+	}
+	if counts["TF16"] != 20 || counts["TF17"] != 0 || counts["TF64"] != 13 {
+		t.Fatalf("整编后应为 TF16=20、TF17=0、TF64=13，实际 %+v", counts)
+	}
+	if coords["TF16"] == "" || coords["TF16"] != coords["TF64"] {
+		t.Fatalf("三队应先在同格完成整编：%+v", coords)
+	}
+	for _, id := range []string{"a-cv-enterprise", "a-cv-hornet", "a-bb-south-dakota"} {
+		if state.Units[id].FleetID != "TF16" {
+			t.Fatalf("%s 应留在双航母主队", id)
+		}
+	}
+	for _, id := range []string{"a-dd-morris", "a-dd-mustin", "a-dd-russell"} {
+		if state.Units[id].FleetID != "TF64" {
+			t.Fatalf("溢出的 %s 应转给 TF64，实际 %s", id, state.Units[id].FleetID)
+		}
+	}
+	if state.Units["a-bb-washington"].FleetID != "TF64" {
+		t.Fatal("华盛顿应继续担任 TF64 主力")
+	}
+}

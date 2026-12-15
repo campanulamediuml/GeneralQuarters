@@ -59,6 +59,9 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 	memory.Update(snapshot)
 	updateObjectiveEstimates(snapshot, memory)
 	memory.MarkTargeted(snapshot.Aviation.Tasks)
+	if s.santaCruzJapan() {
+		s.updateSantaCruzJapanOperation(snapshot, memory)
+	}
 	if snapshot.Phase == game.PhaseDeploy || snapshot.Entry.Deploying {
 		memory.Rationale = "部署编队，并按战役计划布置潜艇巡逻线"
 		orders := s.planDeploymentWithMemory(snapshot, memory)
@@ -82,6 +85,9 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 	}
 	if !serviceOpen(snapshot) {
 		memory.Rationale = "航空作业窗口关闭，保持舰队行动并等待"
+	}
+	if s.santaCruzJapan() && memory.SantaCruzJapan != nil {
+		memory.Rationale = santaCruzJapanPhaseRationale(memory.SantaCruzJapan.Phase)
 	}
 	used := map[string]bool{}
 	orders := s.planMovement(snapshot, memory)
@@ -253,10 +259,10 @@ func profileByName(name string) (Profile, error) {
 			Name: "marianas_us", Campaign: "marianas_us",
 			ReconGroups: 12, CAPPerCarrier: 2, MinimumStrike: 3, MaximumStrike: 24,
 			NightSafetyMargin: 8, StrikeRangeMargin: 2,
-			SearchHeadings:    map[string][]string{"A": {"W", "NW", "SW"}},
-			OperatingAreas:    map[string]string{"A": "2555"},
-			PatrolAreas:       map[string][]string{"A": {"1635", "2250", "3935", "3549"}},
-			TargetValues:      map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+			SearchHeadings: map[string][]string{"A": {"W", "NW", "SW"}},
+			OperatingAreas: map[string]string{"A": "2555"},
+			PatrolAreas:    map[string][]string{"A": {"1635", "2250", "3935", "3549"}},
+			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
 			FleetAssignments: map[string]FleetAssignment{
 				"TF58.1": {Role: "main", Area: "2353", SearchCenter: "4221"},
 				"TF58.2": {Role: "main", Area: "3555", SearchCenter: "4221"},

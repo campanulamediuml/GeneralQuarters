@@ -82,30 +82,33 @@ func TestAirStrikeChanceModifiers(t *testing.T) {
 	}
 }
 
-// 舰队重防空求和后减半，每点 3% 命中；命中后按航空损伤表结算。
+// 舰队重防空求和后按阵营折算（美军 /2、日军 /4），每点 3% 命中；命中后按航空损伤表结算。
 func TestAirDefenseHitRate(t *testing.T) {
 	state := buildStrikeState()
 	state.Units["bb"] = &Unit{ID: "bb", Faction: "B", Type: "BB", FleetID: "fleet-b", Coord: "0202",
 		Strength: 6, MaxStrength: 6, Card: ShipCard{HeavyAA: 100, DamageControl: 10}}
-	ships := []Unit{*state.Units["bb"]}
 	const runs = 1000
-	hits := 0
-	for i := 0; i < runs; i++ {
-		attackers := []*AirUnit{}
-		for j := 0; j < 20; j++ {
-			attackers = append(attackers, addAttacker(state, "atk-"+string(rune('A'+j)), "dive_bomber", 1, 4, LoadoutBombTank))
+	// 日军 100 点除以 4 为 25 点，25 × 3% = 每轮期望 0.75 次命中；美军除以 2 为 50 点，期望 1.5 次。
+	for faction, want := range map[string]float64{"B": 0.75, "A": 1.5} {
+		state.Units["bb"].Faction = faction
+		ships := []Unit{*state.Units["bb"]}
+		hits := 0
+		for i := 0; i < runs; i++ {
+			attackers := []*AirUnit{}
+			for j := 0; j < 20; j++ {
+				attackers = append(attackers, addAttacker(state, "atk-"+string(rune('A'+j)), "dive_bomber", 1, 4, LoadoutBombTank))
+			}
+			report := &AirCombatReport{}
+			resolveHeavyAA(state, attackers, ships, "0202", report)
+			hits += report.AAHits
+			for j := 0; j < 20; j++ {
+				delete(state.Aircraft, "atk-"+string(rune('A'+j)))
+			}
 		}
-		report := &AirCombatReport{}
-		resolveHeavyAA(state, attackers, ships, "0202", report)
-		hits += report.AAHits
-		for j := 0; j < 20; j++ {
-			delete(state.Aircraft, "atk-"+string(rune('A'+j)))
+		perRound := float64(hits) / float64(runs)
+		if math.Abs(perRound-want) > 0.4 {
+			t.Fatalf("%s 方 100 点舰队重防空每轮命中数应接近 %.2f，实测 %.2f", faction, want, perRound)
 		}
-	}
-	// 舰队 100 点重防空减半为 50 点，50 × 3% = 每轮期望 1.5 次命中。
-	perRound := float64(hits) / float64(runs)
-	if math.Abs(perRound-1.5) > 0.4 {
-		t.Fatalf("100 点舰队重防空每轮命中数应接近 1.5，实测 %.2f", perRound)
 	}
 }
 

@@ -69,6 +69,14 @@ type FactionRules struct {
 	EarlyRadarPenalty float64
 	// HeavyAALateBonus：后期重型防空命中率加成（%）。
 	HeavyAALateBonus float64
+	// HeavyAADivisor：舰队重型防空全队相加后的除数（美军 2，日军 4）。
+	HeavyAADivisor float64
+	// RadarCAPChance：雷达已截获的来袭编队每回合触发雷达引导 CAP 前出的概率（%），按阵营与年份查表；
+	// 剧本未声明年份时不做判定。
+	RadarCAPChance float64
+	// OxygenTorpedo：日军九三式氧气鱼雷的射程优势——远距离交战时鱼雷命中率不吃 ×0.5，
+	// 夜间突袭成功时从远处就开始放雷，齐射两轮。
+	OxygenTorpedo bool
 	// FleetLightAAMerge：航母能否并入同格舰队的最高轻防空。
 	FleetLightAAMerge bool
 	// DeckCycle：CAP／空中掩护的循环算子着舰后留在甲板上热加油整备，下一回合直接再次放飞；
@@ -126,6 +134,8 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		NoRadar:                  [5]float64{30, 0, 0, 0, 0},
 		AmmunitionBands:          [3]float64{4, 2, 0.5},
 		DeckDestroyChance:        1,
+		HeavyAADivisor:           2,
+		RadarCAPChance:           100,
 	}
 	switch doctrine {
 	case DoctrineJapan:
@@ -139,6 +149,8 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.ShortRangeEngagePenalty = 50
 		rules.DeckDestroyChance = 10
 		rules.SurpriseTorpedoBonus = 2
+		rules.HeavyAADivisor = 4
+		rules.OxygenTorpedo = true
 		if night {
 			rules.SurpriseNightBonus = 1
 		}
@@ -172,7 +184,35 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 			rules.HeavyAALateBonus = 2
 		}
 	}
+	// 雷达引导 CAP 的成熟度按阵营分表，只看年份：截获来袭编队后还要过这一道才会前出。
+	rules.RadarCAPChance = radarCAPChanceFor(doctrine, year)
 	return rules
+}
+
+// radarCAPChanceFor 是雷达引导 CAP 前出的年度成功率表（%）。
+// 美军：1941 5% / 1942 10% / 1943 30% / 1944 60% / 1945 起 75%。
+// 日军：1941–1945 每年 +2%（2/4/6/8/10%），1945 以后沿用 10%。
+// 未声明年份（0）不做判定，视为 100%；未配置 doctrine 的势力走美军表。
+func radarCAPChanceFor(doctrine string, year int) float64 {
+	if year <= 0 {
+		return 100
+	}
+	if doctrine == DoctrineJapan {
+		chance := 2 * float64(year-1940)
+		return math.Min(10, math.Max(2, chance))
+	}
+	switch {
+	case year <= 1941:
+		return 5
+	case year == 1942:
+		return 10
+	case year == 1943:
+		return 30
+	case year == 1944:
+		return 60
+	default:
+		return 75
+	}
 }
 
 // AmmunitionDepletionChance 是战斗机弹药耗尽的概率（%）：双方兵力比越悬殊越容易打空。

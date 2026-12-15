@@ -18,7 +18,7 @@ import (
 // 每次移动后获得等于移动冷却回合数的在航操作点数（WindPoints）。
 // 到下一个可移动回合点数归零，失去全速自造甲板风：
 //   para 在航作业长度 +1，ortho 不变，meta -1（占 1 真实空位），same -2（占 2 真实空位）；
-//   停船 para 失去加成，ortho/meta 降一档，same 每回合只能操作 1 个单位，已有算子先放飞再继续提升。
+//   停船 para 失去加成，ortho/meta 降一档；same 首回合为 5，之后每连续停船回合 -1，最低 1，移动后重置。
 
 func windHeadingAngle(heading string) (float64, bool) {
 	angle, ok := reconHeadings[strings.ToUpper(heading)]
@@ -70,6 +70,29 @@ func carrierUnderway(state State, carrier *Unit) bool {
 	return FleetUnderway(state, FleetKey(carrier))
 }
 
+// advanceTailwindStopTurn 在回合开始记录上一回合是否为停船顺风；实际移动、仍在航或脱离顺风都清零。
+func advanceTailwindStopTurn(state State, unit *Unit) {
+	if unit == nil || unit.Deck == nil || !IsCarrier(unit) {
+		return
+	}
+	direction, hasWind := state.WindDirectionAt(unit.Coord)
+	if unit.Moved || unit.WindPoints > 0 || !hasWind || windRelation(direction, unit.Heading) != "same" {
+		unit.TailwindStopTurns = 0
+		return
+	}
+	unit.TailwindStopTurns++
+}
+
+// stoppedTailwindDeckLength 是停船顺风的递减作业长度：首回合 5，逐回合 -1，最低 1。
+func stoppedTailwindDeckLength(unit *Unit) int {
+	base := 0
+	if unit != nil && unit.Deck != nil {
+		base = unit.Deck.BaseLength
+	}
+	length := max(1, 5-unit.TailwindStopTurns)
+	return min(base, length)
+}
+
 // deckLengthFor 计算本回合等效作业长度（dummy）；BaseLength 保持真实长度不变。
 func deckLengthFor(state State, unit *Unit) int {
 	if unit == nil || unit.Deck == nil {
@@ -119,7 +142,7 @@ func deckLengthFor(state State, unit *Unit) int {
 		case "meta":
 			length = base - 2
 		case "same":
-			length = 1
+			length = stoppedTailwindDeckLength(unit)
 		}
 	}
 	if length < 0 {
@@ -165,7 +188,7 @@ func deckReserveFor(state State, unit *Unit) int {
 		case "meta":
 			reserve = 2
 		case "same":
-			reserve = unit.Deck.BaseLength
+			reserve = unit.Deck.BaseLength - stoppedTailwindDeckLength(unit)
 		}
 	}
 	if reserve < 0 {
@@ -208,11 +231,6 @@ func deckLaunchSpace(state State, carrier *Unit) int {
 	if !IsCarrier(carrier) {
 		return max(0, carrier.Deck.Length)
 	}
-	direction, hasWind := state.WindDirectionAt(carrier.Coord)
-	if hasWind && !carrierUnderway(state, carrier) && windRelation(direction, carrier.Heading) == "same" {
-		// 停船顺风每回合只放飞一个已有算子，腾出位置后再继续提升。
-		return 1
-	}
 	return max(0, carrier.Deck.Length)
 }
 
@@ -224,13 +242,6 @@ func deckLandingSpace(state State, carrier *Unit) int {
 		return 0
 	}
 	reserve := deckReserveFor(state, carrier)
-	direction, hasWind := state.WindDirectionAt(carrier.Coord)
-	if hasWind && !carrierUnderway(state, carrier) && windRelation(direction, carrier.Heading) == "same" {
-		if deckUsed(state, carrier.ID) > 0 {
-			return 0
-		}
-		return 1
-	}
 	if carrier.Deck.BaseLength-deckUsed(state, carrier.ID) < reserve {
 		return 0
 	}
@@ -246,10 +257,6 @@ func deckLiftSpace(state State, carrier *Unit) int {
 		return 0
 	}
 	used := deckUsed(state, carrier.ID)
-	direction, hasWind := state.WindDirectionAt(carrier.Coord)
-	if hasWind && IsCarrier(carrier) && !carrierUnderway(state, carrier) && windRelation(direction, carrier.Heading) == "same" && used > 1 {
-		return 0
-	}
 	if carrier.Deck.BaseLength-used < deckReserveFor(state, carrier) {
 		return 0
 	}
@@ -295,6 +302,7 @@ func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
 			continue
 		}
 		unit.Heading = heading
+		unit.TailwindStopTurns = 0
 		names = append(names, unit.Name)
 	}
 	if len(names) == 0 {
@@ -478,7 +486,7 @@ func VisibleWind(state State, faction string) WindView {
 					case "meta":
 						deckModifier = -2
 					case "same":
-						deckModifier = 1 - base
+						deckModifier = stoppedTailwindDeckLength(leader) - base
 					}
 				}
 			}

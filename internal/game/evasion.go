@@ -74,7 +74,7 @@ func resolveSurfaceEvasion(state *State, coord string, factions map[string][]Uni
 		}
 		if difference >= 2 {
 			longRange = true
-			events = append(events, EngineEvent{Type: "surface_long_range", Audience: "all", Text: fmt.Sprintf("%s未能完全脱离，本回合转为远距离交战：双方突袭鱼雷与炮击命中率×0.5；下一回合进入近距离炮战", defender.name)})
+			events = append(events, EngineEvent{Type: "surface_long_range", Audience: "all", Text: fmt.Sprintf("%s未能完全脱离，本回合转为远距离交战：双方炮击与突袭鱼雷命中率×0.5（日军鱼雷不受影响）；下一回合进入近距离炮战", defender.name)})
 			continue
 		}
 		events = append(events, EngineEvent{Type: "surface_evasion_failed", Audience: "all", Text: fmt.Sprintf("%s规避失败，进入近距离交战", defender.name)})

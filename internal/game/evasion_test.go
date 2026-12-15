@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -128,9 +129,10 @@ func TestSurfaceEvasionLongRangeHalvesFireAndClosesNextTurn(t *testing.T) {
 			t.Fatalf("远距离炮击应将基础 25%% 减半为 12.5%%：%s", event.Text)
 		}
 	}
+	// 远距离交战里的突袭鱼雷是日军事发的：氧气鱼雷射程够远，不吃 ×0.5。
 	for _, event := range eventsOfType(events, "torpedo_volley") {
-		if !strings.Contains(event.Text, "命中率12.5%") {
-			t.Fatalf("远距离突袭鱼雷应将基础 25%% 减半为 12.5%%：%s", event.Text)
+		if !strings.Contains(event.Text, "命中率25.0%") {
+			t.Fatalf("日军远距离突袭鱼雷不应被减半：%s", event.Text)
 		}
 	}
 
@@ -170,4 +172,34 @@ func TestSurfaceEvasionWithoutEscapeRouteBecomesLongRange(t *testing.T) {
 		return
 	}
 	t.Fatal("100 个种子里没有覆盖到远距离规避结果")
+}
+
+// 远距离交战的鱼雷 ×0.5 只压美军：日军氧气鱼雷在远距离照样是 25%，近距离双方都不减。
+func TestLongRangeTorpedoPenaltyOnlyAppliesToUS(t *testing.T) {
+	for _, test := range []struct {
+		faction, enemy string
+		longRangeWant  float64
+	}{{"B", "A", 25}, {"A", "B", 12.5}} {
+		state := surfaceEvasionState(1, EngageAggressive)
+		state.Year = 1944
+		weapon := &Unit{ID: "w", Faction: test.faction, Type: "CA", Coord: "0202", Strength: 9, MaxStrength: 9,
+			Card: ShipCard{DamageControl: 10, MoveCycle: CycleForKnots(25), TorpedoSalvos: 2}}
+		target := &Unit{ID: "t", Faction: test.enemy, Type: "CA", Coord: "0202", Strength: 9, MaxStrength: 9,
+			Card: ShipCard{DamageControl: 10, MoveCycle: CycleForKnots(25)}}
+		state.Units = map[string]*Unit{"w": weapon, "t": target}
+		for _, longRange := range []bool{true, false} {
+			_, events := torpedoVolleyAtRange(state, []Unit{*weapon}, []Unit{*target}, longRange)
+			volleys := eventsOfType(events, "torpedo_volley")
+			if len(volleys) != 1 {
+				t.Fatalf("应有一次鱼雷齐射：%+v", events)
+			}
+			want := test.longRangeWant
+			if !longRange {
+				want = 25
+			}
+			if expected := fmt.Sprintf("命中率%.1f%%", want); !strings.Contains(volleys[0].Text, expected) {
+				t.Fatalf("%s 方鱼雷 longRange=%v 应为 %s：%s", test.faction, longRange, expected, volleys[0].Text)
+			}
+		}
+	}
 }

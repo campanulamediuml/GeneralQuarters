@@ -151,6 +151,7 @@ type DeploymentOverrides struct {
 	Gunnery         *int                  `json:"gunnery"`
 	ArmoredCarrier  *bool                 `json:"armored_carrier"`
 	HangarAdvantage *HangarAdvantageLevel `json:"hangar_advantage"`
+	FuelCapacity    *int                  `json:"fuel_capacity"`
 }
 
 type AirDeployment struct {
@@ -485,6 +486,11 @@ type Airfield struct {
 	RunwayOperations []RunwayOperation `json:"runway_operations,omitempty"`
 	// Supply 是这个机场的弹药供给（剧本可配"不提供某种挂载"）。
 	Supply Supply `json:"supply"`
+	// 敌方机场投影使用这些字段标记情报时点和待核实战损；机场真实状态本身始终为零值。
+	ContactLevel int  `json:"contact_level,omitempty"`
+	ObservedTurn int  `json:"observed_turn,omitempty"`
+	StaleTurns   int  `json:"stale_turns,omitempty"`
+	BDAPending   bool `json:"bda_pending,omitempty"`
 }
 
 // runwaySortiesPerTurn 是每条跑道每回合最多支持的起降算子数。
@@ -644,6 +650,8 @@ type Unit struct {
 	// WindPoints 是移动后获得的在航操作点数（等于移动冷却回合数），到下一个可移动回合归零。
 	// 开局部署后默认为 0（停船状态）；持有操作点数时享受全速航行风向修正。
 	WindPoints int `json:"wind_points"`
+	// TailwindStopTurns 是已经连续停船顺风作业了多少个后续回合；移动或改变朝向后归零。
+	TailwindStopTurns int `json:"tailwind_stop_turns"`
 	// Fuel 是当前自身燃料；只有 Card.FuelCapacity > 0 时启用，0 是合法的断油状态。
 	Fuel int `json:"fuel"`
 	// Oil 是油轮当前可转运库存；只有 Card.OilCapacity > 0 时启用。

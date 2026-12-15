@@ -13,6 +13,16 @@ func shipFuelTestUnit(id, fleetID string) *Unit {
 	}
 }
 
+func countEvents(events []EngineEvent, kind string) int {
+	count := 0
+	for _, event := range events {
+		if event.Type == kind {
+			count++
+		}
+	}
+	return count
+}
+
 func TestScenarioInitialFuelAndOilWireIntoState(t *testing.T) {
 	scenario, gameMap, catalog, err := LoadScenario("../../content", "_symmetric")
 	if err != nil {
@@ -218,19 +228,39 @@ func oilTransferState() (State, *Unit, *Unit, *Unit) {
 	return state, receiver, oilerA, oilerB
 }
 
-func TestOilerTransfersFiniteStockWithoutStacking(t *testing.T) {
+func TestEachOilerRefuelsOneLeastFueledShipInParallel(t *testing.T) {
 	state, receiver, oilerA, oilerB := oilTransferState()
+	second := shipFuelTestUnit("receiver-b", "RECEIVERS")
+	second.Card.FuelCapacity = 12
+	second.Fuel = 5
+	unlimited := shipFuelTestUnit("receiver-c", "RECEIVERS")
+	state.Units[second.ID] = second
+	state.Units[unlimited.ID] = unlimited
 	events := resolveShipFuel(&state)
-	if receiver.Fuel != 6 || oilerA.Oil != 7 || oilerB.Oil != 9 || oilerA.Fuel != 10 {
-		t.Fatalf("油轮补给/库存错误：receiver=%d oilerA=%d oilerB=%d self=%d", receiver.Fuel, oilerA.Oil, oilerB.Oil, oilerA.Fuel)
+	if receiver.Fuel != 6 || second.Fuel != 10 || oilerA.Oil != 7 || oilerB.Oil != 4 || !hasEvent(events, "fuel_transferred") {
+		t.Fatalf("两艘油轮应分别为燃料最少的两艘船各补 5 点：receiver=%d second=%d oil=%d/%d events=%+v", receiver.Fuel, second.Fuel, oilerA.Oil, oilerB.Oil, events)
 	}
-	if !hasEvent(events, "fuel_transferred") {
-		t.Fatalf("油轮补给应产生战报：%+v", events)
+	if countEvents(events, "fuel_transferred") != 2 {
+		t.Fatalf("每艘油轮应各产生一条转运战报：%+v", events)
 	}
 	resolveShipFuel(&state)
 	resolveShipFuel(&state)
-	if receiver.Fuel != 12 || oilerA.Oil != 1 || oilerB.Oil != 9 {
-		t.Fatalf("受油舰上限、油轮扣库存或多油轮不叠加错误：receiver=%d oilerA=%d oilerB=%d", receiver.Fuel, oilerA.Oil, oilerB.Oil)
+	if receiver.Fuel != 12 || second.Fuel != 12 || oilerA.Oil != 1 || oilerB.Oil != 2 {
+		t.Fatalf("后续回合应继续补最少者并受库存与上限约束：receiver=%d second=%d oil=%d/%d", receiver.Fuel, second.Fuel, oilerA.Oil, oilerB.Oil)
+	}
+	if unlimited.Fuel != 0 {
+		t.Fatalf("不限燃料的船不应参与油轮补给：%d", unlimited.Fuel)
+	}
+	if events := resolveShipFuel(&state); hasEvent(events, "fuel_transferred") {
+		t.Fatalf("没有待补舰船时不应产生战报：%+v", events)
+	}
+}
+
+func TestOilersStackOnTheOnlyThirstyShip(t *testing.T) {
+	state, receiver, oilerA, oilerB := oilTransferState()
+	resolveShipFuel(&state)
+	if receiver.Fuel != 11 || oilerA.Oil != 7 || oilerB.Oil != 4 {
+		t.Fatalf("同格只有一艘待补船时两艘油轮应依次给它补给：receiver=%d oil=%d/%d", receiver.Fuel, oilerA.Oil, oilerB.Oil)
 	}
 }
 

@@ -57,27 +57,26 @@ func TestWindPointsStoppedParaNoBoost(t *testing.T) {
 	}
 }
 
-func TestWindPointsStoppedSameAllowsSingleSortie(t *testing.T) {
+func TestWindPointsStoppedSameStartsAtFive(t *testing.T) {
 	state, carrier := windUnderwayState("same", false)
 	RefreshDeckLengths(&state)
-	if got := carrier.Deck.Length; got != 1 {
-		t.Fatalf("停船顺风作业长度应为 1，实际 %d", got)
+	if got := carrier.Deck.Length; got != 5 {
+		t.Fatalf("停船顺风首回合作业长度应为 5，实际 %d", got)
 	}
-	if got := deckLandingSpace(state, carrier); got != 1 {
-		t.Fatalf("停船顺风空甲板应可降落 1 单位，实际 %d", got)
+	if got := deckLandingSpace(state, carrier); got != 5 {
+		t.Fatalf("停船顺风空甲板首回合应可降落 5 单位，实际 %d", got)
 	}
-	// 甲板上有 1 架待飞算子：可起飞但不可再降落。
+	// 甲板上已有 1 架：还可起飞/降落 4 架，不再沿用永远单架作业的旧分支。
 	state.Aircraft["p1"] = &AirUnit{AircraftState: AircraftState{ID: "p1", Status: "deck"}, CarrierID: carrier.ID}
-	if got := deckLaunchSpace(state, carrier); got != 1 {
-		t.Fatalf("停船顺风仅 1 架待飞算子应可起飞，实际 %d", got)
+	if got := deckLaunchSpace(state, carrier); got != 5 {
+		t.Fatalf("停船顺风首回合应有 5 个起飞位，实际 %d", got)
 	}
-	if got := deckLandingSpace(state, carrier); got != 0 {
-		t.Fatalf("停船顺风甲板有飞机时不应再允许降落，实际 %d", got)
+	if got := deckLandingSpace(state, carrier); got != 4 {
+		t.Fatalf("甲板有 1 架时应剩 4 个降落位，实际 %d", got)
 	}
-	// 甲板上有 2 架：本回合仍可先放飞 1 架，后续再逐架提升。
 	state.Aircraft["p2"] = &AirUnit{AircraftState: AircraftState{ID: "p2", Status: "deck"}, CarrierID: carrier.ID}
-	if got := deckLaunchSpace(state, carrier); got != 1 {
-		t.Fatalf("停船顺风甲板有 2 架时仍应允许单架起飞，实际 %d", got)
+	if got := deckLiftSpace(state, carrier); got != 3 {
+		t.Fatalf("甲板有 2 架时应还能提升 3 架，实际 %d", got)
 	}
 }
 
@@ -155,17 +154,47 @@ func TestStoppedOrthoReserveOneSlot(t *testing.T) {
 	}
 }
 
-func TestStoppedSameFullDeckAllowsSingleLaunch(t *testing.T) {
+func TestStoppedSameFullDeckCanOnlyLaunch(t *testing.T) {
 	state, carrier := windUnderwayState("same", false)
 	RefreshDeckLengths(&state)
 	for i := 0; i < 8; i++ {
 		id := "p" + string(rune('0'+i))
 		state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Status: "deck"}, CarrierID: carrier.ID}
 	}
-	if got := deckLaunchSpace(state, carrier); got != 1 {
-		t.Fatalf("停船顺风甲板停满时仍应允许单架起飞，实际 %d", got)
+	if got := deckLaunchSpace(state, carrier); got != 5 {
+		t.Fatalf("停船顺风甲板停满时仍应允许已有算子起飞，实际 %d", got)
 	}
 	if got := deckLandingSpace(state, carrier); got != 0 {
 		t.Fatalf("停船顺风甲板停满时不应允许降落，实际 %d", got)
+	}
+	if got := deckLiftSpace(state, carrier); got != 0 {
+		t.Fatalf("停船顺风甲板停满时不应继续提升，实际 %d", got)
+	}
+}
+
+func TestStoppedTailwindDecreasesToOneAndMovementResets(t *testing.T) {
+	state, carrier := windUnderwayState("same", false)
+	for _, want := range []int{5, 4, 3, 2, 1, 1} {
+		RefreshDeckLengths(&state)
+		if carrier.Deck.Length != want {
+			t.Fatalf("连续停船顺风作业长度错误：期望 %d，实际 %d（停留计数 %d）", want, carrier.Deck.Length, carrier.TailwindStopTurns)
+		}
+		AdvanceMovementCooldown(&state)
+	}
+	carrier.Card.SpeedClass = "normal"
+	ApplyMoveCooldown(&state, carrier)
+	if carrier.TailwindStopTurns != 0 {
+		t.Fatalf("移动应重置停船顺风计数，实际 %d", carrier.TailwindStopTurns)
+	}
+	RefreshDeckLengths(&state)
+	if carrier.Deck.Length != 6 {
+		t.Fatalf("移动后在航顺风应恢复为基础长度-2，实际 %d", carrier.Deck.Length)
+	}
+	for carrier.MoveCooldown > 0 {
+		AdvanceMovementCooldown(&state)
+	}
+	RefreshDeckLengths(&state)
+	if carrier.Deck.Length != 5 {
+		t.Fatalf("再次停船顺风应从 5 重新开始，实际 %d", carrier.Deck.Length)
 	}
 }

@@ -467,9 +467,9 @@ func (s *HeuristicStrategy) newSantaCruzUSMainCarrierIntent(snapshot *Snapshot, 
 	}
 }
 
-// newSantaCruzUSTF64Intent 指挥华盛顿战列舰大队（TF64）：
-// 前出瓜岛东南门户（4028），夜间及无敌航母威慑时主动痛打拉包尔运输船队与闯近瓜岛的日军水面舰，
-// 并顺手炮击塔萨法隆加（3624）清除日军增援物资；白天仅在确认敌航母逼近或敌攻击波贴脸时略退避险，不被侦察机吓退。
+// newSantaCruzUSTF64Intent 指挥开局增援后的华盛顿战列舰大队（TF64）：
+// 前出瓜岛东南门户（4028）保护亨德森滩头，优先拦截单独逼近的近藤/阿部，再猎杀运输船队与清除塔萨法隆加物资；
+// 近藤与阿部合流的大集群仍然回避，白天仅在确认敌航母逼近或敌攻击波贴脸时略退避险。
 func (s *HeuristicStrategy) newSantaCruzUSTF64Intent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
 	threats := coralCarrierThreats(snapshot, memory)
 	night := nightOps(snapshot)
@@ -637,17 +637,11 @@ func santaCruzUSAdvantagePreserve(snapshot *Snapshot) bool {
 	return ownVP >= 75.0 && ownVP >= enemyVP+45.0
 }
 
-func santaCruzUSTF64HeavyEnemyAt(snapshot *Snapshot, coord string) bool {
-	if coord == "" {
-		return false
-	}
+func santaCruzUSTF64EnemyStackAt(snapshot *Snapshot, coord string) (int, int) {
 	totalShips := 0
 	enemyCapitals := 0
 	for _, contact := range snapshot.Contacts() {
-		if contact.Coord == "" || contact.ContactLevel < 2 || contact.ContactStaleTurns > 2 {
-			continue
-		}
-		if game.Distance(contact.Coord, coord) > 1 {
+		if contact.Coord == "" || contact.ContactLevel < 2 || contact.ContactStaleTurns > 2 || game.Distance(contact.Coord, coord) > 1 {
 			continue
 		}
 		if len(contact.Members) > 0 {
@@ -660,8 +654,20 @@ func santaCruzUSTF64HeavyEnemyAt(snapshot *Snapshot, coord string) bool {
 		enemyCapitals += countCapitalKind(contact.ContactCapitals, "battleship") * 2
 		enemyCapitals += countCapitalKind(contact.ContactCapitals, "heavy_cruiser")
 	}
-	// 避开日军重兵集群（如近藤+阿部 2+ BB 或多队叠格 >= 18 艘大集群），绝不拿华盛顿单队硬送。
+	return totalShips, enemyCapitals
+}
+
+func santaCruzUSTF64HeavyEnemyAt(snapshot *Snapshot, coord string) bool {
+	totalShips, enemyCapitals := santaCruzUSTF64EnemyStackAt(snapshot, coord)
 	return totalShips >= 18 || enemyCapitals >= 4
+}
+
+func santaCruzUSTF64BeachDefenseTarget(snapshot *Snapshot, coord string) bool {
+	if coord == "" || game.Distance(coord, santaCruzHendersonCoord) > 5 {
+		return false
+	}
+	totalShips, _ := santaCruzUSTF64EnemyStackAt(snapshot, coord)
+	return totalShips < 18
 }
 
 // santaCruzUSTF64UnderAirAttack 仅在真正逼近的敌方攻击波（attack）贴脸时判定 TF64 需避险，
@@ -685,7 +691,7 @@ func santaCruzUSTF64CanIntercept(snapshot *Snapshot, fleet game.FleetGroup, targ
 	if targetCoord == "" {
 		return false
 	}
-	if santaCruzUSTF64HeavyEnemyAt(snapshot, targetCoord) {
+	if santaCruzUSTF64HeavyEnemyAt(snapshot, targetCoord) && !santaCruzUSTF64BeachDefenseTarget(snapshot, targetCoord) {
 		return false
 	}
 	if nightOps(snapshot) {
@@ -713,15 +719,15 @@ func bestSantaCruzUSTF64Target(snapshot *Snapshot, memory *Memory, fleet game.Fl
 		if contact.Coord == "" || contact.ContactLevel < 3 || contact.ContactStaleTurns > 2 || fleetHasCarrierContact(contact) {
 			continue
 		}
-		if santaCruzUSTF64HeavyEnemyAt(snapshot, contact.Coord) {
+		beachDefense := santaCruzUSTF64BeachDefenseTarget(snapshot, contact.Coord)
+		if santaCruzUSTF64HeavyEnemyAt(snapshot, contact.Coord) && !beachDefense {
 			continue
 		}
 		isDedicatedTransport := fleetHasDedicatedTransport(contact)
 		hasBB := fleetHasCapitalContact(contact, "battleship")
 		hasCA := fleetHasCapitalContact(contact, "heavy_cruiser")
-		// 专职屠杀运输船队（RABAUL-CONVOY 等），其次截杀闯近瓜岛的无主力掩护轻型编队；
-		// 绝不主动找近藤/阿部战列舰队硬碰硬，夜间也避免硬撞满编驱逐雷击队（含东京快车）吃鱼雷突袭。
-		if hasBB || countCapitalKind(contact.ContactCapitals, "heavy_cruiser") >= 2 {
+		// 加强后的 TF64 优先保护亨德森滩头，可以拦截单独逼近的近藤/阿部，但仍不硬撞两队合流的大集群。
+		if (hasBB || countCapitalKind(contact.ContactCapitals, "heavy_cruiser") >= 2) && !beachDefense {
 			continue
 		}
 		if !isDedicatedTransport && night && !hasCA {
@@ -741,6 +747,9 @@ func bestSantaCruzUSTF64Target(snapshot *Snapshot, memory *Memory, fleet game.Fl
 			continue
 		}
 		score := 400 - distGuadalcanal*15 - distSelf*8
+		if beachDefense && (hasBB || hasCA) {
+			score += 1200
+		}
 		if isDedicatedTransport {
 			score += 900
 		} else if isTransport {
@@ -1349,6 +1358,7 @@ func (s *HeuristicStrategy) planSantaCruzUSTransfers(snapshot *Snapshot, used ma
 		fleetByID[fleet.FleetID] = fleet
 	}
 	carrierByFleet := map[string]game.CarrierAirStatus{}
+	carriersByFleet := map[string][]game.CarrierAirStatus{}
 	fleetByCarrier := carrierFleets(snapshot)
 	for _, carrier := range snapshot.Aviation.Carriers {
 		carrierType := strings.ToUpper(carrier.Type)
@@ -1356,6 +1366,7 @@ func (s *HeuristicStrategy) planSantaCruzUSTransfers(snapshot *Snapshot, used ma
 			continue
 		}
 		if fid := fleetByCarrier[carrier.UnitID]; fid != "" {
+			carriersByFleet[fid] = append(carriersByFleet[fid], carrier)
 			if existing, ok := carrierByFleet[fid]; !ok || carrier.HangarCapacity > existing.HangarCapacity {
 				carrierByFleet[fid] = carrier
 			}
@@ -1388,38 +1399,46 @@ func (s *HeuristicStrategy) planSantaCruzUSTransfers(snapshot *Snapshot, used ma
 		if withdrawing {
 			return 0
 		}
-		carrier, okCarrier := carrierByFleet[fleetID]
-		if !okCarrier || !carrierAvailable(carrier) || carrier.HangarCapacity <= 0 {
-			return 0
-		}
+		capacity := 0
 		ownedStaying := 0
 		aboard := 0
-		for _, aircraft := range carrier.Aircraft {
-			switch aircraft.Status {
-			case "hangar", "service", "deck", "ready", "recovery", "elevator":
-				aboard++
-			}
-			if aircraft.TaskKind == "transfer" && !aircraft.Returning {
+		for _, carrier := range carriersByFleet[fleetID] {
+			if !carrierAvailable(carrier) || carrier.HangarCapacity <= 0 {
 				continue
 			}
-			ownedStaying++
-		}
-		cardAboard := 0
-		for index := range fleet.Members {
-			if fleet.Members[index].ID == carrier.UnitID {
-				cardAboard = fleet.Members[index].Card.Aircraft
-				break
+			capacity += carrier.HangarCapacity
+			carrierAboard := 0
+			for _, aircraft := range carrier.Aircraft {
+				switch aircraft.Status {
+				case "hangar", "service", "deck", "ready", "recovery", "elevator":
+					carrierAboard++
+				}
+				if aircraft.TaskKind == "transfer" && !aircraft.Returning {
+					continue
+				}
+				ownedStaying++
 			}
+			cardAboard := 0
+			for index := range fleet.Members {
+				if fleet.Members[index].ID == carrier.UnitID {
+					cardAboard = fleet.Members[index].Card.Aircraft
+					break
+				}
+			}
+			if cardAboard > carrierAboard {
+				carrierAboard = cardAboard
+			}
+			if carrier.HangarUsed > carrierAboard {
+				carrierAboard = carrier.HangarUsed
+			}
+			aboard += carrierAboard
 		}
-		if cardAboard > aboard {
-			aboard = cardAboard
+		if capacity <= 0 {
+			return 0
 		}
-		if carrier.HangarUsed > aboard {
-			aboard = carrier.HangarUsed
-		}
-		freeTotal := carrier.HangarCapacity - ownedStaying - inboundToFleet[fleetID]
+		freeTotal := capacity - ownedStaying - inboundToFleet[fleetID]
 		if checkImmediateAboard {
-			freeNow := carrier.HangarCapacity - aboard - inboundToFleet[fleetID]
+			freeNow := capacity - aboard - inboundToFleet[fleetID]
 			if freeNow < freeTotal {
 				freeTotal = freeNow
 			}
@@ -1430,16 +1449,14 @@ func (s *HeuristicStrategy) planSantaCruzUSTransfers(snapshot *Snapshot, used ma
 		return freeTotal
 	}
 
-	// fleetKindCount 统计目标主力航母上某机种（fighter / dive_bomber）当前持有数。
+	// fleetKindCount 统计目标航母战斗群某机种（fighter / dive_bomber）的当前持有数。
 	fleetKindCount := func(fleetID, kind string) int {
-		carrier, ok := carrierByFleet[fleetID]
-		if !ok {
-			return 0
-		}
 		count := 0
-		for _, aircraft := range carrier.Aircraft {
-			if aircraft.Kind == kind && !(aircraft.TaskKind == "transfer" && !aircraft.Returning) {
-				count++
+		for _, carrier := range carriersByFleet[fleetID] {
+			for _, aircraft := range carrier.Aircraft {
+				if aircraft.Kind == kind && !(aircraft.TaskKind == "transfer" && !aircraft.Returning) {
+					count++
+				}
 			}
 		}
 		return count
@@ -1529,7 +1546,7 @@ func (s *HeuristicStrategy) planSantaCruzUSTransfers(snapshot *Snapshot, used ma
 							}
 						}
 					} else {
-						// F4F：先检查主力航母是否需要补充 F4F（每艘最多补到 11 架 F4F，且为桑托 SBD 预留至少 3 个空位，避免 F4F 占满航母导致 SBD 上不去）；
+						// F4F：按每艘航母 11 F4F / 10 SBD 的目标补员，并优先为桑托 SBD 留出机库空位。
 						// 否则转去亨德森（3725）增强瓜岛制空并立刻腾空科波西跳板！
 						bestFleet := ""
 						bestScore := 1 << 30
@@ -1537,8 +1554,10 @@ func (s *HeuristicStrategy) planSantaCruzUSTransfers(snapshot *Snapshot, used ma
 							free := fleetRealFreeSlots(fid, false)
 							sbdCount := fleetKindCount(fid, "dive_bomber")
 							f4fCount := fleetKindCount(fid, "fighter")
-							reserveForSBD := maxInt(0, 10-sbdCount)
-							if f4fCount >= 11 || free-reserveForSBD <= 0 {
+							carrierCount := maxInt(1, len(carriersByFleet[fid]))
+							fighterTarget := 11 * carrierCount
+							reserveForSBD := maxInt(0, 10*carrierCount-sbdCount)
+							if f4fCount >= fighterTarget || free-reserveForSBD <= 0 {
 								continue
 							}
 							targetFleet := fleetByID[fid]
@@ -1550,7 +1569,7 @@ func (s *HeuristicStrategy) planSantaCruzUSTransfers(snapshot *Snapshot, used ma
 							if score < bestScore {
 								bestScore = score
 								bestFleet = fid
-								maxBatch = minInt(free-reserveForSBD, 11-f4fCount)
+								maxBatch = minInt(free-reserveForSBD, fighterTarget-f4fCount)
 							}
 						}
 						if bestFleet != "" {

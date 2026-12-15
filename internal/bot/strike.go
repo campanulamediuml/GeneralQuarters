@@ -383,7 +383,12 @@ func (s *HeuristicStrategy) planCarrierStrikes(snapshot *Snapshot, used map[stri
 			}
 		}
 		target, ok := s.selectStrikeTargetFiltered(snapshot, own.Coord, available, role, hold)
-		coordinated := s.marianasJapan() && role == "main"
+		if s.santaCruzJapan() {
+			if locked, lockedOK := s.santaCruzJapanLockedStrikeTarget(snapshot, memory, own, available, role); lockedOK {
+				target, ok = locked, true
+			}
+		}
+		coordinated := s.marianasJapan() && role == "main" || s.santaCruzJapan() && (role == "main" || role == "carrier_div2")
 		if !ok {
 			if hold && task == nil {
 				staged := s.stageCarrierStrike(snapshot, available)
@@ -459,7 +464,7 @@ func (s *HeuristicStrategy) holdsAirfieldStrikes(snapshot *Snapshot, memory *Mem
 		return s.santaCruzUSMainHoldsAirfieldStrikes(snapshot)
 	}
 	if s.santaCruzJapan() && (role == "main" || role == "carrier_div2") {
-		return s.santaCruzJapanMainHoldsAirfieldStrikes(snapshot)
+		return s.santaCruzJapanMainHoldsAirfieldStrikes(snapshot, memory)
 	}
 	if s.profile.Campaign != "marianas_us" || role != "main" {
 		return false
@@ -627,7 +632,7 @@ func (s *HeuristicStrategy) prepareCarrierStrike(snapshot *Snapshot, candidate c
 }
 
 func (s *HeuristicStrategy) coordinatedArrivalPlan(memory *Memory, prepared []preparedCarrierStrike) *CoordinatedStrikePlan {
-	if !s.marianasJapan() || memory == nil {
+	if !s.marianasJapan() && !s.santaCruzJapan() || memory == nil {
 		return nil
 	}
 	groups := map[string][]preparedCarrierStrike{}
@@ -729,7 +734,11 @@ func (s *HeuristicStrategy) planGroundStrikes(snapshot *Snapshot, used map[strin
 			if target.airfield.Coord == santaCruzHendersonCoord || (target.fleet.FleetID != "" && fleetHasTransport(target.fleet)) {
 				minimum = 2
 			}
-			if fighters := fighterCount(candidates); fighters > 0 {
+			fighters := fighterCount(candidates)
+			if target.airfield.Coord == santaCruzHendersonCoord && fighters == 0 {
+				continue
+			}
+			if fighters > 0 {
 				escorts = min(6, fighters)
 			}
 		}

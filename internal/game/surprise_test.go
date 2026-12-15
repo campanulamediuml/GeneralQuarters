@@ -153,6 +153,36 @@ func eventsOfType(events []EngineEvent, kind string) []EngineEvent {
 	return found
 }
 
+// 夜间日军突袭：氧气鱼雷从远处就开始放，每艘带雷舰补第二轮；白天不补，美军不补，库存只够一轮的也只打一轮。
+func TestNightJapaneseSurpriseFiresSecondTorpedoVolley(t *testing.T) {
+	run := func(mutate func(state *State)) (int, bool, int) {
+		for seed := uint64(1); seed <= 300; seed++ {
+			state := surpriseState(seed, true)
+			state.Units["a1"].Strength, state.Units["a1"].MaxStrength = 40, 40
+			state.Units["b1"].Strength, state.Units["b1"].MaxStrength = 40, 40
+			mutate(state)
+			events := resolveContacts(state)
+			if len(eventsOfType(events, "surprise")) == 0 {
+				continue
+			}
+			return len(eventsOfType(events, "torpedo_volley")), hasEvent(events, "surprise_second_torpedo"), 3 - state.Units["b1"].Card.TorpedoSalvos
+		}
+		return 0, false, 0
+	}
+	if volleys, second, spent := run(func(*State) {}); volleys != 2 || !second || spent != 2 {
+		t.Fatalf("夜间日军突袭应齐射两轮：volleys=%d second=%v spent=%d", volleys, second, spent)
+	}
+	if volleys, second, _ := run(func(state *State) { state.Night = false }); volleys != 1 || second {
+		t.Fatalf("白天突袭只应齐射一轮：volleys=%d second=%v", volleys, second)
+	}
+	if volleys, second, _ := run(func(state *State) { state.Doctrines["B"] = DoctrineUS }); volleys != 1 || second {
+		t.Fatalf("美军突袭只应齐射一轮：volleys=%d second=%v", volleys, second)
+	}
+	if volleys, second, _ := run(func(state *State) { state.Units["b1"].Card.TorpedoSalvos = 1 }); volleys != 1 || second {
+		t.Fatalf("鱼雷只够一轮时不应补第二轮：volleys=%d second=%v", volleys, second)
+	}
+}
+
 // 多舰队：全场点数最高且刚开进来的舰队突袭，对象是点数最低的那支敌军舰队，
 // 全部舰队按先手点数从高到低轮流炮击。
 func TestSurpriseHitsLowestEnemyFleetAndFiresInDiceOrder(t *testing.T) {

@@ -21,7 +21,7 @@
   "launch_start": "05:20",
   "recover_by": "19:40"
  },
- "description": "1942 年 10 月下旬，日军联合舰队大举南下支援瓜达尔卡纳尔陆军总攻，美军第 61、第 64 特混舰队在圣克鲁斯群岛海域迎战。\n\n- 美军第 61 特混舰队（TF16 企业大队、TF17 大黄蜂大队）部署于 5246 周围 6 hex，第 64 特混舰队（华盛顿战列舰大队）部署于 5235 周围 4 hex；另有科波西护航航母分队（4527）、高速驱逐运输编队（4629）及桑托补给船队（5441）固定开局位置。\n- 日军近藤信竹前进部队（含第二航空战队隼鹰）部署于 0919 周围 4 hex；南云机动部队本队（翔鹤、瑞鹤、瑞凤）与阿部前卫部队部署于 1329 周围 4 hex；另有川内、由良率领的东京快车增援队（3118，10 艘带货驱逐舰）与从拉包尔启航的 6 艘慢速运输船队（2309）固定开局位置。\n- 增援计分：美军向亨德森机场（3725）每增援 1 单位物资得 1 VP；日军向塔萨法隆加（3624）每增援 1 单位物资得 1 VP（按当前仍存在的物资计算，被炮击或空袭摧毁同步扣减）。\n- 特殊航空战损计分：日军每损失 1 个航空算子，美军获得 0.5 VP（美军损失航空算子仍按通用规则每算子 0.25 VP 计）。\n- 双方另有美军 12 艘、日军 18 艘可部署潜艇及各 3 艘随机巡逻潜艇。第 360 回合按双方总 VP 比值结算。详细编成、基地和规则见《剧本/圣克鲁斯.md》。",
+ "description": "1942 年 10 月下旬，日军联合舰队大举南下支援瓜达尔卡纳尔陆军总攻，美军第 61、第 64 特混舰队在圣克鲁斯群岛海域迎战。\n\n- 美军第 61 特混舰队（TF16 企业大队、TF17 大黄蜂大队）部署于 5246 周围 6 hex，第 64 特混舰队（华盛顿战列舰大队）部署于 5235 周围 4 hex，也可进入 5246 周围 6 hex 的共同集结区；美军 Bot 开局将 TF16/TF17 整编为 20 艘双航母主队，溢出的 3 艘驱逐舰增援 TF64；另有科波西护航航母分队（4527）、高速驱逐运输编队（4629）及桑托补给船队（5441）固定开局位置。\n- 日军近藤信竹前进部队（含第二航空战队隼鹰）部署于 0919 周围 4 hex；南云机动部队本队（翔鹤、瑞鹤、瑞凤）与阿部前卫部队部署于 1329 周围 4 hex；另有川内、由良率领的东京快车增援队（3118，10 艘带货驱逐舰）与从拉包尔启航的 6 艘慢速运输船队（2309）固定开局位置。\n- 增援计分：美军向亨德森机场（3725）每增援 1 单位物资得 1 VP；日军向塔萨法隆加（3624）每增援 1 单位物资得 1 VP（按当前仍存在的物资计算，被炮击或空袭摧毁同步扣减）。\n- 特殊航空战损计分：日军每损失 1 个航空算子，美军获得 0.5 VP（美军损失航空算子仍按通用规则每算子 0.25 VP 计）。\n- 双方另有美军 12 艘、日军 18 艘可部署潜艇及各 3 艘随机巡逻潜艇。第 360 回合按双方总 VP 比值结算。详细编成、基地和规则见《剧本/圣克鲁斯.md》。",
  "aircraft_loss_vp": {
   "B": 0.5
  },
@@ -551,6 +551,10 @@
    "faction": "B",
    "name": "金刚",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_kongo_radar_bc",
    "zone_group": "kondo"
@@ -560,6 +564,10 @@
    "faction": "B",
    "name": "榛名",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_kongo_bc",
    "zone_group": "kondo"
@@ -569,6 +577,10 @@
    "faction": "B",
    "name": "爱宕",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_takao_ca",
    "zone_group": "kondo"
@@ -578,6 +590,10 @@
    "faction": "B",
    "name": "高雄",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_takao_ca",
    "zone_group": "kondo"
@@ -587,6 +603,10 @@
    "faction": "B",
    "name": "妙高",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_myoko_ca",
    "zone_group": "kondo"
@@ -596,6 +616,10 @@
    "faction": "B",
    "name": "摩耶",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_takao_ca",
    "zone_group": "kondo"
@@ -605,6 +629,10 @@
    "faction": "B",
    "name": "五十铃",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_nagara_cl",
    "zone_group": "kondo"
@@ -614,6 +642,10 @@
    "faction": "B",
    "name": "海风",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_shiratsuyu_dd",
    "zone_group": "kondo"
@@ -623,6 +655,10 @@
    "faction": "B",
    "name": "江风",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_shiratsuyu_dd",
    "zone_group": "kondo"
@@ -632,6 +668,10 @@
    "faction": "B",
    "name": "凉风",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_shiratsuyu_dd",
    "zone_group": "kondo"
@@ -641,6 +681,10 @@
    "faction": "B",
    "name": "高波",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_yugumo_dd",
    "zone_group": "kondo"
@@ -650,6 +694,10 @@
    "faction": "B",
    "name": "卷波",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_yugumo_dd",
    "zone_group": "kondo"
@@ -659,6 +707,10 @@
    "faction": "B",
    "name": "长波",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_yugumo_dd",
    "zone_group": "kondo"
@@ -668,6 +720,10 @@
    "faction": "B",
    "name": "黑潮",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_kagero_dd",
    "zone_group": "kondo"
@@ -677,6 +733,10 @@
    "faction": "B",
    "name": "亲潮",
    "fleet_id": "KONDO",
+   "initial_fuel": 110,
+   "overrides": {
+    "fuel_capacity": 400
+   },
    "fleet_name": "近藤前进部队",
    "unit": "jp_kagero_dd",
    "zone_group": "kondo"
@@ -1592,6 +1652,12 @@
    "faction": "A",
    "anchor": "5235",
    "radius": 4,
+   "group": "tf64"
+  },
+  {
+   "faction": "A",
+   "anchor": "5246",
+   "radius": 6,
    "group": "tf64"
   },
   {

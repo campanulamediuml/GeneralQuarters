@@ -29,35 +29,67 @@ func TestCAPProtectsSevenHexesAroundPatrol(t *testing.T) {
 	}
 }
 
-// TestRadarContactForwardsCAP 雷达截获成功时 CAP 自动前出最多 2 hex 拦截，并记录前出点。
+// TestRadarContactForwardsCAP 雷达截获成功并过了年度引导判定时，CAP 自动前出最多 2 hex 拦截，并记录前出点。
+// 雷达发现与引导都是概率，用例在种子序列里找一次两者都通过的结算。
 func TestRadarContactForwardsCAP(t *testing.T) {
-	state := sandboxState(t)
-	attacker := &AirUnit{AircraftState: AircraftState{ID: "atk", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
-		Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "atk", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 10, MaxRange: 12}, CarrierID: "a2-cv-01",
+	for seed := uint64(1); seed <= 200; seed++ {
+		state := sandboxState(t)
+		state.Year = 1944
+		state.Doctrines["B"] = DoctrineUS // 1944 年美军 60%，少试几个种子
+		attacker := &AirUnit{AircraftState: AircraftState{ID: "atk", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+			Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "atk", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 10, MaxRange: 12}, CarrierID: "a2-cv-01",
+		}
+		cap := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
+			Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", RemainingRange: 12, MaxRange: 13,
+			PatrolCoord: "0608"}, CarrierID: "b-cv-01",
+		}
+		state.Aircraft = map[string]*AirUnit{attacker.ID: attacker, cap.ID: cap}
+		state.Units["b-cv-01"].Coord = "0608"
+		state.RNGState = seed
+		events := interceptIncoming(&state, "A", "0608", []*AirUnit{attacker}, "B")
+		if !hasEventType(events, "cap_intercepted") {
+			continue
+		}
+		if cap.ForwardCoord == "" && state.Aircraft[cap.ID] != nil {
+			t.Fatal("前出拦截后应记录前出点（除非被击落）")
+		}
+		if len(state.AirCombats) != 1 || state.AirCombats[0].Target != "intercept" {
+			t.Fatalf("应生成前出拦截报告：%+v", state.AirCombats)
+		}
+		return
 	}
+	t.Fatal("200 个种子里没有出现雷达发现 + 引导都通过的结算，用例前提不成立")
+}
+
+// TestRadarContactWithoutGuidanceHoldsCAP 雷达截获了但年度引导判定失败时 CAP 不前出，
+// "已被提前发现"照常生效——看见是一回事，把 CAP 引过去是另一回事。
+// 1941 年美军引导只有 5%，在种子序列里找一次"截获但未引导"的结算。
+func TestRadarContactWithoutGuidanceHoldsCAP(t *testing.T) {
+	state := sandboxState(t)
+	state.Year = 1941
+	state.Doctrines["B"] = DoctrineUS
+	attacker := &AirUnit{AircraftState: AircraftState{ID: "atk", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+		Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "atk", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 10, MaxRange: 12}, CarrierID: "a2-cv-01"}
 	cap := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
 		Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", RemainingRange: 12, MaxRange: 13,
-		PatrolCoord: "0608"}, CarrierID: "b-cv-01",
-	}
+		PatrolCoord: "0608"}, CarrierID: "b-cv-01"}
 	state.Aircraft = map[string]*AirUnit{attacker.ID: attacker, cap.ID: cap}
 	state.Units["b-cv-01"].Coord = "0608"
-	state.RNGState = 1
-	events := interceptIncoming(&state, "A", "0608", []*AirUnit{attacker}, "B")
-	forwarded := false
-	for _, event := range events {
-		if event.Type == "cap_intercepted" {
-			forwarded = true
+	for seed := uint64(1); seed <= 200; seed++ {
+		state.RNGState = seed
+		events := interceptIncoming(&state, "A", "0608", []*AirUnit{attacker}, "B")
+		if !hasEventType(events, "radar_cap_held") {
+			continue
 		}
+		if hasEventType(events, "cap_intercepted") || len(state.AirCombats) != 0 || cap.ForwardCoord != "" {
+			t.Fatalf("引导失败后不应前出 CAP：seed=%d events=%v combats=%+v", seed, events, state.AirCombats)
+		}
+		if !attacker.WarnedIntercept {
+			t.Fatal("截获成功应标记\"已被提前发现\"")
+		}
+		return
 	}
-	if !forwarded {
-		t.Fatalf("雷达截获应触发 CAP 前出拦截：%v", events)
-	}
-	if cap.ForwardCoord == "" && state.Aircraft[cap.ID] != nil {
-		t.Fatal("前出拦截后应记录前出点（除非被击落）")
-	}
-	if len(state.AirCombats) != 1 || state.AirCombats[0].Target != "intercept" {
-		t.Fatalf("应生成前出拦截报告：%+v", state.AirCombats)
-	}
+	t.Fatal("200 个种子里没有出现截获后未引导的结算，用例前提不成立")
 }
 
 // TestCAPReturnsToPatrol 前出拦截后 CAP 自动返回巡逻点。

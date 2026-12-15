@@ -244,3 +244,17 @@ func TestSpectateViewIsSnapshot(t *testing.T) {
 		t.Fatal("观战视图跟着房间状态一起变了：视图必须是值快照")
 	}
 }
+
+func TestSpectatorEventsExcludeFactionOnlyReports(t *testing.T) {
+	events := []store.Event{
+		{ID: 1, Audience: "A", Text: "美军声称击落 3 架"},
+		{ID: 2, Audience: "B", Text: "日军声称击落 2 架"},
+		{ID: 3, Audience: "spectator", Text: "真实损失"},
+		{ID: 4, Audience: "all", Text: "双方进入交战"},
+		{ID: 5, Text: "没有视角标记的内部事件"},
+	}
+	filtered := spectatorEvents(events)
+	if len(filtered) != 2 || filtered[0].ID != 3 || filtered[1].ID != 4 {
+		t.Fatalf("观战只应保留真实与公共战报：%+v", filtered)
+	}
+}
