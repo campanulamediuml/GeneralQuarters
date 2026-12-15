@@ -27,7 +27,6 @@ func checkJapaneseSpawns(t *testing.T, scenario ScenarioDefinition, gameMap MapD
 	for _, unit := range state.Units {
 		byFleet[unit.FleetID] = append(byFleet[unit.FleetID], unit)
 	}
-	occupied := map[string]string{}
 	for _, fleet := range fleets {
 		units := byFleet[fleet]
 		if len(units) == 0 {
@@ -49,9 +48,5 @@ func checkJapaneseSpawns(t *testing.T, scenario ScenarioDefinition, gameMap MapD
 		if carriers[fleet] && terrainAt(gameMap, coord) == TerrainShoal {
 			t.Fatalf("%s 是航母编队，不能出生在浅滩 %s", fleet, coord)
 		}
-		if other, ok := occupied[coord]; ok {
-			t.Fatalf("%s 和 %s 挤在同一个出生格 %s", fleet, other, coord)
-		}
-		occupied[coord] = fleet
 	}
 }

@@ -11,6 +11,9 @@ func TestFactionRuleTablesAreLocked(t *testing.T) {
 	if us.RepairChance != 10 || jp.RepairChance != 3 {
 		t.Fatalf("修复率 us=%v jp=%v", us.RepairChance, jp.RepairChance)
 	}
+	if us.DamagedNoLightLoadChance != 15 || jp.DamagedNoLightLoadChance != 50 {
+		t.Fatalf("损伤后失去轻载加成的概率 us=%v jp=%v", us.DamagedNoLightLoadChance, jp.DamagedNoLightLoadChance)
+	}
 	if us.RadioPenaltyPerHex != 10 || jp.RadioPenaltyPerHex != 20 {
 		t.Fatalf("无线电惩罚 us=%v jp=%v", us.RadioPenaltyPerHex, jp.RadioPenaltyPerHex)
 	}

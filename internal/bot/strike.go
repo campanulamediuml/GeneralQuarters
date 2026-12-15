@@ -797,12 +797,19 @@ func unlaunchedStrikeTask(tasks []game.AirTask, ownerID string) *game.AirTask {
 	return best
 }
 
+func strikeOrderCoord(target strikeTarget) string {
+	if target.fleetID() != "" {
+		return ""
+	}
+	return target.coord()
+}
+
 func setStrikeTargetOrder(taskID string, target strikeTarget) game.Order {
-	return game.Order{Type: "SET_STRIKE_TARGET", AircraftID: taskID, TaskID: taskID, Coord: target.coord(), TargetFleetID: target.fleetID()}
+	return game.Order{Type: "SET_STRIKE_TARGET", AircraftID: taskID, TaskID: taskID, Coord: strikeOrderCoord(target), TargetFleetID: target.fleetID()}
 }
 
 func launchStrikeOrder(ids []string, target strikeTarget) game.Order {
-	return game.Order{Type: "LAUNCH_STRIKE", AircraftIDs: ids, Coord: target.coord(), TargetFleetID: target.fleetID()}
+	return game.Order{Type: "LAUNCH_STRIKE", AircraftIDs: ids, Coord: strikeOrderCoord(target), TargetFleetID: target.fleetID()}
 }
 
 func carrierWaveStatus(groups map[string][]game.AirUnit, minimum int, existing, urgent bool) string {

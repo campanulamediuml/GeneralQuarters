@@ -274,10 +274,14 @@ func EvaluateOutcome(state State) *GameOutcome {
 		}
 	}
 	if len(alive) == 1 {
-		return &GameOutcome{Winner: alive[0], Reason: "对方全军覆没", Scores: map[string]float64{}, Turn: state.Turn}
+		scores := FinalVictoryPoints(state)
+		reason := fmt.Sprintf("对方全军覆没；终局 VP %s:%s", formatVPScore(scores["A"]), formatVPScore(scores["B"]))
+		return &GameOutcome{Winner: alive[0], Reason: reason, Scores: scores, Turn: state.Turn}
 	}
 	if len(alive) == 0 {
-		return &GameOutcome{Reason: "双方全灭", Scores: map[string]float64{}, Turn: state.Turn}
+		scores := FinalVictoryPoints(state)
+		reason := fmt.Sprintf("双方全灭；终局 VP %s:%s", formatVPScore(scores["A"]), formatVPScore(scores["B"]))
+		return &GameOutcome{Reason: reason, Scores: scores, Turn: state.Turn}
 	}
 	if len(state.Objectives) == 0 {
 		return nil

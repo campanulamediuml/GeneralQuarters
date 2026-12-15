@@ -204,22 +204,27 @@ func applyAircraftHit(state *State, aircraft *AirUnit) (string, []EngineEvent) {
 		return "", nil
 	}
 	outcome := rollAircraftHitOutcome(state, aircraft.Strength)
+	events := []EngineEvent{}
 	switch outcome {
 	case "撤退":
 		aircraft.Returning = true
 		aircraft.OpportunityAttack = false
 		aircraft.Maintenance = 1
+		events = append(events, jettisonAircraftLoadout(aircraft, true)...)
 	case "损伤":
 		aircraft.Returning = true
 		aircraft.OpportunityAttack = false
 		aircraft.Damaged = true
+		lightLoad := probabilityRoll(&state.RNGState) >= rulesFor(*state, aircraft.Faction).DamagedNoLightLoadChance
+		events = append(events, jettisonAircraftLoadout(aircraft, lightLoad)...)
 	case "摧毁":
 		delete(state.Aircraft, aircraft.ID)
 	}
 	if outcome == "无效果" {
 		return outcome, nil
 	}
-	return outcome, []EngineEvent{{Type: "aircraft_hit", Audience: aircraft.Faction, Text: fmt.Sprintf("%s航空算子被命中：%s", aircraft.Model, outcome)}}
+	events = append(events, EngineEvent{Type: "aircraft_hit", Audience: aircraft.Faction, Text: fmt.Sprintf("%s航空算子被命中：%s", aircraft.Model, outcome)})
+	return outcome, events
 }
 
 func randomOperationalAircraft(state *State, candidates []*AirUnit) *AirUnit {

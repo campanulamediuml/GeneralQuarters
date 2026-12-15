@@ -283,19 +283,38 @@ func TestSubmarineASWFixes(t *testing.T) {
 	}
 }
 
-// 2.1 部署不叠放：排除其他己方舰队已占用的格。
-func TestDeployMovesPreventsFleetStacking(t *testing.T) {
+// 2.1 同阵营不同舰队可以同格部署，双方规则一致。
+func TestDeployMovesAllowFriendlyFleetStacking(t *testing.T) {
 	state := State{
-		Map:         MapDefinition{Rows: 6, Cols: 6},
-		DeployZones: []DeployZone{{Faction: "A", Anchor: "0303", Radius: 1}},
+		Map: MapDefinition{Rows: 8, Cols: 8},
+		DeployZones: []DeployZone{
+			{Faction: "A", Anchor: "0303", Radius: 1},
+			{Faction: "B", Anchor: "0606", Radius: 1},
+		},
 		Units: map[string]*Unit{
-			"f1": {ID: "f1", FleetID: "F1", Faction: "A", Type: "DD", Coord: "0303"},
-			"f2": {ID: "f2", FleetID: "F2", Faction: "A", Type: "DD", Coord: "0304"},
+			"a1": {ID: "a1", FleetID: "A1", Faction: "A", Type: "DD", Coord: "0303"},
+			"a2": {ID: "a2", FleetID: "A2", Faction: "A", Type: "DD", Coord: "0304"},
+			"b1": {ID: "b1", FleetID: "B1", Faction: "B", Type: "DD", Coord: "0606"},
+			"b2": {ID: "b2", FleetID: "B2", Faction: "B", Type: "DD", Coord: "0605"},
 		},
 	}
-	for _, coord := range DeployMoves(state, state.Units["f1"]) {
-		if coord == "0304" {
-			t.Fatal("DeployMoves 不应允许把舰队叠放到已有其他己方舰队的格子 0304")
+	for _, testCase := range []struct {
+		unitID string
+		target string
+	}{{"a1", "0304"}, {"b1", "0605"}} {
+		allowed := false
+		for _, coord := range DeployMoves(state, state.Units[testCase.unitID]) {
+			allowed = allowed || coord == testCase.target
+		}
+		if !allowed {
+			t.Fatalf("%s 应能部署到已有同阵营舰队的 %s", testCase.unitID, testCase.target)
+		}
+		if err := ValidateOrder(state, state.Units[testCase.unitID].Faction, Order{Type: "SET_MOVE", UnitID: testCase.unitID, Coord: testCase.target}); err != nil {
+			t.Fatalf("同阵营舰队同格部署命令不应被拒绝：%v", err)
+		}
+		ApplyDeployMove(&state, Order{Type: "SET_MOVE", UnitID: testCase.unitID, Coord: testCase.target})
+		if state.Units[testCase.unitID].Coord != testCase.target {
+			t.Fatalf("%s 未实际部署到 %s", testCase.unitID, testCase.target)
 		}
 	}
 }

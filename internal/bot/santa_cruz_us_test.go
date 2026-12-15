@@ -27,8 +27,8 @@ func santaCruzUSSnapshot() *Snapshot {
 				{ID: "jp-tassafaronga-supply", Kind: game.ObjectiveSupplies, Faction: "B", Coord: "3624", PerUnitVP: 1},
 			},
 		},
-		Map:               game.MapDefinition{Rows: 77, Cols: 63},
-		Clock:             &Clock{ServiceOpen: true, LaunchOpen: true, NightInTurns: 38, TurnMinutes: 20},
+		Map:                game.MapDefinition{Rows: 77, Cols: 63},
+		Clock:              &Clock{ServiceOpen: true, LaunchOpen: true, NightInTurns: 38, TurnMinutes: 20},
 		EnemyShoreSupplies: map[string]int{},
 		EnemyBaseSupplies:  map[string]int{},
 		BaseSupplies:       map[string]int{},
@@ -262,6 +262,7 @@ func TestSantaCruzUSFullScenarioSimulationZeroRejections(t *testing.T) {
 
 	usRej, jpRej := 0, 0
 	copaheeTransfers := 0
+	copaheeHendersonMapFrames := 0
 	santoToCopaheeTransfers := 0
 	copaheeToMainTransfers := 0
 	fijiPBYTransfers := 0
@@ -325,6 +326,17 @@ func TestSantaCruzUSFullScenarioSimulationZeroRejections(t *testing.T) {
 		runSide("B", jpBot, jpMem)
 		game.ResolveOrders(&state, nil)
 		state.Turn++
+		for _, task := range game.VisibleAviation(state, "A").Tasks {
+			if task.Kind != "transfer" || task.AirborneCount == 0 || task.CurrentCoord == "" || task.TargetCoord != santaCruzHendersonCoord {
+				continue
+			}
+			for _, aircraft := range task.Aircraft {
+				if strings.HasPrefix(aircraft.ID, "a-cve-copahee-fighter-") {
+					copaheeHendersonMapFrames++
+					break
+				}
+			}
+		}
 		if state.Turn == 40 {
 			if u := state.Units["a-cve-copahee"]; u != nil {
 				copaheeCoordAtT40 = u.Coord
@@ -360,6 +372,9 @@ func TestSantaCruzUSFullScenarioSimulationZeroRejections(t *testing.T) {
 	}
 	if copaheeTransfers < 5 {
 		t.Fatalf("科波西 F4F 未能转场离舰，实际 %d", copaheeTransfers)
+	}
+	if copaheeHendersonMapFrames == 0 {
+		t.Fatal("科波西飞往亨德森的转场编队从未出现在地图航空投影中")
 	}
 	if santoToCopaheeTransfers < 8 {
 		t.Fatalf("桑托舰载机未能踩科波西转场，实际 %d", santoToCopaheeTransfers)
@@ -416,7 +431,7 @@ func TestSantaCruzUSHendersonPrioritizesTokyoExpressAndTF64AvoidsNightTorpedoTra
 
 	// 1. 4 级带货东京快车：亨德森 2 架 SBD 应优先出击东京快车，压过战列舰和塔萨法隆加物资。
 	orders := strategy.planGroundStrikes(snapshot, map[string]bool{})
-	if len(orders) != 1 || orders[0].Type != "LAUNCH_STRIKE" || orders[0].Coord != "3220" {
+	if len(orders) != 1 || orders[0].Type != "LAUNCH_STRIKE" || orders[0].Coord != "" || orders[0].TargetFleetID != "TOKYO-EXPRESS" {
 		t.Fatalf("4 级带货东京快车应被亨德森 2 架 SBD 优先空袭，实际指令：%+v", orders)
 	}
 
@@ -431,7 +446,7 @@ func TestSantaCruzUSHendersonPrioritizesTokyoExpressAndTF64AvoidsNightTorpedoTra
 	}
 	snapshot.Fleets = []game.FleetGroup{kondo, tokyoLvl3}
 	orders = strategy.planGroundStrikes(snapshot, map[string]bool{})
-	if len(orders) != 1 || orders[0].Type != "LAUNCH_STRIKE" || orders[0].Coord != "3321" {
+	if len(orders) != 1 || orders[0].Type != "LAUNCH_STRIKE" || orders[0].Coord != "" || orders[0].TargetFleetID != "TOKYO-EXPRESS" {
 		t.Fatalf("3 级逼近瓜岛的东京快车应被亨德森优先空袭，实际指令：%+v", orders)
 	}
 
@@ -463,7 +478,7 @@ func TestSantaCruzUSHendersonPrioritizesTokyoExpressAndTF64AvoidsNightTorpedoTra
 		},
 	)
 	orders = strategy.planGroundStrikes(snapshot, map[string]bool{})
-	if len(orders) != 1 || orders[0].Coord != "3123" {
+	if len(orders) != 1 || orders[0].Coord != "" || orders[0].TargetFleetID != "KONDO" {
 		t.Fatalf("4 级确认卸空货的东京快车不应压过战列舰，实际指令：%+v", orders)
 	}
 

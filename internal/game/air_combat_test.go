@@ -231,6 +231,56 @@ func TestAircraftHitTableProducesAllOutcomes(t *testing.T) {
 	}
 }
 
+func TestAircraftRetreatAndDamageJettisonLoadout(t *testing.T) {
+	for _, testCase := range []struct {
+		faction  string
+		doctrine string
+	}{
+		{faction: "A", doctrine: "us"},
+		{faction: "B", doctrine: "japan"},
+	} {
+		foundOutcomes := map[string]bool{}
+		damageLightLoad := map[bool]bool{}
+		for seed := uint64(1); seed <= 1000; seed++ {
+			aircraft := &AirUnit{AircraftState: AircraftState{
+				ID: "target", Faction: testCase.faction, Model: "SBD", Strength: 2,
+				Loadout: LoadoutBombTank, Fuel: Fuel{Tank: 3, Internal: 10, Reserve: 4}, RemainingRange: 17,
+			}}
+			state := State{
+				Aircraft:  map[string]*AirUnit{aircraft.ID: aircraft},
+				Doctrines: map[string]string{testCase.faction: testCase.doctrine},
+				RNGState:  seed,
+			}
+			outcome, _ := applyAircraftHit(&state, aircraft)
+			if outcome != "撤退" && outcome != "损伤" {
+				continue
+			}
+			foundOutcomes[outcome] = true
+			if !aircraft.Returning || aircraft.Loadout != LoadoutNone || aircraft.Fuel.Tank != 0 || !aircraft.TankDropped {
+				t.Fatalf("%s后应抛弃全部挂载并立即返航：%+v", outcome, aircraft)
+			}
+			if aircraft.Bombed {
+				t.Fatalf("抛弃挂载不应记为已经投弹：%+v", aircraft)
+			}
+			if outcome == "撤退" && aircraft.Range() != 12 {
+				t.Fatalf("撤退算子应固定获得轻载航程：%d，期望 12", aircraft.Range())
+			}
+			if outcome == "损伤" {
+				if got := aircraft.Range(); got != 10 && got != 12 {
+					t.Fatalf("损伤算子轻载航程错误：%d，应为 10 或 12", got)
+				}
+				damageLightLoad[aircraft.Range() == 12] = true
+			}
+		}
+		if !foundOutcomes["撤退"] || !foundOutcomes["损伤"] {
+			t.Fatalf("%s 未覆盖撤退与损伤：%v", testCase.doctrine, foundOutcomes)
+		}
+		if !damageLightLoad[true] || !damageLightLoad[false] {
+			t.Fatalf("%s 损伤后的轻载概率判定未覆盖两种结果：%v", testCase.doctrine, damageLightLoad)
+		}
+	}
+}
+
 func TestStrikeCAPGroupsUseDistanceAndPrivacy(t *testing.T) {
 	state := sandboxState(t)
 	state.Units["b-cv-01"].Coord = "0608"

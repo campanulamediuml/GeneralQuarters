@@ -463,20 +463,11 @@ func DeployMoves(state State, unit *Unit) []string {
 		return nil
 	}
 	carrierFleet := IsCarrier(unit) || FleetHasCarrier(state, FleetKey(unit))
-	occupied := map[string]bool{}
-	for _, other := range state.Units {
-		if other != nil && other.Faction == unit.Faction && FleetKey(other) != fleetID && other.Coord != "" {
-			occupied[other.Coord] = true
-		}
-	}
 	moves := []string{}
 	seen := map[string]bool{}
 	for _, zone := range zones {
 		for _, coord := range DeployZoneCoords(state, zone, carrierFleet) {
 			if !seen[coord] {
-				if occupied[coord] {
-					continue
-				}
 				if carrierFleet && deployCoordViolatesCarrierSpacing(state, unit, coord) {
 					continue
 				}

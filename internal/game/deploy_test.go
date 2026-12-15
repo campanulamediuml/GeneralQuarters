@@ -49,10 +49,6 @@ func TestDeployPhaseSpawnsInsideZone(t *testing.T) {
 			t.Fatalf("%s 出生在部署区外：%s", unit.Name, unit.Coord)
 		}
 	}
-	// 同阵营两支舰队不能出生在同一个 hex。
-	if state.Units["a1"].Coord == state.Units["a2"].Coord {
-		t.Fatalf("两支舰队叠在同一格：%s", state.Units["a1"].Coord)
-	}
 }
 
 func TestMultipleGenericDeployZonesAreSharedAndRandom(t *testing.T) {

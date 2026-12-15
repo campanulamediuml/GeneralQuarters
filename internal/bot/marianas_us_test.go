@@ -272,7 +272,7 @@ func TestMarianasUSLandingSupportPrioritizesNearbyFleetOverAirfield(t *testing.T
 	snapshot.Airfields = []game.Airfield{{ID: "saipan", Faction: "B", Coord: "2763", Type: game.AirfieldLarge, Runways: 4, Strength: 20}}
 	addCarrierContact(snapshot, "JP-CV", "2761")
 	orders := ordersOfType(strategy.planStrikes(snapshot, map[string]bool{}), "LAUNCH_STRIKE")
-	if len(orders) != 1 || orders[0].Coord != "2761" || orders[0].TargetFleetID != "JP-CV" {
+	if len(orders) != 1 || orders[0].Coord != "" || orders[0].TargetFleetID != "JP-CV" {
 		t.Fatalf("登陆掩护群应优先攻击近处水面舰队：%+v", orders)
 	}
 	snapshot.Fleets = snapshot.Fleets[:1]

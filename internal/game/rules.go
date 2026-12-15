@@ -29,6 +29,8 @@ type FactionRules struct {
 
 	// RepairChance 是损伤算子回机库后每回合的修复概率（%）。
 	RepairChance float64
+	// DamagedNoLightLoadChance 是损伤算子抛弃挂载后不获得轻载航程加成的概率（%）。
+	DamagedNoLightLoadChance float64
 	// RadioPenaltyPerHex 是无线电每 1hex 距离的成功率惩罚（%）。
 	RadioPenaltyPerHex float64
 
@@ -114,19 +116,21 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 	// 默认（未配置 doctrine 的第三方/沙盘势力）走中立表：
 	// 不做任何阵营加成，也不套用美日任何一方的特权。
 	rules := FactionRules{
-		Doctrine:           doctrine,
-		RepairChance:       10,
-		RadioPenaltyPerHex: 10,
-		AirfieldRadar:      [5]float64{60, 40, 20, 0, 0},
-		CapitalShipRadar:   [5]float64{60, 40, 20, 0, 0},
-		OtherRadar:         [5]float64{60, 40, 20, 0, 0},
-		NoRadar:            [5]float64{30, 0, 0, 0, 0},
-		AmmunitionBands:    [3]float64{4, 2, 0.5},
-		DeckDestroyChance:  1,
+		Doctrine:                 doctrine,
+		RepairChance:             10,
+		DamagedNoLightLoadChance: 15,
+		RadioPenaltyPerHex:       10,
+		AirfieldRadar:            [5]float64{60, 40, 20, 0, 0},
+		CapitalShipRadar:         [5]float64{60, 40, 20, 0, 0},
+		OtherRadar:               [5]float64{60, 40, 20, 0, 0},
+		NoRadar:                  [5]float64{30, 0, 0, 0, 0},
+		AmmunitionBands:          [3]float64{4, 2, 0.5},
+		DeckDestroyChance:        1,
 	}
 	switch doctrine {
 	case DoctrineJapan:
 		rules.RepairChance = 3
+		rules.DamagedNoLightLoadChance = 50
 		rules.RadioPenaltyPerHex = 20
 		rules.AirfieldRadar = [5]float64{80, 60, 40, 20, 0}
 		rules.CapitalShipRadar = [5]float64{85, 65, 45, 25, 5}

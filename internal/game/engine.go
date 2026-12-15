@@ -132,13 +132,13 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		AircraftLossVP: cloneFloatMap(scenario.AircraftLossVP),
 		MaxTurns:       scenario.MaxTurns, Turn: 1, Timeline: scenario.Timeline,
 		// 舰队规模上限跟剧本走：马里亚纳的航母特混大队开局就 29 艘，按默认 20 艘根本编不回去。
-		FleetMaxShips:      scenario.FleetMaxShips,
-		UnloadInterval:     scenario.UnloadInterval,
+		FleetMaxShips:            scenario.FleetMaxShips,
+		UnloadInterval:           scenario.UnloadInterval,
 		EntryNotice:              scenario.EntryNotice,
 		EntryContactLevel:        scenario.EntryContactLevel,
 		DeployMinCarrierDistance: scenario.DeployMinCarrierDistance,
 		WithdrawDirections:       scenario.WithdrawDirections,
-		SupplyBases:        scenario.SupplyBases,
+		SupplyBases:              scenario.SupplyBases,
 		// 天气刷新间隔以前漏拷进状态，导致生产环境天气系统从来没跑起来（只有测试里
 		// 手动设过 WeatherTurns）。这里补上，新房间开局就能铺云。
 		WeatherTurns: scenario.WeatherTurns,
@@ -192,14 +192,6 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		}
 	}
 	fleetHomes := map[string]Deployment{}
-	// 开局随机摆船时避免同阵营两支舰队落在同一个 hex：叠在一起看起来像同一支编队，
-	// 玩家还没开始就得先拆开。拖动阶段当然允许叠（那是玩家自己的选择）。
-	spawnUsed := map[string]bool{}
-	for _, deployment := range scenario.Deployments {
-		if deployment.Fixed && deployment.Coord != "" {
-			spawnUsed[deployment.Coord] = true
-		}
-	}
 	for _, deployment := range scenario.Deployments {
 		if deployment.Faction != "A" && deployment.Faction != "B" {
 			return state, fmt.Errorf("部署%s阵营无效", deployment.ID)
@@ -278,7 +270,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 				}
 				available := make([]string, 0, len(zoneCandidates))
 				for _, candidate := range zoneCandidates {
-					if !spawnUsed[candidate] && !tooCloseToCarrier(candidate) {
+					if !tooCloseToCarrier(candidate) {
 						available = append(available, candidate)
 					}
 				}
@@ -293,7 +285,6 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 					available = zoneCandidates
 				}
 				coord = available[nextUint64(&state.RNGState)%uint64(len(available))]
-				spawnUsed[coord] = true
 			} else if deployment.Near != nil {
 				anchor, ok := fleetHomes[deployment.Near.FleetID]
 				if !ok || anchor.Coord == "" {

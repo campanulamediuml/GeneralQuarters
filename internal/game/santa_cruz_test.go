@@ -167,3 +167,49 @@ func TestSantaCruzScenarioLoadsAndMatchesSpec(t *testing.T) {
 		t.Fatalf("含日军 0.5 航空战损的 VP 错误：%+v（期望 A=4+6*0.5=7, B=3+4*0.25=4）", vp)
 	}
 }
+
+func TestSantaCruzCopaheeTransferStaysVisibleAfterLaunch(t *testing.T) {
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_santa_cruz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	carrier := state.Units["a-cve-copahee"]
+	plane := state.Aircraft["a-cve-copahee-fighter-5"]
+	if carrier == nil || plane == nil {
+		t.Fatal("缺少科波西或其 F4F")
+	}
+	plane.Status = "ready"
+	plane.TaskID = "copahee-henderson-transfer"
+	plane.TaskKind = "transfer"
+	plane.TargetCoord = "3725"
+	applyLoadoutChoice(plane, LoadoutTank)
+	launchAirTask(&state, []*AirUnit{plane})
+	closeFinishedTasks(&state)
+	if plane.TaskID != "copahee-henderson-transfer" || plane.TaskKind != "transfer" {
+		t.Fatalf("转场起飞后任务被提前关闭：task=%q kind=%q", plane.TaskID, plane.TaskKind)
+	}
+	assertVisible := func(wantCoord string) {
+		t.Helper()
+		for _, task := range VisibleAviation(state, "A").Tasks {
+			if task.ID != plane.TaskID {
+				continue
+			}
+			if task.Kind != "transfer" || task.AirborneCount != 1 || task.CurrentCoord != wantCoord || task.TargetCoord != "3725" {
+				t.Fatalf("科波西转场地图投影错误：%+v", task)
+			}
+			return
+		}
+		t.Fatal("科波西转场编队没有出现在地图航空投影中")
+	}
+	assertVisible(carrier.Coord)
+	advanceTransfer(&state, plane)
+	closeFinishedTasks(&state)
+	if plane.Coord == carrier.Coord {
+		t.Fatal("转场飞机没有向亨德森逐格飞行")
+	}
+	assertVisible(plane.Coord)
+}

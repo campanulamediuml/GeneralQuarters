@@ -2113,7 +2113,7 @@ func closeFinishedTasks(state *State) {
 		active := false
 		for _, aircraft := range members {
 			switch aircraft.Status {
-			case "cap", "asw", "recon", "attack", "attack_holding", "cover", "service", "elevator", "deck", "ready", "recovery":
+			case "cap", "asw", "recon", "attack", "attack_holding", "cover", "transfer", "service", "elevator", "deck", "ready", "recovery":
 				active = true
 			}
 		}

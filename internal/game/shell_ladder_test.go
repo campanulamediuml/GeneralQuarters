@@ -176,6 +176,23 @@ func TestBattlecruiserProtectionShiftsByOneTier(t *testing.T) {
 	}
 }
 
+func TestMainGunDamageRemovesOneGunFromFleet(t *testing.T) {
+	state := State{}
+	damaged := &Unit{ID: "bb-1", FleetID: "fleet", Type: "BB", Card: ShipCard{MainGunCount: 9}}
+	other := &Unit{ID: "bb-2", FleetID: "fleet", Type: "BB", Card: ShipCard{MainGunCount: 9}}
+	applySevereDamageResult(&state, damaged, "main_gun_damage")
+	if damaged.Card.MainGunCount != 8 || other.Card.MainGunCount != 9 {
+		t.Fatalf("主炮毁坏应只让被命中舰船主炮 -1：%d / %d", damaged.Card.MainGunCount, other.Card.MainGunCount)
+	}
+	fleetGuns := damaged.Card.MainGunCount + other.Card.MainGunCount
+	if fleetGuns != 17 {
+		t.Fatalf("舰队总主炮应从 18 降为 17，实际 %d", fleetGuns)
+	}
+	if got := shipExpectedShots(damaged, false); got != 8 {
+		t.Fatalf("主炮损伤应立即减少开火次数：%v，期望 8", got)
+	}
+}
+
 func TestMainGunCountAndFireRateMultiplier(t *testing.T) {
 	cases := []struct {
 		typ     string

@@ -626,6 +626,30 @@ func dropTank(aircraft *AirUnit) int {
 	return wasted
 }
 
+// jettisonAircraftLoadout 在撤退或损伤返航时抛弃全部挂载；轻载加成只增加剩余航程，不记为已经投弹。
+func jettisonAircraftLoadout(aircraft *AirUnit, lightLoad bool) []EngineEvent {
+	if aircraft == nil {
+		return nil
+	}
+	events := []EngineEvent{}
+	if wasted := dropTank(aircraft); wasted > 0 {
+		events = append(events, EngineEvent{Type: "tank_dropped", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抛弃副油箱（损失%d航程）", aircraft.Model, wasted)})
+	}
+	if aircraft.Loadout != LoadoutNone {
+		events = append(events, EngineEvent{Type: "loadout_jettisoned", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抛弃%s，立即返航", aircraft.Model, aircraft.Loadout.Label())})
+		aircraft.Loadout = LoadoutNone
+	}
+	if lightLoad {
+		delta := LightLoadRange(aircraft.Range()) - aircraft.Range()
+		if delta > 0 {
+			aircraft.Fuel.Internal += delta
+			aircraft.RemainingRange = aircraft.ReportedRange()
+			events = append(events, EngineEvent{Type: "light_load", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抛弃挂载后轻载返航，剩余航程 +%d", aircraft.Model, delta)})
+		}
+	}
+	return events
+}
+
 // markBombed 记录投弹并给剩余航程加 20%（规则书 83 行）。
 func markBombed(aircraft *AirUnit) {
 	if aircraft == nil || aircraft.Bombed || !aircraft.Loadout.CarriesWeapon() {

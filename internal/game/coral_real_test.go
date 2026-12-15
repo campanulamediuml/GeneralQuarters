@@ -86,8 +86,8 @@ func TestCoralRealProvidesSixDeployableSubmarinesPerSide(t *testing.T) {
 	}
 }
 
-// 出生点要随机，但同一阵营的两支舰队不能叠在同一格：开局就叠在一起等于逼玩家先拆队。
-func TestCoralRealFleetSpawnsAreRandomAndSeparate(t *testing.T) {
+// 出生点要随机；同一舰队始终同格，不同舰队允许同格。
+func TestCoralRealFleetSpawnsAreRandom(t *testing.T) {
 	scenario, gameMap, catalog, err := LoadScenario("../../content", "_coral_real")
 	if err != nil {
 		t.Fatal(err)
@@ -106,16 +106,8 @@ func TestCoralRealFleetSpawnsAreRandomAndSeparate(t *testing.T) {
 			}
 			fleetCoords[key] = unit.Coord
 		}
-		seen := map[string]map[string]bool{}
 		for key, coord := range fleetCoords {
 			faction := key[:1]
-			if seen[faction] == nil {
-				seen[faction] = map[string]bool{}
-			}
-			if seen[faction][coord] {
-				t.Fatalf("种子%d %s 两支舰队叠在 %s", seed, faction, coord)
-			}
-			seen[faction][coord] = true
 			spots[faction][coord] = true
 		}
 	}

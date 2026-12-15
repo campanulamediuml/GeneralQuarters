@@ -27,6 +27,27 @@ func TestOutcomeWhenFactionEliminated(t *testing.T) {
 	}
 }
 
+func TestEliminationOutcomeUsesFinalVictoryPoints(t *testing.T) {
+	state := objectiveState()
+	delete(state.Units, "b1")
+	state.Losses = map[string]*LossLedger{
+		"B": {Ships: []ShipLoss{{Name: "金刚", Type: "BB"}}, AircraftTotal: 4},
+	}
+	outcome := EvaluateOutcome(state)
+	if outcome == nil || outcome.Winner != "A" {
+		t.Fatalf("B 全灭时 A 应获胜：%+v", outcome)
+	}
+	finalVP := FinalVictoryPoints(state)
+	if outcome.Scores["A"] != 7 || outcome.Scores["B"] != 0 {
+		t.Fatalf("全灭终局比分=%v，期望 A7/B0", outcome.Scores)
+	}
+	for _, faction := range []string{"A", "B"} {
+		if outcome.Scores[faction] != finalVP[faction] {
+			t.Fatalf("%s 方全灭终局比分 %v 与最终 VP %v 不一致", faction, outcome.Scores[faction], finalVP[faction])
+		}
+	}
+}
+
 // 没有目标也没有全灭时继续打。
 func TestOutcomeKeepsGoingWithoutObjectives(t *testing.T) {
 	if outcome := EvaluateOutcome(objectiveState()); outcome != nil {
