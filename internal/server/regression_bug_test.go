@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/http"
 	"reflect"
 	"testing"
@@ -80,6 +82,72 @@ func TestCloneRoomPreservesRuntimeOnlyState(t *testing.T) {
 	cloned.State.PendingSinks[0].ID = "changed"
 	if original.State.AircraftRoster["air-a"].ID != "air-a" || original.State.PendingSinks[0].ID != "ship-a" {
 		t.Fatal("状态副本仍与 actor 共享运行时 map 或指针")
+	}
+}
+
+func TestCloneRoomMatchesStandardJSON(t *testing.T) {
+	original := store.Room{State: game.State{
+		RNGState:      ^uint64(0),
+		AirCombats:    nil,
+		Losses:        nil,
+		ShoreSupplies: nil,
+		Units: map[string]*game.Unit{
+			"ship-nil":   {ID: "ship-nil", LegalMoves: nil},
+			"ship-empty": {ID: "ship-empty", LegalMoves: []string{}},
+			"ship-moves": {ID: "ship-moves", LegalMoves: []string{"0101"}},
+		},
+		Aircraft: map[string]*game.AirUnit{
+			"air-a": {AircraftState: game.AircraftState{ID: "air-a", Returning: true}},
+		},
+		AircraftRoster: map[string]game.AirUnit{"air-a": {AircraftState: game.AircraftState{ID: "air-a"}}},
+		DeferredSink:   true,
+		PendingSinks:   []*game.Unit{{ID: "ship-pending"}},
+	}}
+	type standardSnapshot struct {
+		State          game.State              `json:"state"`
+		AircraftRoster map[string]game.AirUnit `json:"aircraft_roster"`
+		DeferredSink   bool                    `json:"deferred_sink"`
+		PendingSinks   []*game.Unit            `json:"pending_sinks"`
+	}
+	data, err := json.Marshal(standardSnapshot{State: original.State, AircraftRoster: original.State.AircraftRoster, DeferredSink: original.State.DeferredSink, PendingSinks: original.State.PendingSinks})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var standard standardSnapshot
+	if err := json.Unmarshal(data, &standard); err != nil {
+		t.Fatal(err)
+	}
+	standard.State.AircraftRoster = standard.AircraftRoster
+	standard.State.DeferredSink = standard.DeferredSink
+	standard.State.PendingSinks = standard.PendingSinks
+	cloned, err := cloneRoom(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(standard.State, cloned.State) {
+		t.Fatal("Sonic 克隆与标准库 JSON 克隆的完整状态不一致")
+	}
+	if cloned.State.Units["ship-nil"].LegalMoves != nil {
+		t.Fatal("nil slice 被改成非 nil 空 slice")
+	}
+	if cloned.State.Units["ship-empty"].LegalMoves == nil {
+		t.Fatal("非 nil 空 slice 被改成 nil")
+	}
+	wantJSON, err := json.Marshal(standard.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotJSON, err := json.Marshal(cloned.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(wantJSON, gotJSON) {
+		t.Fatal("克隆后的持久化 JSON 与标准库结果不一致")
+	}
+	cloned.State.Units["ship-moves"].LegalMoves[0] = "0202"
+	cloned.State.Aircraft["air-a"].Returning = false
+	if original.State.Units["ship-moves"].LegalMoves[0] != "0101" || !original.State.Aircraft["air-a"].Returning {
+		t.Fatal("克隆的嵌套 slice 或指针仍与原状态共享")
 	}
 }
 

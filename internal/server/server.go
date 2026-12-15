@@ -25,6 +25,7 @@ import (
 
 	"generalquarters/internal/game"
 	"generalquarters/internal/store"
+	"github.com/bytedance/sonic"
 	"github.com/gorilla/websocket"
 )
 
@@ -942,12 +943,12 @@ func cloneRoom(room store.Room) (store.Room, error) {
 		State: room.State, AircraftRoster: room.State.AircraftRoster,
 		DeferredSink: room.State.DeferredSink, PendingSinks: room.State.PendingSinks,
 	}
-	data, err := json.Marshal(snapshot)
+	data, err := sonic.ConfigFastest.Marshal(snapshot)
 	if err != nil {
 		return room, err
 	}
 	var cloned roomStateSnapshot
-	if err := json.Unmarshal(data, &cloned); err != nil {
+	if err := sonic.ConfigFastest.Unmarshal(data, &cloned); err != nil {
 		return room, err
 	}
 	cloned.State.AircraftRoster = cloned.AircraftRoster
@@ -1328,7 +1329,7 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 		"night":       room.State.Night,
 		"clock":       game.Clock(room.State),
 		"enemy_air":   game.VisibleEnemyAir(room.State, player.Faction),
-		"losses": game.VisibleLosses(room.State, player.Faction),
+		"losses":      game.VisibleLosses(room.State, player.Faction),
 		// scores / score_breakdown 面向玩家只下发已确认战果分（未确认的敌机损失不计入当前 VP，
 		// 终局结算后才 100% 确认并揭晓完整比分）。
 		"scores":          game.ConfirmedVictoryPoints(room.State, player.Faction),
