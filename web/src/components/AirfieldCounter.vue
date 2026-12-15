@@ -8,12 +8,14 @@ const props = defineProps<{
   airfield: GroundAirStatus
   /** 看这张牌的阵营；观战没有观察方，机场所属方的存货按友军色画 */
   viewer?: 'A' | 'B'
+  /** 剧本指定的锚地：接收运输物资，并为停船舰队和油轮补给燃料。 */
+  supplyBase?: boolean
 }>()
 const typeLabel = computed(() => airfieldTypeLabel(props.airfield.type))
 const isSeaplane = computed(() => props.airfield.type === 'seaplane')
 // 0 跑道的普通机场是个空机场：不能起降，只作为运输船投送的基地，牌面上画成空的跑道位。
 const isEmpty = computed(() => !isSeaplane.value && (props.airfield.max_runways ?? props.airfield.runways) === 0)
-const emptyTitle = '没有跑道的空机场：不能起降飞机，也不会修复；只作为运输船投送的基地，囤的物资会被炮击和空袭摧毁'
+const emptyTitle = '没有跑道的空机场：不能起降飞机，也不会修复；可作为运输船投送与燃料补给基地，囤的物资会被炮击和空袭摧毁'
 // 牌上有两个物资数字：友军的蓝色、敌军的红色。
 // supplies 是机场所属方的存货，enemy_supplies 是对方卸上来的货；谁是友军由观察方决定。
 const ownSide = computed(() => !props.viewer || props.airfield.faction === props.viewer)
@@ -38,6 +40,9 @@ const enemyTitle = computed(() =>
       <strong v-else-if="isEmpty" class="af-empty" :title="emptyTitle">—</strong>
       <strong v-else :title="`可用跑道 ${airfield.runways} / 总跑道 ${airfield.max_runways}；可用跑道 = ceil(生命值 / 5)，不超过总跑道`">{{ airfield.runways }}<small>/{{ airfield.max_runways }}</small></strong>
       <span class="af-radar" :class="{ on: airfield.radar }" :title="airfield.radar ? '装备对空搜索雷达' : '无雷达'"></span>
+      <span v-if="supplyBase" class="af-anchor" title="锚地：舰队停满 3 回合且不在航时，每艘船每回合恢复 5 点燃料；油轮同时补充库存">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="2.5" r="1.5"/><path d="M7 4h2v7c1.8-.3 3-1.2 3.6-2.7l-1.4.5.5-1.8 2.7 2.2-1.2.9.2-1.1C12.8 11.7 11 13 8 13.5 5 13 3.2 11.7 2.6 9l.2 1.1-1.2-.9L4.3 7l.5 1.8-1.4-.5C4 9.8 5.2 10.7 7 11Z"/></svg>
+      </span>
       <b :title="isEmpty ? '空机场没有跑道，生命值恒为 0' : `生命值 ${airfield.strength} / ${airfield.max_strength}`">{{ airfield.strength }}<small>/{{ airfield.max_strength }}</small></b>
     </header>
     <div class="af-middle" :title="airfieldTypeHint(airfield.type)">
@@ -79,6 +84,7 @@ const enemyTitle = computed(() =>
 .af-coastal.fortified{color:#c84b00;text-shadow:0 0 2px #fff8}
 .af-radar{width:11px;height:11px;border-radius:50%;background:#6d6a53;opacity:.45}
 .af-radar.on{background:#187cd0;opacity:1}
+.af-anchor{display:flex;width:13px;height:13px;color:var(--af-muted);flex:none}.af-anchor svg{width:100%;height:100%;fill:currentColor}.af-anchor circle{fill:none;stroke:currentColor;stroke-width:1.3}
 .af-middle{position:relative;height:42px;display:flex;align-items:center;justify-content:center;border-left:1px solid var(--af-border);border-right:1px solid var(--af-border)}
 .af-image{width:112px;height:32px}
 .af-image-picture{width:34px;height:34px;object-fit:contain}

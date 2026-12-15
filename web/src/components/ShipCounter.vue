@@ -15,8 +15,12 @@ const isCarrier = computed(() => ['CV', 'CVL', 'CVE'].includes(props.unit.type))
 
 // 有 move_cycle 的船按周期折算节数（30、27、14 这种非整档速度都靠它表达）。
 const cycle = computed(() => props.unit.card.move_cycle)
-const speedValue = computed(() => (cycle.value?.length ? cycleKnots(cycle.value) : speedKnots(props.unit.card.speed_class)))
+const hasFuel = computed(() => (props.unit.card.fuel_capacity || 0) > 0)
+const hasOil = computed(() => (props.unit.card.oil_capacity || 0) > 0)
+const fuelExhausted = computed(() => hasFuel.value && (props.unit.fuel || 0) <= 0)
+const speedValue = computed(() => fuelExhausted.value ? 8 : (cycle.value?.length ? cycleKnots(cycle.value) : speedKnots(props.unit.card.speed_class)))
 const speedTitle = computed(() => {
+  if (fuelExhausted.value) return '燃料耗尽 · 极慢 · 8 节；补充燃料后恢复原有航速与损伤修正'
   const name = label('speed_class', props.unit.card.speed_class)
   const turns = cycle.value?.length ? cycleActionTurns(cycle.value) : speedActionTurns(props.unit.card.speed_class)
   const pattern = cycle.value?.length ? `（周期 ${cycle.value.join('/')}）` : ''
@@ -73,7 +77,7 @@ const maskedStrengthText = computed(() => {
         <span v-if="unit.type !== 'TRS'" class="counter-class" :title="shipClassLabel">{{ shipClassLabel }}</span>
         <!-- 损伤标记：橙条=失去动力、白条=推进器受损，垫在剪影后面，和实体卡牌一个画法 -->
         <i v-if="markers.disabled" class="counter-band counter-band-disabled" title="失去动力"></i>
-        <i v-else-if="markers.slow" class="counter-band counter-band-slow" :title="markers.slowLabel"></i>
+        <i v-else-if="markers.slow" class="counter-band counter-band-slow" :title="fuelExhausted ? '燃料耗尽（极慢）' : markers.slowLabel"></i>
         <span class="counter-silhouette" :class="{ tilted: markers.tilt, sunk: markers.sunk }" :title="unit.name"><ShipSilhouette :picture="unit.card?.picture" /></span>
         <!-- 红圈横杠：甲板损伤/摧毁、进水倾斜 -->
         <span v-if="markers.deck || markers.tilt" class="counter-deny" :class="{ destroyed: markers.deckDestroyed }" :title="markers.deck ? (markers.deckDestroyed ? '飞行甲板摧毁' : '飞行甲板损伤') : '进水倾斜'"></span>
@@ -98,6 +102,9 @@ const maskedStrengthText = computed(() => {
       </header>
       <div class="counter-middle">
         <span class="counter-back-speed" :title="speedTitle">{{ speedValue }}</span>
+        <span v-if="hasFuel" class="counter-back-fuel" :class="{ empty: fuelExhausted }" :title="`舰船燃料：${unit.fuel || 0} / ${unit.card.fuel_capacity}；在航每回合 -1，停船不消耗`">燃料 {{ unit.fuel || 0 }}/{{ unit.card.fuel_capacity }}</span>
+        <span v-if="hasOil" class="counter-back-oil" :title="`油轮可转运库存：${unit.oil || 0} / ${unit.card.oil_capacity}；与自身燃料分开`">库存 {{ unit.oil || 0 }}</span>
+        <i v-if="markers.slow" class="counter-band counter-band-slow" :title="fuelExhausted ? '燃料耗尽（极慢）' : markers.slowLabel"></i>
         <span class="counter-silhouette counter-silhouette-back"><ShipSilhouette :picture="unit.card?.picture" /></span>
         <span v-if="isCarrier" class="counter-payload aircraft counter-back-deck" title="基础甲板长度：每回合可起降的航空算子数，实际按风向修正">{{ unit.card.deck_capacity }}</span>
       </div>

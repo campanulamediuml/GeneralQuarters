@@ -17,6 +17,9 @@ func EffectiveSpeedClass(unit *Unit) string {
 	if damage.Disabled || len(damage.Flooding) > unit.Card.DamageControl {
 		return "disabled"
 	}
+	if ShipFuelExhausted(unit) {
+		return "very_slow"
+	}
 	// 四档速度：fast > normal > slow > very_slow。没被进水拖慢时原样返回自身档位——
 	// 之前 very_slow 被映射到 0、再经 rank<=0 兜底，进水一档就直接跳到"极慢"，
 	// 极慢本身反而永远拿不到自己该有的档位。
@@ -64,6 +67,9 @@ func ShipMoveCycle(unit *Unit) []int {
 	}
 	if disabled {
 		return []int{24}
+	}
+	if ShipFuelExhausted(unit) {
+		return CycleForKnots(FuelExhaustedKnots)
 	}
 	penalty := len(damage.Flooding)
 	if damage.Tilt {

@@ -405,6 +405,11 @@ func maskEnemyUnitForFog(state State, unit Unit) Unit {
 	unit.Strength = 0
 	unit.MaxStrength = 0
 	unit.Card.DamageControl = 0
+	// 燃料与油轮库存是内部后勤状态，不随外部目视战损泄露。
+	unit.Fuel = 0
+	unit.Oil = 0
+	unit.Card.FuelCapacity = 0
+	unit.Card.OilCapacity = 0
 	if unit.Damage != nil {
 		visibleDamage := &ShipDamage{
 			Fire:          unit.Damage.Fire,

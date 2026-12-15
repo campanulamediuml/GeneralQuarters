@@ -20,6 +20,8 @@ const props = defineProps<{
   /** 距离原点（hex）：给了就按整张图现算，覆盖服务端那份 8 格参考。 */
   distanceOrigin?: string
   airfields?: import('../types').AirfieldContact[]
+  /** 剧本指定的锚地；这些基地同时接收物资并提供燃料补给。 */
+  supplyBases?: Record<string, string[]>
   groundAircraft?: import('../types').GroundAirUnit[]
   groundTasks?: AirTask[]
   /** 已发现的敌方飞行编队（雷达/侦察/目视） */
@@ -616,6 +618,7 @@ function stackedAt(coord: string) {
 
 // —— 机场与空军算子：机场画成算子，飞行中的机群用机型小旗标出 ——
 const airfieldMarkers = computed(() => props.airfields || [])
+const supplyBaseCoords = computed(() => new Set(Object.values(props.supplyBases || {}).flat()))
 const groundAirTaskTasks = computed(() => props.groundTasks || [])
 function airfieldsAt(coord: string) {
   return airfieldsByCoord.value.get(coord) || []
@@ -1138,7 +1141,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
         @click.stop="airfieldClick(airfield)"
       >
         <div xmlns="http://www.w3.org/1999/xhtml" class="map-airfield-card-inner">
-          <AirfieldCounter :airfield="airfieldContactStatus(airfield)" :viewer="spectate ? undefined : playerFaction" />
+          <AirfieldCounter :airfield="airfieldContactStatus(airfield)" :viewer="spectate ? undefined : playerFaction" :supply-base="supplyBaseCoords.has(airfield.coord)" />
           <span v-if="!spectate && airfield.faction !== playerFaction && airfield.bda_pending" class="map-bda-pill" title="已遭打击，状态冻结于上次侦察，待补充侦察复查">BDA?</span>
         </div>
       </foreignObject>

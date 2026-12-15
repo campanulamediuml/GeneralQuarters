@@ -302,14 +302,17 @@ func severeDamageTable(cause HitCause, unit *Unit) []string {
 }
 
 // severeDamageTableFrom 多带一个攻击方：小口径的炮弹打不穿大船的船体，
-// 目标比攻击方高 2 档以上抽不到「严重进水」「弹药爆炸」，高 3 档以上连「船体损伤」也抽不到。
-// 只有炮弹受这条限制，而且航母不经打、不吃这个豁免；鱼雷和火灾（attacker == nil）照旧。
+// 目标比攻击方高 2 档以上抽不到「弹药爆炸」，高 3 档以上连「船体损伤」也抽不到。
+// 只有炮弹受这条限制，而且航母不经打、不吃这个豁免。严重进水只存在于鱼雷伤害池。
 func severeDamageTableFrom(cause HitCause, unit *Unit, attacker *Unit) []string {
 	table := []string{"small_fire", "burning", "flooding", "dc_down", "ammo_explosion"}
 	if cause == HitTorpedo || cause == HitShell {
 		table = append(table, "oil_leak")
 	}
-	table = append(table, "severe_flooding", "hull_damage", "aa_loss")
+	if cause == HitTorpedo {
+		table = append(table, "severe_flooding")
+	}
+	table = append(table, "hull_damage", "aa_loss")
 	// 漏油的船到处是燃油：任何一次损伤判定都更容易点着，
 	// 所以火灾条目各多一份（小型火灾、起火燃烧各 +1）。
 	if unit.Damage != nil && unit.Damage.OilLeak {
@@ -341,14 +344,14 @@ func severeDamageTableFrom(cause HitCause, unit *Unit, attacker *Unit) []string 
 		table = append(table, "sonar_damage")
 	}
 	// 航母没有装甲防护，不享受"小口径打不穿"的豁免：驱逐舰的炮弹照样能打穿
-	// 航母的严重进水和弹药爆炸。这一条只保护有船体装甲的船。
+	// 航母的弹药库。这一条只保护有船体装甲的船。
 	// 小船洗甲板上限：被豁免的条目替换为 "no_effect"（未击穿主装甲，保留分母不放大其余严重伤害概率）。
-	//   - 高 2 档及以上（CA/CL/DD 打 BB、CL/DD 打 BC、DD 打 CA）：封严重进水、弹药爆炸、起火燃烧、损管能力降低；
+	//   - 高 2 档及以上（CA/CL/DD 打 BB、CL/DD 打 BC、DD 打 CA）：封弹药爆炸、起火燃烧、损管能力降低；
 	//   - 高 3 档及以上（CL/DD 打 BB、DD 打 BC）：再封船体损伤、主炮毁坏（仅洗防空、雷达、零星小火等表层设施）。
 	if cause == HitShell && attacker != nil && !IsCarrier(unit) {
 		gap := shellDamageRank(unit.Type) - shellDamageRank(attacker.Type)
 		if gap <= -2 {
-			table = blankDamageResults(table, "severe_flooding", "ammo_explosion", "burning", "dc_down")
+			table = blankDamageResults(table, "ammo_explosion", "burning", "dc_down")
 		}
 		if gap <= -3 {
 			table = blankDamageResults(table, "hull_damage", "main_gun_damage")

@@ -43,6 +43,10 @@ export interface ShipCard {
   elevator_count: number
   depth_charges: number
   cargo: number
+  /** 未配置 / 0 = 本场战役不限燃料；正数时兵牌背面显示当前值 / 上限。 */
+  fuel_capacity?: number
+  /** 油轮可转运给其他舰船的库存上限，与自身燃料、运输货物分开。 */
+  oil_capacity?: number
   armored_carrier: boolean
   historical_loss?: string
 }
@@ -93,6 +97,9 @@ export interface Unit {
   moved?: boolean
   withdrawing?: boolean
   move_cooldown?: number
+  /** 舰船当前自身燃料 / 油轮可转运库存；是否启用看船卡对应容量。 */
+  fuel?: number
+  oil?: number
   confusion?: number
   contact_level?: 1 | 2 | 3 | 4
   strength: number
@@ -696,7 +703,7 @@ export interface GameView {
   base_supplies?: Record<string, number>
   /** 敌方补给基地上的存货：坐标 → 数量，只列有货的基地 */
   enemy_base_supplies?: Record<string, number>
-  /** 各阵营能接收己方运输船投送的基地坐标；没有补给基地的剧本是空表 */
+  /** 各阵营的带锚基地坐标：接收己方运输船投送，并为停船舰队与油轮补充燃料。 */
   supply_bases?: Record<string, string[]>
   /** 逐格天气：行优先、每格一个字符 '0'..'3'（晴/多云/降雨/风暴） */
   weather_cells?: string

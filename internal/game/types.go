@@ -110,6 +110,10 @@ type Deployment struct {
 	FleetID        string          `json:"fleet_id"`
 	FleetName      string          `json:"fleet_name"`
 	HangarCapacity int             `json:"hangar_capacity"`
+	// InitialFuel / InitialOil 表示舰船进场时剩余的自身燃料和油轮可转运库存。
+	// nil 表示装满对应船卡上限；只有船卡配置了对应容量时才能设置。
+	InitialFuel *int `json:"initial_fuel,omitempty"`
+	InitialOil  *int `json:"initial_oil,omitempty"`
 	// Overrides 是剧本对单舰属性的覆盖：只覆盖显式写了的字段，没写的沿用单位库。
 	// 珊瑚海这类"史实编成"需要按真实参数微调单舰（例如四艘航母统一甲板长度 8），
 	// 与其为每艘舰复制一份单位定义，不如在部署里写覆盖。
@@ -203,8 +207,8 @@ type ScenarioDefinition struct {
 	// WithdrawDirections 是各阵营的撤离方向（E/W/NE/…）：仅剩航母的编队或运输队卸空后，
 	// 都朝这个方向驶向地图边缘。没配的阵营退回"离开地图中心"的通用逻辑。
 	WithdrawDirections map[string]string `json:"withdraw_directions"`
-	// SupplyBases 是各阵营的补给基地（阵营 → 己方机场坐标）：运输船停在剧本指定的己方机场格，
-	// 停留满卸载间隔后开始卸货，物资留在基地上。没配的阵营没有补给基地，运输船只能往敌方机场投送。
+	// SupplyBases 是各阵营的带锚补给基地（阵营 → 己方机场坐标）：运输船停留满卸载间隔后卸货，
+	// 停船舰队与油轮也在这里补充燃料。没配的阵营没有补给基地，运输船只能往敌方机场投送。
 	SupplyBases map[string][]string `json:"supply_bases,omitempty"`
 	// Submarines 是剧本给各阵营配置的潜艇（【猎杀潜航】模块）：部署阶段自由摆 N 艘，
 	// 另有 3 艘随机撒在地图里的预备潜艇。没配就是没有潜艇的常规对局。
@@ -323,7 +327,11 @@ type ShipCard struct {
 	ElevatorCount    int    `json:"elevator_count"`
 	DepthCharges     int    `json:"depth_charges"`
 	Cargo            int    `json:"cargo"`
-	ArmoredCarrier   bool   `json:"armored_carrier"`
+	// FuelCapacity 是舰船自身燃料上限；0 / 未配置表示本场战役不限燃料。
+	FuelCapacity int `json:"fuel_capacity,omitempty"`
+	// OilCapacity 是油轮可转运给其他舰船的燃油库存上限，与自身燃料和运输货物分开。
+	OilCapacity    int  `json:"oil_capacity,omitempty"`
+	ArmoredCarrier bool `json:"armored_carrier"`
 	// HangarAdvantage 是机库爆炸判定的骰子优势档位：0 = 劣势（两投取大）、
 	// 2 = 2 骰优势（两投取小）、3 = 3 骰优势（三投取小）。这是单舰属性，和国籍无关：
 	// 美军航母在 1942 珊瑚海是 2 骰、1944 马里亚纳是 3 骰，列克星敦级没有优势。
@@ -636,6 +644,10 @@ type Unit struct {
 	// WindPoints 是移动后获得的在航操作点数（等于移动冷却回合数），到下一个可移动回合归零。
 	// 开局部署后默认为 0（停船状态）；持有操作点数时享受全速航行风向修正。
 	WindPoints int `json:"wind_points"`
+	// Fuel 是当前自身燃料；只有 Card.FuelCapacity > 0 时启用，0 是合法的断油状态。
+	Fuel int `json:"fuel"`
+	// Oil 是油轮当前可转运库存；只有 Card.OilCapacity > 0 时启用。
+	Oil int `json:"oil"`
 	// CyclePos 是整支舰队在移动节奏里走到第几格：交替周期靠它决定这次挂几回合冷却。
 	// 队内所有船共用同一个值，移动时一起推进。
 	CyclePos int `json:"cycle_pos"`

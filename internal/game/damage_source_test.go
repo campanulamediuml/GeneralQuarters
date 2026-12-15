@@ -52,6 +52,18 @@ func TestSevereDamageTableBySource(t *testing.T) {
 	}
 }
 
+func TestSevereFloodingOnlyInTorpedoDamagePool(t *testing.T) {
+	unit := &Unit{ID: "bb", Type: "BB", Strength: 6}
+	for _, cause := range []HitCause{HitShell, HitBomb, HitFire} {
+		if table := severeDamageTable(cause, unit); containsDamage(table, "severe_flooding") {
+			t.Fatalf("%s 伤害池不应包含严重进水：%v", cause, table)
+		}
+	}
+	if table := severeDamageTable(HitTorpedo, unit); !containsDamage(table, "severe_flooding") {
+		t.Fatalf("鱼雷伤害池必须保留严重进水：%v", table)
+	}
+}
+
 func containsDamage(table []string, want string) bool {
 	for _, item := range table {
 		if item == want {

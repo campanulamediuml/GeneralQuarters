@@ -104,12 +104,13 @@ func TestFactionHangarBombDifference(t *testing.T) {
 	t.Logf("装甲航母（信浓 DCT2）整装待发：毁机 %.2f 结构 -%.2f 燃烧 %.1f%%", shinanoArmed.aircraft, shinanoArmed.strength, shinanoArmed.burning)
 	t.Logf("普通航母（DCT2）整装待发：毁机 %.2f 结构 -%.2f 燃烧 %.1f%%", plainArmed.aircraft, plainArmed.strength, plainArmed.burning)
 
-	// 飞机损失只由"整装待发"决定，和阵营无关：两边都是每发 2 架。
+	// 飞机损失只由"整装待发"决定，和阵营无关：两边都以每发 2 架为主；
+	// 严重伤害池里的"机库损伤"还会带来少量额外毁机。
 	for _, item := range []struct {
 		name string
 		got  stat
 	}{{"美军", usArmed}, {"日军", jpArmed}} {
-		if item.got.aircraft < 1.5 || item.got.aircraft > 2.05 {
+		if item.got.aircraft < 1.5 || item.got.aircraft > 2.2 {
 			t.Fatalf("%s整装待发机库每发应毁 2 架左右，实际 %.2f", item.name, item.got.aircraft)
 		}
 	}

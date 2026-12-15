@@ -393,6 +393,7 @@ onUnmounted(() => {
           :recon-tasks="[...tasks, ...groundTasks].filter((task) => task.kind === 'recon')"
           :air-tasks="tasks"
           :airfields="state.airfields || []"
+          :supply-bases="state.supply_bases"
           :ground-tasks="groundTasks"
           :enemy-air="[]"
           :distance-reference="distanceReference"

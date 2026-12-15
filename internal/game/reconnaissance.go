@@ -1062,6 +1062,7 @@ func projectedContactUnitsFor(state State, contact FleetContact) []Unit {
 			units[index].ContactLevel = 4
 			units[index].ContactStaleTurns = contact.StaleTurns
 			units[index].LegalMoves = nil
+			units[index].EffectiveSpeed = EffectiveSpeedClass(&units[index])
 			units[index] = maskEnemyUnitForFog(state, units[index])
 		}
 		return units

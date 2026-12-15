@@ -395,9 +395,13 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 				card.HangarAdvantage = *o.HangarAdvantage
 			}
 		}
+		fuel, oil, err := initialShipFuelAndOil(deployment, card)
+		if err != nil {
+			return state, err
+		}
 		state.Units[deployment.ID] = &Unit{
 			ID: deployment.ID, DefinitionID: definition.ID, FleetID: fleetID, FleetName: fleetName, Name: deployment.Name, Type: definition.Type, Faction: deployment.Faction,
-			Coord: coord, Heading: "NE", Strength: strength, MaxStrength: strength, Card: card, DeployFixed: deployment.Fixed, DeployZoneGroup: deployment.ZoneGroup,
+			Coord: coord, Heading: "NE", Strength: strength, MaxStrength: strength, Card: card, Fuel: fuel, Oil: oil, DeployFixed: deployment.Fixed, DeployZoneGroup: deployment.ZoneGroup,
 		}
 		if state.InitialShipCounts == nil {
 			state.InitialShipCounts = map[string]int{}
@@ -1648,6 +1652,7 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 	// FleetStays"和当前位置比较；顺序反了的话 FleetStays 已经被覆盖，移动永远不会清零。
 	trackFleetSessions(state)
 	trackFleetStay(state)
+	events = append(events, resolveShipFuel(state)...)
 	events = append(events, advanceTowardEdge(state)...)
 	// 敌方飞行编队的可见性：雷达/侦察/目视发现后对对手可见。
 	events = append(events, resolveAirVisibility(state)...)
@@ -1850,6 +1855,7 @@ func VisibleUnits(state State, faction string) []Unit {
 		}
 		if visible {
 			copyUnit := cloneUnit(*unit)
+			effectiveSpeed := EffectiveSpeedClass(&copyUnit)
 			fleetID := FleetKey(unit)
 			if visual {
 				contact := state.Contacts[faction][fleetID]
@@ -1894,7 +1900,7 @@ func VisibleUnits(state State, faction string) []Unit {
 			}
 			// 实际航速档案要随快照下发：进水每层降一档，玩家在兵牌上看到的"慢速"必须等于
 			// 引擎真正用的档位，而不是卡面印着的设计航速。
-			copyUnit.EffectiveSpeed = EffectiveSpeedClass(&copyUnit)
+			copyUnit.EffectiveSpeed = effectiveSpeed
 			units = append(units, copyUnit)
 		}
 	}

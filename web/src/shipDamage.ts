@@ -56,11 +56,14 @@ export function damageTitles(unit: Unit): string[] {
   if (markers.disabled) titles.push('失去动力')
   else if (markers.slow) {
     const native = unit.card.speed_class === 'slow' || unit.card.speed_class === 'very_slow'
-    titles.push(unit.damage_masked
-      ? markers.slowLabel
-      : native && flooded === 0
-        ? `${markers.slowLabel}（本舰航速档位）`
-        : `${markers.slowLabel}（进水 ${flooded} 层，降 ${native ? 0 : flooded} 档）`)
+    const fuelExhausted = (unit.card.fuel_capacity || 0) > 0 && (unit.fuel || 0) <= 0
+    titles.push(fuelExhausted
+      ? '燃料耗尽（极慢）'
+      : unit.damage_masked
+        ? markers.slowLabel
+        : native && flooded === 0
+          ? `${markers.slowLabel}（本舰航速档位）`
+          : `${markers.slowLabel}（进水 ${flooded} 层，降 ${native ? 0 : flooded} 档）`)
   }
   if (markers.tilt) titles.push(damage.flooding?.length ? `进水倾斜（进水 ${damage.flooding.length} 层）` : '舰体倾斜')
   if (markers.oilLeak) titles.push('漏油')

@@ -1337,7 +1337,7 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 		"scores_final":    room.State.Outcome != nil,
 		"outcome":         room.State.Outcome,
 		"objectives":      room.State.Objectives,
-		// supply_bases：各阵营能接收己方运输船投送的基地坐标；没配补给基地的剧本是空表。
+		// supply_bases：各阵营接收运输投送并提供燃料补给的带锚基地；没配补给基地的剧本是空表。
 		"supply_bases": nonNilSupplyBases(room.State.SupplyBases),
 		"you":          player, "players": playersSnapshot(players), "orders": ownOrders, "events": events,
 		// display 是枚举 → 文案的字典：由内容目录提供，前端只按状态查表渲染。

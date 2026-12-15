@@ -47,7 +47,7 @@ func TestSurpriseOnFirstContactButNotInOngoingBattle(t *testing.T) {
 		if !state.SurfaceBattles["0101"] {
 			t.Fatal("打过炮战的 hex 要记下来，下一回合才知道这是已在进行的炮战")
 		}
-		// 第一轮就可能抽到"严重进水"直接沉船，对峙不起来的种子不用来核对第二回合。
+		// 第一轮就可能由鱼雷或其他致命损伤击沉舰船，对峙不起来的种子不用来核对第二回合。
 		if state.Units["a1"] == nil || state.Units["b1"] == nil {
 			continue
 		}

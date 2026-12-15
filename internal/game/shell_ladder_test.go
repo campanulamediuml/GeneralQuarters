@@ -92,7 +92,7 @@ func TestNonShellHitsSkipCaliberCheck(t *testing.T) {
 	}
 }
 
-// 小口径打不穿大船的船体：CA 的炮弹打不出战列舰的严重进水，CL/DD 连船体损伤都打不出。
+// 严重进水只来自鱼雷；小口径炮弹仍受船体损伤等条目的装甲档次限制。
 func TestSmallCaliberCannotRollHeavyHullDamage(t *testing.T) {
 	bb := shellTestShip("t", "BB", 8, 6)
 	bc := shellTestShip("bc", "BC", 6, 5)
@@ -100,11 +100,11 @@ func TestSmallCaliberCannotRollHeavyHullDamage(t *testing.T) {
 	cl := shellTestShip("cl", "CL", 4, 5)
 	dd := shellTestShip("dd", "DD", 2, 5)
 
-	if table := severeDamageTableFrom(HitShell, bb, bc); !containsDamage(table, "severe_flooding") ||
+	if table := severeDamageTableFrom(HitShell, bb, bc); containsDamage(table, "severe_flooding") ||
 		!containsDamage(table, "hull_damage") || !containsDamage(table, "ammo_explosion") {
-		t.Fatal("战巡的炮弹该能打出战列舰的严重进水、船体损伤和弹药爆炸")
+		t.Fatal("战巡的炮弹该能打出船体损伤和弹药爆炸，但不能打出严重进水")
 	}
-	// 差 2 档：封严重进水、弹药爆炸、起火燃烧、损管降低，表长不变（替换为 no_effect 不缩小分母），船体损伤保留。
+	// 差 2 档：封弹药爆炸、起火燃烧、损管降低，表长不变（替换为 no_effect 不缩小分母），船体损伤保留。
 	fullTable := severeDamageTableFrom(HitShell, bb, bc)
 	caTable := severeDamageTableFrom(HitShell, bb, ca)
 	if len(caTable) != len(fullTable) {
@@ -141,18 +141,18 @@ func TestSmallCaliberCannotRollHeavyHullDamage(t *testing.T) {
 	}
 }
 
-// 航母没有装甲防护，不吃小口径豁免：驱逐舰的炮弹照样能打出航母的严重进水和弹药爆炸。
+// 航母没有装甲防护，不吃小口径豁免；严重进水仍是所有炮弹来源都没有的鱼雷专属条目。
 func TestCarrierTakesFullTableFromSmallCaliber(t *testing.T) {
 	carrier := shellTestShip("cv", "CV", 4, 4)
 	carrier.Card.DamageControl = 4
 	ca := shellTestShip("ca", "CA", 6, 5)
 	dd := shellTestShip("dd", "DD", 2, 5)
-	if table := severeDamageTableFrom(HitShell, carrier, dd); !containsDamage(table, "severe_flooding") ||
+	if table := severeDamageTableFrom(HitShell, carrier, dd); containsDamage(table, "severe_flooding") ||
 		!containsDamage(table, "ammo_explosion") || !containsDamage(table, "hull_damage") {
-		t.Fatal("驱逐舰的炮弹该能打出航母的严重进水/弹药爆炸/船体损伤")
+		t.Fatal("驱逐舰的炮弹该能打出航母的弹药爆炸/船体损伤，但不能打出严重进水")
 	}
-	if table := severeDamageTableFrom(HitShell, carrier, ca); !containsDamage(table, "severe_flooding") {
-		t.Fatal("重巡的炮弹当然也能打出航母的严重进水")
+	if table := severeDamageTableFrom(HitShell, carrier, ca); containsDamage(table, "severe_flooding") {
+		t.Fatal("重巡的炮弹也不能打出航母的严重进水")
 	}
 }
 
@@ -162,9 +162,9 @@ func TestBattlecruiserProtectionShiftsByOneTier(t *testing.T) {
 	ca := shellTestShip("ca", "CA", 6, 5)
 	cl := shellTestShip("cl", "CL", 4, 5)
 	dd := shellTestShip("dd", "DD", 2, 5)
-	if table := severeDamageTableFrom(HitShell, bcTarget, ca); !containsDamage(table, "severe_flooding") ||
+	if table := severeDamageTableFrom(HitShell, bcTarget, ca); containsDamage(table, "severe_flooding") ||
 		!containsDamage(table, "ammo_explosion") || !containsDamage(table, "hull_damage") {
-		t.Fatal("重巡打战巡应该照常判定：严重进水/弹药爆炸/船体损伤都还在")
+		t.Fatal("重巡打战巡应该照常判定：弹药爆炸/船体损伤保留，严重进水不进入炮弹池")
 	}
 	if table := severeDamageTableFrom(HitShell, bcTarget, cl); containsDamage(table, "severe_flooding") ||
 		containsDamage(table, "ammo_explosion") || !containsDamage(table, "hull_damage") {

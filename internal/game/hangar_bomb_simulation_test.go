@@ -71,8 +71,9 @@ func TestHangarBombLossesDependOnAircraftReadiness(t *testing.T) {
 	t.Logf("DCT=3、机库 18 架，每发航弹：整装待发 毁机 %.2f 架（有毁伤 %.1f%%）结构 -%.2f 燃烧 %.1f%%；空载未整备 毁机 %.2f 架（有毁伤 %.1f%%）结构 -%.2f 燃烧 %.1f%%",
 		armed.aircraft, armed.destroyRate, armed.strength, armed.burningRate,
 		empty.aircraft, empty.destroyRate, empty.strength, empty.burningRate)
-	// 整装待发的机库几乎每发都要掉 2 架；空载的只剩严重伤害表里"机库损伤"那条小概率。
-	if armed.aircraft < 1.5 || armed.aircraft > 2.05 {
+	// 整装待发的机库几乎每发都要掉 2 架，伤害池里的机库损伤可再增加少量；
+	// 空载的只剩严重伤害表里"机库损伤"那条小概率。
+	if armed.aircraft < 1.5 || armed.aircraft > 2.2 {
 		t.Fatalf("整装待发机库每发应毁 2 架左右，实际 %.2f", armed.aircraft)
 	}
 	if empty.aircraft > 0.3 {
