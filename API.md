@@ -309,11 +309,11 @@ Content-Type: application/json
 | `type` | 主要字段 | 成功后的效果 |
 |---|---|---|
 | `RECALL_AIR` | `task_id` | CAP、侦察、打击或转场编队返航，并取消自动循环 |
-| `RETASK_AIR` | `task_id, task_kind` | 打击与转场之间改令；`task_kind` 只能是 `attack` 或 `transfer` |
+| `RETASK_AIR` | `task_id, task_kind, coord, target_fleet_id?` | 打击与转场之间改令并使用新目标；`task_kind` 只能是 `attack` 或 `transfer` |
 | `RETARGET_AIR` | `task_id, coord, target_fleet_id?` | 打击或转场编队改目标，保留任务类型 |
 | `CLEAR_MOVE` | `task_id` | 在结算前撤销该任务已登记的无线电规划 |
 
-CAP 和侦察只能召回，不能在空中改任务或改目标。通信成功率和实际结果由服务端在回合结算时计算。
+CAP 和侦察只能召回，不能在空中改任务或改目标。通信成功率和实际结果由服务端在回合结算时计算。基础成功率为 100%；美军 1941–1945 年每 hex 衰减依次为 10/8/6/4/2%，日军为 30/25/20/20/20%。编队全部由单座机组成时，美军衰减乘 1.5、日军乘 2；该修正只看座位数，不看战斗机／轰炸机分类。
 
 ## 4. Ready 与部署
 

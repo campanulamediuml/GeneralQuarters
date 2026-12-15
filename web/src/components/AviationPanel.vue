@@ -105,6 +105,7 @@ const emit = defineEmits<{
   command: [type: AirCommandType, aircraftIDs: string[], options?: CommandOptions]
   selectAircraft: [aircraftID: string]
   selectTarget: [taskID: string]
+  retaskTarget: [taskID: string, taskKind: 'attack' | 'transfer']
   nightEta: [taskID: string]
 }>()
 const fleetCarrierIDs = computed(() => new Set(props.units.filter((unit) => (unit.fleet_id || unit.id) === props.fleetId).map((unit) => unit.id)))
@@ -789,7 +790,7 @@ function operationName(carrier: CarrierAirStatus) {
               >⇤ 撤回</button>
               <span v-if="radioActions(task).rtb || radioActions(task).retarget" class="task-radio-group">
                 <button v-if="radioActions(task).retarget" class="task-radio" :class="{ spent: radioStatus(task.id)?.used }" :title="radioTitle(task.id)" :aria-label="`无线电改目标${taskTitle(task)}`" :disabled="busy || radioStatus(task.id)?.used" @click.stop="emit('selectTarget', task.id)">◎</button>
-                <button v-if="radioActions(task).retask" class="task-radio" :class="{ spent: radioStatus(task.id)?.used }" :title="`改令 —— ${radioTitle(task.id)}`" :aria-label="`无线电改令${taskTitle(task)}`" :disabled="busy || radioStatus(task.id)?.used" @click.stop="emit('command', 'RETASK_AIR', [], { task_id: task.id, task_kind: radioActions(task).retask })">{{ radioActions(task).retask === 'transfer' ? '⇢' : '⇠' }}</button>
+                <button v-if="radioActions(task).retask" class="task-radio" :class="{ spent: radioStatus(task.id)?.used }" :title="`改令 —— ${radioTitle(task.id)}`" :aria-label="`无线电改令${taskTitle(task)}`" :disabled="busy || radioStatus(task.id)?.used" @click.stop="emit('retaskTarget', task.id, radioActions(task).retask as 'attack' | 'transfer')">{{ radioActions(task).retask === 'transfer' ? '⇢' : '⇠' }}</button>
                 <button v-if="radioActions(task).rtb" class="task-radio" :class="{ spent: radioStatus(task.id)?.used }" :title="`RTB —— ${radioTitle(task.id)}`" :aria-label="`无线电召回${taskTitle(task)}`" :disabled="busy || radioStatus(task.id)?.used" @click.stop="emit('command', 'RECALL_AIR', [], { task_id: task.id })">⟲</button>
               </span>
             </aside>

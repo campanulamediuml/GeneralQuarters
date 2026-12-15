@@ -2,7 +2,7 @@ package game
 
 import "testing"
 
-// 规则书 597–602 行：基础 100%，每 1hex 美军 -10%、日军 -20%，无轰炸机的编队距离惩罚翻倍。
+// 基础 100%，1942 年美军每 hex -8%、日军 -25%；纯单座机编队分别乘 1.5 和 2。
 func TestAirborneRadioTasksGroundFormationUsesActualAircraft(t *testing.T) {
 	state := sandboxState(t)
 	aircraft := &AirfieldAirUnit{AircraftState: AircraftState{ID: "ground-radio-regression-aircraft", Faction: "A", Kind: "dive_bomber"}}
@@ -61,8 +61,8 @@ func TestRadioSuccessChanceByDistance(t *testing.T) {
 		distance int
 	}{
 		{"美军同格", "A", "0202", bombers, 100, 0},
-		{"美军1hex", "A", "0205", bombers, 90, 1},
-		{"美军1hex战斗机翻倍", "A", "0205", fighters, 80, 1},
+		{"美军1hex", "A", "0205", bombers, 92, 1},
+		{"美军1hex纯单座战斗机", "A", "0205", fighters, 88, 1},
 		// 日军舰队本身就在 0208，同格没有距离惩罚。
 		{"日军同格", "B", "0208", bombers, 100, 0},
 	}
@@ -74,18 +74,18 @@ func TestRadioSuccessChanceByDistance(t *testing.T) {
 	}
 }
 
-// 日军距离惩罚翻倍（-20%/hex）。
+// 1942 年日军基础衰减 25%/hex，纯单座机编队乘 2。
 func TestJapanRadioPenaltyIsDouble(t *testing.T) {
 	state := sandboxState(t)
 	bombers := []*AirUnit{{AircraftState: AircraftState{ID: "b", Kind: "torpedo_bomber"}}}
 	chance, distance := radioSuccessChance(state, "B", "0205", bombers)
-	if distance != 2 || chance != 60 {
+	if distance != 2 || chance != 50 {
 		t.Fatalf("日军无线电衰减错误：%.0f%% 距离%d", chance, distance)
 	}
-	// 没有轰炸机时距离惩罚翻倍（-40%/hex），2hex 只剩 20%。
+	// 纯单座战斗机每 hex 衰减 50%，2hex 后成功率为 0。
 	chance, _ = radioSuccessChance(state, "B", "0205", []*AirUnit{{AircraftState: AircraftState{ID: "f", Kind: "fighter"}}})
-	if chance != 20 {
-		t.Fatalf("日军战斗机编队通信成功率错误：%.0f%%", chance)
+	if chance != 0 {
+		t.Fatalf("日军纯单座战斗机编队通信成功率错误：%.0f%%", chance)
 	}
 }
 
@@ -197,6 +197,10 @@ func TestRetargetConsumesRadioSlot(t *testing.T) {
 	aircraft.TaskKind = "attack"
 	aircraft.Coord = state.Units["a2-cv-01"].Coord
 
+	if state.Contacts["A"] == nil {
+		state.Contacts["A"] = map[string]*FleetContact{}
+	}
+	state.Contacts["A"]["radio-target"] = &FleetContact{FleetID: "radio-target", Faction: "B", Level: 3, Coord: "0505", DisplayCoord: "0505"}
 	// 改目标不应再是即时命令，否则可以无限次免费改。
 	if IsImmediateOrder("RETARGET_AIR") {
 		t.Fatal("RETARGET_AIR 不应走即时通道")
@@ -244,7 +248,17 @@ func TestStrikeCanRetargetOrRTB(t *testing.T) {
 		aircraft.TaskID = "strike-1"
 		aircraft.TaskKind = kind
 		aircraft.Coord = state.Units["a2-cv-01"].Coord
-		if err := ValidateOrder(state, "A", Order{Type: "RETARGET_AIR", TaskID: "strike-1", Coord: "0505"}); err != nil {
+		target := state.Units["a2-cv-02"]
+		order := Order{Type: "RETARGET_AIR", TaskID: "strike-1", Coord: target.Coord, TargetFleetID: FleetKey(target)}
+		if kind == "attack" {
+			if state.Contacts["A"] == nil {
+				state.Contacts["A"] = map[string]*FleetContact{}
+			}
+			state.Contacts["A"]["radio-target"] = &FleetContact{FleetID: "radio-target", Faction: "B", Level: 3, Coord: "0505", DisplayCoord: "0505"}
+			order.Coord = "0505"
+			order.TargetFleetID = ""
+		}
+		if err := ValidateOrder(state, "A", order); err != nil {
 			t.Fatalf("%s 编队应当可以改目标：%v", kind, err)
 		}
 		if err := ValidateOrder(state, "A", Order{Type: "RECALL_AIR", TaskID: "strike-1"}); err != nil {
@@ -264,7 +278,8 @@ func TestCannotRetaskToCAP(t *testing.T) {
 	if err := ValidateOrder(state, "A", Order{Type: "RETASK_AIR", TaskID: "strike-1", TaskKind: "cap"}); err == nil {
 		t.Fatal("打击编队不应能改成 CAP")
 	}
-	if err := ValidateOrder(state, "A", Order{Type: "RETASK_AIR", TaskID: "strike-1", TaskKind: "transfer"}); err != nil {
+	target := state.Units["a2-cv-02"]
+	if err := ValidateOrder(state, "A", Order{Type: "RETASK_AIR", TaskID: "strike-1", TaskKind: "transfer", Coord: target.Coord, TargetFleetID: FleetKey(target)}); err != nil {
 		t.Fatalf("打击编队应当可以改成转场：%v", err)
 	}
 }

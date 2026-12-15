@@ -28,6 +28,7 @@ const selectedID = ref('')
 const shipDetailOpen = ref(false)
 const selectedAirTaskID = ref('')
 const strikeTargetTaskID = ref('')
+const strikeRetaskKind = ref<'' | 'attack' | 'transfer'>('')
 // 地图上点开的编队牌：打击/转场编队离场后从整编栏撤走，详情和操作都在这里。
 const mapAirTaskID = ref('')
 // 打击编队的预计时间弹窗：目标还没下发时是"确认/取消"，卡片上的"！返航时间在夜间"标记重新打开的是只读查看。
@@ -680,6 +681,7 @@ function chooseStrikeTarget(taskID: string) {
   inspectedAirfieldID.value = ''
   selectedID.value = ''
   shipDetailOpen.value = false
+  strikeRetaskKind.value = ''
   strikeTargetTaskID.value = taskID
   activePanel.value = 'map'
 }
@@ -697,19 +699,21 @@ const strikeTargetSelection = computed(() => {
   const id = strikeTargetTaskID.value
   if (!id) return { kind: '', verb: '', hint: '' }
   const task = (state.value?.aviation.tasks || []).find((item) => item.id === id) ?? (state.value?.ground_tasks || []).find((item) => item.id === id)
-  if (task?.kind === 'transfer') {
+  const targetKind = strikeRetaskKind.value || task?.kind
+  if (targetKind === 'transfer') {
     // 转场航程 = 该任务飞机当前挂载的满油航程（副油箱 + 转场加成），编队里取最保守的一架。
     // 服务端只在还没起飞时按这个距离校验一次，所以先把上限摆给玩家看。
-    const ranges = (task.aircraft || []).map((item) => item.max_range || 0).filter((value) => value > 0)
+    const ranges = (task?.aircraft || []).map((item) => item.max_range || 0).filter((value) => value > 0)
     const limit = ranges.length ? Math.min(...ranges) : 0
     return { kind: 'transfer', verb: '选择转场目的地', hint: limit ? `点击可降落的机场或舰队 · 本队转场航程 ${limit} hex` : '点击可降落的机场或舰队' }
   }
-  if (task?.kind === 'cover') return { kind: 'cover', verb: '选择掩护空域', hint: '点击要掩护的 hex' }
+  if (targetKind === 'cover') return { kind: 'cover', verb: '选择掩护空域', hint: '点击要掩护的 hex' }
   return { kind: 'attack', verb: '选择打击目标', hint: '点击敌舰或机场；己方机场有敌方物资时可清滩' }
 })
 
 function cancelStrikeTarget() {
   strikeTargetTaskID.value = ''
+  strikeRetaskKind.value = ''
   hexCoord.value = ''
   hexPanelMode.value = 'inspect'
   // 从地图上的编队牌点进"选目标"，取消后还得站在地图上；从整编栏进去的才回航空界面。
@@ -735,11 +739,18 @@ async function recallMapAirTask() {
   await airCommand('RECALL_AIR', [], { task_id: task.id })
 }
 
-// 空中只能在打击和转场之间改令（规则书 601 行），和整编栏里那对箭头是同一条规则。
-async function retaskMapAirTask() {
+// 改令同时需要新任务类型和新目标；选定类型后在地图上点选，再提交一次无线电命令。
+function retaskMapAirTask() {
   const task = mapAirTask.value
   if (!task || actionBusy.value) return
-  await airCommand('RETASK_AIR', [], { task_id: task.id, task_kind: task.kind === 'attack' ? 'transfer' : 'attack' })
+  chooseStrikeTarget(task.id)
+  strikeRetaskKind.value = task.kind === 'attack' ? 'transfer' : 'attack'
+}
+
+function retaskAviationTask(taskID: string, taskKind: 'attack' | 'transfer') {
+  if (actionBusy.value) return
+  chooseStrikeTarget(taskID)
+  strikeRetaskKind.value = taskKind
 }
 
 // 空中的编队改目标要走无线电（RETARGET_AIR），会消耗该编队本回合的通信机会。
@@ -749,6 +760,11 @@ async function setStrikeTarget(coord: string, targetFleetID = '') {
   if (!taskID) return
   const task = state.value?.aviation.tasks.find((item) => item.id === taskID)
     ?? state.value?.ground_tasks?.find((item) => item.id === taskID)
+  if (strikeRetaskKind.value) {
+    await airCommand('RETASK_AIR', [], { task_id: taskID, task_kind: strikeRetaskKind.value, coord, target_fleet_id: targetFleetID || undefined })
+    if (!error.value) cancelStrikeTarget()
+    return
+  }
   if (task?.kind === 'attack') {
     await previewStrikeTarget(task, coord, targetFleetID)
     return
@@ -881,7 +897,11 @@ const hexAirfields = computed(() => {
 const hexAirTasks = computed(() => hexAirTasksFor(hexCoord.value))
 // 目标模式里不列空中编队：这一栏回答的是"打谁"，不是这一格里有什么。
 const hexPanelTasks = computed(() => (hexPanelMode.value === 'target' ? [] : hexAirTasks.value))
-const hexPanelHint = computed(() => (hexPanelMode.value === 'target' ? strikeTargetSelection.value.verb + ' · 点一项先看预计时间，确认后才生效' : ''))
+const hexPanelHint = computed(() => {
+  if (hexPanelMode.value !== 'target') return ''
+  if (strikeRetaskKind.value) return strikeTargetSelection.value.verb + ' · 点一项提交无线电改令'
+  return strikeTargetSelection.value.verb + ' · 点一项先看预计时间，确认后才生效'
+})
 
 function selectHexFleet(fleetID: string) {
   const coord = hexCoord.value
@@ -1606,7 +1626,7 @@ const aircraftScoreRule = computed(() => {
           </article>
           <div class="document-grid"><article><h2>剧本详情</h2><RouterLink class="secondary-link" :to="`/scenarios/${state.scenario.id}`">查看战役背景、部署、编成与特殊规则 →</RouterLink></article><article><h2>完整规则</h2><RouterLink class="secondary-link" to="/rules">查看判定、数值与结算顺序 →</RouterLink></article><article><h2>界面操作</h2><RouterLink class="secondary-link" to="/guide">查看操作指引 →</RouterLink></article></div></section>
         <section v-else-if="activePanel === 'settings'" class="workspace-page"><span class="section-kicker">SETTINGS</span><h1>作战室设置</h1><div class="settings-grid"><div class="side-card"><h2>当前会话</h2><p>指挥官：{{ state.you.name }}</p><p>阵营：{{ state.you.faction }} · 内部房间 ID：<code>{{ state.room_id }}</code></p><p v-if="state.join_token">房间 token：<code>{{ state.join_token }}</code></p><p>连接方式：{{ socketStatus === 'online' ? 'WebSocket实时同步' : 'WebSocket重连中' }}</p></div><div class="side-card"><h2>地图与资源</h2><p>坐标格式：ABCD（行 + 列）</p><p>地图与剧本从服务器持久化内容目录载入。</p><RouterLink class="secondary-link" to="/api-docs" target="_blank">查看API与AI扩展文档 ↗</RouterLink></div></div></section>
-        <AviationPanel v-else-if="activePanel === 'aviation'" :key="selectedAirfield ? 'airfield-' + selectedAirfield.unit_id : 'fleet'" :aviation="aviationCarriers ?? state.aviation" :units="ownUnits" :fleet-id="aviationFleetId" :targets="strikeTargets" :player-faction="state.you.faction" :focus-unit-id="aviationFocusID" :selected-aircraft-id="selectedAirTaskID" :busy="actionBusy || locked" :locked="locked" :airfield="selectedAirfield" :radio-tasks="state.radio_tasks" :clock="state.clock" @command="airCommand" @select-aircraft="selectAircraft" @select-target="chooseStrikeTarget" @night-eta="openStrikeEta" />
+        <AviationPanel v-else-if="activePanel === 'aviation'" :key="selectedAirfield ? 'airfield-' + selectedAirfield.unit_id : 'fleet'" :aviation="aviationCarriers ?? state.aviation" :units="ownUnits" :fleet-id="aviationFleetId" :targets="strikeTargets" :player-faction="state.you.faction" :focus-unit-id="aviationFocusID" :selected-aircraft-id="selectedAirTaskID" :busy="actionBusy || locked" :locked="locked" :airfield="selectedAirfield" :radio-tasks="state.radio_tasks" :clock="state.clock" @command="airCommand" @select-aircraft="selectAircraft" @select-target="chooseStrikeTarget" @retask-target="retaskAviationTask" @night-eta="openStrikeEta" />
         <ResultsPanel v-else-if="activePanel === 'results'" :state="state" />
         <section v-else class="workspace-page"><span class="section-kicker">EVENT LOG</span><h1>日志信息</h1><div class="full-log"><div v-for="event in orderedEvents" :key="event.id" class="full-log-row"><span>T{{ String(event.turn).padStart(2, '0') }}</span><code>#{{ event.id }}</code><p>{{ event.text }}</p><time>{{ new Date(event.created_at).toLocaleTimeString() }}</time></div></div></section>
       </template>

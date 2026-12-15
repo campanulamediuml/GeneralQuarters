@@ -31,8 +31,10 @@ type FactionRules struct {
 	RepairChance float64
 	// DamagedNoLightLoadChance 是损伤算子抛弃挂载后不获得轻载航程加成的概率（%）。
 	DamagedNoLightLoadChance float64
-	// RadioPenaltyPerHex 是无线电每 1hex 距离的成功率惩罚（%）。
+	// RadioPenaltyPerHex 是无线电每 1hex 距离的成功率惩罚（%），按阵营和年份查表。
 	RadioPenaltyPerHex float64
+	// RadioSingleSeatMultiplier 是纯单座机编队额外承受的距离衰减系数。
+	RadioSingleSeatMultiplier float64
 
 	// AirfieldRadar 是机场对空雷达按距离 1..5 的探测率（%）。
 	AirfieldRadar [5]float64
@@ -124,18 +126,19 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 	// 默认（未配置 doctrine 的第三方/沙盘势力）走中立表：
 	// 不做任何阵营加成，也不套用美日任何一方的特权。
 	rules := FactionRules{
-		Doctrine:                 doctrine,
-		RepairChance:             10,
-		DamagedNoLightLoadChance: 15,
-		RadioPenaltyPerHex:       10,
-		AirfieldRadar:            [5]float64{60, 40, 20, 0, 0},
-		CapitalShipRadar:         [5]float64{60, 40, 20, 0, 0},
-		OtherRadar:               [5]float64{60, 40, 20, 0, 0},
-		NoRadar:                  [5]float64{30, 0, 0, 0, 0},
-		AmmunitionBands:          [3]float64{4, 2, 0.5},
-		DeckDestroyChance:        1,
-		HeavyAADivisor:           2,
-		RadarCAPChance:           100,
+		Doctrine:                  doctrine,
+		RepairChance:              10,
+		DamagedNoLightLoadChance:  15,
+		RadioPenaltyPerHex:        10,
+		RadioSingleSeatMultiplier: 2,
+		AirfieldRadar:             [5]float64{60, 40, 20, 0, 0},
+		CapitalShipRadar:          [5]float64{60, 40, 20, 0, 0},
+		OtherRadar:                [5]float64{60, 40, 20, 0, 0},
+		NoRadar:                   [5]float64{30, 0, 0, 0, 0},
+		AmmunitionBands:           [3]float64{4, 2, 0.5},
+		DeckDestroyChance:         1,
+		HeavyAADivisor:            2,
+		RadarCAPChance:            100,
 	}
 	switch doctrine {
 	case DoctrineJapan:
@@ -184,9 +187,44 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 			rules.HeavyAALateBonus = 2
 		}
 	}
+	rules.RadioPenaltyPerHex = radioPenaltyFor(doctrine, year)
+	if doctrine == DoctrineUS || doctrine == "usa" {
+		rules.RadioSingleSeatMultiplier = 1.5
+	}
 	// 雷达引导 CAP 的成熟度按阵营分表，只看年份：截获来袭编队后还要过这一道才会前出。
 	rules.RadarCAPChance = radarCAPChanceFor(doctrine, year)
 	return rules
+}
+
+func radioPenaltyFor(doctrine string, year int) float64 {
+	if year <= 0 {
+		if doctrine == DoctrineJapan {
+			return 20
+		}
+		return 10
+	}
+	if doctrine == DoctrineJapan {
+		switch {
+		case year <= 1941:
+			return 30
+		case year == 1942:
+			return 25
+		default:
+			return 20
+		}
+	}
+	switch {
+	case year <= 1941:
+		return 10
+	case year == 1942:
+		return 8
+	case year == 1943:
+		return 6
+	case year == 1944:
+		return 4
+	default:
+		return 2
+	}
 }
 
 // radarCAPChanceFor 是雷达引导 CAP 前出的年度成功率表（%）。

@@ -8,9 +8,8 @@ import (
 
 // —— 无线电命令（规则书 597–602 行）——
 //
-// 在空中的机队可以通过无线电改令或返航：基础成功率 100%，
-// 距离最近的友军舰队或机场每 1hex 美军 -10%、日军 -20%，距离 0 无惩罚；
-// 没有轰炸机的编队距离惩罚翻倍；每回合只能进行一次无线电通信，失败时保留原任务和原目标。
+// 在空中的机队可以通过无线电改令或返航：基础成功率 100%，按阵营与年份计算距离衰减；
+// 纯单座机编队的衰减美军 ×1.5、日军 ×2；每回合只能通信一次，失败时保留原任务和原目标。
 
 // RadioKind 是一次无线电命令的意图。
 type RadioKind string
@@ -44,7 +43,7 @@ func IsRadioOrder(orderType string) bool {
 	return isRadioOrder(orderType)
 }
 
-// radioLossPerHex 返回每 1hex 的距离惩罚：日军没有无线电信标，衰减翻倍。
+// radioLossPerHex 返回当前阵营与年份每 1hex 的基础距离惩罚。
 func radioLossPerHex(state State, faction string) float64 {
 	return rulesFor(state, faction).RadioPenaltyPerHex
 }
@@ -73,17 +72,16 @@ func radioRange(state State, faction, coord string) int {
 	return best
 }
 
-// radioHasBomber 判断编队里是否还有攻击机（没有的话距离惩罚翻倍）。
-func radioHasBomber(aircraftList []*AirUnit) bool {
+func radioAllSingleSeat(aircraftList []*AirUnit) bool {
+	if len(aircraftList) == 0 {
+		return false
+	}
 	for _, aircraft := range aircraftList {
-		if aircraft == nil {
-			continue
-		}
-		if aircraft.Kind != "fighter" {
-			return true
+		if aircraft == nil || !isSingleSeatAircraft(&aircraft.AircraftState) {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 // radioSuccessChance 按规则书计算一次无线电通信的成功率。
@@ -93,8 +91,8 @@ func radioSuccessChance(state State, faction, coord string, aircraftList []*AirU
 		distance = 0
 	}
 	penalty := radioLossPerHex(state, faction)
-	if !radioHasBomber(aircraftList) {
-		penalty *= 2
+	if radioAllSingleSeat(aircraftList) {
+		penalty *= rulesFor(state, faction).RadioSingleSeatMultiplier
 	}
 	chance := 100 - float64(distance)*penalty
 	if chance < 0 {
@@ -205,8 +203,10 @@ func validateRadioOrder(state State, faction string, order Order) error {
 	if kind == RadioRetask {
 		// 改令只能在打击/转场之间切换：CAP 和侦察都是起飞前就编好的任务，不能在空中临时切换。
 		switch strings.ToLower(order.TaskKind) {
-		case "attack", "transfer":
-			return nil
+		case "attack":
+			return validateRadioAttackTarget(state, faction, order)
+		case "transfer":
+			return validateRadioTransferTarget(state, faction, order, carrierMembers, groundMembers)
 		case "cap":
 			return fmt.Errorf("不能在空里把编队改成CAP，CAP必须在起飞前编入")
 		case "recon":
@@ -214,13 +214,63 @@ func validateRadioOrder(state State, faction string, order Order) error {
 		}
 		return fmt.Errorf("改令目标必须是空袭或转场任务")
 	}
-	if !inBounds(state.Map, order.Coord) {
-		return fmt.Errorf("新目标坐标不在地图内")
+	if formationKind == "attack" {
+		return validateRadioAttackTarget(state, faction, order)
 	}
-	// 改目标时可以点名"同格里打哪支舰队"，点名的必须是已侦测到的敌方舰队。
-	if formationKind == "attack" && order.TargetFleetID != "" {
-		if err := ValidateStrikeFleetTarget(state, faction, order.TargetFleetID, order.Coord); err != nil {
-			return err
+	return validateRadioTransferTarget(state, faction, order, carrierMembers, groundMembers)
+}
+
+func validateRadioAttackTarget(state State, faction string, order Order) error {
+	if order.TargetFleetID != "" {
+		return ValidateStrikeFleetTarget(state, faction, order.TargetFleetID, order.Coord)
+	}
+	return ValidateStrikeTarget(state, faction, order.Coord)
+}
+
+func validateRadioTransferTarget(state State, faction string, order Order, carrierMembers []*AirUnit, groundMembers []*AirfieldAirUnit) error {
+	if order.Coord == "" || !inBounds(state.Map, order.Coord) {
+		return fmt.Errorf("转场目的地必须是地图内的己方机场或舰队")
+	}
+	coord := order.Coord
+	fleetID := order.TargetFleetID
+	var dest *Airfield
+	if fleetID != "" {
+		known, ok := friendlyFleetCoord(state, faction, fleetID)
+		if !ok {
+			return fmt.Errorf("转场目标舰队不存在或不属于当前玩家")
+		}
+		coord = known
+		if FleetWithdrawing(state, fleetID) {
+			return fmt.Errorf("目标舰队正在强制撤离，无法转场降落")
+		}
+	} else {
+		dest = friendlyAirfieldAtCoord(state, faction, coord)
+		if dest == nil {
+			fleetID = friendlyFleetIDAt(state, faction, coord)
+			if fleetID == "" {
+				return fmt.Errorf("转场目的地必须是己方机场或舰队")
+			}
+			if FleetWithdrawing(state, fleetID) {
+				return fmt.Errorf("目标舰队正在强制撤离，无法转场降落")
+			}
+		}
+	}
+	for _, aircraft := range carrierMembers {
+		if dest != nil {
+			if err := validateAirfieldTransferCompatibility(dest, aircraft.Kind, aircraft.Seaplane, aircraft.Model); err != nil {
+				return err
+			}
+		} else if aircraft.Seaplane {
+			return fmt.Errorf("水上飞机不能转场到航母，只能选择己方水上飞机基地")
+		}
+	}
+	for _, aircraft := range groundMembers {
+		if dest != nil {
+			if err := validateAirfieldTransferCompatibility(dest, aircraft.Kind, unitIsSeaplane(state, aircraft), aircraft.Model); err != nil {
+				return err
+			}
+		} else if unitIsSeaplane(state, aircraft) || aircraft.AirfieldOnly {
+			return fmt.Errorf("%s无法降落在航母上", aircraft.Model)
 		}
 	}
 	return nil
@@ -317,25 +367,31 @@ func ApplyRadioOrder(state *State, faction string, order Order) []EngineEvent {
 			if aircraft.Returning {
 				continue
 			}
-			setStrikeTarget(state, aircraft, faction, order.Coord)
-			// 玩家在目标清单里点的是哪支舰队就认哪支：同格几支舰队时不能按情报顺序瞎认。
-			// 转场编队的目标舰队是自家船，走的是另一套（friendly），这里只管打击编队。
-			if aircraft.TaskKind == "attack" {
+			if aircraft.TaskKind == "transfer" {
+				setRadioTransferTarget(*state, &aircraft.AircraftState, faction, order.Coord, order.TargetFleetID)
+			} else {
+				setStrikeTarget(state, aircraft, faction, order.Coord)
 				applyStrikeFleet(*state, aircraft, faction, order.TargetFleetID)
 			}
+			aircraft.CannotLand = false
 			aircraft.Engaged = false
 		}
 		for _, aircraft := range groundMembers {
 			if aircraft.Returning {
 				continue
 			}
-			setGroundStrikeTarget(state, aircraft, faction, order.Coord)
-			if aircraft.TaskKind == "attack" && order.TargetFleetID != "" {
-				aircraft.TargetFleetID = order.TargetFleetID
-				if coord, ok := strikeFleetCoord(*state, faction, order.TargetFleetID); ok {
-					aircraft.TargetCoord = coord
+			if aircraft.TaskKind == "transfer" {
+				setRadioTransferTarget(*state, &aircraft.AircraftState, faction, order.Coord, order.TargetFleetID)
+			} else {
+				setGroundStrikeTarget(state, aircraft, faction, order.Coord)
+				if order.TargetFleetID != "" {
+					aircraft.TargetFleetID = order.TargetFleetID
+					if coord, ok := strikeFleetCoord(*state, faction, order.TargetFleetID); ok {
+						aircraft.TargetCoord = coord
+					}
 				}
 			}
+			aircraft.Engaged = false
 		}
 		events = append(events, EngineEvent{Type: "radio_retarget", Audience: faction, Text: fmt.Sprintf("%s无线电改目标成功（最近友军 %d hex，成功率 %.0f%%），新目标 %s", coord, distance, chance, order.Coord)})
 	}
@@ -343,7 +399,25 @@ func ApplyRadioOrder(state *State, faction string, order Order) []EngineEvent {
 }
 
 func airUnitFromGround(aircraft *AirfieldAirUnit) *AirUnit {
-	return &AirUnit{AircraftState: AircraftState{ID: aircraft.ID, Faction: aircraft.Faction, Kind: aircraft.Kind, Returning: aircraft.Returning, Status: aircraft.Status}}
+	return &AirUnit{AircraftState: AircraftState{ID: aircraft.ID, Faction: aircraft.Faction, Kind: aircraft.Kind, Returning: aircraft.Returning, Status: aircraft.Status, SingleSeat: aircraft.SingleSeat}}
+}
+
+func setRadioTransferTarget(state State, aircraft *AircraftState, faction, coord, fleetID string) {
+	if aircraft == nil {
+		return
+	}
+	aircraft.TargetCoord = coord
+	aircraft.TargetFleetID = ""
+	if fleetID != "" {
+		if current, ok := friendlyFleetCoord(state, faction, fleetID); ok {
+			aircraft.TargetFleetID = fleetID
+			aircraft.TargetCoord = current
+		}
+		return
+	}
+	if friendlyAirfieldAtCoord(state, faction, coord) == nil {
+		aircraft.TargetFleetID = friendlyFleetIDAt(state, faction, coord)
+	}
 }
 
 // recallCarrierAircraft 让编队返航，并取消自动循环（主动回收的飞机会取消循环任务，规则书 190 行）。
@@ -356,74 +430,59 @@ func recallCarrierAircraft(aircraft *AirUnit) {
 
 func recallGroundAircraft(aircraft *AirfieldAirUnit) {
 	aircraft.Returning = true
+	disarmGroundTaskCycle(aircraft)
+	aircraft.Engaged = false
 	aircraft.TargetCoord = ""
 }
 
-// retaskRadio 把编队换成新任务：CAP / 侦察 / 空袭 / 转场。
+// retaskRadio 在空袭与转场之间改令，并使用本次通信选定的新目标。
 func retaskRadio(state *State, faction string, order Order, carrierMembers []*AirUnit, groundMembers []*AirfieldAirUnit, distance int, chance float64) []EngineEvent {
 	kind := strings.ToLower(strings.TrimSpace(order.TaskKind))
-	events := []EngineEvent{}
-	if len(carrierMembers) > 0 {
-		target := order.Coord
-		if kind == "cap" && target == "" {
-			target = carrierMembers[0].Coord
+	mission := MissionKind(kind)
+	for _, aircraft := range carrierMembers {
+		if aircraft.Returning {
+			continue
 		}
-		mission := MissionKind(kind)
-		for _, aircraft := range carrierMembers {
-			// 已经在返航的成员收不到改令：以前这里无条件把 Returning 清掉，
-			// 一架掉头回家的飞机会被"改令 → 打击"重新塞回打击编队。
-			if aircraft.Returning {
-				continue
-			}
-			aircraft.TaskKind = kind
-			aircraft.Returning = false
-			aircraft.Engaged = false
-			switch mission {
-			case MissionCap:
-				aircraft.Status = "cap"
-				assignCapMission(aircraft, target)
-				enableTaskCycle(aircraft, string(MissionCap))
-			case MissionRecon:
-				aircraft.Status = "recon"
-				// 侦察半径不可设置：命令里没有这个字段，一律按机型上限。
-				assignReconMission(aircraft, order.Heading, order.SectorWidth)
-				aircraft.ReconRadius = ReconRadiusFor(*state, *aircraft)
-				disarmTaskCycle(aircraft)
-				aircraft.TargetCoord = ""
-			default:
-				aircraft.Status = "attack"
-				aircraft.TaskKind = string(MissionStrike)
-				disarmTaskCycle(aircraft)
-				assignStrikeMission(state, aircraft, target)
-			}
+		aircraft.TaskKind = kind
+		aircraft.Returning = false
+		aircraft.Engaged = false
+		aircraft.CannotLand = false
+		disarmTaskCycle(aircraft)
+		switch mission {
+		case MissionStrike:
+			aircraft.Status = "attack"
+			assignStrikeMission(state, aircraft, order.Coord)
+			applyStrikeFleet(*state, aircraft, faction, order.TargetFleetID)
+		case MissionTransfer:
+			aircraft.Status = "transfer"
+			setRadioTransferTarget(*state, &aircraft.AircraftState, faction, order.Coord, order.TargetFleetID)
 		}
 	}
-	mission := MissionKind(kind)
 	for _, aircraft := range groundMembers {
 		if aircraft.Returning {
 			continue
 		}
 		aircraft.TaskKind = kind
 		aircraft.Returning = false
+		aircraft.Engaged = false
+		disarmGroundTaskCycle(aircraft)
 		switch mission {
-		case MissionCap:
-			aircraft.Status = "cap"
-			assignGroundCapMission(aircraft, order.Coord)
-		case MissionRecon:
-			aircraft.Status = "recon"
-			// 侦察半径不可设置：命令里没有这个字段，一律按机型上限。
-			assignGroundReconMission(aircraft, order.Heading, order.SectorWidth)
-			aircraft.ReconRadius = GroundReconRadiusFor(*state, aircraft)
-			aircraft.TargetCoord = ""
-		default:
-			aircraft.TaskKind = string(MissionStrike)
+		case MissionStrike:
 			aircraft.Status = "attack"
 			assignGroundStrikeMission(state, aircraft, order.Coord)
+			if order.TargetFleetID != "" {
+				aircraft.TargetFleetID = order.TargetFleetID
+				if coord, ok := strikeFleetCoord(*state, faction, order.TargetFleetID); ok {
+					aircraft.TargetCoord = coord
+				}
+			}
+		case MissionTransfer:
+			aircraft.Status = "transfer"
+			setRadioTransferTarget(*state, &aircraft.AircraftState, faction, order.Coord, order.TargetFleetID)
 		}
 	}
-	name := map[string]string{"cap": "CAP", "recon": "侦察", "attack": "空袭", "transfer": "转场"}[kind]
-	events = append(events, EngineEvent{Type: "radio_retask", Audience: faction, Text: fmt.Sprintf("无线电改令成功（最近友军 %d hex，成功率 %.0f%%），编队转为%s任务", distance, chance, name)})
-	return events
+	name := map[string]string{"attack": "空袭", "transfer": "转场"}[kind]
+	return []EngineEvent{{Type: "radio_retask", Audience: faction, Text: fmt.Sprintf("无线电改令成功（最近友军 %d hex，成功率 %.0f%%），编队转为%s任务", distance, chance, name)}}
 }
 
 // VisibleRadioUsage 告诉前端本回合已经把无线电机会用掉的编队（任务 ID）。

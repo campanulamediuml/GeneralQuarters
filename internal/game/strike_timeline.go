@@ -101,7 +101,6 @@ func PreviewStrike(state State, faction, taskID string, ids []string, coord, tar
 	if len(carrierMembers)+len(groundMembers) == 0 {
 		return preview, fmt.Errorf("没有可出动的航空算子")
 	}
-	flying := false
 	for _, aircraft := range carrierMembers {
 		if aircraft.TaskKind != "" && aircraft.TaskKind != string(MissionStrike) {
 			return preview, fmt.Errorf("只有打击编队可以预估出击时间")
@@ -109,7 +108,6 @@ func PreviewStrike(state State, faction, taskID string, ids []string, coord, tar
 		if aircraft.Faction != faction {
 			return preview, fmt.Errorf("该航空任务不属于当前玩家")
 		}
-		flying = flying || airborne(aircraft)
 	}
 	for _, aircraft := range groundMembers {
 		if aircraft.TaskKind != "" && aircraft.TaskKind != string(MissionStrike) {
@@ -118,7 +116,6 @@ func PreviewStrike(state State, faction, taskID string, ids []string, coord, tar
 		if aircraft.Faction != faction {
 			return preview, fmt.Errorf("该航空任务不属于当前玩家")
 		}
-		flying = flying || airborne(aircraft)
 	}
 	if targetFleetID != "" {
 		if err := ValidateStrikeFleetTarget(state, faction, targetFleetID, coord); err != nil {
@@ -128,12 +125,8 @@ func PreviewStrike(state State, faction, taskID string, ids []string, coord, tar
 		if known, ok := strikeFleetCoord(state, faction, targetFleetID); ok {
 			coord = known
 		}
-	} else if !flying {
-		if err := ValidateStrikeTarget(state, faction, coord); err != nil {
-			return preview, err
-		}
-	} else if !inBounds(state.Map, coord) {
-		return preview, fmt.Errorf("新目标坐标不在地图内")
+	} else if err := ValidateStrikeTarget(state, faction, coord); err != nil {
+		return preview, err
 	}
 	toTarget, toLanded := 0, 0
 	if len(carrierMembers) > 0 {

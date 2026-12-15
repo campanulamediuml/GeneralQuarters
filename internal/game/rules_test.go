@@ -14,8 +14,8 @@ func TestFactionRuleTablesAreLocked(t *testing.T) {
 	if us.DamagedNoLightLoadChance != 15 || jp.DamagedNoLightLoadChance != 50 {
 		t.Fatalf("损伤后失去轻载加成的概率 us=%v jp=%v", us.DamagedNoLightLoadChance, jp.DamagedNoLightLoadChance)
 	}
-	if us.RadioPenaltyPerHex != 10 || jp.RadioPenaltyPerHex != 20 {
-		t.Fatalf("无线电惩罚 us=%v jp=%v", us.RadioPenaltyPerHex, jp.RadioPenaltyPerHex)
+	if us.RadioPenaltyPerHex != 4 || jp.RadioPenaltyPerHex != 25 || us.RadioSingleSeatMultiplier != 1.5 || jp.RadioSingleSeatMultiplier != 2 {
+		t.Fatalf("无线电惩罚 us=%v/%v jp=%v/%v", us.RadioPenaltyPerHex, us.RadioSingleSeatMultiplier, jp.RadioPenaltyPerHex, jp.RadioSingleSeatMultiplier)
 	}
 	if us.AirfieldRadar != [5]float64{100, 80, 60, 40, 20} {
 		t.Fatalf("美军机场雷达表 %v", us.AirfieldRadar)
