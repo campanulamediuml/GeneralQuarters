@@ -484,13 +484,25 @@ func advanceAirfieldsPrep(state *State) []EngineEvent {
 					events = append(events, EngineEvent{Type: "air_unload_complete", Audience: airfield.Faction, Text: fmt.Sprintf("%s完成卸载，恢复空载状态", aircraft.Model)})
 					continue
 				}
+				if aircraft.DeckCycle && aircraft.DeckService && aircraft.TaskKind == string(MissionRecon) {
+					aircraft.Status = "ready"
+					aircraft.DeckService = false
+					events = append(events, EngineEvent{Type: "airfield_ready", Audience: airfield.Faction, Text: fmt.Sprintf("%s在%s跑道完成热加油整备，可以再次起飞", aircraft.Model, airfield.Name)})
+					continue
+				}
 				aircraft.Status = "deck"
 				events = append(events, EngineEvent{Type: "airfield_taxi", Audience: airfield.Faction, Text: fmt.Sprintf("%s滑行至%s跑道", aircraft.Model, airfield.Name)})
 			case "deck":
 				aircraft.Status = "ready"
 				events = append(events, EngineEvent{Type: "airfield_ready", Audience: airfield.Faction, Text: fmt.Sprintf("%s在%s跑道待命", aircraft.Model, airfield.Name)})
 			case "recovery":
+				if groundRunwayCycleViable(*state, aircraft) {
+					events = append(events, restartCycledGroundTaskOnRunway(state, aircraft)...)
+					continue
+				}
 				aircraft.Status = "hangar"
+				aircraft.DeckCycle = false
+				aircraft.DeckService = false
 				applyGroundLoadoutChoice(aircraft, LoadoutNone)
 				aircraft.LoadoutManual = false
 			}
@@ -1156,6 +1168,8 @@ func interruptAirfieldOperations(state *State, airfield *Airfield) []EngineEvent
 		switch aircraft.Status {
 		case "service", "deck", "ready":
 			aircraft.Status = "hangar"
+			aircraft.DeckCycle = false
+			aircraft.DeckService = false
 			events = append(events, EngineEvent{Type: "airfield_operations_interrupted", Audience: airfield.Faction, Text: fmt.Sprintf("%s遭到空袭，%s的整备作业中断", airfield.Name, aircraft.Model)})
 		}
 	}
@@ -1936,6 +1950,8 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 
 // launchGroundAircraft 让跑道上的算子离场：记录起飞顶点并进入对应任务状态。
 func launchGroundAircraft(state *State, aircraft *AirfieldAirUnit, airfield *Airfield) {
+	aircraft.DeckCycle = false
+	aircraft.DeckService = false
 	aircraft.Status = aircraft.TaskKind
 	if aircraft.TaskKind == "attack" {
 		aircraft.Status = "attack_holding"
@@ -2637,7 +2653,12 @@ func landGroundAircraft(state *State, aircraft *AirfieldAirUnit, airfield *Airfi
 	if crashed, crashEvents := nightGroundLandingCrash(state, aircraft); crashed {
 		return append(events, crashEvents...)
 	}
-	return append(events, EngineEvent{Type: "air_landed", Audience: airfield.Faction, Text: fmt.Sprintf("%s降落在%s", aircraft.Model, airfield.Name)})
+	markGroundRunwayCycleLanding(*state, aircraft)
+	landing := fmt.Sprintf("%s降落在%s", aircraft.Model, airfield.Name)
+	if aircraft.DeckCycle {
+		landing += "，留在跑道热加油整备"
+	}
+	return append(events, EngineEvent{Type: "air_landed", Audience: airfield.Faction, Text: landing})
 }
 
 // advanceGroundPatrol 是机场版 CAP / 空中掩护：飞到指定目标 hex 上空（舰队所在格或机场格），
@@ -3393,8 +3414,10 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 		// 循环开关也要投影出去：机场算子的任务卡和舰载机共用一套渲染，
 		// 少了 on_cycle 这里就永远画不出蓝色循环角标，玩家也点不到那盏灯。
 		OnCycle: aircraft.OnCycle, CycleKind: aircraft.CycleKind, CycleTarget: aircraft.CycleTarget,
+		DeckCycle: aircraft.DeckCycle,
 		// WarnedIntercept 也要投影：路上被雷达截获的陆基编队，空袭结算时才认得出"已被提前发现"。
 		CycleOptOut: aircraft.CycleOptOut, WarnedIntercept: aircraft.WarnedIntercept}, CarrierID: aircraft.AirfieldID,
+		DeckService: aircraft.DeckService,
 
 		Confusion: aircraft.Damaged,
 	}

@@ -501,6 +501,8 @@ const runwaySortiesPerTurn = 12
 type AirfieldAirUnit struct {
 	AircraftState
 	AirfieldID string `json:"airfield_id"`
+	// DeckService 表示美军循环侦察机正在跑道原地热加油整备。
+	DeckService bool `json:"deck_service"`
 }
 
 // AirfieldAirStatus 是前端航空面板用的机场整备状态。
@@ -881,7 +883,7 @@ type AviationView struct {
 	Carriers      []CarrierAirStatus  `json:"carriers"`
 	Tasks         []AirTask           `json:"tasks"`
 	LandingQueues []FleetLandingQueue `json:"landing_queues"`
-	// DeckCycle：本阵营的 CAP／空中掩护循环走甲板热加油（落地后留在甲板上整备，不回机库）。
+	// DeckCycle：本阵营的 CAP／空中掩护／侦察循环走甲板或跑道热加油（回收后不回机库）。
 	DeckCycle bool `json:"deck_cycle"`
 }
 

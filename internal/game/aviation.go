@@ -2297,7 +2297,7 @@ func advanceSingleCarrierAircraft(state *State, aircraft *AirUnit, processedAtta
 			aircraft.DeckService = false
 			events = append(events, EngineEvent{Type: "air_service_complete", Audience: aircraft.Faction, Text: aircraft.Model + "完成甲板加油整备，可以出击"})
 		}
-		// 甲板循环：留在甲板上的战斗机原地开始热加油整备；排不进今天的照常下降回机库。
+		// 甲板循环：留在甲板上的循环算子原地开始热加油整备；排不进今天的照常下降回机库。
 		if aircraft.DeckCycle && aircraft.Status == "recovery" {
 			if deckCycleViable(*state, aircraft, 0) {
 				events = append(events, restartCycledTaskOnDeck(state, aircraft)...)

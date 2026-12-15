@@ -222,15 +222,15 @@ func cycleTaskPriority(state *State, aircraft *AirUnit, taskID string) int {
 
 // —— 甲板循环（美军甲板热加油）——
 //
-// 美军舰载战斗机的 CAP／空中掩护循环不回机库：着舰后留在甲板上，下一回合原地热加油整备，
-// 再下一回合直接再次放飞。日军以及美军的侦察、反潜循环照旧下降回机库，走完整的机库整备流程。
+// 美军舰载机的 CAP／空中掩护／侦察循环不回机库：着舰后留在甲板上，下一回合原地热加油整备，
+// 再下一回合直接再次放飞。日军以及美军的反潜循环照旧下降回机库，走完整的机库整备流程。
 
 // deckCyclePrepTurns 是甲板循环从开始甲板整备到再次放飞占的回合数：甲板整备 1 回合、放飞 1 回合。
 const deckCyclePrepTurns = 2
 
 // deckCycleKind 判断这类循环任务能不能留在甲板上热加油整备。
 func deckCycleKind(kind string) bool {
-	return kind == string(MissionCap) || kind == string(MissionCover)
+	return kind == string(MissionCap) || kind == string(MissionCover) || kind == string(MissionRecon)
 }
 
 // markDeckCycleLanding 在循环算子着舰时记下"留在甲板上"的意向。
@@ -330,11 +330,22 @@ func restartCycledTaskOnDeck(state *State, aircraft *AirUnit) []EngineEvent {
 	case MissionCover:
 		assignCoverMission(aircraft, coverCycleTarget(*state, aircraft))
 		aircraft.CycleTarget = aircraft.TargetCoord
+	case MissionRecon:
+		assignReconMission(aircraft, aircraft.CycleHeading, aircraft.CycleSector)
+		aircraft.ReconDistance = 0
+		aircraft.OriginCoord = carrier.Coord
+		aircraft.TrackingFleetID = ""
 	}
-	// 着舰后机上还是上一轮烧剩的油：按任务重新配满。
+	// 着舰后机上还是上一轮烧剩的油：按任务重新配满；带弹侦察继续保留炸弹和副油箱。
 	aircraft.LoadoutManual = false
 	aircraft.Armed = false
-	applyLoadout(*state, aircraft)
+	if MissionKind(kind) == MissionRecon && canArmedDiveBomberRecon(*state, aircraft.Faction, aircraft.Kind, aircraft.CycleLoadout) {
+		applyLoadoutChoice(aircraft, LoadoutBombTank)
+		aircraft.LoadoutManual = true
+		aircraft.ReconRadius = ReconRadiusFor(*state, *aircraft)
+	} else {
+		applyLoadout(*state, aircraft)
+	}
 	return []EngineEvent{{Type: "air_cycle_restart", Audience: aircraft.Faction, Text: fmt.Sprintf("%s留在甲板热加油整备，准备再次执行%s任务", aircraft.Model, cycleKindName(kind))}}
 }
 

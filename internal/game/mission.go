@@ -119,8 +119,7 @@ func assignTransferMission(aircraft *AirUnit, coord string) {
 
 // —— 机场航空器（没有母舰，规则不同，参数集单独一套）——
 
-// beginGroundMission 是机场任务接单的共同部分。机场任务没有升降机循环，
-// 也没有 OnCycle 开关：起飞靠跑道，落地靠跑道。
+// beginGroundMission 是机场任务接单的共同部分。机场任务没有升降机：起飞靠跑道，落地靠跑道。
 func beginGroundMission(aircraft *AirfieldAirUnit, taskID string, kind MissionKind, priority int) {
 	aircraft.TaskID = taskID
 	aircraft.TaskKind = string(kind)

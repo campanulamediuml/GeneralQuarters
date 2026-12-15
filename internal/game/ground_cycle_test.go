@@ -60,6 +60,9 @@ func TestGroundReconCycleRelaunchesWithSearchParams(t *testing.T) {
 	if !pby.OnCycle || pby.TaskKind != "recon" || pby.TaskID != "recon-vila" {
 		t.Fatalf("重新整备应恢复侦察任务与循环开关：%+v", pby)
 	}
+	if pby.DeckCycle || pby.DeckService {
+		t.Fatalf("水上飞机流程不变，不应进入跑道热加油循环：%+v", pby)
+	}
 	limit := GroundReconRadius(pby)
 	if pby.Heading != "W" || pby.SectorWidth != 60 || pby.ReconRadius != limit {
 		t.Fatalf("循环丢了搜索参数（期望航向 W / 扇面 60 / 半径 %d）：%+v", limit, pby)
@@ -70,6 +73,95 @@ func TestGroundReconCycleRelaunchesWithSearchParams(t *testing.T) {
 	}
 	if pby.OriginCoord != airfield.Coord {
 		t.Fatalf("再次出动的起点应是原机场：%s", pby.OriginCoord)
+	}
+}
+
+func TestGroundReconCycleHotRefuelsOnRunway(t *testing.T) {
+	tests := []struct {
+		name   string
+		armed  bool
+		expect Loadout
+	}{
+		{name: "普通侦察", expect: LoadoutTank},
+		{name: "带弹侦察", armed: true, expect: LoadoutBombTank},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			state := coralCombatState(t)
+			state.Timeline = nil
+			plane := state.GroundAir["af-a-moresby-b17-1"]
+			airfield := airfieldFor(&state, plane.AirfieldID)
+			if test.armed {
+				plane.Model = "SBD"
+				plane.Kind = "dive_bomber"
+			}
+			plane.Status = "recon"
+			plane.TaskID = "recon-moresby"
+			plane.TaskKind = "recon"
+			plane.CycleKind = "recon"
+			plane.CycleTaskID = plane.TaskID
+			plane.Heading = "NW"
+			plane.SectorWidth = 120
+			plane.CycleHeading = "NW"
+			plane.CycleSector = 120
+			plane.Coord = airfield.Coord
+			plane.OriginCoord = airfield.Coord
+			plane.Returning = true
+			plane.OnCycle = true
+			plane.CycleLoadout = test.expect
+			plane.Loadout = test.expect
+			plane.LoadoutManual = test.armed
+			plane.SetRange(2)
+
+			AdvanceGroundAir(&state)
+			if plane.Status != "recovery" || !plane.DeckCycle {
+				t.Fatalf("美军陆基侦察落地后应留在跑道：%+v", plane)
+			}
+			AdvanceAirfields(&state)
+			if plane.Status != "service" || !plane.DeckService || plane.TaskKind != "recon" {
+				t.Fatalf("下一回合应在跑道原地热加油整备：%+v", plane)
+			}
+			if plane.Heading != "NW" || plane.SectorWidth != 120 || plane.ReconDistance != 0 {
+				t.Fatalf("跑道整备应恢复侦察参数：%+v", plane)
+			}
+			AdvanceAirfields(&state)
+			if plane.Status != "recon" || plane.DeckCycle || plane.DeckService {
+				t.Fatalf("跑道整备完成后应直接再次起飞：%+v", plane)
+			}
+			if plane.Loadout != test.expect || plane.LoadoutManual != test.armed {
+				t.Fatalf("循环挂载错误：loadout=%s manual=%v", plane.Loadout, plane.LoadoutManual)
+			}
+		})
+	}
+}
+
+func TestJapaneseGroundReconCycleReturnsToHangar(t *testing.T) {
+	state := coralCombatState(t)
+	state.Timeline = nil
+	plane := state.GroundAir["af-b-rabaul-g3m-1"]
+	airfield := airfieldFor(&state, plane.AirfieldID)
+	plane.Status = "recon"
+	plane.TaskID = "recon-rabaul"
+	plane.TaskKind = "recon"
+	plane.CycleKind = "recon"
+	plane.CycleTaskID = plane.TaskID
+	plane.Heading = "E"
+	plane.SectorWidth = 60
+	plane.CycleHeading = "E"
+	plane.CycleSector = 60
+	plane.Coord = airfield.Coord
+	plane.OriginCoord = airfield.Coord
+	plane.Returning = true
+	plane.OnCycle = true
+	plane.SetRange(2)
+
+	AdvanceGroundAir(&state)
+	if plane.Status != "recovery" || plane.DeckCycle {
+		t.Fatalf("日军陆基侦察不应使用跑道热加油：%+v", plane)
+	}
+	AdvanceAirfields(&state)
+	if plane.Status != "hangar" || plane.DeckService {
+		t.Fatalf("日军陆基侦察应先回到机库：%+v", plane)
 	}
 }
 

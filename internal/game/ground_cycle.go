@@ -118,11 +118,45 @@ func sortedUnitsForCycle(units map[string]*Unit) []*Unit {
 	return list
 }
 
+// groundRunwayCycleViable 判断美军陆基侦察能否留在跑道原地整备。
+// 水上飞机、日军以及受损或检修中的飞机都走普通机库流程。
+func groundRunwayCycleViable(state State, aircraft *AirfieldAirUnit) bool {
+	if aircraft == nil || !aircraft.OnCycle || aircraft.CycleKind != string(MissionRecon) || aircraft.Seaplane || fromSeaplaneBase(state, aircraft) {
+		return false
+	}
+	if aircraft.Damaged || aircraft.Maintenance > 0 || !rulesFor(state, aircraft.Faction).DeckCycle || !state.ServiceWindowOpen() {
+		return false
+	}
+	ok, _ := canRestartGroundCycle(state, aircraft)
+	return ok
+}
+
+func markGroundRunwayCycleLanding(state State, aircraft *AirfieldAirUnit) {
+	if groundRunwayCycleViable(state, aircraft) {
+		aircraft.DeckCycle = true
+	}
+}
+
 // restartCycledGroundTask 让降落回机库的循环算子重新进入整备。
 // 损伤、检修、时间窗未开都只算"等"，不算失败；基地水机的夜间循环不受时间窗限制。
 // 机场失守或普通机场跑道打光才结束循环并留一条战报。
 func restartCycledGroundTask(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
-	if aircraft == nil || !aircraft.OnCycle || aircraft.Status != "hangar" {
+	return restartCycledGroundTaskAt(state, aircraft, false)
+}
+
+func restartCycledGroundTaskOnRunway(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
+	return restartCycledGroundTaskAt(state, aircraft, true)
+}
+
+func restartCycledGroundTaskAt(state *State, aircraft *AirfieldAirUnit, onRunway bool) []EngineEvent {
+	if aircraft == nil || !aircraft.OnCycle {
+		return nil
+	}
+	if onRunway {
+		if aircraft.Status != "recovery" || !aircraft.DeckCycle || !groundRunwayCycleViable(*state, aircraft) {
+			return nil
+		}
+	} else if aircraft.Status != "hangar" {
 		return nil
 	}
 	if aircraft.Damaged || aircraft.Maintenance > 0 {
@@ -162,6 +196,10 @@ func restartCycledGroundTask(state *State, aircraft *AirfieldAirUnit) []EngineEv
 	}
 	beginGroundMission(aircraft, taskID, MissionKind(kind), priority)
 	aircraft.Status = "service"
+	aircraft.DeckService = onRunway
+	if !onRunway {
+		aircraft.DeckCycle = false
+	}
 	aircraft.Returning = false
 	aircraft.Coord = airfield.Coord
 	aircraft.OriginCoord = airfield.Coord
@@ -187,6 +225,9 @@ func restartCycledGroundTask(state *State, aircraft *AirfieldAirUnit) []EngineEv
 		aircraft.ReconRadius = GroundReconRadiusFor(*state, aircraft)
 	} else {
 		applyGroundLoadout(*state, aircraft)
+	}
+	if onRunway {
+		return []EngineEvent{{Type: "air_cycle_restart", Audience: aircraft.Faction, Text: fmt.Sprintf("%s留在%s跑道热加油整备，准备再次执行%s任务", aircraft.Model, airfield.Name, cycleKindName(kind))}}
 	}
 	return []EngineEvent{{Type: "air_cycle_restart", Audience: aircraft.Faction, Text: fmt.Sprintf("%s完成上一轮%s任务，回到%s重新整备，准备再次出动", aircraft.Model, cycleKindName(kind), airfield.Name)}}
 }
