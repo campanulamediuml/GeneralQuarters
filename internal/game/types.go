@@ -837,7 +837,7 @@ type AirTask struct {
 	OriginCoord   string `json:"origin_coord"`
 	CurrentCoord  string `json:"current_coord"`
 	TargetCoord   string `json:"target_coord"`
-	// Disperse 是攻击编队的攻击方式（规则书 624–631 行）。
+	// Disperse 表示分批出击：每回合升空的算子独立组成攻击波次。
 	Disperse      bool   `json:"disperse"`
 	Faction       string `json:"faction"`
 	Detected      bool   `json:"detected"`
@@ -1245,8 +1245,8 @@ type Order struct {
 	// Lane 只在新建打击/侦察编队时用：前端想把它放进面板的第几栏（1 起）。
 	// 为空或那一栏已经被占时由服务端挑最小空位，所以这个字段是可选的偏好，不是约束。
 	Lane int `json:"lane"`
-	// Disperse 用于攻击编队目标分配（SET_STRIKE_DISPERSION）：true = 分散攻击，
-	// 每个算子均匀随机选择编队中的任意一艘船；false = 集中攻击，按目标权重表选择（规则书 624–631 行）。
+	// Disperse 用于出击组织方式（SET_STRIKE_DISPERSION）：true = 分批出击，
+	// 每回合升空的算子立即独立离场；false = 集中出击，等待任务全员升空。
 	Disperse bool `json:"disperse"`
 	// Cycle 用于任务循环开关（SET_AIR_CYCLE）：true = 开启自动循环，false = 取消。
 	// 语义是"设为"而不是"取反"，重复提交同一条命令不会来回翻转。

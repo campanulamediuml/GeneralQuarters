@@ -211,7 +211,7 @@ Content-Type: application/json
 | `sector_width` | integer | 侦察扇面：60 或 120 |
 | `lane` | integer | 新建打击/侦察编队的面板栏位偏好，从 1 开始 |
 | `loadout` | string | 挂载 ID；空字符串表示卸弹 |
-| `disperse` | boolean | `true` 分散攻击，`false` 集中攻击 |
+| `disperse` | boolean | `true` 分批出击，`false` 集中出击；只控制升空组织方式，不改变投弹目标权重 |
 | `cycle` | boolean | 设置自动任务循环开关 |
 
 ### 3.2 生效时机
@@ -280,11 +280,11 @@ Content-Type: application/json
 | `LAUNCH_ASW` | `aircraft_ids` | 非战斗机执行反潜巡逻 |
 | `LAUNCH_TRANSFER` | `aircraft_ids, coord?, target_fleet_id?` | 转场到合法己方机场或具备接收条件的航母；舰船水机只能转场到己方水上飞机基地；可先建组再设目的地 |
 | `SET_STRIKE_TARGET` | `aircraft_id=任务ID, task_id, coord, target_fleet_id?` | 设置未离场打击、掩护或转场编队的目标；`task_id` 填同一任务 ID |
-| `SET_STRIKE_DISPERSION` | `aircraft_id=任务ID, task_id, disperse` | 设置整个打击编队集中或分散攻击；`task_id` 填同一任务 ID |
+| `SET_STRIKE_DISPERSION` | `aircraft_id=任务ID, task_id, disperse` | 设置集中或分批出击；`task_id` 填同一任务 ID。集中等待全员升空，分批把每回合升空算子拆成独立波次 |
 | `PRIORITIZE_AIR_TASK` | `aircraft_id=任务ID, task_id` | 将任务调整为最高优先级；`task_id` 填同一任务 ID |
 | `SET_AIR_CYCLE` | `aircraft_ids, cycle` | 设置 CAP、侦察、空中掩护或反潜巡逻的自动循环 |
 
-批量任务的主体、机型、作业阶段、母舰或机场限制不完全相同，均由服务端校验。攻击编队可以跨同一舰队的母舰并混合攻击机与护航战斗机；已离场编队不能再加入飞机。侦察半径由服务端按机型和燃料计算，命令不接受 `recon_radius`。
+批量任务的主体、机型、作业阶段、母舰或机场限制不完全相同，均由服务端校验。攻击编队可以跨同一舰队的母舰并混合攻击机与护航战斗机；已离场编队不能再加入飞机。攻击任务栏只列尚未起飞的算子，已升空波次使用自己的任务 ID 在海图操作；集中出击时撤回全部剩余算子会让已升空部分立即离场。各分批波次分别结算 CAP、防空和投弹，所有波次的投弹算子均按相同舰种权重独立选船。侦察半径由服务端按机型和燃料计算，命令不接受 `recon_radius`。
 
 美军 doctrine 下，开着自动循环的 CAP／空中掩护算子着舰后 `deck_cycle=true`：留在甲板上，下一回合 `status="service"`、`deck_service=true` 原地热加油整备，整备完成的当回合直接再次放飞，不经过升降机和机库。停在甲板上的这类算子不超过甲板长度的一半；超出的、飞机带伤、玩家关闭循环或当天来不及再飞一轮的，服务端撤回 `deck_cycle`，照常下降回机库。`aviation.deck_cycle` 表示本阵营是否采用这套循环。
 

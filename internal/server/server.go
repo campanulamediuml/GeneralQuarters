@@ -491,7 +491,7 @@ type commandRequest struct {
 	Loadout       string            `json:"loadout"`
 	// Lane：新建打击/侦察编队时前端想放进面板的第几栏（1 起），可选的偏好。
 	Lane int `json:"lane"`
-	// Disperse：SET_STRIKE_DISPERSION 用（true=分散攻击）。
+	// Disperse：SET_STRIKE_DISPERSION 用（true=分批出击）。
 	Disperse bool `json:"disperse"`
 	// Cycle：SET_AIR_CYCLE 用（true=开启自动任务循环，false=取消）。
 	Cycle bool `json:"cycle"`

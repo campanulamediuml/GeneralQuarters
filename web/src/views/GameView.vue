@@ -1178,7 +1178,7 @@ function openStrikeEta(taskID: string) {
   strikeEtaTaskID.value = taskID
 }
 
-// —— 攻击编队的攻击方式（规则书 624–631 行）——
+// —— 攻击编队的集中／分批出击方式 ——
 const selectedStrikeTask = computed(() => state.value?.aviation.tasks.find((task) => task.id === strikeTargetTaskID.value && task.kind === 'attack'))
 
 async function setDisperse(disperse: boolean) {
@@ -1188,7 +1188,7 @@ async function setDisperse(disperse: boolean) {
   try {
     await sendCommand({ type: 'SET_STRIKE_DISPERSION', aircraft_id: task.id, disperse })
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : '设置攻击方式失败'
+    error.value = cause instanceof Error ? cause.message : '设置出击方式失败'
   } finally {
     actionBusy.value = false
   }

@@ -255,7 +255,7 @@ export interface AirTask {
   origin_coord?: string
   current_coord?: string
   target_coord?: string
-  /** 攻击编队的攻击方式：true = 分散攻击（规则书 624–631 行） */
+  /** 出击组织方式：true = 每回合升空的算子独立组成攻击波次 */
   disperse?: boolean
   /** 走完任务再落回母舰还要几回合（含排队着舰余量） */
   return_turns: number

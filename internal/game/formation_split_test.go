@@ -666,3 +666,113 @@ func TestHoldingAttackersDetachWhenFuelLow(t *testing.T) {
 		t.Fatal("脱队返航应有战报")
 	}
 }
+
+func TestDispersedStrikeDepartsEachLaunchedWave(t *testing.T) {
+	state := sandboxState(t)
+	airborneIDs := []string{"b-cv-01-dive_bomber-x1", "b-cv-01-dive_bomber-x2", "b-cv-01-dive_bomber-x3", "b-cv-01-dive_bomber-x4"}
+	pendingIDs := []string{"b-cv-01-dive_bomber-x5", "b-cv-01-dive_bomber-x6"}
+	const taskID = "strike-dispersed-waves"
+	for _, id := range append(append([]string{}, airborneIDs...), pendingIDs...) {
+		aircraft := state.Aircraft[id]
+		aircraft.TaskID = taskID
+		aircraft.TaskKind = "attack"
+		aircraft.TargetCoord = "0202"
+		aircraft.Disperse = true
+		aircraft.Status = "service"
+	}
+	for _, id := range airborneIDs {
+		state.Aircraft[id].Status = "attack_holding"
+		state.Aircraft[id].Launched = true
+	}
+
+	updateAttackFormation(&state, taskID)
+
+	firstWave := state.Aircraft[airborneIDs[0]].TaskID
+	if firstWave == taskID || firstWave == "" {
+		t.Fatalf("分批升空后应生成独立波次，实际任务号 %q", firstWave)
+	}
+	for _, id := range airborneIDs {
+		aircraft := state.Aircraft[id]
+		if aircraft.Status != "attack" || aircraft.TaskID != firstWave {
+			t.Fatalf("本批算子 %s 应一起离场：status=%s task=%s", id, aircraft.Status, aircraft.TaskID)
+		}
+	}
+	for _, id := range pendingIDs {
+		aircraft := state.Aircraft[id]
+		if aircraft.Status != "service" || aircraft.TaskID != taskID {
+			t.Fatalf("后续算子 %s 应留在原任务：status=%s task=%s", id, aircraft.Status, aircraft.TaskID)
+		}
+	}
+	for _, id := range pendingIDs {
+		state.Aircraft[id].Status = "attack_holding"
+		state.Aircraft[id].Launched = true
+	}
+	updateAttackFormation(&state, taskID)
+	secondWave := state.Aircraft[pendingIDs[0]].TaskID
+	if secondWave == taskID || secondWave == firstWave {
+		t.Fatalf("下一批应生成另一支波次：first=%s second=%s", firstWave, secondWave)
+	}
+}
+
+func TestConcentratedStrikeDepartsWhenPendingMembersWithdraw(t *testing.T) {
+	state := sandboxState(t)
+	airborneIDs := []string{"b-cv-01-dive_bomber-x1", "b-cv-01-dive_bomber-x2", "b-cv-01-dive_bomber-x3", "b-cv-01-dive_bomber-x4"}
+	pendingIDs := []string{"b-cv-01-dive_bomber-x5", "b-cv-01-dive_bomber-x6", "b-cv-01-dive_bomber-x7", "b-cv-01-torpedo_bomber-x1", "b-cv-01-torpedo_bomber-x2", "b-cv-01-torpedo_bomber-x3"}
+	const taskID = "strike-withdraw-remainder"
+	for _, id := range append(append([]string{}, airborneIDs...), pendingIDs...) {
+		aircraft := state.Aircraft[id]
+		aircraft.TaskID = taskID
+		aircraft.TaskKind = "attack"
+		aircraft.TargetCoord = "0202"
+		aircraft.Status = "service"
+	}
+	for _, id := range airborneIDs {
+		state.Aircraft[id].Status = "attack_holding"
+		state.Aircraft[id].Launched = true
+	}
+
+	order := Order{Type: "RETURN_TO_HANGAR", AircraftIDs: pendingIDs}
+	if err := ValidateAirOrder(state, "B", order); err != nil {
+		t.Fatalf("撤回剩余算子被拒绝：%v", err)
+	}
+	events := ApplyAirOrder(&state, order)
+
+	for _, id := range airborneIDs {
+		if got := state.Aircraft[id].Status; got != "attack" {
+			t.Fatalf("剩余任务撤回后，已升空算子 %s 应立即离场，实际 %s", id, got)
+		}
+	}
+	for _, id := range pendingIDs {
+		aircraft := state.Aircraft[id]
+		if aircraft.Status != "hangar" || aircraft.TaskID != "" {
+			t.Fatalf("算子 %s 应取消任务并回到机库：status=%s task=%s", id, aircraft.Status, aircraft.TaskID)
+		}
+	}
+	if !hasEvent(events, "attack_departed") {
+		t.Fatal("撤回剩余算子后应产生编队离场战报")
+	}
+}
+
+func TestGroundDispersedStrikeLeavesPendingMembersBehind(t *testing.T) {
+	state := coralCombatState(t)
+	const taskID = "af-strike-dispersed"
+	airborne := state.GroundAir["af-b-rabaul-g3m-1"]
+	pending := state.GroundAir["af-b-rabaul-g3m-2"]
+	for _, plane := range []*AirfieldAirUnit{airborne, pending} {
+		plane.TaskID = taskID
+		plane.TaskKind = "attack"
+		plane.TargetCoord = "1611"
+		plane.Disperse = true
+	}
+	airborne.Status = "attack_holding"
+	pending.Status = "service"
+
+	departReadyGroundAttacks(&state)
+
+	if airborne.Status != "attack" || airborne.TaskID == taskID {
+		t.Fatalf("机场已升空算子应独立离场：status=%s task=%s", airborne.Status, airborne.TaskID)
+	}
+	if pending.Status != "service" || pending.TaskID != taskID {
+		t.Fatalf("机场后续算子应留在原任务：status=%s task=%s", pending.Status, pending.TaskID)
+	}
+}

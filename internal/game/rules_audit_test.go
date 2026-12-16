@@ -93,39 +93,29 @@ func TestGroundAttackBonusPerAircraftInOps(t *testing.T) {
 	}
 }
 
-// 规则书 624–631 行：分散攻击均匀随机选船，不会像集中攻击那样永远扑向航母。
-func TestDisperseStrikeSpreadAcrossShips(t *testing.T) {
+// 集中／分批只控制升空组织方式，不再改变投弹时的舰种权重。
+func TestStrikeTargetWeightsIndependentOfDepartureMode(t *testing.T) {
 	state := State{Units: map[string]*Unit{
 		"cv": {ID: "cv", Type: "CV", Coord: "0101"},
 		"bb": {ID: "bb", Type: "BB", Coord: "0101"},
 		"dd": {ID: "dd", Type: "DD", Coord: "0101"},
 	}, RNGState: 12345}
 	ships := []Unit{*state.Units["cv"], *state.Units["bb"], *state.Units["dd"]}
-	concentrated := &AirUnit{AircraftState: AircraftState{ID: "a1", Kind: "dive_bomber"}}
-	hits := map[string]int{}
-	for i := 0; i < 600; i++ {
-		if target := selectStrikeShip(&state, concentrated, ships); target != nil {
-			hits[target.ID]++
+	for _, disperse := range []bool{false, true} {
+		attacker := &AirUnit{AircraftState: AircraftState{ID: "a1", Kind: "dive_bomber", Disperse: disperse}}
+		hits := map[string]int{}
+		for i := 0; i < 600; i++ {
+			if target := selectStrikeShip(&state, attacker, ships); target != nil {
+				hits[target.ID]++
+			}
 		}
-	}
-	if hits["cv"] < 450 {
-		t.Fatalf("集中攻击应几乎全部扑向航母，实际 %v", hits)
-	}
-	dispersed := &AirUnit{AircraftState: AircraftState{ID: "a2", Kind: "dive_bomber", Disperse: true}}
-	spread := map[string]int{}
-	for i := 0; i < 600; i++ {
-		if target := selectStrikeShip(&state, dispersed, ships); target != nil {
-			spread[target.ID]++
-		}
-	}
-	for _, id := range []string{"cv", "bb", "dd"} {
-		if spread[id] < 120 || spread[id] > 280 {
-			t.Fatalf("分散攻击应大致均匀：%v", spread)
+		if hits["cv"] < 450 {
+			t.Fatalf("disperse=%v 时航母仍应占绝大多数目标选择，实际 %v", disperse, hits)
 		}
 	}
 }
 
-// 设置攻击方式的命令要能落到整条编队上。
+// 设置出击方式的命令要能落到整条编队上。
 func TestSetStrikeDispersionAppliesToTask(t *testing.T) {
 	state := sandboxState(t)
 	order := Order{Type: "LAUNCH_STRIKE", AircraftIDs: []string{"b-cv-01-dive_bomber-x1", "b-cv-01-torpedo_bomber-x1"}}
@@ -135,17 +125,17 @@ func TestSetStrikeDispersionAppliesToTask(t *testing.T) {
 	ApplyAirOrder(&state, order)
 	taskID := state.Aircraft["b-cv-01-dive_bomber-x1"].TaskID
 	if err := ValidateAirOrder(state, "B", Order{Type: "SET_STRIKE_DISPERSION", AircraftID: taskID, Disperse: true}); err != nil {
-		t.Fatalf("设置分散攻击被拒绝：%v", err)
+		t.Fatalf("设置分批出击被拒绝：%v", err)
 	}
 	ApplyAirOrder(&state, Order{Type: "SET_STRIKE_DISPERSION", AircraftID: taskID, Disperse: true})
 	for _, aircraft := range taskAircraft(state, taskID) {
 		if !aircraft.Disperse {
-			t.Fatalf("算子 %s 没有切换到分散攻击", aircraft.ID)
+			t.Fatalf("算子 %s 没有切换到分批出击", aircraft.ID)
 		}
 	}
 }
 
-// 按任务 ID 下达的攻击方式命令要真正落到成员上：任务 ID 常与首架飞机 ID 相同。
+// 按任务 ID 下达的出击方式命令要真正落到成员上：任务 ID 常与首架飞机 ID 相同。
 func TestDispersionOrderByTaskIDReachesMembers(t *testing.T) {
 	state := sandboxState(t)
 	order := Order{Type: "LAUNCH_STRIKE", AircraftIDs: []string{"b-cv-01-dive_bomber-x1", "b-cv-01-torpedo_bomber-x1"}}
@@ -156,17 +146,17 @@ func TestDispersionOrderByTaskIDReachesMembers(t *testing.T) {
 	taskID := state.Aircraft["b-cv-01-dive_bomber-x1"].TaskID
 	cmd := Order{Type: "SET_STRIKE_DISPERSION", AircraftID: taskID, Disperse: true}
 	if err := ValidateOrder(state, "B", cmd); err != nil {
-		t.Fatalf("按任务 ID 设置攻击方式被拒绝：%v", err)
+		t.Fatalf("按任务 ID 设置出击方式被拒绝：%v", err)
 	}
 	ApplyAirOrder(&state, cmd)
 	for _, aircraft := range taskAircraft(state, taskID) {
 		if !aircraft.Disperse {
-			t.Fatalf("成员 %s 没有打开分散攻击", aircraft.ID)
+			t.Fatalf("成员 %s 没有打开分批出击", aircraft.ID)
 		}
 	}
 }
 
-// 尚未起飞的攻击编队也要能改攻击方式。
+// 尚未起飞的攻击编队也要能改出击方式。
 func TestDispersionOnPreparingTask(t *testing.T) {
 	state := sandboxState(t)
 	order := Order{Type: "LAUNCH_STRIKE", AircraftIDs: []string{"b-cv-01-dive_bomber-x1", "b-cv-01-torpedo_bomber-x1"}}
@@ -184,11 +174,11 @@ func TestDispersionOnPreparingTask(t *testing.T) {
 	}
 	events := ApplyAirOrder(&state, cmd)
 	if len(events) == 0 {
-		t.Fatal("准备中的编队改攻击方式没有产生事件")
+		t.Fatal("准备中的编队改出击方式没有产生事件")
 	}
 	for _, aircraft := range taskAircraft(state, taskID) {
 		if !aircraft.Disperse {
-			t.Fatalf("成员 %s 没有打开分散攻击", aircraft.ID)
+			t.Fatalf("成员 %s 没有打开分批出击", aircraft.ID)
 		}
 	}
 }

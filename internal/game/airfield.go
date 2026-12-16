@@ -1571,7 +1571,7 @@ func ValidateGroundAirOrder(state State, order Order) error {
 	case "SET_STRIKE_DISPERSION":
 		for _, aircraft := range list {
 			if aircraft.TaskKind != "attack" {
-				return fmt.Errorf("只有攻击编队可以设置攻击方式")
+				return fmt.Errorf("只有攻击编队可以设置出击方式")
 			}
 		}
 		return nil
@@ -1691,7 +1691,7 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 	ids := airOrderIDs(order)
 	list := make([]*AirfieldAirUnit, 0, len(ids))
 	for _, id := range ids {
-		// 改目标/改攻法/优先级这类命令的载荷是"编队牌 tag"，不是算子 ID：
+		// 改目标/改出击方式/优先级这类命令的载荷是"编队牌 tag"，不是算子 ID：
 		// 校验阶段按 TaskID 回退解析，执行阶段以前只看 state.GroundAir[id]，
 		// 于是命令校验通过、落到执行时找不到算子，静默什么都不做——
 		// 玩家看到的就是"点了转场目的格但没生效"。
@@ -1861,6 +1861,9 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 			}
 			events = append(events, EngineEvent{Type: "air_loadout_mismatch", Audience: airfield.Faction, Text: hint})
 		}
+		if kind == MissionStrike {
+			events = append(events, departReadyGroundAttacks(state)...)
+		}
 		return events
 	case "SET_STRIKE_TARGET":
 		taskID := list[0].TaskID
@@ -1912,18 +1915,20 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 			if models := groundStrikeLoadoutMismatchModels(*state, groundTaskAircraft(*state, taskID)); len(models) > 0 {
 				events = append(events, EngineEvent{Type: "air_loadout_mismatch", Audience: airfield.Faction, Text: strikeLoadoutMismatchHint(models)})
 			}
+			events = append(events, departReadyGroundAttacks(state)...)
 		}
 		return events
 	case "SET_STRIKE_DISPERSION":
 		taskID := list[0].TaskID
-		mode := "集中攻击"
+		mode := "集中出击"
 		if order.Disperse {
-			mode = "分散攻击"
+			mode = "分批出击"
 		}
 		for _, aircraft := range groundTaskAircraft(*state, taskID) {
 			aircraft.Disperse = order.Disperse
 		}
-		return []EngineEvent{{Type: "strike_dispersion_set", Audience: airfield.Faction, Text: "攻击编队改为" + mode}}
+		events := []EngineEvent{{Type: "strike_dispersion_set", Audience: airfield.Faction, Text: "攻击任务改为" + mode}}
+		return append(events, departReadyGroundAttacks(state)...)
 	case "LIFT_TO_DECK":
 		// 岸基版"拖进甲板栏"：机库里的算子手动滑行到跑道（下一步跑道上待命）。
 		for _, aircraft := range list {
@@ -1942,7 +1947,8 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 			aircraft.TargetFleetID = ""
 			aircraft.Heading = ""
 		}
-		return []EngineEvent{{Type: "air_returned_to_hangar", Audience: airfield.Faction, Text: "机场算子已取消任务并回到机库"}}
+		events := []EngineEvent{{Type: "air_returned_to_hangar", Audience: airfield.Faction, Text: "机场算子已取消任务并回到机库"}}
+		return append(events, departReadyGroundAttacks(state)...)
 	case "RECOVER_AIR":
 		for _, aircraft := range list {
 			aircraft.Status = "recovery"
@@ -2072,6 +2078,42 @@ func advanceGroundDeferred(state *State, ids []string) []EngineEvent {
 	return events
 }
 
+func updateGroundAttackFormation(state *State, taskID string) []EngineEvent {
+	members := groundTaskAircraft(*state, taskID)
+	if len(members) == 0 {
+		return nil
+	}
+	if members[0].Disperse {
+		holding := []*AirfieldAirUnit{}
+		for _, member := range members {
+			if !member.Returning && member.Status == "attack_holding" {
+				holding = append(holding, member)
+			}
+		}
+		if len(holding) == 0 || holding[0].TargetCoord == "" {
+			return nil
+		}
+		waveID := newFlightTag(state)
+		for _, member := range holding {
+			member.TaskID = waveID
+			member.Status = "attack"
+			member.Engaged = false
+			member.SearchTurns = 0
+			member.SearchHeading = ""
+		}
+		return []EngineEvent{{Type: "attack_departed", Audience: holding[0].Faction, Text: fmt.Sprintf("分批出击：%d个算子组成独立攻击波次，离开机场", len(holding))}}
+	}
+	if !groundTaskReadyToDepart(*state, taskID) {
+		return nil
+	}
+	for _, member := range members {
+		if !member.Returning {
+			member.Status = "attack"
+		}
+	}
+	return []EngineEvent{{Type: "attack_departed", Audience: members[0].Faction, Text: fmt.Sprintf("%s攻击编队全部升空，离开机场", members[0].Model)}}
+}
+
 func departReadyGroundAttacks(state *State) []EngineEvent {
 	events := []EngineEvent{}
 	seen := map[string]bool{}
@@ -2082,16 +2124,7 @@ func departReadyGroundAttacks(state *State) []EngineEvent {
 			continue
 		}
 		seen[aircraft.TaskID] = true
-		if !groundTaskReadyToDepart(*state, aircraft.TaskID) {
-			continue
-		}
-		for _, member := range groundTaskAircraft(*state, aircraft.TaskID) {
-			if member.Returning {
-				continue
-			}
-			member.Status = "attack"
-		}
-		events = append(events, EngineEvent{Type: "attack_departed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s攻击编队全部升空，离开机场", aircraft.Model)})
+		events = append(events, updateGroundAttackFormation(state, aircraft.TaskID)...)
 	}
 	return events
 }
@@ -2157,18 +2190,9 @@ func advanceSingleGroundAir(state *State, aircraft *AirfieldAirUnit, processedAt
 			events = append(events, advanceGroundAirReturn(state, aircraft)...)
 			break
 		}
-		// 机场编队同样要等还没返航的算子全部升空、目标已定才离场；
-		// 之前这里只扣航程不做状态切换，导致对地编队永远停在机场上空。
-		if groupReady := groundTaskReadyToDepart(*state, aircraft.TaskID); groupReady {
-			for _, member := range groundTaskAircraft(*state, aircraft.TaskID) {
-				// 已经掉头返航的成员不跟着改状态：它们走 advanceGroundAirReturn 自己回家，
-				// 编队剩下的人继续出击（"燃料不够的自己拆编队返航"）。
-				if member.Returning {
-					continue
-				}
-				member.Status = "attack"
-			}
-			events = append(events, EngineEvent{Type: "attack_departed", Audience: aircraft.Faction, Text: fmt.Sprintf("%s攻击编队全部升空，离开机场", aircraft.Model)})
+		// 集中出击等待全员；分批出击只集结当前已经升空的波次。
+		if groundTaskReadyToDepart(*state, aircraft.TaskID) || (aircraft.Disperse && aircraft.TargetCoord != "") {
+			events = append(events, updateGroundAttackFormation(state, aircraft.TaskID)...)
 		} else if airfieldFor(state, aircraft.AirfieldID) != nil && aircraft.AvailableRange() <= airfieldRtbDistance(*state, aircraft) {
 			// 等编队的时候也要看油：剩的航程只够回家就自己退出，别在跑道上空烧干。
 			aircraft.Returning = true

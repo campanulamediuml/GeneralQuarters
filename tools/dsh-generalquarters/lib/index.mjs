@@ -197,7 +197,7 @@ export function apply(ctx, config = {}) {
     sector_width: { ...number('侦察扇面角度'), enum: [60, 120] },
     lane: number('新建航空编队的栏位偏好，从 1 开始'),
     loadout: string('挂载 ID；空字符串表示卸弹'),
-    disperse: boolean('true 分散攻击，false 集中攻击'),
+    disperse: boolean('true 分批出击（每回合升空算子独立离场），false 集中出击（等待全员升空）'),
     cycle: boolean('设置自动任务循环开关'),
   }, ['type'])
   register('gq_ready', '在指定连接完成部署或结束本回合操作。部署与战斗阶段均只接受 ready=true，就绪后不能撤销；双方 ready 后由服务端统一结算。', {

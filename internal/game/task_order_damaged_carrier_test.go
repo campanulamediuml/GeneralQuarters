@@ -2,7 +2,7 @@ package game
 
 import "testing"
 
-// 编队级命令（改目标/改攻法）不能被编队里某一条船的损伤挡掉：
+// 编队级命令（改目标/改出击方式）不能被编队里某一条船的损伤挡掉：
 // 翔鹤甲板被摧毁，不影响给瑞鹤那几架在空中的飞机改目标。
 func TestStrikeTargetAllowedWithDamagedGroupMember(t *testing.T) {
 	state := sandboxState(t)

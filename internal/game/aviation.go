@@ -180,7 +180,7 @@ func aircraftForOrder(state State, faction string, order Order) ([]*AirUnit, *Un
 		}
 		seen[id] = true
 		aircraft := state.Aircraft[id]
-		// 按任务下达的命令（改目标/改攻法/调优先级）：任务 ID 常常与首架飞机的 ID 相同，
+		// 按任务下达的命令（改目标/改出击方式/调优先级）：任务 ID 常常与首架飞机的 ID 相同，
 		// 所以必须先按"任务"解释这个 ID，否则只会命中那一架飞机，命令对其他成员静默失效。
 		if len(ids) == 1 && (order.Type == "PRIORITIZE_AIR_TASK" || order.Type == "SET_STRIKE_TARGET" || order.Type == "SET_STRIKE_DISPERSION") {
 			for _, candidate := range sortedAirUnitIDs(state) {
@@ -217,7 +217,7 @@ func aircraftForOrder(state State, faction string, order Order) ([]*AirUnit, *Un
 			}
 		}
 	}
-	// 编队级命令（改目标、改攻法、调优先级、开关循环、无线电召回）只改编队参数，
+	// 编队级命令（改目标、改出击方式、调优先级、开关循环、无线电召回）只改编队参数，
 	// 不要求这条船现在能做航空作业：编队里可能有一条船甲板被打穿，但另一条船完好在天上。
 	// 以前这里一刀切，结果是"翔鹤甲板被摧毁 → 连给瑞鹤的编队选目标都选不了"。
 	// "收回机库"也允许先取消纯机库整备；真正需要升降机的甲板算子会在下面单独检查。
@@ -644,10 +644,10 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 			return fmt.Errorf("只有攻击编队、空中掩护或转场可以设置目标")
 		}
 	case "SET_STRIKE_DISPERSION":
-		// 任何一架编队成员都能代表整个编队设置集中/分散攻击（规则书 624 行）。
+		// 任何一架编队成员都能代表整个编队设置集中／分批出击。
 		for _, aircraft := range aircraftList {
 			if aircraft.TaskKind != "attack" {
-				return fmt.Errorf("只有攻击编队可以设置攻击方式")
+				return fmt.Errorf("只有攻击编队可以设置出击方式")
 			}
 		}
 		return nil
@@ -1259,9 +1259,30 @@ func updateAttackFormation(state *State, taskID string) []EngineEvent {
 	if len(members) == 0 {
 		return nil
 	}
-	// 集结判定只认 attack_holding：一架已经在往目标飞的成员说明编队早就出发了，
-	// 这时再有飞机在母舰上空等待，只能算另一波（等它自己落地/重新组队），
-	// 不能反过来把等待的这架也推成 attack 让它单独飞过去——那是分批出击。
+	if members[0].Disperse {
+		holding := []*AirUnit{}
+		for _, aircraft := range members {
+			if !aircraft.Returning && aircraft.Status == "attack_holding" {
+				holding = append(holding, aircraft)
+			}
+		}
+		if len(holding) == 0 {
+			return nil
+		}
+		if holding[0].TargetCoord == "" {
+			return []EngineEvent{{Type: "attack_waiting_target", Audience: holding[0].Faction, Text: fmt.Sprintf("分批出击编队%d个算子已升空，等待选择目标", len(holding))}}
+		}
+		waveID := newFlightTag(state)
+		for _, aircraft := range holding {
+			aircraft.TaskID = waveID
+			aircraft.Status = "attack"
+			aircraft.Engaged = false
+			aircraft.SearchTurns = 0
+			aircraft.SearchHeading = ""
+		}
+		return []EngineEvent{{Type: "attack_departed", Audience: holding[0].Faction, Text: fmt.Sprintf("分批出击：%d个算子组成独立攻击波次，离开舰队", len(holding))}}
+	}
+	// 集中出击等待任务里所有未返航算子升空；尚未起飞的成员可以继续撤回。
 	ready := false
 	airborneCount := 0
 	for _, aircraft := range members {
@@ -1361,7 +1382,11 @@ func departReadyAttacks(state *State) []EngineEvent {
 				continue
 			}
 		}
-		// 已在返航的成员不再挡住编队出发：一架燃油不足掉头的飞机不能让整队留在舰队上空烧油。
+		if members[0].Disperse {
+			events = append(events, updateAttackFormation(state, taskID)...)
+			continue
+		}
+		// 集中出击时，返航成员不再挡住其余飞机；未升空成员仍须等到齐或被撤回。
 		allHolding := false
 		for _, member := range members {
 			if member.Returning {
@@ -1428,9 +1453,6 @@ func launchAirTask(state *State, aircraftList []*AirUnit) []EngineEvent {
 		carrier.Deck.Operation = "launch"
 		events = append(events, EngineEvent{Type: "air_launched", Audience: carrier.Faction, Text: fmt.Sprintf("%s通过飞行甲板放飞%d个算子：%s", carrier.Name, len(group), formationLabel(group))})
 	}
-	if aircraftList[0].TaskKind == "attack" {
-		events = append(events, updateAttackFormation(state, aircraftList[0].TaskID)...)
-	}
 	return events
 }
 
@@ -1445,7 +1467,11 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 	case "RETURN_TO_HANGAR":
 		lowered := 0
 		cancelled := 0
+		attackTasks := map[string]bool{}
 		for _, aircraft := range aircraftList {
+			if aircraft.TaskKind == "attack" && aircraft.TaskID != "" {
+				attackTasks[aircraft.TaskID] = true
+			}
 			if aircraft.Status == "service" && !aircraft.DeckService {
 				aircraft.Status = "hangar"
 				aircraft.ServiceTurns = 0
@@ -1472,7 +1498,16 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 		if lowered > 0 {
 			carrier.Deck.Operation = "recover"
 		}
-		return []EngineEvent{{Type: "air_returned_to_hangar", Audience: carrier.Faction, Text: fmt.Sprintf("%s取消%d个机库任务算子，%d个甲板算子等待升降机下降", carrier.Name, cancelled, lowered)}}
+		events := []EngineEvent{{Type: "air_returned_to_hangar", Audience: carrier.Faction, Text: fmt.Sprintf("%s取消%d个机库任务算子，%d个甲板算子等待升降机下降", carrier.Name, cancelled, lowered)}}
+		taskIDs := make([]string, 0, len(attackTasks))
+		for taskID := range attackTasks {
+			taskIDs = append(taskIDs, taskID)
+		}
+		sort.Strings(taskIDs)
+		for _, taskID := range taskIDs {
+			events = append(events, updateAttackFormation(state, taskID)...)
+		}
+		return events
 	case "LIFT_TO_DECK":
 		// 只是排队提升：真正的提升动作在回合结束时由升降机执行（每部升降机每回合 4 个）。
 		// 机库里的算子先转成"整备中/待提升"（service），空载的立刻就能上去，
@@ -1519,7 +1554,11 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 				if waiting {
 					return append(taskEvents, EngineEvent{Type: "air_task_assigned", Audience: carrier.Faction, Text: fmt.Sprintf("%d个甲板算子加入%s任务，下一回合放飞", len(aircraftList), aircraftList[0].TaskKind)})
 				}
-				return append(taskEvents, launchAirTask(state, aircraftList)...)
+				events := append(taskEvents, launchAirTask(state, aircraftList)...)
+				if aircraftList[0].TaskKind == "attack" {
+					events = append(events, updateAttackFormation(state, aircraftList[0].TaskID)...)
+				}
+				return events
 			}
 			for _, aircraft := range aircraftList {
 				aircraft.Status = "service"
@@ -1590,14 +1629,15 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 		return events
 	case "SET_STRIKE_DISPERSION":
 		taskID := aircraftList[0].TaskID
-		mode := "集中攻击"
+		mode := "集中出击"
 		if order.Disperse {
-			mode = "分散攻击"
+			mode = "分批出击"
 		}
 		for _, aircraft := range taskAircraft(*state, taskID) {
 			aircraft.Disperse = order.Disperse
 		}
-		return []EngineEvent{{Type: "strike_dispersion_set", Audience: carrier.Faction, Text: "攻击编队改为" + mode}}
+		events := []EngineEvent{{Type: "strike_dispersion_set", Audience: carrier.Faction, Text: "攻击任务改为" + mode}}
+		return append(events, updateAttackFormation(state, taskID)...)
 	case "RECOVER_AIR":
 		for _, aircraft := range aircraftList {
 			mother := state.Units[aircraft.CarrierID]
@@ -1786,6 +1826,7 @@ func launchReadyTasks(state *State) []EngineEvent {
 		}
 	}
 	for _, taskMembers := range groups {
+		taskID := taskMembers[0].TaskID
 		// 攻击/转场编队没有目标就不放飞：飞机留在甲板等目标，而不是升空到舰队上空
 		// 每回合各烧 1 点航程干等（"没有目标连起飞都不该起飞"）。
 		switch taskMembers[0].TaskKind {
@@ -1835,6 +1876,10 @@ func launchReadyTasks(state *State) []EngineEvent {
 				events = append(events, EngineEvent{Type: "air_launch_delayed", Audience: group[0].Faction, Text: fmt.Sprintf("%s甲板本回合只能放飞%d个算子，其余%d个算子顺延到后续回合", name, capacity, deferred)})
 			}
 			events = append(events, launchAirTask(state, group)...)
+		}
+		// 同一任务、同一回合从不同航母升空的算子仍组成同一个分批波次。
+		if taskMembers[0].TaskKind == "attack" {
+			events = append(events, updateAttackFormation(state, taskID)...)
 		}
 	}
 	return events

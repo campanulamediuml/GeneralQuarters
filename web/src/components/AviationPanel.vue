@@ -33,6 +33,7 @@ function radioStatus(taskID: string): RadioStatus | undefined {
 function radioActions(task: AirTask) {
   const actions = { rtb: false, retarget: false, retask: '' }
   if (!task.airborne_count) return actions
+  if (task.kind === 'attack' && task.aircraft.some((aircraft) => !airborneStatus.has(aircraft.status))) return actions
   if (task.kind === 'cap') actions.rtb = true
   if (task.kind === 'attack' || task.kind === 'transfer') {
     actions.rtb = true
@@ -416,6 +417,7 @@ function isStagedTask(taskID: string) {
 
 function taskPhase(task: AirTask) {
   if (task.staged) return '待选目标 · 整备待命'
+  if (task.kind === 'attack' && task.airborne_count > 0 && task.airborne_count < task.aircraft_ids.length) return `部分已升空 · 剩余 ${task.aircraft_ids.length - task.airborne_count} 个待起飞`
   if ((task.kind === 'cap' || task.kind === 'recon') && task.airborne_count > 0 && task.airborne_count < task.aircraft_ids.length) return `部分已升空 · ${task.airborne_count}/${task.aircraft_ids.length}`
   if (task.phase === 'servicing') return '任务整备中'
   // 机场没有升降机：整备完成先滑行到跑道，再在跑道待命；航母才是提升/甲板待飞。
@@ -449,6 +451,7 @@ function taskTitle(task: AirTask) {
 function taskSummary(task: AirTask) {
   if (task.kind === 'attack') {
     if (task.staged) return `${task.aircraft_ids.length} 个算子 · 选定目标后出击`
+    if (task.airborne_count > 0 && task.airborne_count < task.aircraft_ids.length) return `剩余 ${task.aircraft_ids.length - task.airborne_count} 个待起飞 · 已升空 ${task.airborne_count} 个`
     return `${task.airborne_count}/${task.aircraft_ids.length} 已升空 · ${task.current_coord || '母舰'}`
   }
   if (task.kind === 'cover') return `${task.airborne_count}/${task.aircraft_ids.length} 已升空 · 掩护 ${task.target_coord || '未指定'}`
@@ -491,8 +494,8 @@ function reconGroupAlive(task: AirTask) {
 
 // 打击编队的"出发"从任务栏里退出：离场之后编队的整编已经结束，
 // 详情、改目标、召回都在大地图那张编队牌上做。
-// 任务栏只是"编队还在整备、准备出击"的地方：全员升空（含在舰队上空等目标/等集结）
-// 之后编队属于海图，落回甲板/机库的算子属于回收面板，两者都不该再占着打击任务栏。
+// 打击任务栏只保留尚未起飞的算子：已升空的波次属于海图，后续算子仍可整备或撤回。
+// 全部升空后整张飞出任务卡消失，落回甲板/机库的算子属于回收面板。
 const departedPhases = ['assembling', 'launching', 'active', 'recovering']
 
 // 栏位由服务端分配（task.lane，1 起）：编队组队时占一个空栏，全部升空之后栏位交还，
@@ -509,7 +512,10 @@ function laneTasks(lane: TaskLane) {
   const slot = lane.slot
   if (lane.kind === 'recon') return matching.filter((_, index) => index === slot)
   if (lane.kind !== 'attack') return matching
-  const pending = matching.filter((task) => !departedPhases.includes(task.phase))
+  const pending = matching.filter((task) => {
+    if (lane.kind !== 'attack') return !departedPhases.includes(task.phase)
+    return task.aircraft.some((aircraft) => !airborneStatus.has(aircraft.status))
+  })
   const assigned = pending.filter((task) => task.lane === slot + 1)
   const legacy = pending.filter((task) => !task.lane)
   return assigned.concat(legacy.filter((_, index) => index % 2 === slot))
@@ -607,7 +613,8 @@ function stackAircraft(aircraftList: AirUnit[]) {
 }
 
 function taskAircraftStacks(task: AirTask) {
-  return stackAircraft(task.aircraft)
+  const aircraft = task.kind === 'attack' ? task.aircraft.filter((item) => !airborneStatus.has(item.status)) : task.aircraft
+  return stackAircraft(aircraft)
 }
 
 const landingStacks = computed(() => stackAircraft(landingAircraft.value))
@@ -759,9 +766,9 @@ function operationName(carrier: CarrierAirStatus) {
               <div v-if="['attack', 'cover', 'transfer'].includes(task.kind)" class="strike-target-control" :class="{ 'cannot-land': task.cannot_land }">
                 <div class="strike-target-card"><span>⬡</span><div><strong>{{ task.target_coord ? targetLabel(task) : task.staged ? '目标 未选择' : '目标 未设置' }}</strong><small>{{ task.target_coord ? `目标 ${task.target_coord}` : '点「选择」在地图上选目标，确认后才出击' }}</small></div></div>
                 <button :aria-label="task.target_coord ? '更换目标' : '选择目标'" :title="'在地图上点选打击目标'" @click.stop="emit('selectTarget', task.id)">{{ task.target_coord ? '更换' : task.staged ? '选择目标' : '选择' }}</button>
-                <span class="strike-dispersion" :data-disperse="String(Boolean(task.disperse))">
-                  <button :class="{ active: !task.disperse }" :disabled="busy" title="集中攻击：按目标权重表优先扑向航母" @click.stop="emit('command', 'SET_STRIKE_DISPERSION', [task.id], { task_id: task.id, disperse: false })">集中</button>
-                  <button :class="{ active: Boolean(task.disperse) }" :disabled="busy" title="分散攻击：每个算子均匀随机选择编队中任意一艘船" @click.stop="emit('command', 'SET_STRIKE_DISPERSION', [task.id], { task_id: task.id, disperse: true })">分散</button>
+                <span v-if="task.kind === 'attack'" class="strike-dispersion" :data-disperse="String(Boolean(task.disperse))">
+                  <button :class="{ active: !task.disperse }" :disabled="busy" title="集中出击：等待任务内所有飞机升空后一起离场；先起飞的飞机会在上空等待" @click.stop="emit('command', 'SET_STRIKE_DISPERSION', [task.id], { task_id: task.id, disperse: false })">集中</button>
+                  <button :class="{ active: Boolean(task.disperse) }" :disabled="busy" title="分批出击：每回合升空的飞机立即组成独立波次出发，不等待后续飞机" @click.stop="emit('command', 'SET_STRIKE_DISPERSION', [task.id], { task_id: task.id, disperse: true })">分批</button>
                 </span>
               </div>
               <div v-if="task.kind === 'recon'" class="recon-task-dial" :data-sector-width="task.sector_width">

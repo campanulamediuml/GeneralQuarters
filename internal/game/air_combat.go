@@ -761,16 +761,8 @@ func strikeShipWeight(unitType string) int {
 	}
 }
 
-// selectStrikeShip 按攻击编队的分配方式选目标（规则书 624–631 行）：
-// 集中攻击每个算子按权重表独立选；分散攻击每个算子均匀随机选编队中任意一艘船。
+// selectStrikeShip 让每个投弹算子独立按舰种权重选择目标。
 func selectStrikeShip(state *State, attacker *AirUnit, ships []Unit) *Unit {
-	if attacker != nil && attacker.Disperse {
-		if len(ships) == 0 {
-			return nil
-		}
-		pick := ships[nextUint64(&state.RNGState)%uint64(len(ships))]
-		return state.Units[pick.ID]
-	}
 	total := 0
 	for _, ship := range ships {
 		total += strikeShipWeight(ship.Type)

@@ -66,7 +66,8 @@ type AircraftState struct {
 	CycleOptOut        bool    `json:"cycle_opt_out"`
 	DeckCycle          bool    `json:"deck_cycle"`
 	NightWarned        bool    `json:"night_warned"`
-	Disperse           bool    `json:"disperse"`
+	// Disperse 只控制攻击任务是否分批升空，不影响投弹目标权重。
+	Disperse bool `json:"disperse"`
 }
 
 // Aircraft 让任务、接敌和可见性算法同时接受舰载机与岸基飞机。
