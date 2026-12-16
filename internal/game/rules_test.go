@@ -54,8 +54,8 @@ func TestFactionRuleTablesAreLocked(t *testing.T) {
 	if !us.FleetLightAAMerge || jp.FleetLightAAMerge {
 		t.Fatalf("航母轻防空并入：us=%v jp=%v", us.FleetLightAAMerge, jp.FleetLightAAMerge)
 	}
-	// 1942 年及以前的日军精锐机组：机型数据不动，出手时 +1，侦察 +10%。
-	if jp.ElitePilotBonus != 1 || jp.EarlyWarReconBonus != 10 || jp.SurpriseEliteBonus != 1 {
+	// 1942 年及以前的日军精锐机组：机型数据不动，熟练度升一档；侦察只使用升档后的倍率。
+	if jp.ElitePilotBonus != 1 || jp.SurpriseEliteBonus != 1 {
 		t.Fatalf("日军精锐机组加成丢失：%+v", jp)
 	}
 	if jp.SurpriseNightBonus != 1 || jp.SurpriseTorpedoBonus != 2 {
@@ -72,7 +72,7 @@ func TestFactionRuleTablesAreLocked(t *testing.T) {
 
 // 年份/天色要进入规则解析：同一支军队在 1942 年和 1944 年不是同一套规则。
 func TestFactionRuleYearAndNightGates(t *testing.T) {
-	if early := rulesForDoctrine("japan", 1943, false); early.ElitePilotBonus != 0 || early.EarlyWarReconBonus != 0 {
+	if early := rulesForDoctrine("japan", 1943, false); early.ElitePilotBonus != 0 {
 		t.Fatalf("1943 年日军不该还有精锐机组加成：%+v", early)
 	}
 	if pre := rulesForDoctrine("us", 1943, false); pre.EarlyRadarPenalty != 20 {

@@ -53,8 +53,6 @@ type FactionRules struct {
 
 	// ElitePilotBonus：开战初期精锐机组，1942 年及以前日军机组掷 DC 时升一档（不改卡面数值）。
 	ElitePilotBonus int
-	// EarlyWarReconBonus：同一批精锐机组在侦察上的发现率加成（%）。
-	EarlyWarReconBonus float64
 	// ReconBaseBonus：侦查看家的基础发现率加成（%）。美军无线电/雷达与情报体系更好，
 	// 规则书给侦察基础值 +10%；日军为 0。
 	ReconBaseBonus float64
@@ -161,7 +159,6 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		if year > 0 && year <= 1942 {
 			// 开战初期的精锐机组：机型本身的数值不动，出手时给一次加成。
 			rules.ElitePilotBonus = 1
-			rules.EarlyWarReconBonus = 10
 			rules.SurpriseEliteBonus = 1
 		}
 	case DoctrineUS, "usa":

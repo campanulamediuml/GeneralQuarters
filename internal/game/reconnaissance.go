@@ -717,6 +717,7 @@ func discoverEnemyAirfieldsAt(state *State, aircraft *AirfieldAirUnit, coords []
 		if state.Night && fromSeaplaneBase(*state, aircraft) {
 			chance *= 0.5
 		}
+		chance = pilotReconChance(chance, aircraft.Skill)
 		if probabilityRoll(&state.RNGState) >= chance {
 			continue
 		}
@@ -738,8 +739,6 @@ func reconDetectionChance(state State, aircraft *AirUnit, members []Unit) float6
 	chance := 25.0
 	// 美军侦察基础值 +10%（无线电与情报体系），按 doctrine 取；日军为 0。
 	chance += rulesFor(state, aircraft.Faction).ReconBaseBonus
-	// 开战初期精锐机组：基础发现率 +10%（1942 年及以前，按 doctrine 取）。
-	chance += rulesFor(state, aircraft.Faction).EarlyWarReconBonus
 	for _, unit := range members {
 		if isCapitalShip(unit.Type) {
 			chance += 5
@@ -781,15 +780,15 @@ func reconDetectionChance(state State, aircraft *AirUnit, members []Unit) float6
 		// 以前这里还按档扣 -5/-10/-15，等于把"看不清"罚两遍；只留系数更好算。
 		chance *= weatherFactor(weatherAt(state.Map, members[0].Coord))
 	}
-	// 宽扇面按规则书"应用全部修正后的最终发现率 ÷2"放在最后：对整条链折半，
-	// 所以 120 度永远正好是同机种 60 度的一半（水上飞机的 ×2 也在被折的范围里）。
+	// 宽扇面对前置发现率折半，之后再应用熟练度倍率；
+	// 同一熟练度下，120 度正好是同机种 60 度的一半（水上飞机的 ×2 也在被折的范围里）。
 	if aircraft.SectorWidth == 120 {
 		chance /= 2
 	}
-	return math.Max(0, math.Min(100, chance))
+	return pilotReconChance(chance, aircraft.Skill)
 }
 
-func resolveTracking(state *State, aircraft *AirUnit, members []Unit) []EngineEvent {
+func trackingReconChance(state State, aircraft Aircraft, members []Unit) float64 {
 	chance := 50.0
 	for _, unit := range members {
 		if isCapitalShip(unit.Type) {
@@ -806,9 +805,15 @@ func resolveTracking(state *State, aircraft *AirUnit, members []Unit) []EngineEv
 			}
 		}
 	}
-	// 和发现率一样，天气只乘系数（多云 ×0.5、降雨 ×0.35、风暴 ×0.2），不再按档扣点。
 	chance *= weatherFactor(weatherAt(state.Map, members[0].Coord))
-	chance = math.Max(0, math.Min(100, chance))
+	if ground, ok := aircraft.(*AirfieldAirUnit); ok && state.Night && fromSeaplaneBase(state, ground) {
+		chance *= 0.5
+	}
+	return pilotReconChance(chance, aircraft.Core().Skill)
+}
+
+func resolveTracking(state *State, aircraft *AirUnit, members []Unit) []EngineEvent {
+	chance := trackingReconChance(*state, aircraft, members)
 	roll := probabilityRoll(&state.RNGState)
 	if roll >= chance {
 		return []EngineEvent{{Type: "recon_tracking", Audience: aircraft.Faction, Text: aircraft.Model + "持续跟踪目标，本回合未能提升情报"}}

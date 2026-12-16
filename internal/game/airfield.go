@@ -3141,33 +3141,7 @@ func searchGroundReconStep(state *State, aircraft *AirfieldAirUnit, coords []str
 // resolveGroundTracking 是岸基侦察机的跟踪判定：每回合按成功率提升情报等级，
 // 和舰载侦察同一套算法（50% 基础 + 舰船加成 × 天气系数）。
 func resolveGroundTracking(state *State, aircraft *AirfieldAirUnit, members []Unit) []EngineEvent {
-	chance := 50.0
-	for _, unit := range members {
-		if isCapitalShip(unit.Type) {
-			chance += 2
-		} else {
-			chance++
-		}
-		if unit.Damage != nil {
-			if unit.Damage.OilLeak {
-				chance += 10
-			}
-			if unit.Damage.Fire != "" {
-				chance += 20
-			}
-		}
-	}
-	chance *= weatherFactor(weatherAt(state.Map, members[0].Coord))
-	// 和发现率同一条夜间规则：水上飞机基地的水上飞机，夜间跟踪成功率最终 ×50%。
-	if state.Night && fromSeaplaneBase(*state, aircraft) {
-		chance *= 0.5
-	}
-	if chance < 0 {
-		chance = 0
-	}
-	if chance > 100 {
-		chance = 100
-	}
+	chance := trackingReconChance(*state, aircraft, members)
 	roll := probabilityRoll(&state.RNGState)
 	if roll >= chance {
 		return []EngineEvent{{Type: "recon_tracking", Audience: aircraft.Faction, Text: aircraft.Model + "持续跟踪目标，本回合未能提升情报"}}
@@ -3200,8 +3174,8 @@ func fleetTrackedByOtherGround(state *State, aircraft *AirfieldAirUnit, fleetID 
 	return false
 }
 func groundReconChance(state State, aircraft *AirfieldAirUnit, members []Unit) float64 {
-	// 与舰载侦察同源：美军侦察基础值 +10%，1942 年及以前日军精锐机组 +10%（规则书 8.5）。
-	chance := 25.0 + rulesFor(state, aircraft.Faction).ReconBaseBonus + rulesFor(state, aircraft.Faction).EarlyWarReconBonus
+	// 与舰载侦察同源：阵营基础修正后，再统一应用熟练度最终倍率。
+	chance := 25.0 + rulesFor(state, aircraft.Faction).ReconBaseBonus
 	for _, unit := range members {
 		if isCapitalShip(unit.Type) {
 			chance += 5
@@ -3232,22 +3206,16 @@ func groundReconChance(state State, aircraft *AirfieldAirUnit, members []Unit) f
 		// 与舰载机一致：天气只乘系数（多云 ×0.5、降雨 ×0.35、风暴 ×0.2），不再按档扣点。
 		chance *= weatherFactor(weatherAt(state.Map, members[0].Coord))
 	}
-	// 与舰载机同一顺序：宽扇面的 ÷2 放在最后，120 度永远正好是 60 度的一半。
+	// 宽扇面的 ÷2 位于熟练度倍率之前；同一熟练度下，120 度正好是 60 度的一半。
 	if aircraft.SectorWidth == 120 {
 		chance /= 2
 	}
 	// 水上飞机基地的水上飞机能在夜间出动，但夜里看不清：全部修正之后的最终发现率再 ×50%。
-	// 这一刀排在水上飞机的 ×2、天气系数和扇面折半之后，是最后一道修正（规则书"夜间航空行动"）。
+	// 这一刀排在水上飞机的 ×2、天气系数和扇面折半之后，熟练度倍率之前。
 	if state.Night && fromSeaplaneBase(state, aircraft) {
 		chance *= 0.5
 	}
-	if chance < 0 {
-		return 0
-	}
-	if chance > 100 {
-		chance = 100
-	}
-	return chance
+	return pilotReconChance(chance, aircraft.Skill)
 }
 
 func sortedFleetIDs(groups map[string][]Unit) []string {

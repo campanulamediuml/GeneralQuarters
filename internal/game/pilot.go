@@ -56,6 +56,30 @@ func PilotDiceAdvantage(skill string) int {
 	return 1
 }
 
+func PilotReconMultiplier(skill string) float64 {
+	switch NormalizePilotSkill(skill) {
+	case PilotRookie:
+		return 0.8
+	case PilotVeteran:
+		return 1.25
+	case PilotAce:
+		return 1.5
+	default:
+		return 1
+	}
+}
+
+func pilotReconChance(chance float64, skill string) float64 {
+	chance *= PilotReconMultiplier(skill)
+	if chance < 0 {
+		return 0
+	}
+	if chance > 100 {
+		return 100
+	}
+	return chance
+}
+
 func PilotAdvantageLabel(skill string) string {
 	switch NormalizePilotSkill(skill) {
 	case PilotRookie:
