@@ -26,7 +26,7 @@ B5N/TBD/G3M/H6K 是侧视图、D3A/SBD/G4M/B25 是斜视（3/4 视角），只�
 | p39.png | P39Top@2x.png（旋转 180°） | P-39 空中眼镜蛇（陆基战斗机） |
 | b25.png | B25Top@2x.png（旋转 180°） | B-25 米切尔（陆基中型轰炸机） |
 | b26.png | B26Top@2x.png（旋转 180°） | B-26 劫掠者（陆基中型轰炸机，可挂鱼雷） |
-| a6m2.png | A6MTop@2x.png（旋转 180°） | A6M2 零战（日军战斗机卡） |
+| a6m2.png | A6MTop@2x.png（旋转 180°） | A6M2 零战21／零战22型（通用 A6M 涂装） |
 | a5m.png | A5MTop@2x.png（旋转 180°） | A5M 九六舰战（日军旧式战斗机） |
 | d3a1.png | D3ATop@2x.png（旋转 180°） | D3A1 九九舰爆 |
 | b5n2.png | B5NTop@2x.png（旋转 180°） | B5N2 九七舰攻 |
@@ -40,12 +40,15 @@ B5N/TBD/G3M/H6K 是侧视图、D3A/SBD/G4M/B25 是斜视（3/4 视角），只�
 | f6f.png | F6FTop@2x.png（旋转 180°） | F6F-5 地狱猫（1944 马里亚纳剧本） |
 | sb2c.png | SB2CTop@2x.png（旋转 180°） | SB2C-4 地狱俯冲者 |
 | tbf.png | TBFTop@2x.png（旋转 180°） | TBF/TBM 复仇者（TBF 与 TBM 是同一机型的两家厂产） |
-| a6m5.png | A6M3Top@2x.png（旋转 180°） | A6M5 零战52（素材包没有 A6M5，暂借 A6M3 的俯视图） |
+| a6m5.png | A6M5.png（旋转 180°） | A6M5 零战52（专用绿色涂装俯视图） |
 | d4y.png | D4YTop@2x.png（旋转 180°） | D4Y2 彗星 |
 | b6n.png | B6NTop@2x.png（旋转 180°） | B6N2 天山 |
 | p1y.png | P1YTop@2x.png（旋转 180°） | P1Y1 银河 |
 | h8k.png | H8KTop@2x.png（旋转 180°） | H8K2 二式大艇 |
 | os2u.png | OS2UTop@2x.png（旋转 180°） | OS2U 翠鸟（老式战列舰水上侦察机） |
+| j2m.png | J2MTop@2x.png（旋转 180°） | J2M 雷电（历史马里亚纳陆基战斗机） |
+| ki43.png | Ki43Top@2x.png（旋转 180°） | Ki-43 一式战（历史马里亚纳雅浦驻机） |
+| ki51.png | Ki51Top@2x.png（旋转 180°） | Ki-51 九九袭击机（历史马里亚纳雅浦驻机） |
 
 素材包里还有大量本作尚未建卡的机型（F4U、B-24、B-29、N1K、Ki-84、PBM、PB4Y……），
 文件名去掉 `@2x` 就是机型代号；加机型时把对应 PNG 抄进本目录、在 `units/*.json` 的

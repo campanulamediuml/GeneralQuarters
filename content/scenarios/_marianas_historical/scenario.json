@@ -1,6 +1,6 @@
 {
  "id": "_marianas_historical",
- "version": 3,
+ "version": 4,
  "name": "马里亚纳 · 1944年6月（历史编成）",
  "map": "_marianas",
  "units": "marianas_historical",
@@ -5325,18 +5325,17 @@
     "af-b-saipan-a6m5-2",
     "af-b-saipan-a6m5-3",
     "af-b-saipan-a6m5-4",
-    "af-b-saipan-a6m5-5",
-    "af-b-saipan-a6m5-6",
+    "af-b-saipan-a6m22-1",
+    "af-b-saipan-a6m22-2",
+    "af-b-saipan-b5n2-1",
+    "af-b-saipan-b5n2-2",
+    "af-b-saipan-b5n2-3",
+    "af-b-saipan-b5n2-4",
+    "af-b-saipan-b5n2-5",
+    "af-b-saipan-b5n2-6",
+    "af-b-saipan-b5n2-7",
     "af-b-saipan-g4m2-1",
-    "af-b-saipan-g4m2-2",
-    "af-b-saipan-g4m2-3",
-    "af-b-saipan-g4m2-4",
-    "af-b-saipan-g4m2-5",
-    "af-b-saipan-g4m2-6",
-    "af-b-saipan-p1y-1",
-    "af-b-saipan-p1y-2",
-    "af-b-saipan-p1y-3",
-    "af-b-saipan-p1y-4"
+    "af-b-saipan-g4m2-2"
    ]
   },
   {
@@ -5353,20 +5352,20 @@
    "coastal_caliber": 5.5,
    "coastal_fortified": true,
    "aircraft": [
+    "af-b-tinian-a6m22-1",
+    "af-b-tinian-a6m22-2",
+    "af-b-tinian-a6m22-3",
+    "af-b-tinian-a6m22-4",
     "af-b-tinian-a6m5-1",
     "af-b-tinian-a6m5-2",
-    "af-b-tinian-a6m5-3",
-    "af-b-tinian-a6m5-4",
-    "af-b-tinian-g4m2-1",
-    "af-b-tinian-g4m2-2",
-    "af-b-tinian-g4m2-3",
-    "af-b-tinian-g4m2-4",
-    "af-b-tinian-p1y-1",
-    "af-b-tinian-p1y-2",
-    "af-b-tinian-p1y-3",
-    "af-b-tinian-p1y-4",
-    "af-b-tinian-p1y-5",
-    "af-b-tinian-p1y-6"
+    "af-b-tinian-d4y-1",
+    "af-b-tinian-d4y-2",
+    "af-b-tinian-d4y-3",
+    "af-b-tinian-b5n2-1",
+    "af-b-tinian-b5n2-2",
+    "af-b-tinian-b5n2-3",
+    "af-b-tinian-b5n2-4",
+    "af-b-tinian-b5n2-5"
    ]
   },
   {
@@ -5383,18 +5382,27 @@
    "coastal_caliber": 8,
    "coastal_fortified": true,
    "aircraft": [
+    "af-b-guam-a6m22-1",
+    "af-b-guam-a6m22-2",
+    "af-b-guam-a6m22-3",
+    "af-b-guam-a6m22-4",
+    "af-b-guam-a6m22-5",
+    "af-b-guam-a6m22-6",
+    "af-b-guam-a6m22-7",
+    "af-b-guam-a6m22-8",
+    "af-b-guam-a6m22-9",
     "af-b-guam-a6m5-1",
     "af-b-guam-a6m5-2",
     "af-b-guam-a6m5-3",
     "af-b-guam-a6m5-4",
     "af-b-guam-a6m5-5",
     "af-b-guam-a6m5-6",
-    "af-b-guam-g4m2-1",
-    "af-b-guam-g4m2-2",
-    "af-b-guam-g4m2-3",
-    "af-b-guam-g4m2-4",
-    "af-b-guam-g4m2-5",
-    "af-b-guam-g4m2-6"
+    "af-b-guam-b5n2-1",
+    "af-b-guam-b5n2-2",
+    "af-b-guam-d3a1-1",
+    "af-b-guam-d3a1-2",
+    "af-b-guam-d3a1-3",
+    "af-b-guam-d3a1-4"
    ]
   },
   {
@@ -5402,7 +5410,7 @@
    "faction": "B",
    "name": "罗塔机场",
    "coord": "2961",
-   "type": "small",
+   "type": "medium",
    "runways": 2,
    "radar": false,
    "heavy_aa": 2.0,
@@ -5410,12 +5418,18 @@
    "coastal": 4,
    "coastal_caliber": 5,
    "aircraft": [
+    "af-b-rota-a6m22-rookie-1",
+    "af-b-rota-a6m22-rookie-2",
+    "af-b-rota-a6m22-rookie-3",
+    "af-b-rota-a6m22-rookie-4",
+    "af-b-rota-a6m22-rookie-5",
     "af-b-rota-a6m5-rookie-1",
     "af-b-rota-a6m5-rookie-2",
     "af-b-rota-a6m5-rookie-3",
     "af-b-rota-a6m5-rookie-4",
-    "af-b-rota-a6m5-rookie-5",
-    "af-b-rota-a6m5-rookie-6"
+    "af-b-rota-b5n2-rookie-1",
+    "af-b-rota-b5n2-rookie-2",
+    "af-b-rota-b5n2-rookie-3"
    ]
   },
   {
@@ -5431,16 +5445,19 @@
    "coastal": 6,
    "coastal_caliber": 5.5,
    "aircraft": [
-    "af-b-yap-a6m5-rookie-1",
-    "af-b-yap-a6m5-rookie-2",
-    "af-b-yap-a6m5-rookie-3",
-    "af-b-yap-a6m5-rookie-4",
-    "af-b-yap-g4m2-rookie-1",
-    "af-b-yap-g4m2-rookie-2",
-    "af-b-yap-g4m2-rookie-3",
-    "af-b-yap-g4m2-rookie-4",
+    "af-b-yap-a6m2-rookie-1",
+    "af-b-yap-a6m2-rookie-2",
+    "af-b-yap-a6m2-rookie-3",
+    "af-b-yap-a6m2-rookie-4",
+    "af-b-yap-a6m2-rookie-5",
+    "af-b-yap-ki43-rookie-1",
+    "af-b-yap-ki43-rookie-2",
     "af-b-yap-p1y-rookie-1",
-    "af-b-yap-p1y-rookie-2"
+    "af-b-yap-p1y-rookie-2",
+    "af-b-yap-p1y-rookie-3",
+    "af-b-yap-ki51-rookie-1",
+    "af-b-yap-ki51-rookie-2",
+    "af-b-yap-ki51-rookie-3"
    ]
   },
   {
@@ -5540,8 +5557,21 @@
    "coastal_caliber": 8,
    "coastal_fortified": true,
    "aircraft": [
+    "af-b-truk-a6m22-1",
+    "af-b-truk-a6m22-2",
+    "af-b-truk-a6m22-3",
+    "af-b-truk-a6m22-4",
     "af-b-truk-a6m5-1",
     "af-b-truk-a6m5-2",
+    "af-b-truk-b5n2-1",
+    "af-b-truk-b5n2-2",
+    "af-b-truk-b5n2-3",
+    "af-b-truk-b5n2-4",
+    "af-b-truk-b5n2-5",
+    "af-b-truk-b5n2-6",
+    "af-b-truk-d4y-1",
+    "af-b-truk-d4y-2",
+    "af-b-truk-d4y-3",
     "af-b-truk-g4m2-1",
     "af-b-truk-g4m2-2"
    ]
@@ -5560,12 +5590,17 @@
    "coastal_caliber": 5.5,
    "coastal_fortified": true,
    "aircraft": [
-    "af-b-iwo-a6m5-1",
-    "af-b-iwo-a6m5-2",
-    "af-b-iwo-a6m5-3",
-    "af-b-iwo-a6m5-4",
-    "af-b-iwo-g4m2-1",
-    "af-b-iwo-g4m2-2"
+    "af-b-iwo-a6m22-1",
+    "af-b-iwo-a6m22-2",
+    "af-b-iwo-a6m22-3",
+    "af-b-iwo-b5n2-1",
+    "af-b-iwo-b5n2-2",
+    "af-b-iwo-d3a1-1",
+    "af-b-iwo-d3a1-2",
+    "af-b-iwo-d3a1-3",
+    "af-b-iwo-d3a1-4",
+    "af-b-iwo-j2m-1",
+    "af-b-iwo-j2m-2"
    ]
   },
   {

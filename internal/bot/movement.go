@@ -34,6 +34,8 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 		memory.Movements = map[string]MovementIntent{}
 	}
 	orders := []game.Order{}
+	coralSplitOrders, coralSplitting := s.planCoralJapanOrganization(snapshot, memory)
+	orders = append(orders, coralSplitOrders...)
 	splitOrders, splitting := s.planTorpedoSquadronSplit(snapshot)
 	orders = append(orders, splitOrders...)
 	for fleetIndex, fleet := range snapshot.OwnFleets() {
@@ -42,7 +44,7 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 			continue
 		}
 		// 拆分当回合不给主队下航行命令：拆分立即生效，等下一回合按拆完的编成再规划。
-		if fleet.FleetID == splitting {
+		if fleet.FleetID == splitting || coralSplitting[fleet.FleetID] {
 			continue
 		}
 		engagement := "advantage"
@@ -78,7 +80,7 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 				intent = s.newMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, intent)
 				memory.Movements[fleet.FleetID] = intent
 			}
-			if intent.Kind == movementBeachDefense || ((s.coralUS() || s.midwayCampaign() || s.santaCruzCampaign()) && intent.Kind == movementNightIntercept) {
+			if intent.Kind == movementBeachDefense || ((s.coralJapan() || s.coralUS() || s.midwayCampaign() || s.santaCruzCampaign()) && intent.Kind == movementNightIntercept) {
 				engagement = "aggressive"
 			}
 		}

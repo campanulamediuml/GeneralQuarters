@@ -8,8 +8,6 @@ import (
 
 const (
 	coralTransportHoldCoord  = "1623"
-	coralTransportCommitTurn = 135
-	coralAirfieldHoldTurn    = 140
 	coralMoresbyCoord        = "1611"
 	coralLaeCoord            = "0910"
 	coralMoresbyStrikeAnchor = "2118"
@@ -52,54 +50,46 @@ func (s *HeuristicStrategy) coralTransportDestination(snapshot *Snapshot, memory
 	if !s.coralTransportShouldHold(snapshot, memory, fleet, objective) {
 		return objective
 	}
+	_, cargo := coralJapanTransportShips(fleet)
+	hold := coralTransportHoldCoord
+	airfield, airfieldKnown := coralJapanMoresby(snapshot)
+	if cargo > 0 && snapshot.ShoreSupplies[objective] < coralSupplyBuffer && airfieldKnown && airfield.Coastal == 0 &&
+		!s.coralJapanLandingCarrierThreat(snapshot, memory, fleet) && s.coralJapanTransportCoverReady(snapshot, fleet) {
+		if _, threatened := coralJapanLandingSurfaceThreat(snapshot, memory, fleet); !threatened {
+			hold = coralForwardHoldCoord
+		}
+	}
 	threats := coralNearbyEnemyFleets(snapshot, fleet.Coord, 8)
-	if len(threats) > 0 {
+	airThreats := []game.AirContact{}
+	for _, contact := range coralJapanEnemyAir(snapshot) {
+		if contact.Coord != "" && game.Distance(contact.Coord, fleet.Coord) <= 6 {
+			airThreats = append(airThreats, contact)
+		}
+	}
+	if len(threats) > 0 || len(airThreats) > 0 {
 		return s.scoredMovementDestination(snapshot, fleet, MovementIntent{}, func(coord string) int {
-			score := game.Distance(coord, coralTransportHoldCoord) * 6
+			score := game.Distance(coord, hold) * 6
 			for _, threat := range threats {
 				if distance := game.Distance(coord, threat.Coord); distance < 10 {
 					score += (10 - distance) * 120
 				}
 			}
+			for _, threat := range airThreats {
+				if distance := game.Distance(coord, threat.Coord); distance < 10 {
+					weight := 50
+					if threat.SizeBand == game.AirSizeLarge || threat.Count >= 5 {
+						weight = 100
+					}
+					score += (10 - distance) * weight
+				}
+			}
 			return score
 		})
 	}
-	if game.Distance(fleet.Coord, coralTransportHoldCoord) <= 1 {
+	if game.Distance(fleet.Coord, hold) <= 1 {
 		return fleet.Coord
 	}
-	return coralTransportHoldCoord
-}
-
-func (s *HeuristicStrategy) coralTransportShouldHold(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, objective string) bool {
-	if snapshot.Turn >= coralTransportCommitTurn {
-		return false
-	}
-	for _, airfield := range snapshot.Airfields {
-		if airfield.Coord == objective && airfield.Faction != snapshot.Faction() {
-			if airfield.Runways > 0 && airfield.Strength >= 0 {
-				return true
-			}
-		}
-	}
-	if len(coralNearbyEnemyFleets(snapshot, objective, 12)) > 0 || len(coralNearbyEnemyFleets(snapshot, fleet.Coord, 12)) > 0 {
-		return true
-	}
-	if memory != nil {
-		for _, contact := range memory.Contacts {
-			stale := snapshot.Turn - contact.LastSeenTurn
-			if contact.Coord == "" || contact.ContactLevel < 3 || stale < 0 || stale > 4 {
-				continue
-			}
-			if !contactMemoryHasCarrier(contact) {
-				continue
-			}
-			coord := estimateContactCoord(contact, snapshot.Turn)
-			if game.Distance(coord, objective) <= 12 || game.Distance(coord, fleet.Coord) <= 12 {
-				return true
-			}
-		}
-	}
-	return false
+	return hold
 }
 
 func coralNearbyEnemyFleets(snapshot *Snapshot, origin string, radius int) []game.FleetGroup {
@@ -156,6 +146,9 @@ func (s *HeuristicStrategy) newCoralJapanMovementIntent(snapshot *Snapshot, memo
 	if carrier {
 		return s.newCoralMainCarrierIntent(snapshot, memory, fleet, fleetIndex, previous)
 	}
+	if assignment.Role == "surface_screen" {
+		return s.newCoralJapanSurfaceScreenIntent(snapshot, memory, fleet, previous)
+	}
 	intent := MovementIntent{Kind: movementEscort, ReplanTurn: snapshot.Turn + 3}
 	if transport := nearestFriendlyTransport(snapshot, fleet); transport != "" {
 		intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
@@ -180,6 +173,19 @@ func (s *HeuristicStrategy) newCoralMainCarrierIntent(snapshot *Snapshot, memory
 	desired := maxInt(safeDistance, radius)
 	carrierThreats := coralCarrierThreats(snapshot, memory)
 	contact := bestCoralMainTarget(snapshot, memory, fleet)
+
+	if snapshot.Turn >= coralEndgamePreserveTurn && snapshot.ShoreSupplies[coralMoresbyCoord] >= coralSupplyGoal && !coralJapanBeachCrisis(snapshot, memory) {
+		return MovementIntent{Kind: movementWithdraw, Objective: coralMoresbyCoord, ReplanTurn: snapshot.Turn + 2,
+			Destination: s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+				score := game.Distance(coord, coralEndgamePreserveAnchor) * 10
+				for _, threat := range carrierThreats {
+					if distance := game.Distance(coord, threat.coord); distance < safeDistance+3 {
+						score += (safeDistance + 3 - distance) * 600
+					}
+				}
+				return score
+			})}
+	}
 
 	if len(carrierThreats) > 0 {
 		tooClose := false
@@ -270,9 +276,9 @@ func (s *HeuristicStrategy) newCoralMainCarrierIntent(snapshot *Snapshot, memory
 		}
 	}
 
-	// 当美军航母长期避战/失联且莫尔兹比仍活跃时，MO 从东线西进到莫尔兹比 9–10 hex 压制阵位（2220 外海），
-	// 既能用舰载机重拳砸瘫莫尔兹比、就近掩护 6DS 过德伯因抢滩，又能逼出藏在西南的美军航母决战。
-	if snapshot.Turn >= 120 && coralMoresbyActive(snapshot, -1) {
+	// 岸基机群无法独立维持压制，或登陆已经开始时，MO 才西进支援；
+	// 其他时候留在东线保护投送走廊，不把双航母固定绑在滩头附近。
+	if s.coralJapanNeedsCarrierAirfieldSupport(snapshot) && coralMoresbyActive(snapshot, -1) {
 		targetDist := minInt(radius, 10)
 		if targetDist <= 0 {
 			targetDist = 10
@@ -332,6 +338,7 @@ func (s *HeuristicStrategy) newCoralEscortCarrierIntent(snapshot *Snapshot, memo
 	}
 
 	escortID := s.assignment(fleet.FleetID).EscortFleetID
+	escortID = coralJapanCoveredTransportID(snapshot, escortID)
 	escortCoord := ""
 	if escortID != "" {
 		for _, own := range snapshot.OwnFleets() {
@@ -443,6 +450,21 @@ func bestCoralMainTarget(snapshot *Snapshot, memory *Memory, fleet game.FleetGro
 		if !hasCarrier && stale > 2 {
 			return
 		}
+		if hasCarrier && !coralJapanCarrierRelevant(snapshot, fleet.Coord, coord) {
+			return
+		}
+		if !hasCarrier {
+			relevant := game.Distance(fleet.Coord, coord) <= 8 || snapshot.ShoreSupplies[coralMoresbyCoord] > 0 && game.Distance(coord, coralMoresbyCoord) <= 8
+			for _, own := range coralJapanTransportFleets(snapshot) {
+				if game.Distance(own.Coord, coord) <= 8 {
+					relevant = true
+					break
+				}
+			}
+			if !relevant {
+				return
+			}
+		}
 		score := value*10 - stale*25 - game.Distance(fleet.Coord, coord)*3
 		if score > bestScore || (score == bestScore && id < best.id) {
 			best = estimatedContact{id: id, coord: coord, stale: stale, value: value}
@@ -474,36 +496,46 @@ func (s *HeuristicStrategy) coralFleetTargetScoreForRole(snapshot *Snapshot, ori
 	if fleetHasTransport(fleet) {
 		score += 80
 	}
-	if role == "ground" {
-		// 日军岸基陆攻（莱城/拉包尔）：只有在美军航母逼近 16 hex 内时才优先打航母，
-		// 其余时间把最高优先级留给莫尔兹比机场（3,500,000），不被外围巡洋舰或远海航母分心。
-		if fleetHasCarrierContact(fleet) {
-			if origin != "" && game.Distance(origin, fleet.Coord) <= 16 {
-				return 4000000 + score
+	carrier := fleetHasCarrierContact(fleet)
+	carrierRelevant := carrier && coralJapanCarrierRelevant(snapshot, origin, fleet.Coord)
+	surfaceThreat := !carrier && fleet.ContactLevel >= 3 && fleet.ContactStaleTurns <= 2 && fleet.Coord != ""
+	if surfaceThreat {
+		surfaceThreat = snapshot.ShoreSupplies[coralMoresbyCoord] > 0 && game.Distance(fleet.Coord, coralMoresbyCoord) <= 6
+		for _, own := range snapshot.OwnFleets() {
+			if fleetHasTransport(own) && own.Coord != "" && game.Distance(own.Coord, fleet.Coord) <= 6 {
+				surfaceThreat = true
+				break
 			}
-			return 2200000 + score
+		}
+	}
+	if role == "ground" {
+		if surfaceThreat {
+			return 3400000 + score
+		}
+		if carrierRelevant && (game.Distance(origin, fleet.Coord) <= 10 || game.Distance(fleet.Coord, coralMoresbyCoord) <= 10) {
+			return 4000000 + score
+		}
+		if carrier {
+			return 1200000 + score
 		}
 		if fleetHasCapitalContact(fleet, "battleship") {
 			return 1800000 + score
 		}
 		return 1000000 + score
 	}
-	priority := 1000000
-	if fleetHasCarrierContact(fleet) {
-		priority = 3000000
-	} else if snapshot != nil && fleet.ContactLevel >= 3 && fleet.ContactStaleTurns <= 2 && fleet.Coord != "" {
-		// 若敌水面舰队逼近己方运输队（如 TF44 堵在 6DS 航线 4 hex 内），航母优先清空拦路敌舰（高于压机场、低于敌航母）。
-		for _, own := range snapshot.OwnFleets() {
-			if fleetHasTransport(own) && own.Coord != "" && game.Distance(own.Coord, fleet.Coord) <= 4 {
-				priority = 2500000
-				break
-			}
-		}
+	if surfaceThreat {
+		return 3500000 + score
 	}
-	if priority < 2000000 && fleetHasCapitalContact(fleet, "battleship") {
-		priority = 2000000
+	if carrierRelevant {
+		return 4000000 + score
 	}
-	return priority + score
+	if carrier {
+		return 1200000 + score
+	}
+	if fleetHasCapitalContact(fleet, "battleship") {
+		return 2000000 + score
+	}
+	return 1000000 + score
 }
 
 func coralMoresbyActive(snapshot *Snapshot, minStrength int) bool {
@@ -524,34 +556,46 @@ func coralJapanLaeHealthy(snapshot *Snapshot) bool {
 	return false
 }
 
-func (s *HeuristicStrategy) coralMainHoldsAirfieldStrikes(snapshot *Snapshot) bool {
-	// 岸基陆攻尚成规模（>= 4 架可用）且仍在前期时，MO 专注预整备等美军航母。
-	activeLandBombers := 0
+func coralJapanActiveLandBombers(snapshot *Snapshot) int {
+	count := 0
 	for _, aircraft := range snapshot.GroundAircraft {
 		if aircraft.Faction != snapshot.Faction() || aircraft.Damaged || aircraft.Seaplane {
 			continue
 		}
 		if aircraft.Kind != "fighter" && aircraft.Kind != "recon" && groundAirfieldAvailable(snapshot, aircraft.CarrierID) {
-			activeLandBombers++
+			count++
 		}
 	}
-	if activeLandBombers < 4 {
+	return count
+}
+
+func (s *HeuristicStrategy) coralJapanNeedsCarrierAirfieldSupport(snapshot *Snapshot) bool {
+	if !coralMoresbyActive(snapshot, -1) {
 		return false
 	}
-	if snapshot.Turn < coralAirfieldHoldTurn {
+	if snapshot.Turn < 120 && coralJapanActiveLandBombers(snapshot) >= 4 {
+		return false
+	}
+	airfield, ok := coralJapanMoresby(snapshot)
+	return ok && (airfield.Coastal > 0 || airfield.Strength >= 0)
+}
+
+func (s *HeuristicStrategy) coralMainHoldsAirfieldStrikes(snapshot *Snapshot, memory *Memory) bool {
+	if memory != nil && memory.CoralJapan != nil && memory.CoralJapan.Phase == "preserve" {
 		return true
 	}
-	// 第 140 回合后（6DS 总攻前夕）：如果莫尔兹比仍然活跃且附近没有新鲜 3 级美军航母接触，
-	// 解除禁令让 MO 直接出动舰载机重拳砸瘫莫尔兹比。
-	if coralMoresbyActive(snapshot, 0) {
-		for _, contact := range snapshot.Contacts() {
-			if contact.Coord != "" && contact.ContactLevel >= 3 && contact.ContactStaleTurns <= 1 && fleetHasCarrierContact(contact) {
-				return true
-			}
-		}
-		return false
+	if !s.coralJapanNeedsCarrierAirfieldSupport(snapshot) {
+		return true
 	}
-	return true
+	for _, contact := range snapshot.Contacts() {
+		if contact.Coord == "" || contact.ContactLevel < 3 || contact.ContactStaleTurns > 1 || !fleetHasCarrierContact(contact) {
+			continue
+		}
+		if coralJapanCarrierRelevant(snapshot, "", contact.Coord) {
+			return true
+		}
+	}
+	return false
 }
 
 // planCoralJapanTransfers 在莱城健康时将拉包尔（0224）的零战与陆攻前推合流到前沿机场莱城（0910），

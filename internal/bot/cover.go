@@ -125,7 +125,11 @@ func (s *HeuristicStrategy) planEscortCarrierCover(snapshot *Snapshot, used map[
 		if assignment.Role != "escort_carrier" || assignment.EscortFleetID == "" {
 			continue
 		}
-		protected, ok := ownByID[assignment.EscortFleetID]
+		protectedID := assignment.EscortFleetID
+		if s.coralJapan() {
+			protectedID = coralJapanCoveredTransportID(snapshot, protectedID)
+		}
+		protected, ok := ownByID[protectedID]
 		if !ok {
 			continue
 		}

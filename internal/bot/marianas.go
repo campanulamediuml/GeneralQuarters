@@ -15,7 +15,18 @@ func (s *HeuristicStrategy) marianasCampaign() bool {
 }
 
 func (s *HeuristicStrategy) assignment(fleetID string) FleetAssignment {
-	return s.profile.FleetAssignments[fleetID]
+	if assignment, ok := s.profile.FleetAssignments[fleetID]; ok {
+		return assignment
+	}
+	if s.coralJapan() {
+		switch {
+		case strings.HasPrefix(fleetID, "6S-s"):
+			return FleetAssignment{Role: "surface_screen", Area: "2018", Objective: coralMoresbyCoord, EscortFleetID: "6DS"}
+		case strings.HasPrefix(fleetID, "6DS-s"):
+			return FleetAssignment{Role: "transport_reserve", Area: coralMoresbyCoord, Objective: coralMoresbyCoord}
+		}
+	}
+	return FleetAssignment{}
 }
 
 func fleetHasDedicatedTransport(fleet game.FleetGroup) bool {

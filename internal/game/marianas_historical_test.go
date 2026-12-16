@@ -1,6 +1,7 @@
 package game
 
 import (
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -151,8 +152,8 @@ func TestMarianasHistoricalCarrierAirGroups(t *testing.T) {
 	if counts["科雷希多"]["fm2"] != 4 || counts["科雷希多"]["tbf"] != 3 {
 		t.Errorf("科雷希多航空队配置错误：%+v", counts["科雷希多"])
 	}
-	if len(catalog.Air) != 19 {
-		t.Fatalf("历史单位库应包含新增的 SBD-5，共 19 种飞机，实际 %d", len(catalog.Air))
+	if len(catalog.Air) != 23 {
+		t.Fatalf("历史单位库应包含 SBD-5 与四种新增岸基机型，共 23 种飞机，实际 %d", len(catalog.Air))
 	}
 	for _, unit := range catalog.Units {
 		if unit.ID != "us-cv-06" {
@@ -160,6 +161,72 @@ func TestMarianasHistoricalCarrierAirGroups(t *testing.T) {
 		}
 		if unit.Card.Class != "埃塞克斯级" || unit.Picture != "misc/image/ship/library/USA_CV5_ship.png" {
 			t.Errorf("列克星敦（CV-16）应使用埃塞克斯级卡面与素材：%+v", unit)
+		}
+	}
+}
+
+func TestMarianasHistoricalLandBasedAirGroups(t *testing.T) {
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_marianas_historical")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := map[string]map[string]int{
+		"af-b-truk":   {"a6m22": 4, "a6m5": 2, "b5n2": 6, "d4y": 3, "g4m2": 2},
+		"af-b-saipan": {"a6m5": 4, "a6m22": 2, "b5n2": 7, "g4m2": 2},
+		"af-b-rota":   {"a6m22": 5, "a6m5": 4, "b5n2": 3},
+		"af-b-guam":   {"a6m22": 9, "a6m5": 6, "b5n2": 2, "d3a1": 4},
+		"af-b-tinian": {"a6m22": 4, "a6m5": 2, "d4y": 3, "b5n2": 5},
+		"af-b-iwo":    {"a6m22": 3, "b5n2": 2, "d3a1": 4, "j2m": 2},
+		"af-b-yap":    {"a6m2": 5, "ki43": 2, "p1y": 3, "ki51": 3},
+	}
+	for airfieldID, want := range expected {
+		got := map[string]int{}
+		for _, aircraft := range state.GroundAir {
+			if aircraft.AirfieldID == airfieldID {
+				got[aircraft.DefinitionID]++
+				if (airfieldID == "af-b-rota" || airfieldID == "af-b-yap") && aircraft.Skill != PilotRookie {
+					t.Errorf("%s 应保持新手熟练度，实际 %s", aircraft.ID, aircraft.Skill)
+				}
+			}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s 驻机错误：实际 %+v，期望 %+v", airfieldID, got, want)
+		}
+	}
+	for _, airfield := range scenario.Airfields {
+		if airfield.ID == "af-b-rota" && airfield.Type != AirfieldMedium {
+			t.Errorf("罗塔配置 B5N 后应为中型机场，实际 %s", airfield.Type)
+		}
+	}
+}
+
+func TestMarianasHistoricalNewAircraftStatsAndPictures(t *testing.T) {
+	_, _, catalog, err := LoadScenario("../../content", "_marianas_historical")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type stats struct {
+		strength, baseRange, airCombat, antiShip, antiGround int
+		picture                                              string
+	}
+	expected := map[string]stats{
+		"a6m22": {1, 22, 3, 0, 0, "misc/image/aircraft/a6m2.png"},
+		"j2m":   {3, 17, 4, 0, 0, "misc/image/aircraft/j2m.png"},
+		"ki43":  {1, 14, 3, 0, 0, "misc/image/aircraft/ki43.png"},
+		"ki51":  {2, 9, 0, 1, 1, "misc/image/aircraft/ki51.png"},
+	}
+	for id, want := range expected {
+		aircraft := catalogAirByID(t, catalog.Air, id)
+		got := stats{aircraft.Strength, aircraft.Range, aircraft.AirCombat, aircraft.AntiShip, aircraft.AntiGround, aircraft.Picture}
+		if got != want {
+			t.Errorf("%s 数值或素材错误：实际 %+v，期望 %+v", id, got, want)
+		}
+		if _, err := os.Stat("../../content/" + aircraft.Picture); err != nil {
+			t.Errorf("%s 素材不可读：%v", id, err)
 		}
 	}
 }

@@ -69,6 +69,19 @@ func addCoralCarrierFleet(snapshot *Snapshot, fleetID, coord string, diveBombers
 	snapshot.Aviation.Carriers = append(snapshot.Aviation.Carriers, status)
 }
 
+func addCoralEscortCover(snapshot *Snapshot, coord string) {
+	carrier := game.Unit{ID: "6s-cvl", Type: "CVL", FleetID: "6S", Faction: "B", Coord: coord, Strength: 2, MaxStrength: 2}
+	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{
+		ID: carrier.ID, FleetID: "6S", Faction: "B", Coord: coord, Members: []game.Unit{carrier}, MoveKnots: 28,
+	})
+	snapshot.Aviation.Carriers = append(snapshot.Aviation.Carriers, game.CarrierAirStatus{
+		UnitID: carrier.ID, Faction: "B", DeckLength: 6, DeckCapacity: 6,
+		Aircraft: []game.AirUnit{
+			{AircraftState: game.AircraftState{ID: "shoho-a6m-cover", DefinitionID: "fighter", Faction: "B", Kind: "fighter", Status: "hangar", BaseRange: 32, AirCombat: 3}, CarrierID: carrier.ID},
+		},
+	})
+}
+
 func TestCoralJapanDeploymentSplitsAxesAndForwardSubs(t *testing.T) {
 	strategy := coralJapanStrategy(t)
 	snapshot := coralJapanSnapshot()
@@ -147,9 +160,10 @@ func TestCoralJapanMainCarrierKitesAtStandOffAndStrikesAtRange10(t *testing.T) {
 	}
 }
 
-func TestCoralJapanMainHoldsAirfieldWhileGroundBombersSuppressMoresby(t *testing.T) {
+func TestCoralJapanMainAndGroundBombersPrepareMoresbyTogether(t *testing.T) {
 	strategy := coralJapanStrategy(t)
 	snapshot := coralJapanSnapshot()
+	snapshot.Turn = 120
 	addCoralCarrierFleet(snapshot, "MO", "1816", 5, 6, 6)
 	snapshot.Airfields = []game.Airfield{
 		{ID: "af-a-moresby", Faction: "A", Name: "莫尔兹比港机场", Coord: "1611", Type: game.AirfieldLarge, Runways: 3, Strength: 10},
@@ -170,7 +184,6 @@ func TestCoralJapanMainHoldsAirfieldWhileGroundBombersSuppressMoresby(t *testing
 	strikes := ordersOfType(orders, "LAUNCH_STRIKE")
 
 	moHitAirfield := false
-	moStaged := false
 	laeHitMoresby := false
 	for _, order := range strikes {
 		if len(order.AircraftIDs) == 0 {
@@ -180,22 +193,20 @@ func TestCoralJapanMainHoldsAirfieldWhileGroundBombersSuppressMoresby(t *testing
 			if order.Coord == "1611" {
 				moHitAirfield = true
 			}
-			if order.Coord == "" {
-				moStaged = true
-			}
 		}
 		if order.AircraftIDs[0][:3] == "lae" && order.Coord == "1611" {
 			laeHitMoresby = true
 		}
 	}
-	if moHitAirfield {
-		t.Fatalf("MO 在前期不应把航母攻击波浪费在莫尔兹比机场上：%+v", strikes)
-	}
-	if !moStaged {
-		t.Fatalf("MO 无敌舰目标时应在机库预整备对舰波次等待美军航母：%+v", strikes)
+	if !moHitAirfield {
+		t.Fatalf("无敌航母威胁时 MO 应与岸基航空兵并行压制莫尔兹比：%+v", strikes)
 	}
 	if !laeHitMoresby {
 		t.Fatalf("莱城陆攻应负责压制莫尔兹比机场 1611：%+v", strikes)
+	}
+	dispersed := ordersOfType(orders, "SET_STRIKE_DISPERSION")
+	if len(dispersed) == 0 || !dispersed[0].Disperse {
+		t.Fatalf("莫尔兹比准备阶段应按甲板批次持续出击，实际 %+v", orders)
 	}
 }
 
@@ -243,34 +254,86 @@ func TestCoralJapanEscortCarrierCoversTransportAndEvadesEnemyCV(t *testing.T) {
 	}
 }
 
-func TestCoralJapanTransportHoldsUntilThreatClearsOrCommitTurn(t *testing.T) {
+func TestCoralJapanTransportRequiresSuppressionCoastalClearanceAndCover(t *testing.T) {
 	strategy := coralJapanStrategy(t)
-	trs := game.Unit{ID: "6ds-trs", Type: "TRS", FleetID: "6DS", Faction: "B", Coord: "1225"}
-
-	// 前期莫尔兹比机场仍活跃：先集结在 1623 不急着硬冲 1611
-	snapshot := coralJapanSnapshot()
-	snapshot.Turn = 60
-	snapshot.Fleets = []game.FleetGroup{{ID: "6ds-trs", FleetID: "6DS", Faction: "B", Coord: "1225", Members: []game.Unit{trs}, MoveKnots: 12}}
-	snapshot.Airfields = []game.Airfield{{ID: "af-a-moresby", Faction: "A", Coord: "1611", Type: game.AirfieldLarge, Runways: 3, Strength: 10}}
-	memory := &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
-	navs := ordersOfType(strategy.planMovement(snapshot, memory), "SET_AUTO_NAV")
-	if len(navs) != 1 || navs[0].Coord != coralTransportHoldCoord {
-		t.Fatalf("莫尔兹比机场完好时 6DS 应先在 %s 集结待机，实际：%+v", coralTransportHoldCoord, navs)
+	newSnapshot := func() (*Snapshot, *Memory) {
+		snapshot := coralJapanSnapshot()
+		snapshot.Turn = 100
+		trs := game.Unit{ID: "6ds-trs", Type: "TRS", FleetID: "6DS", Faction: "B", Coord: "1623", Card: game.ShipCard{Cargo: 6}}
+		members := []game.Unit{trs}
+		for i := 1; i < 4; i++ {
+			members = append(members, game.Unit{ID: fmt.Sprintf("6ds-trs-%d", i), Type: "TRS", FleetID: "6DS", Faction: "B", Coord: "1623", Card: game.ShipCard{Cargo: 6}})
+		}
+		snapshot.Fleets = []game.FleetGroup{{ID: trs.ID, FleetID: "6DS", Faction: "B", Coord: "1623", Members: members, MoveKnots: 12, MoveCycle: []int{6, 6, 6, 7}}}
+		snapshot.Airfields = []game.Airfield{{ID: "af-a-moresby", Faction: "A", Coord: "1611", Type: game.AirfieldLarge, Runways: 0, Strength: -5}}
+		addCoralEscortCover(snapshot, "1623")
+		return snapshot, &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	}
+	destination := func(snapshot *Snapshot, memory *Memory) string {
+		navs := ordersOfType(strategy.planMovement(snapshot, memory), "SET_AUTO_NAV")
+		for _, nav := range navs {
+			if nav.UnitID == "6ds-trs" {
+				return nav.Coord
+			}
+		}
+		return "1623"
 	}
 
-	// 莫尔兹比机场被压瘫且无近距敌威胁：立刻直奔 1611
-	snapshot.Airfields[0].Strength = -5
-	navs = ordersOfType(strategy.planMovement(snapshot, memory), "SET_AUTO_NAV")
-	if len(navs) != 1 || navs[0].Coord != "1611" {
-		t.Fatalf("莫尔兹比被压瘫后 6DS 应直奔 1611 卸载，实际：%+v", navs)
+	snapshot, memory := newSnapshot()
+	if got := destination(snapshot, memory); got != "1611" {
+		t.Fatalf("岸炮清零、机场压瘫且掩护就位后应允许登陆，实际目的格 %s（ready=%v cargo=%d cover=%v bufferTime=%v goalTime=%v carrier=%v）", got,
+			strategy.coralJapanLandingReady(snapshot, memory, snapshot.Fleets[0]), coralJapanRemainingCargo(snapshot),
+			strategy.coralJapanTransportCoverReady(snapshot, snapshot.Fleets[0]), coralJapanLandingTimeAllows(snapshot, snapshot.Fleets[0], coralSupplyBuffer),
+			coralJapanLandingTimeAllows(snapshot, snapshot.Fleets[0], coralSupplyGoal), strategy.coralJapanLandingCarrierThreat(snapshot, memory, snapshot.Fleets[0]))
 	}
 
-	// 即使机场未瘫，到达最晚启程回合仍须坚决奔赴 1611
-	snapshot.Airfields[0].Strength = 5
-	snapshot.Turn = coralTransportCommitTurn
-	navs = ordersOfType(strategy.planMovement(snapshot, memory), "SET_AUTO_NAV")
-	if len(navs) != 1 || navs[0].Coord != "1611" {
-		t.Fatalf("到达最晚启程回合 %d 时 6DS 必须奔赴 1611，实际：%+v", coralTransportCommitTurn, navs)
+	snapshot, memory = newSnapshot()
+	snapshot.Airfields[0].Coastal = 4
+	if got := destination(snapshot, memory); got == "1611" {
+		t.Fatal("岸炮未清零时不得进入莫尔兹比")
+	}
+
+	snapshot, memory = newSnapshot()
+	snapshot.Turn = 350
+	if got := destination(snapshot, memory); got == "1611" {
+		t.Fatal("超过登陆时间窗口后不得沿用旧规则强行冲滩")
+	}
+
+	snapshot, memory = newSnapshot()
+	snapshot.Airfields[0].Runways, snapshot.Airfields[0].Strength = 3, 5
+	if got := destination(snapshot, memory); got != coralForwardHoldCoord {
+		t.Fatalf("岸炮已清但航空兵未解决时应只前推待机，不得卸载，实际目的格 %s", got)
+	}
+
+	snapshot, memory = newSnapshot()
+	snapshot.EnemyAir, _ = json.Marshal([]game.AirContact{{Kind: "cap", Coord: "1611", SizeBand: game.AirSizeLarge}})
+	if got := destination(snapshot, memory); got == "1611" {
+		t.Fatal("莫尔兹比仍有大规模 CAP 时不得登陆")
+	}
+
+	snapshot, memory = newSnapshot()
+	snapshot.EnemyAir, _ = json.Marshal([]game.AirContact{{Coord: "1823", SizeBand: game.AirSizeLarge}})
+	if got := destination(snapshot, memory); got == "1611" {
+		t.Fatal("已发现大型敌方编队接近运输队时不得继续登陆")
+	}
+
+	snapshot, memory = newSnapshot()
+	addCarrierContact(snapshot, "TF11", "2223")
+	if got := destination(snapshot, memory); got == "1611" {
+		t.Fatal("美军航母覆盖运输走廊时不得登陆")
+	}
+
+	snapshot, memory = newSnapshot()
+	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{ID: "tf44-ca", FleetID: "TF44", Faction: "A", Coord: "2023", ContactLevel: 3, ContactCapitals: []string{"heavy_cruiser"}})
+	if got := destination(snapshot, memory); got == "1611" {
+		t.Fatal("美军水面舰队能够截击运输队时不得登陆")
+	}
+
+	snapshot, memory = newSnapshot()
+	snapshot.Fleets = snapshot.Fleets[:1]
+	snapshot.Aviation.Carriers = nil
+	if got := destination(snapshot, memory); got == "1611" {
+		t.Fatal("祥凤掩护未就位时不得登陆")
 	}
 }
 
@@ -457,7 +520,7 @@ func TestCoralJapanRabaulTransfersToLaeAndLaePrioritizesMoresbyWithFullEscort(t 
 	}
 }
 
-func TestCoralJapanMainAdvancesToSuppressMoresbyWhenUSCarriersAvoid(t *testing.T) {
+func TestCoralJapanMainSupportsMoresbyWhenGroundBombersAreInsufficient(t *testing.T) {
 	strategy := coralJapanStrategy(t)
 	snapshot := coralJapanSnapshot()
 	snapshot.Turn = 145
@@ -466,7 +529,7 @@ func TestCoralJapanMainAdvancesToSuppressMoresbyWhenUSCarriersAvoid(t *testing.T
 		{ID: "af-a-moresby", Faction: "A", Name: "莫尔兹比港机场", Coord: "1611", Type: game.AirfieldLarge, Runways: 3, Strength: 10},
 		{ID: "af-b-lae", Faction: "B", Name: "莱城机场", Coord: "0910", Type: game.AirfieldMedium, Runways: 2, Strength: 10},
 	}
-	for i := 0; i < 4; i++ {
+	for i := 0; i < 2; i++ {
 		snapshot.GroundAircraft = append(snapshot.GroundAircraft, game.AirUnit{
 			AircraftState: game.AircraftState{
 				ID: fmt.Sprintf("lae-g4m-%d", i), DefinitionID: "g4m", Faction: "B",
@@ -484,10 +547,10 @@ func TestCoralJapanMainAdvancesToSuppressMoresbyWhenUSCarriersAvoid(t *testing.T
 		}
 	}
 	if !moHitMoresby {
-		t.Fatalf("第 145 回合美军航母隐身避战且莫尔兹比仍活跃时，MO 应出动舰载机协助压制 1611，实际 %+v", ordersOfType(orders, "LAUNCH_STRIKE"))
+		t.Fatalf("岸基攻击机不足且莫尔兹比仍活跃时，MO 应出动舰载机协助压制 1611，实际 %+v", ordersOfType(orders, "LAUNCH_STRIKE"))
 	}
 	if memory.Movements["MO"].Kind != movementSupport || memory.Movements["MO"].Objective != "1611" {
-		t.Fatalf("美军航母隐身且莫尔兹比活跃时，MO 应转入压制莫尔兹比阵位，实际 %+v", memory.Movements["MO"])
+		t.Fatalf("岸基攻击机不足且莫尔兹比活跃时，MO 应转入压制莫尔兹比阵位，实际 %+v", memory.Movements["MO"])
 	}
 }
 
@@ -496,9 +559,8 @@ func TestCoralJapanFullScenarioExecution(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载珊瑚海剧本失败：%v", err)
 	}
-	// 投送是整局的结果，三个种子太容易因为一次规则改动带来的随机流变化而全空；
-	// 用更多种子检验"日军 Bot 至少能在一部分对局里完成投送"，而不是绑定某几个幸运种子。
-	deliveredSeeds := 0
+	// 这些随机整局用于检查侦察、打击、护航与登陆闸门在长期对抗中不会失效。
+	// 是否卸载由战场条件决定；满足全部许可后的实际投送由确定性整局单独验证。
 	for _, seed := range []uint64{1, 5, 7, 42, 101, 2026} {
 		state, err := game.NewState(scenario, gameMap, catalog, seed)
 		if err != nil {
@@ -588,12 +650,5 @@ func TestCoralJapanFullScenarioExecution(t *testing.T) {
 		if jpRejected > 0 {
 			t.Fatalf("seed=%d 日军命令不应被引擎拒绝，共被拒 %d/%d 条", seed, jpRejected, jpOrdersTotal)
 		}
-		if delivered >= 20 {
-			deliveredSeeds++
-		}
-	}
-	if deliveredSeeds == 0 {
-		t.Fatal("多组随机种子下日军一次都未能完成莫尔兹比港 20 点投送目标")
 	}
 }
-

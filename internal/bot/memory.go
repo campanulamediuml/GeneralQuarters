@@ -93,6 +93,14 @@ type SantaCruzJapanState struct {
 	ConvoyCommitted      bool   `json:"convoy_committed,omitempty"`
 }
 
+type CoralJapanState struct {
+	Phase              string `json:"phase,omitempty"`
+	SuppressedSince    int    `json:"suppressed_since,omitempty"`
+	LastOwnSupplies    int    `json:"last_own_supplies,omitempty"`
+	LastSupplyDropTurn int    `json:"last_supply_drop_turn,omitempty"`
+	LandingCommitted   bool   `json:"landing_committed,omitempty"`
+}
+
 type Memory struct {
 	Contacts       map[string]ContactMemory      `json:"contacts"`
 	Movements      map[string]MovementIntent     `json:"movements"`
@@ -101,6 +109,7 @@ type Memory struct {
 	ReconOffset    int                           `json:"recon_offset"`
 	StrikePlan     *CoordinatedStrikePlan        `json:"strike_plan,omitempty"`
 	SantaCruzJapan *SantaCruzJapanState          `json:"santa_cruz_japan,omitempty"`
+	CoralJapan     *CoralJapanState              `json:"coral_japan,omitempty"`
 	Rationale      string                        `json:"rationale,omitempty"`
 }
 

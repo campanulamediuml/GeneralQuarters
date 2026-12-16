@@ -1,6 +1,6 @@
 {
  "id": "marianas_historical",
- "version": 2,
+ "version": 3,
  "units": [
   {
    "id": "us-cv-01",
@@ -11606,6 +11606,65 @@
    "anti_ship": 0,
    "anti_ground": 1,
    "seaplane": true
+  },
+  {
+   "id": "a6m22",
+   "faction": "B",
+   "name": "战斗机",
+   "model": "A6M2 零战22型",
+   "picture": "misc/image/aircraft/a6m2.png",
+   "picture_mode": "image",
+   "kind": "fighter",
+   "strength": 1,
+   "range": 22,
+   "air_combat": 3,
+   "anti_ship": 0,
+   "anti_ground": 0,
+   "bomb_capable": true
+  },
+  {
+   "id": "j2m",
+   "faction": "B",
+   "name": "战斗机",
+   "model": "J2M 雷电",
+   "picture": "misc/image/aircraft/j2m.png",
+   "picture_mode": "image",
+   "kind": "fighter",
+   "strength": 3,
+   "range": 17,
+   "air_combat": 4,
+   "anti_ship": 0,
+   "anti_ground": 0
+  },
+  {
+   "id": "ki43",
+   "faction": "B",
+   "name": "战斗机",
+   "model": "Ki-43 一式战",
+   "picture": "misc/image/aircraft/ki43.png",
+   "picture_mode": "image",
+   "kind": "fighter",
+   "strength": 1,
+   "range": 14,
+   "air_combat": 3,
+   "anti_ship": 0,
+   "anti_ground": 0
+  },
+  {
+   "id": "ki51",
+   "faction": "B",
+   "name": "陆基袭击机",
+   "model": "Ki-51 九九袭击机",
+   "picture": "misc/image/aircraft/ki51.png",
+   "picture_mode": "image",
+   "kind": "level_bomber",
+   "strength": 2,
+   "range": 9,
+   "air_combat": 0,
+   "anti_ship": 1,
+   "anti_ground": 1,
+   "bomb_capable": true,
+   "airfield_only": true
   },
   {
    "id": "a6m5",

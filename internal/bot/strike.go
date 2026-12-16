@@ -165,7 +165,7 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 				continue
 			}
 		} else if s.coralJapan() || s.midwayJapan() {
-			if airfield.Strength <= -5 {
+			if airfield.Strength <= -5 && (!s.coralJapan() || airfield.Coastal <= 0) {
 				continue
 			}
 		} else if s.coralUS() || s.midwayUS() {
@@ -182,15 +182,17 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 		case game.AirfieldMedium:
 			score += 20
 		}
-		if s.coralJapan() && airfield.Coord == "1611" {
-			// 日军岸基陆攻在莫尔兹比未彻底压瘫（Strength > -3）前全力集火压制莫尔兹比，不被外围水面舰分心；
-			// 压瘫后维持补刀防止跑道自修回正。
+		if s.coralJapan() && airfield.Coord == coralMoresbyCoord {
 			if role == "ground" {
-				if airfield.Strength > -3 {
+				if airfield.Coastal > 0 {
+					score += 3800000
+				} else if airfield.Strength > -3 {
 					score += 3500000
 				} else {
 					score += 500000
 				}
+			} else if airfield.Coastal > 0 && coralJapanLandingOperationActive(snapshot) {
+				score += 2600000
 			} else if airfield.Strength >= 0 {
 				score += 2000000
 			}
@@ -449,7 +451,7 @@ const carrierHoldMargin = 6
 // 等航母进入范围时正好整队不在位。
 func (s *HeuristicStrategy) holdsAirfieldStrikes(snapshot *Snapshot, memory *Memory, own game.FleetGroup, role string) bool {
 	if s.coralJapan() && role == "main" {
-		return s.coralMainHoldsAirfieldStrikes(snapshot)
+		return s.coralMainHoldsAirfieldStrikes(snapshot, memory)
 	}
 	if s.coralUS() && role == "main" {
 		return s.coralUSMainHoldsAirfieldStrikes(snapshot)
@@ -547,6 +549,9 @@ func (s *HeuristicStrategy) retargetWaitingCarrierStrike(snapshot *Snapshot, own
 		ids = append(ids, aircraft.ID)
 	}
 	orders := []game.Order{setStrikeTargetOrder(task.ID, target)}
+	if s.coralJapan() && target.airfield.Coord == coralMoresbyCoord && !task.Disperse {
+		orders = append(orders, game.Order{Type: "SET_STRIKE_DISPERSION", AircraftID: task.ID, Disperse: true})
+	}
 	return append(orders, s.strikeLoadoutOrders(snapshot, ids, target)...)
 }
 
@@ -955,8 +960,29 @@ func carrierWaveExtraTurns(snapshot *Snapshot, task *game.AirTask, ids []string)
 	return extra
 }
 
+func coralJapanShouldSetDispersion(snapshot *Snapshot, taskID string) bool {
+	if taskID == "" {
+		return true
+	}
+	for _, tasks := range [][]game.AirTask{snapshot.Aviation.Tasks, snapshot.GroundTasks} {
+		for _, task := range tasks {
+			if task.ID == taskID {
+				return !task.Disperse
+			}
+		}
+	}
+	return false
+}
+
 func (s *HeuristicStrategy) strikeAssignmentOrders(snapshot *Snapshot, ids []string, status string, launch game.Order, target strikeTarget) []game.Order {
 	orders := []game.Order{launch}
+	if s.coralJapan() && target.airfield.Coord == coralMoresbyCoord && len(ids) > 0 && coralJapanShouldSetDispersion(snapshot, launch.TaskID) {
+		id := ids[0]
+		if launch.TaskID != "" {
+			id = launch.TaskID
+		}
+		orders = append(orders, game.Order{Type: "SET_STRIKE_DISPERSION", AircraftID: id, Disperse: true})
+	}
 	if status == "hangar" || status == "service" {
 		orders = append(orders, s.strikeLoadoutOrders(snapshot, ids, target)...)
 	}
