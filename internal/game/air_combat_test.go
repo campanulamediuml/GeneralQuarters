@@ -16,6 +16,43 @@ func TestAirCombatChanceTable(t *testing.T) {
 	}
 }
 
+func TestDogfightInitiativeUsesAirCombatAndRandomizesTies(t *testing.T) {
+	lowActedFirst := false
+	firstByID := map[string]bool{}
+	for seed := uint64(1); seed <= 128; seed++ {
+		low := &AirUnit{AircraftState: AircraftState{ID: "low", Kind: "dive_bomber", AirCombat: 0}}
+		high := &AirUnit{AircraftState: AircraftState{ID: "high", Kind: "fighter", AirCombat: 3}}
+		state := State{RNGState: seed}
+		rolls := rollDogfightInitiative(&state, []*AirUnit{low}, []*AirUnit{high})
+		if len(rolls) != 2 || rolls[0].score < rolls[1].score {
+			t.Fatalf("先攻排序错误：%+v", rolls)
+		}
+		for _, roll := range rolls {
+			die := roll.score - roll.aircraft.AirCombat
+			if die < 1 || die > 6 {
+				t.Fatalf("先攻应由 1D6+对空值组成：%+v", roll)
+			}
+		}
+		if rolls[0].aircraft.ID == "low" && rolls[0].score > rolls[1].score {
+			lowActedFirst = true
+		}
+
+		a := &AirUnit{AircraftState: AircraftState{ID: "a", Kind: "fighter", AirCombat: 3}}
+		b := &AirUnit{AircraftState: AircraftState{ID: "b", Kind: "fighter", AirCombat: 3}}
+		state = State{RNGState: seed}
+		rolls = rollDogfightInitiative(&state, []*AirUnit{a}, []*AirUnit{b})
+		if rolls[0].score == rolls[1].score {
+			firstByID[rolls[0].aircraft.ID] = true
+		}
+	}
+	if !lowActedFirst {
+		t.Fatal("低对空算子从未凭骰点取得先攻")
+	}
+	if !firstByID["a"] || !firstByID["b"] {
+		t.Fatalf("同点应随机决定先后，实际先手机分布：%v", firstByID)
+	}
+}
+
 func TestStrikeAllowsEscortFighters(t *testing.T) {
 	state := sandboxState(t)
 	order := Order{Type: "LAUNCH_STRIKE", AircraftIDs: []string{"b-cv-01-fighter-x1", "b-cv-01-dive_bomber-x1"}}
@@ -35,7 +72,7 @@ func TestAirStrikeResolvesCAPAndReturns(t *testing.T) {
 	// 目标舰队必须和 CAP 母舰同格，否则 CAP 不会进入拦截范围
 	state.Units["b-cv-01"].Coord = "0608"
 	disablePilotTrigger(t) // 这条回归依赖固定随机序列，先关掉 DC 掷骰
-	state.RNGState = 101
+	state.RNGState = 1
 	events := resolveAirStrike(&state, "strike-a", "0608")
 	if len(state.AirCombats) != 1 {
 		t.Fatalf("没有生成空战报告：%+v", events)
@@ -132,6 +169,39 @@ func TestAmmunitionDepletionThresholds(t *testing.T) {
 			t.Fatalf("%s弹药比例%d/%d=%v，期望%v", test.faction, test.own, test.opposing, got, test.want)
 		}
 	}
+}
+
+func TestAmmunitionRatioIncludesBombers(t *testing.T) {
+	for seed := uint64(1); seed <= 1024; seed++ {
+		probe := seed
+		roll := probabilityRoll(&probe)
+		if roll < 50 || roll >= 75 {
+			continue
+		}
+		fighter := &AirUnit{AircraftState: AircraftState{ID: "fighter", Faction: "A", Kind: "fighter"}}
+		bomber := &AirUnit{AircraftState: AircraftState{ID: "bomber", Faction: "A", Kind: "dive_bomber"}}
+		torpedo := &AirUnit{AircraftState: AircraftState{ID: "torpedo", Faction: "A", Kind: "torpedo_bomber"}}
+		attackers := []*AirUnit{fighter, bomber, torpedo}
+		defenders := []*AirUnit{}
+		state := State{RNGState: seed, Doctrines: map[string]string{"A": "us", "B": "japan"}, Aircraft: map[string]*AirUnit{}}
+		for _, aircraft := range attackers {
+			state.Aircraft[aircraft.ID] = aircraft
+		}
+		for _, id := range []string{"cap-a", "cap-b", "cap-c"} {
+			aircraft := &AirUnit{AircraftState: AircraftState{ID: id, Faction: "B", Kind: "fighter"}}
+			state.Aircraft[id] = aircraft
+			defenders = append(defenders, aircraft)
+		}
+		resolveAmmunition(&state, attackers, defenders, &AirCombatReport{})
+		if fighter.Returning {
+			t.Fatalf("骰值 %.2f 位于 50%%–75%%：3:3 不应耗尽，旧战斗机口径 1:3 会错误耗尽", roll)
+		}
+		if bomber.Returning || torpedo.Returning {
+			t.Fatal("轰炸机只计入兵力比例，不应进行弹药耗尽判定")
+		}
+		return
+	}
+	t.Fatal("找不到位于 50%–75% 的测试骰值")
 }
 
 func TestStrikeWeightsAndHitModifiers(t *testing.T) {

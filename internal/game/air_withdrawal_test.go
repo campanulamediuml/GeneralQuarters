@@ -46,22 +46,60 @@ func TestWithdrawalCAPDoesNotAttackTwice(t *testing.T) {
 	}
 }
 
-func TestWithdrawalEscortScreensBomberFromSecondCAPAttack(t *testing.T) {
+func TestFullDogfightAttackerActsInSecondRound(t *testing.T) {
 	disablePilotTrigger(t)
-	fullCombatHitBomber := false
-	for seed := uint64(1); seed <= 64; seed++ {
-		fullState, _ := runWithdrawalCombat(seed, true, false)
-		fullBomber := fullState.Aircraft["bomber"]
-		if fullBomber == nil || fullBomber.Returning {
-			fullCombatHitBomber = true
+	for seed := uint64(1); seed <= 128; seed++ {
+		run := func(withdrawal bool) *AirUnit {
+			attacker := &AirUnit{AircraftState: AircraftState{ID: "attacker", Faction: "A", Kind: "dive_bomber", Status: "attack", AirCombat: 10, Strength: 4}}
+			defender := &AirUnit{AircraftState: AircraftState{ID: "defender", Faction: "B", Kind: "dive_bomber", Status: "cap", AirCombat: 0, Strength: 4}}
+			state := State{RNGState: seed, Aircraft: map[string]*AirUnit{attacker.ID: attacker, defender.ID: defender}}
+			if withdrawal {
+				resolveWithdrawalDogfight(&state, []*AirUnit{attacker}, []*AirUnit{defender}, &AirCombatReport{})
+			} else {
+				resolveDogfight(&state, []*AirUnit{attacker}, []*AirUnit{defender}, &AirCombatReport{})
+			}
+			return state.Aircraft[defender.ID]
 		}
-		withdrawalState, _ := runWithdrawalCombat(seed, true, true)
-		bomber := withdrawalState.Aircraft["bomber"]
-		if bomber == nil || bomber.Returning {
-			t.Fatalf("种子 %d：撤离阶段 CAP 攻击护航后仍第二次攻击了轰炸机", seed)
+		full := run(false)
+		oneRound := run(true)
+		if (full == nil || full.Returning) && oneRound != nil && !oneRound.Returning {
+			return
 		}
 	}
-	if !fullCombatHitBomber {
-		t.Fatal("完整空战没有第二次攻击轰炸机，测试前提不成立")
+	t.Fatal("完整遭遇空战没有体现攻击方的第二轮行动")
+}
+
+func TestCAPCanTargetAnyPositionInAttackFormation(t *testing.T) {
+	disablePilotTrigger(t)
+	for seed := uint64(1); seed <= 128; seed++ {
+		first := &AirUnit{AircraftState: AircraftState{ID: "first", Faction: "A", Kind: "dive_bomber", Status: "attack", AirCombat: 0, Strength: 4}}
+		last := &AirUnit{AircraftState: AircraftState{ID: "last", Faction: "A", Kind: "torpedo_bomber", Status: "attack", AirCombat: 0, Strength: 4}}
+		escort := &AirUnit{AircraftState: AircraftState{ID: "escort", Faction: "A", Kind: "fighter", Status: "attack", AirCombat: 0, Strength: 4}}
+		cap := &AirUnit{AircraftState: AircraftState{ID: "cap", Faction: "B", Kind: "fighter", Status: "cap", AirCombat: 10, Strength: 4}}
+		attackers := []*AirUnit{first, last, escort}
+		state := State{RNGState: seed, Doctrines: map[string]string{"A": "us", "B": "japan"}, Aircraft: map[string]*AirUnit{}}
+		for _, aircraft := range append(attackers, cap) {
+			state.Aircraft[aircraft.ID] = aircraft
+		}
+		resolveWithdrawalDogfight(&state, attackers, []*AirUnit{cap}, &AirCombatReport{})
+		if last := state.Aircraft["last"]; last == nil || last.Returning {
+			return
+		}
+	}
+	t.Fatal("编队末尾的攻击机从未被 CAP 抽中，目标池不应受排列或列位置限制")
+}
+
+func TestCAPRandomlyTargetsEscortOrBomber(t *testing.T) {
+	disablePilotTrigger(t)
+	hitBomber, hitEscort := false, false
+	for seed := uint64(1); seed <= 64; seed++ {
+		state, _ := runWithdrawalCombat(seed, true, true)
+		bomber := state.Aircraft["bomber"]
+		hitBomber = hitBomber || bomber == nil || bomber.Returning
+		escort := state.Aircraft["escort"]
+		hitEscort = hitEscort || escort == nil || escort.Damaged || escort.Maintenance > 0
+	}
+	if !hitBomber || !hitEscort {
+		t.Fatalf("CAP 应在护航和轰炸机之间随机选目标：命中轰炸机=%v，命中护航=%v", hitBomber, hitEscort)
 	}
 }

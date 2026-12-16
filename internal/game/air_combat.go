@@ -294,35 +294,22 @@ func ammunitionDepletionChance(state State, faction string, own, opposing int) f
 	return rulesFor(state, faction).AmmunitionDepletionChance(own, opposing)
 }
 
-func countFighters(group []*AirUnit) int {
-	n := 0
-	for _, unit := range group {
-		if unit != nil && unit.Kind == "fighter" {
-			n++
-		}
-	}
-	return n
-}
-
 func resolveAmmunition(state *State, attackers, defenders []*AirUnit, report *AirCombatReport) []EngineEvent {
 	events := []EngineEvent{}
 	groups := []struct {
-		own        []*AirUnit
-		opposing   []*AirUnit
-		ownSide    bool
-		ownCount   int
-		otherCount int
+		own      []*AirUnit
+		opposing []*AirUnit
+		ownSide  bool
 	}{
-		// 规则书 9.4：空战弹药比例分子为本方战斗机算子数，分母为对方飞机算子数。
-		{own: attackers, opposing: defenders, ownSide: true, ownCount: countFighters(attackers), otherCount: len(defenders)},
-		{own: defenders, opposing: attackers, ownSide: false, ownCount: countFighters(defenders), otherCount: len(attackers)},
+		{own: attackers, opposing: defenders, ownSide: true},
+		{own: defenders, opposing: attackers, ownSide: false},
 	}
 	for _, group := range groups {
 		for _, aircraft := range group.own {
 			if aircraft.Kind != "fighter" || !operationalAircraft(state, aircraft) {
 				continue
 			}
-			chance := ammunitionDepletionChance(*state, aircraft.Faction, group.ownCount, group.otherCount)
+			chance := ammunitionDepletionChance(*state, aircraft.Faction, len(group.own), len(group.opposing))
 			if probabilityRoll(&state.RNGState) >= chance {
 				continue
 			}
@@ -344,10 +331,34 @@ func resolveWithdrawalDogfight(state *State, attackers, defenders []*AirUnit, re
 	return resolveDogfightPhase(state, attackers, defenders, report, true)
 }
 
-// resolveDogfightPhase 按规则书的"列"展开空战（规则书 725–767 行）：
-// 第一行攻击机、第二行 CAP（CAP 多于攻击机时同列堆叠）、第三行护航（只挂在有 CAP 的列上）。
-// 每列依次：护航打 CAP → CAP 打护航 → 轰炸机打 CAP → CAP 打轰炸机。
-// 撤离阶段只执行 CAP 的第一次攻击，不再进行最后一次 CAP 打轰炸机。
+type dogfightInitiative struct {
+	aircraft   *AirUnit
+	score      int
+	tieBreaker uint64
+}
+
+func rollDogfightInitiative(state *State, attackers, defenders []*AirUnit) []dogfightInitiative {
+	rolls := make([]dogfightInitiative, 0, len(attackers)+len(defenders))
+	for _, aircraft := range attackers {
+		rolls = append(rolls, dogfightInitiative{aircraft: aircraft, score: d6(state) + aircraft.AirCombat, tieBreaker: nextUint64(&state.RNGState)})
+	}
+	for _, aircraft := range defenders {
+		rolls = append(rolls, dogfightInitiative{aircraft: aircraft, score: d6(state) + aircraft.AirCombat, tieBreaker: nextUint64(&state.RNGState)})
+	}
+	sort.Slice(rolls, func(i, j int) bool {
+		if rolls[i].score != rolls[j].score {
+			return rolls[i].score > rolls[j].score
+		}
+		if rolls[i].tieBreaker != rolls[j].tieBreaker {
+			return rolls[i].tieBreaker > rolls[j].tieBreaker
+		}
+		return rolls[i].aircraft.ID < rolls[j].aircraft.ID
+	})
+	return rolls
+}
+
+// resolveDogfightPhase 全体以 1d6+对空值决定统一行动顺序，并从对方整个参战编队随机选目标。
+// 遭遇空战中双方均按相同先攻行动两轮，撤离空战只有一轮。
 func resolveDogfightPhase(state *State, attackers, defenders []*AirUnit, report *AirCombatReport, withdrawal bool) []EngineEvent {
 	if report.AttackerHits == nil {
 		report.AttackerHits = []AirHitDetail{}
@@ -381,69 +392,26 @@ func resolveDogfightPhase(state *State, attackers, defenders []*AirUnit, report 
 			}
 		}
 	}
-	escorts := []*AirUnit{}
-	bombers := []*AirUnit{}
-	for _, aircraft := range attackers {
-		if aircraft.Kind == "fighter" {
-			escorts = append(escorts, aircraft)
-			continue
-		}
-		bombers = append(bombers, aircraft)
-	}
-	// 约定已取消："没有护航就抛弹转护航"从规则书里删掉了。
-	// 轰炸机只能带着炸弹去投，护航是编队自己的责任，不该在结算时被悄悄改派。
-	// 第一行：攻击机（轰炸机排在最前，护航紧随其后），至少一列
-	columns := len(bombers)
-	if columns < len(attackers) {
-		columns = len(attackers)
-	}
-	if columns < 1 {
-		columns = 1
-	}
-	type column struct {
-		cap    []*AirUnit
-		escort []*AirUnit
-		bomber []*AirUnit
-	}
-	cols := make([]column, columns)
-	for index, aircraft := range bombers {
-		cols[index%columns].bomber = append(cols[index%columns].bomber, aircraft)
-	}
-	for index, aircraft := range escorts {
-		cols[index%columns].escort = append(cols[index%columns].escort, aircraft)
-	}
-	// 第二行：CAP 依次铺到各列，超过列数时从第一列开始堆叠
-	for index, aircraft := range defenders {
-		cols[index%columns].cap = append(cols[index%columns].cap, aircraft)
-	}
 	hitUnits := map[string]bool{}
-	bomberPenalty, capBonus := 0, 0
-	if len(escorts) == 0 {
-		bomberPenalty = -1
-		capBonus = 1
-	}
 	pilotTiers := rollPilotTiers(state, attackers, defenders)
-	for _, col := range cols {
-		// 1) 护航战斗机轮流攻击本列 CAP
-		for _, escort := range col.escort {
-			events = append(events, performAirAttack(state, escort, col.cap, 0, pilotTiers, hitUnits, report, true)...)
+	defenderIDs := map[string]bool{}
+	for _, aircraft := range defenders {
+		defenderIDs[aircraft.ID] = true
+	}
+	rolls := rollDogfightInitiative(state, attackers, defenders)
+	attack := func(roll dogfightInitiative) {
+		if defenderIDs[roll.aircraft.ID] {
+			events = append(events, performAirAttack(state, roll.aircraft, attackers, 0, pilotTiers, hitUnits, report, false)...)
+			return
 		}
-		// 2) CAP 轮流攻击本列护航；没有护航时攻击本列轰炸机
-		targets := col.escort
-		if len(targets) == 0 {
-			targets = col.bomber
-		}
-		for _, cap := range col.cap {
-			events = append(events, performAirAttack(state, cap, targets, 0, pilotTiers, hitUnits, report, false)...)
-		}
-		// 3) 轰炸机与 CAP 轮流交战
-		for _, bomber := range col.bomber {
-			events = append(events, performAirAttack(state, bomber, col.cap, bomberPenalty, pilotTiers, hitUnits, report, true)...)
-		}
-		if !withdrawal {
-			for _, cap := range col.cap {
-				events = append(events, performAirAttack(state, cap, col.bomber, capBonus, pilotTiers, hitUnits, report, false)...)
-			}
+		events = append(events, performAirAttack(state, roll.aircraft, defenders, 0, pilotTiers, hitUnits, report, true)...)
+	}
+	for _, roll := range rolls {
+		attack(roll)
+	}
+	if !withdrawal {
+		for _, roll := range rolls {
+			attack(roll)
 		}
 	}
 	for _, aircraft := range attackers {

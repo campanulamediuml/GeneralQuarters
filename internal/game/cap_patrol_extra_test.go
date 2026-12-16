@@ -126,34 +126,6 @@ func TestReconCAPAttackHasDiminishingReturns(t *testing.T) {
 	}
 }
 
-// TestDogfightColumnsStackCAP 列式空战：CAP 多于攻击机时同列堆叠，所有 CAP 都能参战。
-func TestDogfightColumnsStackCAP(t *testing.T) {
-	state := sandboxState(t)
-	attacker := &AirUnit{AircraftState: AircraftState{ID: "bomb", Faction: "A", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 1, TaskID: "t", TaskKind: "attack"}, CarrierID: "a2-cv-01"}
-	caps := []*AirUnit{
-		{AircraftState: AircraftState{ID: "cap1", Faction: "B", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5}},
-		{AircraftState: AircraftState{ID: "cap2", Faction: "B", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5}},
-		{AircraftState: AircraftState{ID: "cap3", Faction: "B", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5}},
-	}
-	state.Aircraft = map[string]*AirUnit{attacker.ID: attacker}
-	for _, cap := range caps {
-		state.Aircraft[cap.ID] = cap
-	}
-	report := AirCombatReport{}
-	resolveDogfight(&state, []*AirUnit{attacker}, caps, &report)
-	if report.DefenderCount != 0 {
-		t.Fatalf("DefenderCount 应由调用方统计：%d", report.DefenderCount)
-	}
-	// CAP 三次攻击机会都针对唯一的轰炸机
-	attacks := 0
-	for _, hit := range report.AttackerHits {
-		if hit.Attacker == "cap1" || hit.Attacker == "cap2" || hit.Attacker == "cap3" {
-			attacks++
-		}
-	}
-	_ = attacks
-}
-
 // TestDCTModifierWhenWarned 被提前发现的空袭：命中结算 DCT +1，更容易打出严重伤害。
 func TestDCTModifierWhenWarned(t *testing.T) {
 	state := sandboxState(t)

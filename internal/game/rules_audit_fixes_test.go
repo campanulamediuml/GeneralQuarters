@@ -342,18 +342,15 @@ func TestRadarDamageTableSplitsFireControlAndSurfaceRadar(t *testing.T) {
 	}
 }
 
-// 9.4 空战弹药比例只计战斗机；9.5/9.6 投弹概率边界 0–100%（仅高空 5% 保底）；1.3/6.2 鱼雷沉没中止后续 DCT。
+// 9.4 空战弹药比例计入全部参战飞机；9.5/9.6 投弹概率边界 0–100%（仅高空 5% 保底）；1.3/6.2 鱼雷沉没中止后续 DCT。
 func TestAmmoRatioHitBoundsAndTorpedoSinkStop(t *testing.T) {
-	if got := countFighters([]*AirUnit{
-		{AircraftState: AircraftState{Kind: "fighter"}},
-		{AircraftState: AircraftState{Kind: "dive_bomber"}},
-		{AircraftState: AircraftState{Kind: "torpedo_bomber"}},
-	}); got != 1 {
-		t.Fatalf("战斗机计数应为 1，实际 %d", got)
+	state := State{Doctrines: map[string]string{"A": "us"}}
+	if got := ammunitionDepletionChance(state, "A", 3, 3); got != 50 {
+		t.Fatalf("全部参战飞机 3:3 应落入美军 50%% 弹药耗尽档，实际 %.0f%%", got)
 	}
 
 	// 普通轰炸机在极高轻防空+恶劣条件下降至 0%（不再被硬保底 5%）。
-	state := State{Map: MapDefinition{Rows: 4, Cols: 4, Cells: []MapCell{{Coord: "0202", Terrain: "sea", Weather: "rain"}}}}
+	state = State{Map: MapDefinition{Rows: 4, Cols: 4, Cells: []MapCell{{Coord: "0202", Terrain: "sea", Weather: "rain"}}}}
 	bomber := &AirUnit{AircraftState: AircraftState{Kind: "dive_bomber", Loadout: LoadoutBomb, Damaged: true}, Confusion: true}
 	dd := &Unit{Type: "DD", Coord: "0202", Card: ShipCard{SpeedClass: "fast", LightAA: 49}}
 	if got := strikeHitChance(state, bomber, dd, false, true); got != 0 {
