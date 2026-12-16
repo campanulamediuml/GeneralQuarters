@@ -208,6 +208,19 @@ func priorDetection(state State, observer string, enemies []Unit) bool {
 	return false
 }
 
+func isTorpedoSquadron(members []Unit) bool {
+	if len(members) == 0 {
+		return false
+	}
+	for _, unit := range members {
+		switch unit.Type {
+		case "TRS", "BB", "BC", "CV", "CVE", "CVL":
+			return false
+		}
+	}
+	return true
+}
+
 func surpriseScore(state *State, faction string, members, enemies []Unit, prior bool) (int, []string) {
 	score := d6(state)
 	modifiers := []string{}
@@ -221,14 +234,7 @@ func surpriseScore(state *State, faction string, members, enemies []Unit, prior 
 		modifiers = append(modifiers, "夜战+1")
 	}
 	if rules.SurpriseTorpedoBonus > 0 {
-		torpedoFleet := true
-		for _, unit := range members {
-			switch unit.Type {
-			case "TRS", "BB", "BC", "CV", "CVE", "CVL":
-				torpedoFleet = false
-			}
-		}
-		if torpedoFleet {
+		if isTorpedoSquadron(members) {
 			score += rules.SurpriseTorpedoBonus
 			modifiers = append(modifiers, fmt.Sprintf("雷击队+%d", rules.SurpriseTorpedoBonus))
 		}
@@ -820,11 +826,32 @@ func torpedoReady(state *State, members []Unit) bool {
 	return false
 }
 
+func lowestSurpriseEnemy(state *State, fleet *battleFleet, ordered []*battleFleet) *battleFleet {
+	low := (*battleFleet)(nil)
+	lowCandidates := []*battleFleet{}
+	for _, other := range ordered {
+		if other.faction == fleet.faction || other.alive(state) == 0 {
+			continue
+		}
+		if low == nil || other.surprise < low.surprise {
+			low = other
+			lowCandidates = []*battleFleet{other}
+		} else if other.surprise == low.surprise {
+			lowCandidates = append(lowCandidates, other)
+		}
+	}
+	if len(lowCandidates) > 1 {
+		low = lowCandidates[nextUint64(&state.RNGState)%uint64(len(lowCandidates))]
+	}
+	return low
+}
+
 // resolveSurfaceBattle 结算一个 hex 里的一轮水面混战。
 //
 // 流程拆成独立的两段：
 //  1. 突袭判定（仅决定鱼雷齐射）：刚碰上或有新来者开进交战格时，每支舰队按 surpriseScore 投突袭骰；
-//     全场点数最高且为新来者的舰队比最低敌军舰队高出阈值（白天 4、夜间 2）且有鱼雷时齐射鱼雷。
+//     全场点数最高且为新来者的舰队比最低敌军舰队高出阈值（白天 4、夜间 2）且有鱼雷时齐射鱼雷；
+//     夜间未取得突袭的日军雷击队另有 25% 概率抢先齐射一轮。
 //  2. 炮战先后手与交错开火：突袭结束后，各存活舰队独立投炮战先手骰
 //     （1d6 + 日军夜间 +1 + 双方对海搜索雷达 +1 + 双方火控雷达 +1），点数相同随机决定先后；
 //     按出手顺序依次随机选一支存活敌军舰队判阵位，队内各舰按开火次数排出交错列表轮流逐发开火。
@@ -867,6 +894,7 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 		}
 	}
 	surprised := (*battleFleet)(nil)
+	surpriseAttacker := (*battleFleet)(nil)
 	if canSurprise && len(fleets) > 0 {
 		surpriseRolls := make([]string, 0, len(fleets))
 		for _, fleet := range fleets {
@@ -879,28 +907,14 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 		sortBattleFleetsRandomTies(state, surpriseOrder, func(f *battleFleet) int { return f.surprise })
 		if fresh(surpriseOrder[0]) {
 			top := surpriseOrder[0]
-			low := (*battleFleet)(nil)
-			lowCandidates := []*battleFleet{}
-			for _, other := range surpriseOrder {
-				if other.faction == top.faction {
-					continue
-				}
-				if low == nil || other.surprise < low.surprise {
-					low = other
-					lowCandidates = []*battleFleet{other}
-				} else if other.surprise == low.surprise {
-					lowCandidates = append(lowCandidates, other)
-				}
-			}
-			if len(lowCandidates) > 1 {
-				low = lowCandidates[nextUint64(&state.RNGState)%uint64(len(lowCandidates))]
-			}
+			low := lowestSurpriseEnemy(state, top, surpriseOrder)
 			threshold := 4
 			if state.Night {
 				threshold = 2
 			}
 			if low != nil && top.surprise-low.surprise >= threshold && torpedoReady(state, top.members) {
 				surprised = low
+				surpriseAttacker = top
 				events = append(events, EngineEvent{Type: "surprise", Audience: "all", Text: fmt.Sprintf("%s取得突袭优势，向%s齐射鱼雷", top.name, low.name)})
 				torpedoHits, torpedoEvents := torpedoVolleyAtRange(state, top.members, low.members, longRange)
 				events = append(events, torpedoEvents...)
@@ -915,6 +929,25 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 					for _, hit := range torpedoHits {
 						hitShips[low.key][hit.TargetID] = true
 					}
+				}
+			}
+		}
+		// 夜间未取得突袭的日军雷击队仍有 25% 概率抢先放雷；只打一轮，不附加被突袭混乱。
+		if state.Night {
+			for _, fleet := range fleets {
+				chance := rulesFor(*state, fleet.faction).FailedSurpriseTorpedoChance
+				if fleet == surpriseAttacker || !fresh(fleet) || chance <= 0 || !isTorpedoSquadron(fleet.members) || !torpedoReady(state, fleet.members) {
+					continue
+				}
+				low := lowestSurpriseEnemy(state, fleet, surpriseOrder)
+				if low == nil || probabilityRoll(&state.RNGState) >= chance {
+					continue
+				}
+				events = append(events, EngineEvent{Type: "surprise_failed_torpedo", Audience: "all", Text: fmt.Sprintf("%s未能取得突袭优势，仍抢先向%s齐射一轮鱼雷", fleet.name, low.name)})
+				torpedoHits, torpedoEvents := torpedoVolleyAtRange(state, fleet.members, low.members, longRange)
+				events = append(events, torpedoEvents...)
+				for _, hit := range torpedoHits {
+					hitShips[low.key][hit.TargetID] = true
 				}
 			}
 		}

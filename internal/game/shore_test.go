@@ -87,7 +87,7 @@ func TestSeaplaneBaseImmuneToShoreBombardment(t *testing.T) {
 }
 
 // TestShoreBombardmentDamagesAirfieldAndChargesConfusion 岸轰命中扣机场生命值、摧毁地面飞机，并给舰队加 4 点混乱。
-// 先把岸炮清零，让所有命中都落在跑道上（落点按剩余点数摇，见 airStrikeTargetRoll）。
+// 先把其他落点清零，让所有命中都落在跑道上（落点按剩余点数摇，见 airStrikeTargetRoll）。
 func TestShoreBombardmentDamagesAirfieldAndChargesConfusion(t *testing.T) {
 	state := sandboxState(t)
 	airfield := state.Airfields["af-b-sentry"]
@@ -98,6 +98,7 @@ func TestShoreBombardmentDamagesAirfieldAndChargesConfusion(t *testing.T) {
 	}
 	state.FleetStays = map[string]string{"TG-A": airfield.Coord}
 	airfield.Coastal = 0
+	airfield.HeavyAA, airfield.LightAA = 0, 0
 	airfield.Strength = 1
 	before := airfield.Strength
 	beforeGround := len(sortedGroundAirIDs(state, airfield.ID))
@@ -136,6 +137,7 @@ func TestShoreBombardmentStopsAtAirfieldFloor(t *testing.T) {
 	}
 	state.FleetStays = map[string]string{"TG-A": airfield.Coord}
 	airfield.Coastal = 0
+	airfield.HeavyAA, airfield.LightAA = 0, 0
 	airfield.Strength = airfieldMinStrength + 1
 	state.RNGState = 52
 	events := resolveShoreBombardment(&state)
@@ -181,9 +183,9 @@ func TestShoreBombardmentStopsAtAirfieldFloor(t *testing.T) {
 	}
 }
 
-// TestBombardTargetWeightsFollowRemainingPoints 落点按岸炮:跑道剩余点数加权摇一次，不是一炮同时结算三样。
+// TestBombardTargetWeightsFollowRemainingPoints 落点按岸炮:跑道剩余点数加权摇一次，不是一炮同时结算多项。
 func TestBombardTargetWeightsFollowRemainingPoints(t *testing.T) {
-	airfield := &Airfield{Coastal: 8, Strength: 15}
+	airfield := &Airfield{Coastal: 8, Strength: 15, HeavyAA: 0, LightAA: 0}
 	var rng uint64 = 20261127
 	const draws = 20000
 	coastal := 0
@@ -226,9 +228,10 @@ func TestBombardHitOnCoastalSparesRunway(t *testing.T) {
 		}
 	}
 	state.FleetStays = map[string]string{"TG-A": airfield.Coord}
-	// 跑道已经打空：岸炮未清零前，落点全在岸炮上。
+	// 跑道和防空已经打空：岸炮未清零前，落点全在岸炮上。
 	airfield.Strength = 0
 	airfield.Coastal = 1000
+	airfield.HeavyAA, airfield.LightAA = 0, 0
 	beforeCoastal := airfield.Coastal
 	beforeGround := len(sortedGroundAirIDs(state, airfield.ID))
 	state.RNGState = 7
@@ -241,6 +244,44 @@ func TestBombardHitOnCoastalSparesRunway(t *testing.T) {
 	}
 	if got := len(sortedGroundAirIDs(state, airfield.ID)); got != beforeGround {
 		t.Fatalf("打岸炮不该摧毁驻机：%d -> %d", beforeGround, got)
+	}
+}
+
+func TestBombardmentCanClearHeavyAndLightAA(t *testing.T) {
+	for _, heavy := range []bool{true, false} {
+		state := sandboxState(t)
+		airfield := state.Airfields["af-b-sentry"]
+		for _, unit := range state.Units {
+			if FleetKey(unit) == "TG-A" {
+				unit.Coord = airfield.Coord
+			}
+		}
+		state.FleetStays = map[string]string{"TG-A": airfield.Coord}
+		state.ShoreSupplies = map[string]int{}
+		state.RNGState = 52
+		airfield.Strength = airfieldMinStrength
+		airfield.Coastal = 0
+		airfield.HeavyAA, airfield.LightAA = 0, 0
+		label := "轻防空"
+		if heavy {
+			airfield.HeavyAA = 0.5
+			label = "重防空"
+		} else {
+			airfield.LightAA = 0.5
+		}
+		events := resolveShoreBombardment(&state)
+		if airfield.HeavyAA != 0 || airfield.LightAA != 0 {
+			t.Fatalf("岸轰命中%s后应清零：heavy=%.1f light=%.1f", label, airfield.HeavyAA, airfield.LightAA)
+		}
+		found := false
+		for _, event := range events {
+			if event.Type == "shore_bombardment" && strings.Contains(event.Text, label+"-1") {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("岸轰战报应记录%s损失：%+v", label, events)
+		}
 	}
 }
 

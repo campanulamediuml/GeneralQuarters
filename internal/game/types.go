@@ -1023,11 +1023,13 @@ type AirCombatReport struct {
 	// 对舰：被攻击舰队的船只清单，以及每个算子的目标分配和命中次数
 	Ships             []AirShipCard      `json:"ships"`
 	TargetAllocations []StrikeAllocation `json:"target_allocations"`
-	// 对地：机场损失与地面飞机损失。投弹落点只有跑道/岸炮，跑道命中附带地面飞机损失，
-	// 所以 AirfieldHit 是命中总数，真正扣机场生命值的是 AirfieldRunwayHits。
+	// 对地：AirfieldHit 是命中总数，真正扣机场生命值的是 AirfieldRunwayHits；
+	// 跑道命中附带地面飞机损失，岸炮与轻重防空命中分别削减对应点数。
 	AirfieldHit        int `json:"airfield_hits"`
 	AirfieldRunwayHits int `json:"airfield_runway_hits"`
 	AirfieldCoastal    int `json:"airfield_coastal"`
+	AirfieldHeavyAA    int `json:"airfield_heavy_aa"`
+	AirfieldLightAA    int `json:"airfield_light_aa"`
 	GroundLoss         int `json:"ground_losses"`
 	GroundDamaged      int `json:"ground_damaged"`
 	// 清滩空袭只摧毁敌方卸在己方机场的物资，不结算己方设施与驻机损伤。

@@ -183,6 +183,65 @@ func TestNightJapaneseSurpriseFiresSecondTorpedoVolley(t *testing.T) {
 	}
 }
 
+func TestNightFailedJapaneseTorpedoSquadronFiresOneVolley(t *testing.T) {
+	run := func(mutate func(*State)) (int, int) {
+		attempts, counterattacks := 0, 0
+		for seed := uint64(1); seed <= 800; seed++ {
+			state := surpriseState(seed, true)
+			state.Units["a1"].Strength, state.Units["a1"].MaxStrength = 400, 400
+			state.Units["b1"].Strength, state.Units["b1"].MaxStrength = 400, 400
+			mutate(state)
+			events := resolveContacts(state)
+			japaneseSurprise := false
+			for _, event := range eventsOfType(events, "surprise") {
+				if strings.HasPrefix(event.Text, "日军雷击队取得突袭优势") {
+					japaneseSurprise = true
+				}
+			}
+			if japaneseSurprise {
+				if hasEvent(events, "surprise_failed_torpedo") {
+					t.Fatalf("已经突袭成功的日军不能再追加失败反击：%v", events)
+				}
+				continue
+			}
+			attempts++
+			failed := eventsOfType(events, "surprise_failed_torpedo")
+			if len(failed) == 0 {
+				continue
+			}
+			counterattacks++
+			if len(failed) != 1 || len(eventsOfType(events, "torpedo_volley")) != 1 {
+				t.Fatalf("失败反击应只齐射一轮：%v", events)
+			}
+			if hasEvent(events, "surprise_second_torpedo") {
+				t.Fatalf("失败反击不应触发氧气鱼雷第二轮：%v", events)
+			}
+			if spent := 3 - state.Units["b1"].Card.TorpedoSalvos; spent != 1 {
+				t.Fatalf("失败反击应只消耗 1 点鱼雷库存，实际 %d", spent)
+			}
+		}
+		return attempts, counterattacks
+	}
+
+	attempts, counterattacks := run(func(*State) {})
+	rate := float64(counterattacks) / float64(attempts)
+	if attempts == 0 || rate < 0.18 || rate > 0.32 {
+		t.Fatalf("夜间日军雷击队突袭失败后的反击率应约 25%%：%d/%d=%.2f", counterattacks, attempts, rate)
+	}
+	for name, mutate := range map[string]func(*State){
+		"白天不触发":   func(state *State) { state.Night = false },
+		"非雷击队不触发": func(state *State) { state.Units["b1"].Type = "BB" },
+		"美军不触发":   func(state *State) { state.Doctrines["B"] = DoctrineUS },
+		"无鱼雷不触发":  func(state *State) { state.Units["b1"].Card.TorpedoSalvos = 0 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, count := run(mutate); count != 0 {
+				t.Fatalf("该条件不应触发失败反击，实际 %d 次", count)
+			}
+		})
+	}
+}
+
 // 多舰队：全场点数最高且刚开进来的舰队突袭，对象是点数最低的那支敌军舰队，
 // 全部舰队按先手点数从高到低轮流炮击。
 func TestSurpriseHitsLowestEnemyFleetAndFiresInDiceOrder(t *testing.T) {

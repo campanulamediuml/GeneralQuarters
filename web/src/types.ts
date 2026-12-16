@@ -441,6 +441,8 @@ export interface AirCombatReport {
   airfield_hits?: number
   airfield_runway_hits?: number
   airfield_coastal?: number
+  airfield_heavy_aa?: number
+  airfield_light_aa?: number
   ground_losses?: number
   supply_strike?: boolean
   supply_before?: number

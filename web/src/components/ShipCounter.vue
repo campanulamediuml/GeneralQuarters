@@ -26,7 +26,7 @@ const speedTitle = computed(() => {
   const pattern = cycle.value?.length ? `（周期 ${cycle.value.join('/')}）` : ''
   return `${name} · ${speedValue.value} 节 · 每 ${turns} 回合行动一次${pattern}`
 })
-// 右下角交战值白字＝有火控雷达（Mk.8 这类），黑字＝没有；
+// 右下角交战值白字＝火控雷达可用（Mk.8 这类），黑字＝没有或已经损坏；
 // 老存档没有 fire_control_radar 字段时回落到 surface_radar。
 const hasMainGuns = computed(() => props.unit.card.main_gun_count > 0 || props.unit.card.gunnery > 0)
 const gunneryDisplay = computed(() => {
@@ -35,7 +35,18 @@ const gunneryDisplay = computed(() => {
   }
   return String(props.unit.card.gunnery || 0)
 })
-const hasFireControlRadar = computed(() => (props.unit.card.fire_control_radar ?? props.unit.card.surface_radar) && hasMainGuns.value)
+const fireControlRadarDisabled = computed(() => Boolean(props.unit.damage?.fire_control_radar_disabled))
+const surfaceRadarDisabled = computed(() => fireControlRadarDisabled.value || Boolean(props.unit.damage?.surface_radar_disabled))
+const airRadarDisabled = computed(() => Boolean(props.unit.damage?.air_radar_disabled))
+const surfaceRadarTitle = computed(() => {
+  const reasons = [fireControlRadarDisabled.value ? '火控雷达损坏' : '', props.unit.damage?.surface_radar_disabled ? '对海搜索雷达损坏' : ''].filter(Boolean)
+  return reasons.length ? reasons.join('、') : '对海雷达可用'
+})
+const hasFireControlRadar = computed(() => (props.unit.card.fire_control_radar ?? props.unit.card.surface_radar) && hasMainGuns.value && !fireControlRadarDisabled.value)
+const gunneryTitle = computed(() => {
+  if (fireControlRadarDisabled.value) return '主炮门数-口径（英寸），黑字＝火控雷达损坏，无 ×1.5 命中加成'
+  return hasFireControlRadar.value ? '主炮门数-口径（英寸），白字＝有火控雷达' : '主炮门数-口径（英寸），黑字＝无火控雷达'
+})
 // 兵牌中部的剪影没有文字说明，这里用一行舰种中文名标注，避免只靠外形辨认。
 const shipClassLabel = computed(() => label('ship_type', props.unit.type))
 // 角标显示的是"这艘船最多能装多少架"（机库容量），不是当前在编数量。
@@ -68,7 +79,7 @@ const maskedStrengthText = computed(() => {
     <div v-if="side === 'front'" class="counter-face counter-front">
       <header class="counter-top">
         <strong>{{ unit.type }}</strong>
-        <span class="counter-radars"><i v-if="unit.card.surface_radar" class="surface-radar"></i><i v-if="unit.card.air_radar" class="air-radar"></i></span>
+        <span class="counter-radars"><i v-if="unit.card.surface_radar" class="surface-radar" :class="{ 'radar-down': surfaceRadarDisabled }" :title="surfaceRadarTitle"></i><i v-if="unit.card.air_radar" class="air-radar" :class="{ 'radar-down': airRadarDisabled }" :title="airRadarDisabled ? '对空搜索雷达损坏' : '对空雷达可用'"></i></span>
         <b :title="unit.damage_masked ? '敌舰内部生命值未知，仅显示外部目视战损档' : undefined">{{ unit.damage_masked ? maskedStrengthText : unit.strength }}</b>
         <b v-if="unit.type === 'TRS' || unit.card.cargo" class="counter-cargo counter-cargo-strength" :title="`货物：${unit.card.cargo}`">{{ unit.card.cargo }}</b>
       </header>
@@ -89,7 +100,7 @@ const maskedStrengthText = computed(() => {
       <footer class="counter-bottom">
         <span title="重型防空 / 轻型防空">{{ formatNumber(unit.card.heavy_aa) }}-{{ formatNumber(unit.card.light_aa) }}</span>
         <i></i>
-        <strong :class="{ 'fc-radar': hasFireControlRadar }" :title="hasFireControlRadar ? '主炮门数-口径（英寸），白字＝有火控雷达' : '主炮门数-口径（英寸），黑字＝无火控雷达'">{{ gunneryDisplay }}</strong>
+        <strong :class="{ 'fc-radar': hasFireControlRadar }" :title="gunneryTitle">{{ gunneryDisplay }}</strong>
       </footer>
     </div>
 

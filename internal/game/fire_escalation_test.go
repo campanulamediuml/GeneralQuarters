@@ -70,8 +70,8 @@ func TestDeckDamageFailedDCTPersists(t *testing.T) {
 	}
 }
 
-// TestCarrierNeverWithdraws 航母不适用非航母的单舰重创撤离条件。
-func TestCarrierNeverWithdraws(t *testing.T) {
+// TestCarrierWithdrawsWhenDisabled 航母失去动力时撤离；低生命和起火本身仍不是撤离条件。
+func TestCarrierWithdrawsWhenDisabled(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["a2-cv-01"]
 	if carrier == nil || !IsCarrier(carrier) {
@@ -82,8 +82,8 @@ func TestCarrierNeverWithdraws(t *testing.T) {
 	damage.Fire = "burning"
 	damage.Disabled = true
 	resolveDetachments(&state)
-	if state.Units["a2-cv-01"].Withdrawing {
-		t.Fatal("航母不应进入撤离状态")
+	if !state.Units["a2-cv-01"].Withdrawing {
+		t.Fatal("航母失去动力后应进入撤离状态")
 	}
 }
 

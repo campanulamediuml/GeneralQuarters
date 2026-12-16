@@ -139,34 +139,38 @@ func TestSupplyObjectiveCountsBaseStock(t *testing.T) {
 	}
 }
 
-// 落点池按"跑道 : 岸炮 : 物资"的剩余点数加权；三项都空时固定落跑道。
-func TestShoreTargetPoolWeightsRunwayCoastalSupplies(t *testing.T) {
-	airfield := &Airfield{Strength: 10, Coastal: 5}
+// 落点池按五类目标的剩余点数加权；全部为空时固定落跑道。
+func TestShoreTargetPoolWeightsAllRemainingTargets(t *testing.T) {
+	airfield := &Airfield{Strength: 10, Coastal: 5, HeavyAA: 4, LightAA: 6}
 	var rng uint64 = 20261211
 	const draws = 70000
 	counts := map[airStrikeTarget]int{}
 	for i := 0; i < draws; i++ {
 		counts[airStrikeTargetRoll(&rng, airfield, 20)]++
 	}
-	for target, want := range map[airStrikeTarget]float64{airStrikeRunway: 10.0 / 35, airStrikeCoastal: 5.0 / 35, airStrikeSupply: 20.0 / 35} {
+	for target, want := range map[airStrikeTarget]float64{
+		airStrikeRunway: 10.0 / 45, airStrikeCoastal: 5.0 / 45, airStrikeSupply: 20.0 / 45,
+		airStrikeHeavyAA: 4.0 / 45, airStrikeLightAA: 6.0 / 45,
+	} {
 		if share := float64(counts[target]) / draws; share < want-0.02 || share > want+0.02 {
 			t.Fatalf("落点 %v 的比例应约 %.3f，实际 %.3f（%+v）", target, want, share, counts)
 		}
 	}
 	airfield.Strength, airfield.Coastal = -3, 0
+	airfield.HeavyAA, airfield.LightAA = 0, 0
 	for i := 0; i < 500; i++ {
 		if got := airStrikeTargetRoll(&rng, airfield, 4); got != airStrikeSupply {
-			t.Fatalf("跑道和岸炮都没有剩余点数时应全部落物资，实际 %v", got)
+			t.Fatalf("其他目标都没有剩余点数时应全部落物资，实际 %v", got)
 		}
 	}
 	for i := 0; i < 500; i++ {
 		if got := airStrikeTargetRoll(&rng, airfield, 0); got != airStrikeRunway {
-			t.Fatalf("三项都没有剩余点数时应固定落跑道，实际 %v", got)
+			t.Fatalf("所有目标都没有剩余点数时应固定落跑道，实际 %v", got)
 		}
 	}
 }
 
-// 炮击敌方补给基地：落点池里只有对方的物资，己方卸在这格上的滩头物资一发都不会打到。
+// 炮击敌方补给基地：落点池里的物资只取对方存货，己方卸在这格上的滩头物资一发都不会打到。
 func TestBombardmentOfEnemyBaseOnlyHitsEnemySupplies(t *testing.T) {
 	state := sandboxState(t)
 	base := state.Airfields["af-b-sentry"]
@@ -180,6 +184,7 @@ func TestBombardmentOfEnemyBaseOnlyHitsEnemySupplies(t *testing.T) {
 	state.FleetStays = map[string]string{"TG-A": base.Coord}
 	base.Coastal = 0
 	base.Strength = 1
+	base.HeavyAA, base.LightAA = 0, 0
 	state.ShoreSupplies = map[string]int{"B|" + base.Coord: 40, "A|" + base.Coord: 6}
 	state.RNGState = 52
 	resolveShoreBombardment(&state)
@@ -236,12 +241,13 @@ func baseStrikeAttackers(airfield *Airfield, faction string, count int) map[stri
 	return attackers
 }
 
-// 空袭敌方补给基地：命中进"跑道 : 岸炮 : 物资"落点池，只扣敌方的存货。
+// 空袭敌方补给基地：命中可落物资落点，只扣敌方的存货。
 func TestGroundStrikeOnEnemyBaseHitsBaseSupplies(t *testing.T) {
 	state := sandboxState(t)
 	base := state.Airfields["af-b-sentry"]
 	state.SupplyBases = map[string][]string{"B": {base.Coord}}
 	base.Strength, base.Coastal = 10, 0
+	base.HeavyAA, base.LightAA = 0, 0
 	state.ShoreSupplies = map[string]int{"B|" + base.Coord: 200, "A|" + base.Coord: 6}
 	state.Aircraft = baseStrikeAttackers(base, "A", 6)
 	state.RNGState = 20241116

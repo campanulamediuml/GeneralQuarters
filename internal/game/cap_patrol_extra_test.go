@@ -1,6 +1,10 @@
 package game
 
-import "testing"
+import (
+	"fmt"
+	"math"
+	"testing"
+)
 
 // TestReconExposureChance 侦察机暴露：基础 30%，处于敌方 CAP 范围内 50%，美军对空雷达 +20%。
 func TestReconExposureChance(t *testing.T) {
@@ -39,6 +43,86 @@ func TestReconInterceptedByCAP(t *testing.T) {
 	}
 	if intercepted == 0 {
 		t.Fatal("CAP 应能攻击跟踪中的侦察机")
+	}
+}
+
+func TestGroundReconInterceptedByCAP(t *testing.T) {
+	intercepted := false
+	for seed := uint64(1); seed <= 80 && !intercepted; seed++ {
+		state := sandboxState(t)
+		state.Doctrines = map[string]string{"A": DoctrineUS, "B": DoctrineJapan}
+		target := fleetMembers(&state, "TG-B")[0].Coord
+		recon := &AirfieldAirUnit{AircraftState: AircraftState{ID: "ground-recon", Faction: "A", Model: "B-17", Kind: "strategic_bomber", Status: "recon",
+			Strength: 1, TaskID: "ground-recon-task", Coord: target, OriginCoord: "0602", TrackingFleetID: "TG-B", RemainingRange: 10, MaxRange: 16}, AirfieldID: "af-a-lighthouse"}
+		relief := &AirfieldAirUnit{AircraftState: AircraftState{ID: "ground-relief", Faction: "A", Model: "B-17", Kind: "strategic_bomber", Status: "recon",
+			Strength: 1, TaskID: "ground-recon-task", Coord: "0602", OriginCoord: "0602", RemainingRange: 16, MaxRange: 16}, AirfieldID: "af-a-lighthouse"}
+		cap := &AirfieldAirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Status: "cap", TaskID: "cap-b", PatrolCoord: target, Coord: target}, AirfieldID: "af-b-sentry"}
+		state.Aircraft = map[string]*AirUnit{}
+		state.GroundAir = map[string]*AirfieldAirUnit{recon.ID: recon, relief.ID: relief, cap.ID: cap}
+		state.RNGState = seed
+		events := resolveReconExposure(&state)
+		intercepted = recon.Returning || recon.Damaged || state.GroundAir[recon.ID] == nil
+		if !intercepted {
+			continue
+		}
+		if current := state.GroundAir[recon.ID]; current != nil && current.TrackingFleetID != "" {
+			t.Fatal("岸基侦察机被击退后不能继续跟踪")
+		}
+		if relief.TrackingFleetID != "TG-B" || relief.Coord != "0602" {
+			t.Fatalf("同任务岸基侦察机应原地等待接替：%+v", relief)
+		}
+		found := false
+		for _, event := range events {
+			if event.Type == "recon_intercepted" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("岸基跟踪机被 CAP 命中应生成拦截战报：%+v", events)
+		}
+	}
+	if !intercepted {
+		t.Fatal("80 个种子内岸基跟踪机一次也没有被 CAP 拦截")
+	}
+}
+
+func TestReconCAPAttackHasNoRadarDirectionBonus(t *testing.T) {
+	for _, capFaction := range []string{"A", "B"} {
+		state := sandboxState(t)
+		state.Doctrines = map[string]string{"A": DoctrineUS, "B": DoctrineJapan}
+		state.Year = 1944
+		target := fleetMembers(&state, "TG-B")[0].Coord
+		reconFaction := OppositeFaction(capFaction)
+		recon := &AirUnit{AircraftState: AircraftState{ID: "recon", Faction: reconFaction, Status: "recon", Coord: target}}
+		carrierID := "a2-cv-01"
+		if capFaction == "B" {
+			carrierID = "b-cv-01"
+		}
+		state.Units[carrierID].Coord = target
+		state.Aircraft = map[string]*AirUnit{"cap": {AircraftState: AircraftState{ID: "cap", Faction: capFaction, Status: "cap", TaskID: "cap", PatrolCoord: target}, CarrierID: carrierID}}
+		if got := reconCAPAttackChance(state, recon); got != 55 {
+			t.Fatalf("%s 的 CAP 攻击跟踪机应为基础 50%% + 单算子 5%%，不含雷达引导，实际 %.0f%%", capFaction, got)
+		}
+	}
+}
+
+func TestReconCAPAttackHasDiminishingReturns(t *testing.T) {
+	for _, test := range []struct {
+		count int
+		want  float64
+	}{{1, 55}, {2, 59}, {3, 62.2}, {4, 64.76}, {10, 72.31564544}, {100, 75}} {
+		state := sandboxState(t)
+		target := fleetMembers(&state, "TG-B")[0].Coord
+		recon := &AirUnit{AircraftState: AircraftState{ID: "recon", Faction: "B", Status: "recon", Coord: target}}
+		state.Units["a2-cv-01"].Coord = target
+		state.Aircraft = map[string]*AirUnit{}
+		for i := 0; i < test.count; i++ {
+			id := fmt.Sprintf("cap-%02d", i)
+			state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Status: "cap", TaskID: id, PatrolCoord: target}, CarrierID: "a2-cv-01"}
+		}
+		if got := reconCAPAttackChance(state, recon); math.Abs(got-test.want) > 1e-6 {
+			t.Fatalf("%d 个 CAP 算子的攻击成功率应为 %.8f%%，实际 %.8f%%", test.count, test.want, got)
+		}
 	}
 }
 

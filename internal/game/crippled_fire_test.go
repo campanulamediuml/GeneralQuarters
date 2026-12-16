@@ -108,15 +108,72 @@ func TestNonCarrierCombatWithdrawalThresholds(t *testing.T) {
 				return
 			}
 			if FleetKey(unit) == originFleet || unit.Destination != "" || !hasEvent(events, "unit_detached") {
-				t.Fatalf("受创舰应单独进入自动撤离：%+v events=%+v", unit, events)
+				t.Fatalf("受创舰应脱离主队进入自动撤离：%+v events=%+v", unit, events)
 			}
-			if escort.Withdrawing || FleetKey(escort) != originFleet {
-				t.Fatalf("受创舰不应带走护航舰：%+v", escort)
+			if !escort.Withdrawing || FleetKey(escort) != FleetKey(unit) || !hasEvent(events, "unit_escort_detached") {
+				t.Fatalf("受创舰应带一艘驱逐舰护航撤离：%+v events=%+v", escort, events)
 			}
 			if repeated := resolveDetachments(&state); hasEvent(repeated, "unit_detached") {
 				t.Fatalf("已经撤离的舰船不应重复脱离：%+v", repeated)
 			}
 		})
+	}
+}
+
+func TestCarrierCombatWithdrawalConditions(t *testing.T) {
+	cases := []struct {
+		name      string
+		setup     func(*Unit)
+		withdraws bool
+	}{
+		{name: "飞行甲板摧毁撤离", setup: func(unit *Unit) { EnsureDamage(unit).DeckDestroyed = true }, withdraws: true},
+		{name: "失去动力撤离", setup: func(unit *Unit) { EnsureDamage(unit).Disabled = true }, withdraws: true},
+		{name: "单纯生命值低于20%不撤离", setup: func(unit *Unit) { unit.MaxStrength, unit.Strength = 10, 1 }},
+		{name: "单纯主炮损失不撤离", setup: func(unit *Unit) {
+			unit.Card.MainGunCount = 2
+			EnsureDamage(unit).MainGunLoss = 7
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			state := sandboxState(t)
+			carrier := state.Units["a2-cv-01"]
+			originFleet := FleetKey(carrier)
+			tc.setup(carrier)
+			events := resolveDetachments(&state)
+			if carrier.Withdrawing != tc.withdraws {
+				t.Fatalf("航母撤离状态错误：withdrawing=%v events=%+v", carrier.Withdrawing, events)
+			}
+			if !tc.withdraws {
+				if FleetKey(carrier) != originFleet {
+					t.Fatalf("航母不应脱离主队：%s → %s", originFleet, FleetKey(carrier))
+				}
+				return
+			}
+			if FleetKey(carrier) == originFleet || !hasEvent(events, "unit_detached") {
+				t.Fatalf("航母满足条件后应脱离并强制撤离：%+v", carrier)
+			}
+		})
+	}
+}
+
+func TestCombatWithdrawalWithoutAvailableDestroyer(t *testing.T) {
+	state := sandboxState(t)
+	unit := state.Units["a-bb-01"]
+	originFleet := FleetKey(unit)
+	unit.MaxStrength, unit.Strength = 10, 1
+	for _, member := range fleetMembers(&state, originFleet) {
+		if member.Type == "DD" {
+			state.Units[member.ID].Withdrawing = true
+		}
+	}
+
+	events := resolveDetachments(&state)
+	if !unit.Withdrawing || hasEvent(events, "unit_escort_detached") {
+		t.Fatalf("没有可用驱逐舰时受创舰仍应撤离，但不应生成护航舰：%+v", events)
+	}
+	if len(fleetMembers(&state, FleetKey(unit))) != 1 {
+		t.Fatal("没有可用驱逐舰时撤离编队应只有受创舰")
 	}
 }
 

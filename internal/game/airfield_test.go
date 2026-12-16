@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -185,37 +186,98 @@ func TestImmediateGroundLaunchConsumesRunwayAllowance(t *testing.T) {
 	}
 }
 
-// TestAirStrikeTargetWeightsFollowRemainingPoints 空袭落点只按"跑道生命值:岸炮"加权，驻机不进入权重。
+// TestAirStrikeTargetWeightsFollowRemainingPoints 空袭落点按五类设施的剩余点数加权，驻机不进入权重。
 func TestAirStrikeTargetWeightsFollowRemainingPoints(t *testing.T) {
 	state := sandboxState(t)
 	airfield := state.Airfields["af-b-sentry"]
 	airfield.Strength = 15
-	total := 15 + airfield.Coastal
+	airfield.HeavyAA = 3.5
+	airfield.LightAA = 4.5
+	weights := map[airStrikeTarget]float64{
+		airStrikeRunway:  15,
+		airStrikeCoastal: float64(airfield.Coastal),
+		airStrikeHeavyAA: airfield.HeavyAA,
+		airStrikeLightAA: airfield.LightAA,
+	}
+	total := 0.0
+	for _, weight := range weights {
+		total += weight
+	}
 	var rng uint64 = 20261127
-	const draws = 30000
+	const draws = 60000
 	counts := map[airStrikeTarget]int{}
 	for i := 0; i < draws; i++ {
 		counts[airStrikeTargetRoll(&rng, airfield, 0)]++
 	}
-	wantRunway := float64(15) / float64(total)
-	wantCoastal := float64(airfield.Coastal) / float64(total)
-	if share := float64(counts[airStrikeRunway]) / draws; share < wantRunway-0.02 || share > wantRunway+0.02 {
-		t.Fatalf("落跑道比例应约 %.3f，实际 %.3f", wantRunway, share)
-	}
-	if share := float64(counts[airStrikeCoastal]) / draws; share < wantCoastal-0.02 || share > wantCoastal+0.02 {
-		t.Fatalf("落岸炮比例应约 %.3f，实际 %.3f", wantCoastal, share)
+	for target, weight := range weights {
+		want := weight / total
+		if share := float64(counts[target]) / draws; share < want-0.02 || share > want+0.02 {
+			t.Fatalf("落点 %v 比例应约 %.3f，实际 %.3f", target, want, share)
+		}
 	}
 	airfield.Coastal = 0
+	airfield.HeavyAA = 0
+	airfield.LightAA = 0
 	counts = map[airStrikeTarget]int{}
 	for i := 0; i < 2000; i++ {
 		counts[airStrikeTargetRoll(&rng, airfield, 0)]++
 	}
 	if counts[airStrikeCoastal] != 0 || counts[airStrikeRunway] != 2000 {
-		t.Fatalf("岸炮清零后应全部落跑道：%+v", counts)
+		t.Fatalf("其他目标清零后应全部落跑道：%+v", counts)
 	}
 	airfield.Strength = 0
 	if got := airStrikeTargetRoll(&rng, airfield, 0); got != airStrikeRunway {
-		t.Fatalf("跑道和岸炮都归零时仍应能命中严重破坏的机场：%v", got)
+		t.Fatalf("所有目标都归零时仍应能命中严重破坏的机场：%v", got)
+	}
+}
+
+func TestGroundStrikeCanDestroyHeavyAndLightAA(t *testing.T) {
+	for _, heavy := range []bool{true, false} {
+		foundHit := false
+		label := "轻防空"
+		if heavy {
+			label = "重防空"
+		}
+		for seed := uint64(1); seed <= 200; seed++ {
+			state := sandboxState(t)
+			state.RNGState = seed
+			state.ShoreSupplies = map[string]int{}
+			airfield := state.Airfields["af-b-sentry"]
+			airfield.Strength = 0
+			airfield.Coastal = 0
+			airfield.HeavyAA = 0
+			airfield.LightAA = 0.5
+			if heavy {
+				airfield.HeavyAA = 0.5
+				airfield.LightAA = 0
+			}
+			plane := &AirUnit{AircraftState: AircraftState{ID: "aa-target-bomber", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+				Strength: 2, AntiGround: 1, TaskID: "aa-target-strike", TaskKind: "attack", Loadout: LoadoutBombTank,
+				Coord: airfield.Coord, TargetCoord: airfield.Coord, RemainingRange: 8, MaxRange: 12}}
+			state.Aircraft = map[string]*AirUnit{plane.ID: plane}
+			resolveGroundStrike(&state, plane.TaskID, airfield.Coord)
+			report := state.AirCombats[0]
+			if report.StrikeHits == 0 {
+				continue
+			}
+			foundHit = true
+			if report.StrikeHits != 1 || airfield.HeavyAA != 0 || airfield.LightAA != 0 {
+				t.Fatalf("%s被命中后应清零：hits=%d heavy=%.1f light=%.1f", label, report.StrikeHits, airfield.HeavyAA, airfield.LightAA)
+			}
+			if heavy && (report.AirfieldHeavyAA != 1 || report.AirfieldLightAA != 0) {
+				t.Fatalf("重防空损失记录错误：%+v", report)
+			}
+			if !heavy && (report.AirfieldHeavyAA != 0 || report.AirfieldLightAA != 1) {
+				t.Fatalf("轻防空损失记录错误：%+v", report)
+			}
+			if airfield.Strength != 0 || airfield.Coastal != 0 || !strings.Contains(report.Summary, label+"-1") {
+				t.Fatalf("命中%s不应波及其他设施，且战报应记录损失：%+v", label, report)
+			}
+			break
+		}
+		if !foundHit {
+			t.Fatalf("200 个种子里没有命中%s", label)
+		}
 	}
 }
 
@@ -249,8 +311,8 @@ func TestGroundStrikeDamageAirfield(t *testing.T) {
 	if airfield.Strength != before-report.AirfieldRunwayHits {
 		t.Fatalf("机场生命值应只被落跑道的命中扣减：before=%d after=%d 落跑道=%d", before, airfield.Strength, report.AirfieldRunwayHits)
 	}
-	if report.AirfieldRunwayHits+report.AirfieldCoastal != report.StrikeHits {
-		t.Fatalf("每次投弹命中应只落跑道或岸炮：落跑道%d 岸炮%d 总命中%d", report.AirfieldRunwayHits, report.AirfieldCoastal, report.StrikeHits)
+	if report.AirfieldRunwayHits+report.AirfieldCoastal+report.AirfieldHeavyAA+report.AirfieldLightAA != report.StrikeHits {
+		t.Fatalf("每次投弹命中应只结算一个落点：跑道%d 岸炮%d 重防空%d 轻防空%d 总命中%d", report.AirfieldRunwayHits, report.AirfieldCoastal, report.AirfieldHeavyAA, report.AirfieldLightAA, report.StrikeHits)
 	}
 	if report.AirfieldRunwayHits > 0 && beforeGround > 0 && report.GroundLoss == 0 {
 		t.Fatal("有跑道命中且有地面飞机时，应附带摧毁至多1个地面算子")
@@ -349,6 +411,8 @@ func TestGroundStrikeStopsAtAirfieldFloor(t *testing.T) {
 	state := sandboxState(t)
 	airfield := state.Airfields["af-b-sentry"]
 	airfield.Coastal = 0
+	airfield.HeavyAA = 0
+	airfield.LightAA = 0
 	airfield.Strength = airfieldMinStrength
 	attackers := map[string]*AirUnit{}
 	for _, id := range []string{"atk-1", "atk-2", "atk-3", "atk-4", "atk-5", "atk-6"} {

@@ -199,31 +199,51 @@ func rollAircraftHitOutcome(state *State, strength int) string {
 	}
 }
 
-func applyAircraftHit(state *State, aircraft *AirUnit) (string, []EngineEvent) {
-	if !operationalAircraft(state, aircraft) {
+func applyAircraftHit(state *State, aircraft Aircraft) (string, []EngineEvent) {
+	if aircraft == nil || aircraft.Core() == nil {
 		return "", nil
 	}
-	outcome := rollAircraftHitOutcome(state, aircraft.Strength)
+	core := aircraft.Core()
+	var present *AircraftState
+	switch unit := aircraft.(type) {
+	case *AirUnit:
+		if state.Aircraft[core.ID] != nil {
+			present = &unit.AircraftState
+		}
+	case *AirfieldAirUnit:
+		if state.GroundAir[core.ID] != nil {
+			present = &unit.AircraftState
+		}
+	}
+	if present == nil || core.Returning {
+		return "", nil
+	}
+	outcome := rollAircraftHitOutcome(state, core.Strength)
 	events := []EngineEvent{}
 	switch outcome {
 	case "撤退":
-		aircraft.Returning = true
-		aircraft.OpportunityAttack = false
-		aircraft.Maintenance = 1
+		core.Returning = true
+		core.OpportunityAttack = false
+		core.Maintenance = 1
 		events = append(events, jettisonAircraftLoadout(aircraft, true)...)
 	case "损伤":
-		aircraft.Returning = true
-		aircraft.OpportunityAttack = false
-		aircraft.Damaged = true
-		lightLoad := probabilityRoll(&state.RNGState) >= rulesFor(*state, aircraft.Faction).DamagedNoLightLoadChance
+		core.Returning = true
+		core.OpportunityAttack = false
+		core.Damaged = true
+		lightLoad := probabilityRoll(&state.RNGState) >= rulesFor(*state, core.Faction).DamagedNoLightLoadChance
 		events = append(events, jettisonAircraftLoadout(aircraft, lightLoad)...)
 	case "摧毁":
-		delete(state.Aircraft, aircraft.ID)
+		switch aircraft.(type) {
+		case *AirUnit:
+			delete(state.Aircraft, core.ID)
+		case *AirfieldAirUnit:
+			delete(state.GroundAir, core.ID)
+		}
 	}
 	if outcome == "无效果" {
 		return outcome, nil
 	}
-	events = append(events, EngineEvent{Type: "aircraft_hit", Audience: aircraft.Faction, Text: fmt.Sprintf("%s航空算子被命中：%s", aircraft.Model, outcome)})
+	events = append(events, EngineEvent{Type: "aircraft_hit", Audience: core.Faction, Text: fmt.Sprintf("%s航空算子被命中：%s", core.Model, outcome)})
 	return outcome, events
 }
 
@@ -439,20 +459,23 @@ func resolveDogfightPhase(state *State, attackers, defenders []*AirUnit, report 
 }
 
 // capCoord 是 CAP 当前实际所在空域：前出中优先用前出点，其次是巡逻点，最后回落到母舰。
-func capCoord(state State, aircraft *AirUnit) string {
-	if aircraft.ForwardCoord != "" {
-		return aircraft.ForwardCoord
-	}
+func capCoord(state State, aircraft Aircraft) string {
+	core := aircraft.Core()
 	// CAP 待命永远守在母舰头上（覆盖周围 1 hex）：舰队机动后巡逻空域跟着走，
 	// 否则舰队开出去几格，CAP 还留在放飞时的旧位置，等于舰队裸奔。
 	// 只有雷达引导前出拦截（ForwardCoord）才会离开本队上空。
-	if carrier := state.Units[aircraft.CarrierID]; carrier != nil {
-		return carrier.Coord
+	if unit, ok := aircraft.(*AirUnit); ok {
+		if unit.ForwardCoord != "" {
+			return unit.ForwardCoord
+		}
+		if carrier := state.Units[unit.CarrierID]; carrier != nil {
+			return carrier.Coord
+		}
 	}
-	if aircraft.PatrolCoord != "" {
-		return aircraft.PatrolCoord
+	if core.PatrolCoord != "" {
+		return core.PatrolCoord
 	}
-	return aircraft.Coord
+	return core.Coord
 }
 
 // capUnavailableReason 解释目标上空为什么没有可作战 CAP。
@@ -1938,6 +1961,8 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 				}
 				report.AirfieldRunwayHits = 0
 				report.AirfieldCoastal = 0
+				report.AirfieldHeavyAA = 0
+				report.AirfieldLightAA = 0
 				report.AirfieldBefore = 0
 				report.AirfieldAfter = 0
 				report.AirfieldRunwaysBefore = 0

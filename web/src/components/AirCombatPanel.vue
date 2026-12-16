@@ -250,6 +250,8 @@ function bomberLane(index: number) {
         <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && report.supply_losses"><span>剩余物资</span><strong>{{ report.supply_before ?? 0 }} → {{ report.supply_after ?? 0 }}</strong></div>
         <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact"><span>落跑道</span><strong>{{ report.airfield_runway_hits || 0 }}</strong></div>
         <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && report.airfield_coastal"><span>岸炮压制</span><strong>{{ report.airfield_coastal }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && report.airfield_heavy_aa"><span>重防空损毁</span><strong>{{ report.airfield_heavy_aa }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && report.airfield_light_aa"><span>轻防空损毁</span><strong>{{ report.airfield_light_aa }}</strong></div>
         <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && (report.airfield_runways_before || 0) > 0" class="runway-loss">
           <span>跑道</span>
           <strong>{{ report.airfield_runways_before ?? '—' }} → {{ report.airfield_runways_after ?? '—' }}</strong>

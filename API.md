@@ -292,7 +292,7 @@ Content-Type: application/json
 
 通用副油箱的挂载 ID 为 `tank`，CAP、护航、侦察和转场共用，不再分别使用 `air+tank`、`recon+tank`、`transfer+tank`。纯副油箱（`tank`）的挂载航程系数为 `×1.5`，副油箱加挂炸弹/鱼雷/深弹（`bomb+tank`、`torpedo+tank`、`depth_charge+tank`）为 `×1.3`；只有 `transfer` 任务额外给予 `×1.5` 转场加成（纯副油箱转场合计 `×2.25`）。客户端应渲染服务端下发的 `loadout_options`，不要自行生成旧挂载 ID。机型是否有炸弹挂架由剧本的 `bomb_capable` 配置决定，再与母舰/机场的弹药限制取交集；战斗机只有 `bomb+tank`，没有重型炸弹 `bomb` 选项，直接提交也会被拒绝。
 
-侦察任务（`LAUNCH_RECON`）默认自动配置 `tank`。美军 doctrine 下，舰载和陆基俯冲轰炸机（`kind="dive_bomber"`）在机库或机场手动选择 `bomb+tank` 后编入侦察任务时，服务端保留手动挂载且按该挂载航程折半计算 `recon_radius` 与 `recon_radius_limit`（不报挂载错配）；开启自动循环时通过 `cycle_loadout` 保持 `bomb+tank` 出击。跟踪敌方舰队至正常续航耗尽返航前、或在正常返航途中（未受损、未被 CAP 击退且未投弹）发现未被其他友军跟踪的落单敌方舰队时，会自动触发一次带弹侦察突袭并瞬间将目标点亮至 4 级情报（跳过前段 CAP 与重防空，依次结算进场轻防空、俯冲投弹、撤离轻防空与单次撤离 CAP，产出 `armed_recon_strike` 事件与 `air_combats` 报告；同回合同一格不重复触发）；若中途被敌方 CAP 击退或打伤则不投弹。
+侦察任务（`LAUNCH_RECON`）默认自动配置 `tank`。美军 doctrine 下，舰载和陆基俯冲轰炸机（`kind="dive_bomber"`）在机库或机场手动选择 `bomb+tank` 后编入侦察任务时，服务端保留手动挂载且按该挂载航程折半计算 `recon_radius` 与 `recon_radius_limit`（不报挂载错配）；开启自动循环时通过 `cycle_loadout` 保持 `bomb+tank` 出击。跟踪敌方舰队至正常续航耗尽返航前、或在正常返航途中（未受损、未被 CAP 击退且未投弹）发现未被其他友军跟踪的落单敌方舰队时，会自动触发一次带弹侦察突袭并瞬间将目标点亮至 4 级情报（跳过前段 CAP 与重防空，依次结算进场轻防空、俯冲投弹、撤离轻防空与单次撤离 CAP，产出 `armed_recon_strike` 事件与 `air_combats` 报告；同回合同一格不重复触发）；若中途被敌方 CAP 击退或打伤则不投弹。舰载和岸基侦察机在跟踪目标时都会在回合末接受 CAP 反制，普通扇面搜索不触发；这项攻击只使用基础、天气和 CAP 数量修正（第 N 个有效 CAP 算子 +5% × 0.8^(N-1)，边际递减，加成趋近 +25%），不吃雷达引导加成。
 
 `cap` 与 `cover` 任务的算子不带弹药升空，默认挂载为 `tank`。带弹算子加入这两类任务时，服务端自动改为 `tank` 并让该算子重新整备 1 回合，同时返回一条 `air_loadout_mismatch` 提示（文案以“CAP/空中掩护不带弹药上天”开头）。对正在执行这两类任务的算子用 `SET_LOADOUT` 挂炸弹或鱼雷会被拒绝。
 
@@ -351,7 +351,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子。机场上的 `coastal` / `coastal_caliber` 为岸炮门数与口径（英寸，按口径映射舰炮档次与射速，30% 基础命中），`coastal_fortified=true` 表示永备掩体岸炮（被岸轰/空袭命中仅 25% 概率摧毁 1 门，界面以橙色标出）；`supplies` 是机场所属方的物资（补给基地存货），`enemy_supplies` 是对方卸在这格上的滩头物资。`max_runways=0` 是没有跑道的空机场：不能起降，`picture` 为空 |
 | `ground_aircraft, ground_tasks` | 机场算子的通用航空投影、机场任务编队 |
 | `enemy_air` | 本回合实时探测到的敌方空中编队接触：未与我方 CAP 接敌前仅给出 `size_band`（`small` 小编队 / `large` 大编队，`identified=false`），隐藏精确 `count`、`models`、`pictures`、`kind` 与 `target_coord`；当回合 CAP 接敌后才判明 `identified=true`、迎战数量与机型。已脱离返航或飞出探测范围的编队不再可见 |
-| `air_combats, sub_battles` | 当前阵营投影后的空战报告与潜艇战报。对局中敌方飞机损失替换为带误报的声称数（`enemy_losses_estimated=true`），攻击方对敌舰/敌机场的命中替换为目击估测（`bda_pending=true`），全灭无跟踪机时标注 `lost_contact=true`；清滩报告 `supply_strike=true`。观战视图保留客观真值 |
+| `air_combats, sub_battles` | 当前阵营投影后的空战报告与潜艇战报。对局中敌方飞机损失替换为带误报的声称数（`enemy_losses_estimated=true`），攻击方对敌舰/敌机场的命中替换为目击估测（`bda_pending=true`），全灭无跟踪机时标注 `lost_contact=true`；清滩报告 `supply_strike=true`。对地报告的 `airfield_runway_hits`、`airfield_coastal`、`airfield_heavy_aa`、`airfield_light_aa` 分别记录跑道、岸炮、重防空和轻防空损失，攻击方 BDA 未确认时隐藏这些精确落点。观战视图保留客观真值 |
 | `submarines, wreckages` | `submarines` 为部署阶段本方可部署潜艇或开战后正在追踪的敌方潜艇；`wreckages` 为本方沉船残骸与已被己方侦察确认的敌方海面残骸（含沉没格、舰名与舰种） |
 | `fleet_stays, fleet_sessions` | 己方舰队上一回合位置、连续停留计时 |
 | `shore_supplies, enemy_shore_supplies` | 己方投送到敌方机场的滩头物资、敌方卸在己方机场上的滩头物资（坐标 → 数量） |
@@ -368,7 +368,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 - `fleets[]` 以 `fleet_id` 为稳定编队标识，`id` 是当前代表舰 ID。成员位于 `members[]`；`count/strength/max_strength` 是服务端汇总值。
 - `units[]` 与舰队成员使用舰船 ID。`card.main_gun_count` 与 `card.main_gun_caliber` 是当前主炮门数与口径（英寸），`damage.main_gun_loss` 是累计损毁门数；`card.fire_control_radar` 表示火控雷达（独立于 `card.surface_radar` 对海搜索雷达）。`card.speed_class` 是基础速度档，`effective_speed` 是计入损伤与断油后的当前速度档；`card.move_cycle`、`move_cooldown` 和 `legal_moves` 用于移动展示。
 - 舰船燃料是可选机制：`card.fuel_capacity > 0` 时 `fuel` 为当前自身燃料，0 表示断油并按 8 节／极慢结算；容量未配置或为 0 表示不限燃料。油轮以 `card.oil_capacity` 启用可转运库存，`oil` 是当前库存。剧本部署的 `overrides.fuel_capacity` 可为单舰设置燃料上限，`initial_fuel` / `initial_oil` 可表示未整补进场，省略则默认装满，显式 0 表示空；超过对应上限会被拒绝。敌方视图不暴露实时燃料和油轮库存。
-- 舰船 `damage.small_fire_turns` 和 `deck_damage_turns` 是跨回合损伤计时。小火禁止整备、升降机、起降、岸轰和卸载；甲板损伤只禁止升降机和起降，机库整备仍可继续。甲板损伤计时结束后，每回合以普通 DCT 判定修复。水面交战事件拆分为 `surprise_rolls`（突袭与鱼雷齐射）与 `initiative_rolls`（炮战先后手）。
+- 舰船 `damage.small_fire_turns` 和 `deck_damage_turns` 是跨回合损伤计时。小火禁止整备、升降机、起降、岸轰和卸载；甲板损伤只禁止升降机和起降，机库整备仍可继续。甲板损伤计时结束后，每回合以普通 DCT 判定修复。水面交战事件拆分为 `surprise_rolls`（突袭与鱼雷齐射）与 `initiative_rolls`（炮战先后手）；夜间日军雷击队突袭失败后的 25% 一轮鱼雷反击以 `surprise_failed_torpedo` 战报标记。受创舰撤离使用 `unit_detached`，随行的驱逐舰使用 `unit_escort_detached`，二者进入同一个新的撤离舰队。
 - `scenario` 包含 `id/name/description`；部分剧本额外包含 `aircraft_loss_vp`（按阵营覆盖单个航空算子损失分值，例如圣克鲁斯日军损机记 0.5 VP）。
 - 敌方 `fleets[]` 的 `contact_level/contact_size/contact_stale_turns/contact_confirmed/contact_bda_pending/contact_observed_turn` 描述情报等级、规模、过时回合、是否经多源/连续复核、是否待补充侦察核实战损（BDA）及上次观测回合。未复核的 1–3 级初报可能存在数量或舰型误差；4 级成员卡面默认脱敏内部生命值与损管（`damage_masked=true`），改用外部目视战损档 `observed_damage`（`intact/light/heavy/crippled`）与肉眼可见状态。
 - 敌方 `airfields[]` 在对局中冻结在 `observed_turn` 侦察快照，遭空袭或岸轰后标 `bda_pending=true`，经补充侦察或近距目视复查后刷新。

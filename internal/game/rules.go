@@ -60,8 +60,6 @@ type FactionRules struct {
 	ReconBaseBonus float64
 	// AirRadarReconDetectBonus：本方对空雷达让敌方侦察机更容易被发现的加成（%）。
 	AirRadarReconDetectBonus float64
-	// ReconInCAPBonus：本方侦察机被敌方 CAP 盯上时的额外暴露概率（%）。
-	ReconInCAPBonus float64
 	// ShortRangeEngagePenalty：攻击队剩余航程不足以返航时的突袭成功率惩罚（%）。
 	ShortRangeEngagePenalty float64
 
@@ -94,6 +92,8 @@ type FactionRules struct {
 	SurpriseTorpedoBonus int
 	SurpriseRadarBonus   int
 	SurpriseYearBonus    int
+	// FailedSurpriseTorpedoChance：夜间日军雷击队突袭失败后仍抢先齐射一轮鱼雷的概率（%）。
+	FailedSurpriseTorpedoChance float64
 }
 
 // opposingFaction 返回对手阵营。规则里"敌方雷达/敌方 CAP"都得靠它，
@@ -152,6 +152,7 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.ShortRangeEngagePenalty = 50
 		rules.DeckDestroyChance = 10
 		rules.SurpriseTorpedoBonus = 2
+		rules.FailedSurpriseTorpedoChance = 25
 		rules.HeavyAADivisor = 4
 		rules.OxygenTorpedo = true
 		if night {
@@ -170,7 +171,6 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.CapitalShipRadar = [5]float64{90, 70, 50, 30, 10}
 		rules.AmmunitionBands = [3]float64{4, 2, 0.5}
 		rules.AirRadarReconDetectBonus = 20
-		rules.ReconInCAPBonus = 20
 		// 美军侦察基础值 +10%：舰载机、陆基侦察机、水面舰队瞭望三个入口共用这一个字段。
 		rules.ReconBaseBonus = 10
 		rules.DeckDestroyChance = 1

@@ -65,8 +65,8 @@ func TestFactionRuleTablesAreLocked(t *testing.T) {
 	if us.EarlyRadarPenalty != 0 || us.HeavyAALateBonus != 2 || us.SurpriseYearBonus != 1 {
 		t.Fatalf("1944 年美军加成不对：%+v", us)
 	}
-	if us.AirRadarReconDetectBonus != 20 || us.ReconInCAPBonus != 20 {
-		t.Fatalf("美军雷达抓侦察机的加成不对：%+v", us)
+	if us.AirRadarReconDetectBonus != 20 {
+		t.Fatalf("美军雷达发现侦察机的加成不对：%+v", us)
 	}
 }
 

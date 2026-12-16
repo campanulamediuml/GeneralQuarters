@@ -616,35 +616,40 @@ func LoadoutForTaskWithSupply(kind string, seaplane bool, antiGround, antiShip i
 
 // DroppedTank 模拟空战爆发后抛弃副油箱（规则书 48 行）：
 // 只损失副油箱里还没烧掉的那部分；已经烧干时抛弃不会减少剩余航程。
-func dropTank(aircraft *AirUnit) int {
-	if aircraft == nil || aircraft.TankDropped {
+func dropTank(aircraft Aircraft) int {
+	if aircraft == nil || aircraft.Core() == nil {
 		return 0
 	}
-	aircraft.TankDropped = true
-	wasted := aircraft.Fuel.DropTank()
-	aircraft.RemainingRange = aircraft.ReportedRange()
+	core := aircraft.Core()
+	if core.TankDropped {
+		return 0
+	}
+	core.TankDropped = true
+	wasted := core.Fuel.DropTank()
+	core.RemainingRange = core.ReportedRange()
 	return wasted
 }
 
 // jettisonAircraftLoadout 在撤退或损伤返航时抛弃全部挂载；轻载加成只增加剩余航程，不记为已经投弹。
-func jettisonAircraftLoadout(aircraft *AirUnit, lightLoad bool) []EngineEvent {
-	if aircraft == nil {
+func jettisonAircraftLoadout(aircraft Aircraft, lightLoad bool) []EngineEvent {
+	if aircraft == nil || aircraft.Core() == nil {
 		return nil
 	}
+	core := aircraft.Core()
 	events := []EngineEvent{}
 	if wasted := dropTank(aircraft); wasted > 0 {
-		events = append(events, EngineEvent{Type: "tank_dropped", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抛弃副油箱（损失%d航程）", aircraft.Model, wasted)})
+		events = append(events, EngineEvent{Type: "tank_dropped", Audience: core.Faction, Text: fmt.Sprintf("%s抛弃副油箱（损失%d航程）", core.Model, wasted)})
 	}
-	if aircraft.Loadout != LoadoutNone {
-		events = append(events, EngineEvent{Type: "loadout_jettisoned", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抛弃%s，立即返航", aircraft.Model, aircraft.Loadout.Label())})
-		aircraft.Loadout = LoadoutNone
+	if core.Loadout != LoadoutNone {
+		events = append(events, EngineEvent{Type: "loadout_jettisoned", Audience: core.Faction, Text: fmt.Sprintf("%s抛弃%s，立即返航", core.Model, core.Loadout.Label())})
+		core.Loadout = LoadoutNone
 	}
 	if lightLoad {
 		delta := LightLoadRange(aircraft.Range()) - aircraft.Range()
 		if delta > 0 {
-			aircraft.Fuel.Internal += delta
-			aircraft.RemainingRange = aircraft.ReportedRange()
-			events = append(events, EngineEvent{Type: "light_load", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抛弃挂载后轻载返航，剩余航程 +%d", aircraft.Model, delta)})
+			core.Fuel.Internal += delta
+			core.RemainingRange = core.ReportedRange()
+			events = append(events, EngineEvent{Type: "light_load", Audience: core.Faction, Text: fmt.Sprintf("%s抛弃挂载后轻载返航，剩余航程 +%d", core.Model, delta)})
 		}
 	}
 	return events

@@ -20,7 +20,17 @@ func FleetWithdrawing(state State, fleetID string) bool {
 }
 
 func combatWithdrawalReason(unit *Unit) string {
-	if unit == nil || IsCarrier(unit) || unit.Withdrawing {
+	if unit == nil || unit.Withdrawing {
+		return ""
+	}
+	damage := EnsureDamage(unit)
+	if IsCarrier(unit) {
+		if damage.DeckDestroyed {
+			return "飞行甲板摧毁"
+		}
+		if EffectiveSpeedClass(unit) == "disabled" {
+			return "失去动力"
+		}
 		return ""
 	}
 	if unit.MaxStrength > 0 && unit.Strength*5 < unit.MaxStrength {
@@ -29,7 +39,6 @@ func combatWithdrawalReason(unit *Unit) string {
 	if EffectiveSpeedClass(unit) == "disabled" {
 		return "失去动力"
 	}
-	damage := EnsureDamage(unit)
 	initialGuns := unit.Card.MainGunCount + damage.MainGunLoss
 	if initialGuns > 0 && damage.MainGunLoss*4 > initialGuns*3 {
 		return "主炮损失超过75%"
@@ -47,7 +56,22 @@ func detachCrippledUnit(state *State, unit *Unit, reason string) EngineEvent {
 	return EngineEvent{Type: "unit_detached", Audience: unit.Faction, Text: fmt.Sprintf("%s%s，脱离主队并强制撤离", unit.Name, reason)}
 }
 
-// resolveDetachments 在交战损伤结算后处理单舰强制撤离，再检查主队是否只剩航母。
+func attachWithdrawalEscort(state *State, originFleet string, unit *Unit) *EngineEvent {
+	for _, id := range sortedUnitIDs(state.Units) {
+		escort := state.Units[id]
+		if escort == nil || escort.ID == unit.ID || FleetKey(escort) != originFleet || escort.Type != "DD" || escort.Withdrawing {
+			continue
+		}
+		escort.FleetID = FleetKey(unit)
+		escort.FleetName = unit.FleetName
+		escort.Withdrawing = true
+		escort.Destination = ""
+		return &EngineEvent{Type: "unit_escort_detached", Audience: escort.Faction, Text: fmt.Sprintf("%s随同%s护航撤离", escort.Name, unit.Name)}
+	}
+	return nil
+}
+
+// resolveDetachments 在交战损伤结算后处理受创舰与护航舰强制撤离，再检查主队是否只剩航母。
 func resolveDetachments(state *State) []EngineEvent {
 	events := []EngineEvent{}
 	fleetIDs := map[string]bool{}
@@ -68,6 +92,9 @@ func resolveDetachments(state *State) []EngineEvent {
 			unit := state.Units[member.ID]
 			if reason := combatWithdrawalReason(unit); reason != "" {
 				events = append(events, detachCrippledUnit(state, unit, reason))
+				if event := attachWithdrawalEscort(state, fleetID, unit); event != nil {
+					events = append(events, *event)
+				}
 			}
 		}
 		events = append(events, forceCarrierOnlyWithdrawal(state, fleetID, fleetMembers(state, fleetID))...)

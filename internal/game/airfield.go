@@ -755,27 +755,64 @@ const (
 	airStrikeRunway airStrikeTarget = iota
 	airStrikeCoastal
 	airStrikeSupply
+	airStrikeHeavyAA
+	airStrikeLightAA
 )
 
-// airStrikeTargetRoll 按"跑道生命值 : 岸炮 : 物资"的剩余点数加权摇落点，驻机不作为独立落点。
-// 空袭和舰炮共用这一副权重：跑道不大于 0 的点数不进池，三项都没有剩余点数时固定落跑道
-// （仍可摧毁驻机，生命值已到 airfieldMinStrength 不再下降）。物资只会是机场所属方的存货：
-// 调用方传入哪一方的物资由它决定，己方卸在这格上的货永远不进池。
+// airStrikeTargetRoll 按"跑道生命值 : 岸炮 : 物资 : 重防空 : 轻防空"的剩余点数加权摇落点。
+// 空袭和舰炮共用这一副权重：没有剩余点数的项目不进池，全部为空时固定落跑道。
+// 物资只会是机场所属方的存货；己方卸在这格上的货永远不进池。防空保留小数权重。
 func airStrikeTargetRoll(rng *uint64, airfield *Airfield, supplies int) airStrikeTarget {
-	runway := max(0, airfield.Strength)
-	coastal := max(0, airfield.Coastal)
-	total := runway + coastal + max(0, supplies)
+	weights := []struct {
+		target airStrikeTarget
+		value  float64
+	}{
+		{airStrikeRunway, float64(max(0, airfield.Strength))},
+		{airStrikeCoastal, float64(max(0, airfield.Coastal))},
+		{airStrikeSupply, float64(max(0, supplies))},
+		{airStrikeHeavyAA, max(0, airfield.HeavyAA)},
+		{airStrikeLightAA, max(0, airfield.LightAA)},
+	}
+	total := 0.0
+	for _, item := range weights {
+		total += item.value
+	}
 	if total <= 0 {
 		return airStrikeRunway
 	}
-	roll := int(nextUint64(rng) % uint64(total))
-	if roll < runway {
-		return airStrikeRunway
+	roll := float64(nextUint64(rng)>>11) / float64(uint64(1)<<53) * total
+	for _, item := range weights {
+		if roll < item.value {
+			return item.target
+		}
+		roll -= item.value
 	}
-	if roll < runway+coastal {
-		return airStrikeCoastal
+	return airStrikeRunway
+}
+
+func damageAirfieldAA(airfield *Airfield, heavy bool) int {
+	value := &airfield.LightAA
+	if heavy {
+		value = &airfield.HeavyAA
 	}
-	return airStrikeSupply
+	if *value <= 0 {
+		return 0
+	}
+	*value = max(0, *value-1)
+	return 1
+}
+
+func airfieldAALossText(heavy, light int) string {
+	switch {
+	case heavy > 0 && light > 0:
+		return fmt.Sprintf("、重防空-%d、轻防空-%d", heavy, light)
+	case heavy > 0:
+		return fmt.Sprintf("、重防空-%d", heavy)
+	case light > 0:
+		return fmt.Sprintf("、轻防空-%d", light)
+	default:
+		return ""
+	}
 }
 
 // resolveGroundStrike 按规则书顺序结算对机场的空袭：
@@ -889,6 +926,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	}
 	strengthBefore := airfield.Strength
 	coastalLoss, coastalBlocked, groundKills := 0, 0, 0
+	heavyAALoss, lightAALoss := 0, 0
 	for _, aircraft := range bombers {
 		if !operationalAircraft(state, aircraft) {
 			continue
@@ -934,7 +972,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 				}
 				continue
 			}
-			// 投弹在跑道、岸炮、敌方物资之间摇号；命中跑道时附带摧毁至多 1 个地面算子。
+			// 每次命中只结算一个落点；命中跑道时附带摧毁至多 1 个地面算子。
 			switch airStrikeTargetRoll(&state.RNGState, airfield, poolSupplies) {
 			case airStrikeSupply:
 				removeShoreSupplies(state, defender, coord, 1)
@@ -947,6 +985,10 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 				} else if blocked {
 					coastalBlocked++
 				}
+			case airStrikeHeavyAA:
+				heavyAALoss += damageAirfieldAA(airfield, true)
+			case airStrikeLightAA:
+				lightAALoss += damageAirfieldAA(airfield, false)
 			default:
 				damageAirfieldRunway(airfield, 1)
 				report.AirfieldRunwayHits++
@@ -966,6 +1008,8 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	report.GroundLoss = groundKills
 	report.AirfieldHit = report.StrikeHits
 	report.AirfieldCoastal = coastalLoss
+	report.AirfieldHeavyAA = heavyAALoss
+	report.AirfieldLightAA = lightAALoss
 	report.AirfieldBefore, report.AirfieldAfter = strengthBefore, airfield.Strength
 	report.AirfieldRunwaysBefore = RunwaysAvailable(strengthBefore, airfield.Runways)
 	report.AirfieldRunwaysAfter = RunwaysAvailable(airfield.Strength, airfield.Runways)
@@ -1026,8 +1070,9 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		if coastalBlocked > 0 {
 			coastalBlockedText = fmt.Sprintf("（掩体挡住%d）", coastalBlocked)
 		}
-		report.Summary = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方损失%d",
-			coord, airfield.Name, report.AAHits, report.BombAttempts, report.StrikeHits, report.AirfieldRunwayHits, report.AirfieldCoastal, coastalBlockedText, supplyText, groundKills, strafeHits, report.GroundDamaged,
+		aaLossText := airfieldAALossText(report.AirfieldHeavyAA, report.AirfieldLightAA)
+		report.Summary = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s%s、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方损失%d",
+			coord, airfield.Name, report.AAHits, report.BombAttempts, report.StrikeHits, report.AirfieldRunwayHits, report.AirfieldCoastal, coastalBlockedText, aaLossText, supplyText, groundKills, strafeHits, report.GroundDamaged,
 			formatStrength(report.AirfieldBefore), formatStrength(report.AirfieldAfter),
 			RunwaysAvailable(airfield.Strength, airfield.Runways), report.AttackerLosses)
 	}
@@ -1052,6 +1097,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		if coastalBlocked > 0 {
 			coastalBlockedText = fmt.Sprintf("（掩体挡住%d）", coastalBlocked)
 		}
+		aaLossText := airfieldAALossText(r.AirfieldHeavyAA, r.AirfieldLightAA)
 		capAtkText := ""
 		capDefText := ""
 		if r.DefenderCount > 0 {
@@ -1062,16 +1108,16 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		if r.LostContact {
 			atkText = fmt.Sprintf("%s对机场%s空袭：攻击编队全部失联，未能传回战果报告（攻击方%s）", coord, airfield.Name, airLossText(r, true))
 		} else if bdaFogEnabled(*state) {
-			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，目击投弹命中约%d次、声称毁地面机%d（具体跑道/岸炮/物资毁伤待补充侦察核实），攻击方%s%s",
+			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，目击投弹命中约%d次、声称毁地面机%d（具体设施与物资毁伤待补充侦察核实），攻击方%s%s",
 				coord, airfield.Name, r.AAHits, r.ClaimedStrikeHits, r.ClaimedGroundLosses, airLossText(r, true), capAtkText)
 		} else {
-			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s、声称毁地面机%d），机场生命值%s→%s（跑道%d条），攻击方%s%s",
-				coord, airfield.Name, r.AAHits, r.BombAttempts, r.StrikeHits, r.AirfieldRunwayHits, r.AirfieldCoastal, coastalBlockedText, supplyText, r.ClaimedGroundLosses,
+			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s%s、声称毁地面机%d），机场生命值%s→%s（跑道%d条），攻击方%s%s",
+				coord, airfield.Name, r.AAHits, r.BombAttempts, r.StrikeHits, r.AirfieldRunwayHits, r.AirfieldCoastal, coastalBlockedText, aaLossText, supplyText, r.ClaimedGroundLosses,
 				formatStrength(r.AirfieldBefore), formatStrength(r.AirfieldAfter),
 				RunwaysAvailable(airfield.Strength, airfield.Runways), airLossText(r, true), capAtkText)
 		}
-		defText := fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方%s%s",
-			coord, airfield.Name, r.AAHits, r.BombAttempts, r.StrikeHits, r.AirfieldRunwayHits, r.AirfieldCoastal, coastalBlockedText, supplyText, groundKills, strafeHits, r.GroundDamaged,
+		defText := fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s%s、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方%s%s",
+			coord, airfield.Name, r.AAHits, r.BombAttempts, r.StrikeHits, r.AirfieldRunwayHits, r.AirfieldCoastal, coastalBlockedText, aaLossText, supplyText, groundKills, strafeHits, r.GroundDamaged,
 			formatStrength(r.AirfieldBefore), formatStrength(r.AirfieldAfter),
 			RunwaysAvailable(airfield.Strength, airfield.Runways), claimedAirLossText(r.ClaimedAttackerLosses), capDefText)
 		return atkText, defText
@@ -3894,8 +3940,9 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 	clearingBeach := fleetFaction != "" && airfield.Faction == fleetFaction
 	// 舰队炮击机场：每艘有主炮的舰船按“主炮门数 × 射速补偿”开火，
 	// 每次命中按“主炮口径 ÷ 5”（如 16 寸 = 3.2 次）结算目标池，
-	// 每次目标池结算按"跑道 : 岸炮 : 敌方物资"加权摇一个落点并扣减 1 点（跑道同步摧毁至多 1 架地面飞机）。
+	// 每次目标池结算按剩余点数摇一个落点并扣减 1 点（跑道同步摧毁至多 1 架地面飞机）。
 	gunneryHits, airfieldDamage, groundLoss, coastalLoss, coastalBlocked := 0, 0, 0, 0, 0
+	heavyAALoss, lightAALoss := 0, 0
 	supplyHits := 0
 	bombardFaction := ""
 	firedShips := []*Unit{}
@@ -3927,8 +3974,7 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 					}
 					continue
 				}
-				// 每次目标池结算只作用于被摇中的那一项（按剩余点数加权）：落在岸炮就削 1 岸炮，
-				// 落在物资就扣 1 点物资，落在跑道才伤 1 点生命值和 1 架驻机。
+				// 每次目标池结算只作用于被摇中的那一项（按剩余点数加权）。
 				switch airStrikeTargetRoll(&state.RNGState, airfield, enemySupplies) {
 				case airStrikeSupply:
 					removeShoreSupplies(state, enemyFaction, airfield.Coord, 1)
@@ -3941,6 +3987,12 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 					} else if blocked {
 						coastalBlocked++
 					}
+					continue
+				case airStrikeHeavyAA:
+					heavyAALoss += damageAirfieldAA(airfield, true)
+					continue
+				case airStrikeLightAA:
+					lightAALoss += damageAirfieldAA(airfield, false)
 					continue
 				}
 				airfieldDamage += damageAirfieldRunway(airfield, 1)
@@ -3985,7 +4037,8 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 	} else if coastalBlocked > 0 {
 		coastalText = fmt.Sprintf("，岸炮掩体挡住%d", coastalBlocked)
 	}
-	fullText := fmt.Sprintf("%s在%s对%s岸轰：命中%d次（机场生命值-%d，摧毁地面飞机%d%s%s），舰队混乱+4", leaderName, airfield.Coord, airfield.Name, gunneryHits, airfieldDamage, groundLoss, supText, coastalText)
+	aaText := airfieldAALossText(heavyAALoss, lightAALoss)
+	fullText := fmt.Sprintf("%s在%s对%s岸轰：命中%d次（机场生命值-%d，摧毁地面飞机%d%s%s%s），舰队混乱+4", leaderName, airfield.Coord, airfield.Name, gunneryHits, airfieldDamage, groundLoss, supText, coastalText, aaText)
 	if !clearingBeach && bdaFogEnabled(*state) && attackerFaction != "" && attackerFaction != airfield.Faction {
 		markAirfieldBDAPending(state, attackerFaction, airfield)
 		events = append(events, EngineEvent{Type: "shore_bombardment", Audience: attackerFaction, Text: fmt.Sprintf("%s在%s对%s岸轰：主炮命中%d次，目击岸上起火爆炸（具体毁伤待侦察核实），舰队混乱+4", leaderName, airfield.Coord, airfield.Name, gunneryHits)})
