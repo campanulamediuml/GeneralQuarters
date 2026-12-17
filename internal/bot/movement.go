@@ -1037,6 +1037,9 @@ func (s *HeuristicStrategy) scoredMovementDestination(snapshot *Snapshot, fleet 
 		}
 		travel := game.Distance(fleet.Coord, coord)
 		candidateScore := score(coord) + travel*2
+		if carrier {
+			candidateScore += carrierDeckPenalty(snapshot, fleet, coord)
+		}
 		if coord == fleet.Coord && fleet.Coord == previous.Destination {
 			candidateScore += 10
 		}

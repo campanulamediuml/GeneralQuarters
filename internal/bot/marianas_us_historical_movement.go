@@ -157,7 +157,7 @@ func (s *HeuristicStrategy) newMarianasHistoricalUSMainIntent(snapshot *Snapshot
 	intent := MovementIntent{Kind: movementScreen, Objective: objective, ReplanTurn: snapshot.Turn + 1}
 	if carrierStrikeActive(snapshot, fleet.FleetID) {
 		intent.Kind = movementManeuver
-		intent.Destination = fleet.Coord
+		intent.Waypoints, intent.Destination = s.marianasUSHoldStation(snapshot, fleet, previous)
 		return intent
 	}
 	if !marianasUSMainHasAttackers(snapshot, fleet.FleetID) || objective != "" && game.Distance(fleet.Coord, objective) > marianasUSHardLeash {
@@ -197,6 +197,26 @@ func (s *HeuristicStrategy) newMarianasHistoricalUSMainIntent(snapshot *Snapshot
 		return score + marianasUSLeashPenalty(coord, objective)
 	})
 	return intent
+}
+
+// marianasUSHoldStation 原地待机：还有操作点时停船（停船的航母由朝向指令转向逆风），
+// 操作点耗尽后向风向最有利的相邻格挪一格维持在航，再以锚点为中心折返，漂移不超过 2 格。
+func (s *HeuristicStrategy) marianasUSHoldStation(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent) ([]string, string) {
+	anchor := fleet.Coord
+	if len(previous.Waypoints) > 0 && game.Distance(fleet.Coord, previous.Waypoints[0]) <= 2 {
+		anchor = previous.Waypoints[0]
+	}
+	destination := s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+		score := game.Distance(coord, anchor) * 12
+		if coord == fleet.Coord && fleet.WindPoints > 0 {
+			score -= 40
+		}
+		if game.Distance(fleet.Coord, anchor) >= 2 && game.Distance(coord, anchor) > game.Distance(fleet.Coord, anchor) {
+			score += 80
+		}
+		return score
+	})
+	return []string{anchor}, destination
 }
 
 func marianasUSRaiderThreat(snapshot *Snapshot, origin string) (game.FleetGroup, bool) {

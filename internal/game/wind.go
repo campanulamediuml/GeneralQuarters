@@ -292,6 +292,30 @@ func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
 	}}
 }
 
+// WindDeckModifier 是某个舰艏/风向关系下的等效作业长度修正：逆风 +1、侧向逆风 0、侧向顺风 -1、顺风 -2。
+func WindDeckModifier(wind, heading string) int {
+	return windDeckModifier(wind, heading)
+}
+
+// WindRelation 返回舰艏与风向的关系（para / ortho / meta / same），无风返回 none。
+func WindRelation(wind, heading string) string {
+	return windRelation(wind, heading)
+}
+
+// WindDirectionInView 解析视图里某个 hex 的风向：有逐格风场取该格，否则取盛行风向。
+func WindDirectionInView(view WindView, rows, cols int, coord string) string {
+	if view.Cells != "" && rows > 0 && cols > 0 {
+		if row, col, err := ParseCoord(coord); err == nil && row >= 1 && row <= rows && col >= 1 && col <= cols {
+			if index := (row-1)*cols + (col - 1); index < len(view.Cells) {
+				if digit := view.Cells[index]; digit >= '0' && digit <= '5' {
+					return windDirections[int(digit-'0')]
+				}
+			}
+		}
+	}
+	return strings.ToUpper(strings.TrimSpace(view.Wind))
+}
+
 func windDeckModifier(wind, heading string) int {
 	switch windRelation(wind, heading) {
 	case "same":

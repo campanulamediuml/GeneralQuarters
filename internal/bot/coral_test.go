@@ -369,6 +369,13 @@ func jsonCopy(src any, dst any) {
 	_ = json.Unmarshal(data, dst)
 }
 
+// windViewForSim 给模拟快照补上风场视图，让甲板风向评分在整局对跑里生效。
+func windViewForSim(state game.State, faction string) *game.WindView {
+	var view game.WindView
+	jsonCopy(game.VisibleWind(state, faction), &view)
+	return &view
+}
+
 func snapshotFromEngineState(state game.State, faction string) *Snapshot {
 	var clock *Clock
 	if clockRaw := game.Clock(state); clockRaw != nil {
@@ -395,6 +402,7 @@ func snapshotFromEngineState(state game.State, faction string) *Snapshot {
 			Outcome:    state.Outcome,
 		},
 		Map:                game.MapForView(state.Map),
+		Wind:               windViewForSim(state, faction),
 		Fleets:             game.VisibleFleets(state, faction),
 		Aviation:           game.VisibleAviation(state, faction),
 		Airfields:          airfields,
