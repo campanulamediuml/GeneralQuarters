@@ -20,7 +20,98 @@ func (s *HeuristicStrategy) newMarianasHistoricalUSMovementIntent(snapshot *Snap
 	if fleet.FleetID == "TF58.7" && !carrier {
 		return s.newMarianasHistoricalUSBattlelineIntent(snapshot, memory, fleet, fleetIndex, previous)
 	}
+	if fleet.FleetID == "TF52" && !carrier {
+		return s.newMarianasHistoricalUSFireSupportIntent(snapshot, fleet, fleetIndex, previous)
+	}
 	return s.newMarianasMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, previous)
+}
+
+const (
+	// 火力支援在运输队最后进场时间之前这么多回合开始进驻滩头：留给 TF52 航程和三四轮岸轰。
+	marianasUSFireSupportLead = 16
+	// 日军航母进入这个距离后，慢速战列舰不再停留在滩头当靶子。
+	marianasUSFireSupportCarrierRadius = 12
+)
+
+// marianasUSFireSupportObjective 选 TF52 要压制的岛：投送窗口已开的岛优先（正在投送的岛不能中途撤走），
+// 同为窗口开或同为窗口关时取紧迫度最高的那个。
+func (s *HeuristicStrategy) marianasUSFireSupportObjective(snapshot *Snapshot) (marianasUSObjectiveState, bool) {
+	best := marianasUSObjectiveState{}
+	bestScore := 0
+	for _, state := range s.marianasUSObjectiveStates(snapshot) {
+		if state.completed {
+			continue
+		}
+		score := marianasUSObjectiveUrgency(state)
+		if !s.marianasUSFireSupportWindow(snapshot, state) {
+			score -= 2000000
+		}
+		if best.objective.ID == "" || score > bestScore || score == bestScore && state.objective.Coord < best.objective.Coord {
+			best, bestScore = state, score
+		}
+	}
+	return best, best.objective.ID != ""
+}
+
+// marianasUSFireSupportWindow 判断投送窗口是否打开：滩头已有投送（开工后不中途撤走），
+// 负责该岛的运输队已经决定进场，或者距离它的最后进场时间已不足 marianasUSFireSupportLead 回合。
+// 最后进场时间按剩余物资倒推，投送越多越靠后，所以不能只靠它判断，否则投送途中窗口会"重新关上"。
+func (s *HeuristicStrategy) marianasUSFireSupportWindow(snapshot *Snapshot, state marianasUSObjectiveState) bool {
+	if state.supplies > 0 {
+		return true
+	}
+	for _, fleet := range snapshot.OwnFleets() {
+		_, transport, withdrawing := fleetRole(fleet)
+		if !transport || withdrawing || s.marianasUSFleetObjective(fleet.FleetID) != state.objective.Coord {
+			continue
+		}
+		if fleet.Coord == state.objective.Coord || fleet.Destination == state.objective.Coord || s.marianasHistoricalUSTransportDestination(snapshot, fleet) == state.objective.Coord {
+			return true
+		}
+		deadline := minInt(marianasUSFinalLandingTurn, marianasUSLandingDeadline(snapshot, fleet, state))
+		if snapshot.Turn >= deadline-marianasUSFireSupportLead {
+			return true
+		}
+	}
+	return false
+}
+
+func marianasUSCarrierThreatNear(snapshot *Snapshot, coord string, radius int) bool {
+	for _, contact := range snapshot.Contacts() {
+		if contact.ContactLevel >= 2 && contact.ContactStaleTurns <= 2 && fleetHasCarrierContact(contact) && game.Distance(contact.Coord, coord) <= radius {
+			return true
+		}
+	}
+	return false
+}
+
+// marianasHistoricalUSFireSupportTarget 火力压制目标：投送窗口已打开、日军航母未逼近、舰队可以进驻的目标岛。
+func (s *HeuristicStrategy) marianasHistoricalUSFireSupportTarget(snapshot *Snapshot) (marianasUSObjectiveState, bool) {
+	state, ok := s.marianasUSFireSupportObjective(snapshot)
+	if !ok || !s.marianasUSFireSupportWindow(snapshot, state) ||
+		marianasUSCarrierThreatNear(snapshot, state.objective.Coord, marianasUSFireSupportCarrierRadius) ||
+		!surfaceFleetCanEnter(snapshot, state.objective.Coord) {
+		return marianasUSObjectiveState{}, false
+	}
+	return state, true
+}
+
+// marianasHistoricalUSFireSupportIntent 进驻目标岛机场格停船，引擎按"停留满一回合自动岸轰"清岸炮和跑道。
+func marianasHistoricalUSFireSupportIntent(coord string, turn int) MovementIntent {
+	return MovementIntent{Kind: movementBeachDefense, Objective: coord, Destination: coord, ReplanTurn: turn + 1}
+}
+
+// newMarianasHistoricalUSFireSupportIntent TF52 火力压制：窗口未开或日军航母逼近时回到岛链屏哨点。
+func (s *HeuristicStrategy) newMarianasHistoricalUSFireSupportIntent(snapshot *Snapshot, fleet game.FleetGroup, fleetIndex int, previous MovementIntent) MovementIntent {
+	if state, ok := s.marianasHistoricalUSFireSupportTarget(snapshot); ok {
+		return marianasHistoricalUSFireSupportIntent(state.objective.Coord, snapshot.Turn)
+	}
+	return s.newMarianasPatrolIntent(snapshot, fleet, fleetIndex, previous, s.islandScreenWaypoint(snapshot, fleetIndex))
+}
+
+// marianasHistoricalUSSurfaceFleet 历史马里亚纳里每回合重新规划的水面舰队：战列线 TF58.7 和火力支援 TF52。
+func marianasHistoricalUSSurfaceFleet(fleetID string) bool {
+	return fleetID == "TF58.7" || fleetID == "TF52"
 }
 
 func marianasUSMainHasAttackers(snapshot *Snapshot, fleetID string) bool {
@@ -138,6 +229,10 @@ func (s *HeuristicStrategy) newMarianasHistoricalUSBattlelineIntent(snapshot *Sn
 			intent.Destination = target.Coord
 		}
 		return intent
+	}
+	// 没有袭击舰队要拦截时，战列线同样参加火力压制。
+	if state, ok := s.marianasHistoricalUSFireSupportTarget(snapshot); ok {
+		return marianasHistoricalUSFireSupportIntent(state.objective.Coord, snapshot.Turn)
 	}
 	return s.newMarianasPatrolIntent(snapshot, fleet, fleetIndex, previous, s.islandScreenWaypoint(snapshot, fleetIndex))
 }

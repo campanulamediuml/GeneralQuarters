@@ -70,7 +70,7 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 		} else if s.marianasHistoricalJapanSnapshot(snapshot) && carrier {
 			intent = s.newMarianasHistoricalJapanCarrierIntent(snapshot, memory, fleet, intent)
 			memory.Movements[fleet.FleetID] = intent
-		} else if s.marianasHistoricalUSSnapshot(snapshot) && (carrier && (s.assignment(fleet.FleetID).Role == "main" || s.assignment(fleet.FleetID).Role == "beach_support") || fleet.FleetID == "TF58.7" && !carrier) {
+		} else if s.marianasHistoricalUSSnapshot(snapshot) && (carrier && (s.assignment(fleet.FleetID).Role == "main" || s.assignment(fleet.FleetID).Role == "beach_support") || marianasHistoricalUSSurfaceFleet(fleet.FleetID) && !carrier) {
 			intent = s.newMarianasHistoricalUSMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, intent)
 			memory.Movements[fleet.FleetID] = intent
 		} else {
@@ -196,7 +196,7 @@ func (s *HeuristicStrategy) newMarianasMovementIntent(snapshot *Snapshot, memory
 	if s.marianasHistoricalJapanSnapshot(snapshot) && carrier {
 		return s.newMarianasHistoricalJapanCarrierIntent(snapshot, memory, fleet, previous)
 	}
-	if s.marianasHistoricalUSSnapshot(snapshot) && (carrier && (assignment.Role == "main" || assignment.Role == "beach_support") || fleet.FleetID == "TF58.7" && !carrier) {
+	if s.marianasHistoricalUSSnapshot(snapshot) && (carrier && (assignment.Role == "main" || assignment.Role == "beach_support") || marianasHistoricalUSSurfaceFleet(fleet.FleetID) && !carrier) {
 		return s.newMarianasHistoricalUSMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, previous)
 	}
 	if s.marianasJapan() && carrier {

@@ -178,6 +178,138 @@ func TestMarianasHistoricalUSTF58_7InterceptsOnlyLandingRaiders(t *testing.T) {
 	}
 }
 
+func addHistoricalUSFireSupportFleet(snapshot *Snapshot, coord string) game.FleetGroup {
+	unit := game.Unit{ID: "tf52-bb", Type: "BB", FleetID: "TF52", Faction: "A", Coord: coord}
+	fleet := game.FleetGroup{ID: unit.ID, FleetID: "TF52", Faction: "A", Coord: coord, Members: []game.Unit{unit}, MoveKnots: 18}
+	snapshot.Fleets = append(snapshot.Fleets, fleet)
+	return fleet
+}
+
+func tf52NavOrders(strategy *HeuristicStrategy, snapshot *Snapshot, unitID string) []game.Order {
+	result := []game.Order{}
+	for _, order := range ordersOfType(strategy.planMovement(snapshot, marianasHistoricalUSMemory()), "SET_AUTO_NAV") {
+		if order.UnitID == unitID {
+			result = append(result, order)
+		}
+	}
+	return result
+}
+
+func TestMarianasHistoricalUSTF52FireSupportFollowsLandingWindow(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	newSnapshot := func() (*Snapshot, game.FleetGroup, game.FleetGroup) {
+		snapshot := marianasHistoricalUSSnapshotForTest()
+		addMarianasTransport(snapshot, "TRN1", "2384")
+		addHistoricalUSCarrier(snapshot, "CVE1", "2760", 4, 2, "hangar")
+		snapshot.Airfields = []game.Airfield{
+			{ID: "af-b-saipan", Faction: "B", Coord: "2763", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 4},
+			{ID: "af-b-tinian", Faction: "B", Coord: "2863", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 4},
+			{ID: "af-b-guam", Faction: "B", Coord: "3162", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 4},
+		}
+		transport := snapshot.OwnFleets()[0]
+		return snapshot, addHistoricalUSFireSupportFleet(snapshot, "2957"), transport
+	}
+
+	// 窗口未开：运输队还在等待区，TF52 留在岛链屏哨点，不去滩头。
+	snapshot, tf52, transport := newSnapshot()
+	intent := strategy.newMarianasHistoricalUSMovementIntent(snapshot, marianasHistoricalUSMemory(), tf52, 1, false, MovementIntent{})
+	if intent.Kind != movementPatrol || intent.Destination == "2763" {
+		t.Fatalf("投送窗口未开时TF52不应进驻滩头：%+v", intent)
+	}
+
+	// 距最后进场时间不足 16 回合：TF52 进驻塞班机场格。
+	states := strategy.marianasUSObjectiveStates(snapshot)
+	deadline := minInt(marianasUSFinalLandingTurn, marianasUSLandingDeadline(snapshot, transport, states[0]))
+	snapshot.Turn = deadline - marianasUSFireSupportLead
+	intent = strategy.newMarianasHistoricalUSMovementIntent(snapshot, marianasHistoricalUSMemory(), tf52, 1, false, MovementIntent{})
+	if intent.Kind != movementBeachDefense || intent.Destination != "2763" {
+		t.Fatalf("投送窗口前TF52应进驻塞班机场格（deadline=%d turn=%d）：%+v", deadline, snapshot.Turn, intent)
+	}
+	orders := tf52NavOrders(strategy, snapshot, tf52.ID)
+	if len(orders) != 1 || orders[0].Coord != "2763" {
+		t.Fatalf("TF52 应收到进驻塞班的自动航行：%+v", orders)
+	}
+
+	// 已经停在机场格：不再下航行指令，让引擎按停留自动岸轰。
+	snapshot.Fleets[len(snapshot.Fleets)-1].Coord = "2763"
+	snapshot.Fleets[len(snapshot.Fleets)-1].Members[0].Coord = "2763"
+	if orders := tf52NavOrders(strategy, snapshot, tf52.ID); len(orders) != 0 {
+		t.Fatalf("已在滩头的TF52不应再收到航行指令：%+v", orders)
+	}
+
+	// 日军航母逼近滩头：撤回屏哨点。
+	tf52.Coord = "2763"
+	addHistoricalUSContact(snapshot, "TG3", "2060", "carrier")
+	intent = strategy.newMarianasHistoricalUSMovementIntent(snapshot, marianasHistoricalUSMemory(), tf52, 1, false, MovementIntent{})
+	if intent.Destination == "2763" {
+		t.Fatalf("日军航母逼近时TF52不应停留在滩头：%+v", intent)
+	}
+
+	// 运输队提前进场（岸炮被空袭清掉）：窗口随之打开，不必等最后时限。
+	snapshot, tf52, _ = newSnapshot()
+	snapshot.Airfields[0].Coastal = 0
+	snapshot.Airfields[0].Runways = 1
+	intent = strategy.newMarianasHistoricalUSMovementIntent(snapshot, marianasHistoricalUSMemory(), tf52, 1, false, MovementIntent{})
+	if intent.Destination != "2763" {
+		t.Fatalf("运输队决定进场时TF52应同步进驻：%+v", intent)
+	}
+
+	// 正在投送的岛不能被"空袭打成了 ready、但窗口未开"的下一个岛挤掉，
+	// 也不能因为剩余物资变少、最后进场时间后移而中途撤走。
+	snapshot.Turn = 10
+	snapshot.Fleets[0].Coord = "2384"
+	snapshot.Fleets[0].Members[0].Coord = "2384"
+	snapshot.ShoreSupplies = map[string]int{"2763": 16}
+	snapshot.Airfields[1].Coastal = 0
+	snapshot.Airfields[1].Runways = 1
+	intent = strategy.newMarianasHistoricalUSMovementIntent(snapshot, marianasHistoricalUSMemory(), tf52, 1, false, MovementIntent{})
+	if intent.Destination != "2763" {
+		t.Fatalf("塞班投送途中TF52不应被ready的天宁牵走：%+v", intent)
+	}
+
+	// 已完成的岛不再压制。
+	snapshot.ShoreSupplies = map[string]int{"2763": 40}
+	intent = strategy.newMarianasHistoricalUSMovementIntent(snapshot, marianasHistoricalUSMemory(), tf52, 1, false, MovementIntent{})
+	if intent.Destination == "2763" {
+		t.Fatalf("塞班投送完成后TF52不应继续停留：%+v", intent)
+	}
+}
+
+func TestMarianasHistoricalUSTF58_7JoinsFireSupportWhenNoRaider(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	snapshot := marianasHistoricalUSSnapshotForTest()
+	addMarianasTransport(snapshot, "TRN1", "2384")
+	addHistoricalUSCarrier(snapshot, "CVE1", "2760", 4, 2, "hangar")
+	snapshot.Airfields = []game.Airfield{
+		{ID: "af-b-saipan", Faction: "B", Coord: "2763", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 4},
+		{ID: "af-b-tinian", Faction: "B", Coord: "2863", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 4},
+		{ID: "af-b-guam", Faction: "B", Coord: "3162", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 4},
+	}
+	unit := game.Unit{ID: "tf58-7-bb", Type: "BB", FleetID: "TF58.7", Faction: "A", Coord: "2957"}
+	fleet := game.FleetGroup{ID: unit.ID, FleetID: "TF58.7", Faction: "A", Coord: "2957", Members: []game.Unit{unit}, MoveKnots: 27}
+	snapshot.Fleets = append(snapshot.Fleets, fleet)
+
+	intent := strategy.newMarianasHistoricalUSBattlelineIntent(snapshot, marianasHistoricalUSMemory(), fleet, 0, MovementIntent{})
+	if intent.Kind != movementPatrol || intent.Destination == "2763" {
+		t.Fatalf("投送窗口未开时TF58.7应留在屏哨点：%+v", intent)
+	}
+
+	transport := snapshot.OwnFleets()[0]
+	deadline := minInt(marianasUSFinalLandingTurn, marianasUSLandingDeadline(snapshot, transport, strategy.marianasUSObjectiveStates(snapshot)[0]))
+	snapshot.Turn = deadline - marianasUSFireSupportLead
+	intent = strategy.newMarianasHistoricalUSBattlelineIntent(snapshot, marianasHistoricalUSMemory(), fleet, 0, MovementIntent{})
+	if intent.Kind != movementBeachDefense || intent.Destination != "2763" {
+		t.Fatalf("窗口打开且无袭击舰队时TF58.7应参加火力压制：%+v", intent)
+	}
+
+	// 袭袭舰队优先：即使窗口打开也先去拦截。
+	addHistoricalUSContact(snapshot, "TG5", "3160", "battleship")
+	intent = strategy.newMarianasHistoricalUSBattlelineIntent(snapshot, marianasHistoricalUSMemory(), fleet, 0, MovementIntent{})
+	if intent.Kind != movementBeachDefense || intent.TargetFleetID != "TG5" || intent.Destination != "3160" {
+		t.Fatalf("袭击舰队出现时TF58.7应先拦截：%+v", intent)
+	}
+}
+
 func TestMarianasHistoricalUSIncomingRaidRaisesCAPRelay(t *testing.T) {
 	strategy, _ := NewStrategy("marianas_us")
 	newSnapshot := func() *Snapshot {
