@@ -535,7 +535,10 @@ func updateOverparkLocks(state *State) {
 				elevator.Status = "lowering"
 				elevator.TaskID = ""
 				elevator.AircraftIDs = []string{}
-				for _, aircraft := range state.Aircraft {
+				// 按算子 ID 排序再挑：超停时降哪几架必须确定，否则同一存档两次结算
+				// 选中的飞机不同，整局从这里开始分叉。
+				for _, id := range sortedAirUnitIDs(*state) {
+					aircraft := state.Aircraft[id]
 					if aircraft == nil || aircraft.CarrierID != unit.ID || airborne(aircraft) || aircraft.Status == "elevator" {
 						continue
 					}

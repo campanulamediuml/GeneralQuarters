@@ -93,7 +93,15 @@ func (s *HeuristicStrategy) planSurfaceCover(snapshot *Snapshot, memory *Memory,
 		if left != right {
 			return left < right
 		}
-		return candidates[i].key.definition < candidates[j].key.definition
+		// 距离、机型都相同时必须按舰队再分胜负：groups 是 map，遍历顺序每次不同，
+		// sort.Slice 又不稳定，同分候选的先后就会随机，同一存档两次规划选中的战斗机不一样。
+		if candidates[i].key.definition != candidates[j].key.definition {
+			return candidates[i].key.definition < candidates[j].key.definition
+		}
+		if candidates[i].key.owner != candidates[j].key.owner {
+			return candidates[i].key.owner < candidates[j].key.owner
+		}
+		return candidates[i].key.status < candidates[j].key.status
 	})
 	for _, candidate := range candidates {
 		ids := carrierIDs(candidate.aircraft)

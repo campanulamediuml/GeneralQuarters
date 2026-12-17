@@ -141,8 +141,10 @@ func resolveSurfaceRecon(state *State) []EngineEvent {
 		}
 	}
 	// 机场侦查（规则书 575 行）：机场必须装备对海搜索雷达才能做这项工作。
-	for _, airfield := range state.Airfields {
-		if !airfield.Radar {
+	// 按机场 ID 排序遍历：每个机场都要掷一次骰，map 顺序会让 RNG 消耗顺序每次不同。
+	for _, airfieldID := range sortedAirfieldIDs(*state) {
+		airfield := state.Airfields[airfieldID]
+		if airfield == nil || !airfield.Radar {
 			continue
 		}
 		for _, targetID := range ids {
