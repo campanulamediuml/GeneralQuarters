@@ -49,28 +49,6 @@ func pilotTrigger(state *State) bool {
 	return probabilityRoll(&state.RNGState) < pilotTriggerRate
 }
 
-func rollPilotTier(state *State, skill string, base DiceTier) (DiceTier, bool) {
-	if !pilotTrigger(state) {
-		return base.Clamp(), false
-	}
-	return base.Shift(PilotDiceAdvantage(skill)), true
-}
-
-// 同一架飞机在同一场空战中只判定一次触发，并用于它在该阶段的所有攻击。
-func rollPilotTiers(state *State, groups ...[]*AirUnit) map[string]DiceTier {
-	tiers := map[string]DiceTier{}
-	for _, group := range groups {
-		for _, aircraft := range group {
-			if !operationalAircraft(state, aircraft) {
-				continue
-			}
-			tier, _ := rollPilotTier(state, aircraft.Skill, DiceTierNormal)
-			tiers[aircraft.ID] = tier
-		}
-	}
-	return tiers
-}
-
 func markFleetUnderAirAttack(state *State, fleetID string) {
 	if state == nil || fleetID == "" {
 		return
@@ -268,7 +246,7 @@ func guestCAPPenalty(state State, interceptor *AirUnit, escorts, ownFighters int
 	return -1
 }
 
-func performAirAttack(state *State, attacker *AirUnit, targets []*AirUnit, attackerBonus int, pilotTiers map[string]DiceTier, hitUnits map[string]bool, report *AirCombatReport, attackerSide bool) []EngineEvent {
+func performAirAttack(state *State, attacker *AirUnit, targets []*AirUnit, attackerBonus int, diceTiers map[string]DiceTier, hitUnits map[string]bool, report *AirCombatReport, attackerSide bool) []EngineEvent {
 	if !operationalAircraft(state, attacker) {
 		return nil
 	}
@@ -277,7 +255,8 @@ func performAirAttack(state *State, attacker *AirUnit, targets []*AirUnit, attac
 		return nil
 	}
 	chance := airCombatChance(attacker.AirCombat+attackerBonus, target.AirCombat)
-	if hit, _ := rollDiceTier(state, chance, pilotTiers[attacker.ID]); !hit {
+	chance, _ = rollPilotAttackChance(state, attacker.Skill, chance)
+	if hit, _ := rollDiceTier(state, chance, diceTiers[attacker.ID]); !hit {
 		return nil
 	}
 	hitUnits[target.ID] = true
@@ -331,6 +310,10 @@ func resolveWithdrawalDogfight(state *State, attackers, defenders []*AirUnit, re
 	return resolveDogfightPhase(state, attackers, defenders, report, true)
 }
 
+func resolveArmedReconWithdrawalDogfight(state *State, attackers, defenders []*AirUnit, report *AirCombatReport) []EngineEvent {
+	return resolveDogfightPhaseWithCAPDisadvantage(state, attackers, defenders, report, true, true)
+}
+
 type dogfightInitiative struct {
 	aircraft   *AirUnit
 	score      int
@@ -360,6 +343,10 @@ func rollDogfightInitiative(state *State, attackers, defenders []*AirUnit) []dog
 // resolveDogfightPhase 全体以 1d6+对空值决定统一行动顺序，并从对方整个参战编队随机选目标。
 // 遭遇空战中双方均按相同先攻行动两轮，撤离空战只有一轮。
 func resolveDogfightPhase(state *State, attackers, defenders []*AirUnit, report *AirCombatReport, withdrawal bool) []EngineEvent {
+	return resolveDogfightPhaseWithCAPDisadvantage(state, attackers, defenders, report, withdrawal, false)
+}
+
+func resolveDogfightPhaseWithCAPDisadvantage(state *State, attackers, defenders []*AirUnit, report *AirCombatReport, withdrawal, capDisadvantage bool) []EngineEvent {
 	if report.AttackerHits == nil {
 		report.AttackerHits = []AirHitDetail{}
 	}
@@ -393,7 +380,12 @@ func resolveDogfightPhase(state *State, attackers, defenders []*AirUnit, report 
 		}
 	}
 	hitUnits := map[string]bool{}
-	pilotTiers := rollPilotTiers(state, attackers, defenders)
+	diceTiers := map[string]DiceTier{}
+	if capDisadvantage {
+		for _, aircraft := range defenders {
+			diceTiers[aircraft.ID] = DiceTier2Disadvantage
+		}
+	}
 	defenderIDs := map[string]bool{}
 	for _, aircraft := range defenders {
 		defenderIDs[aircraft.ID] = true
@@ -401,10 +393,10 @@ func resolveDogfightPhase(state *State, attackers, defenders []*AirUnit, report 
 	rolls := rollDogfightInitiative(state, attackers, defenders)
 	attack := func(roll dogfightInitiative) {
 		if defenderIDs[roll.aircraft.ID] {
-			events = append(events, performAirAttack(state, roll.aircraft, attackers, 0, pilotTiers, hitUnits, report, false)...)
+			events = append(events, performAirAttack(state, roll.aircraft, attackers, 0, diceTiers, hitUnits, report, false)...)
 			return
 		}
-		events = append(events, performAirAttack(state, roll.aircraft, defenders, 0, pilotTiers, hitUnits, report, true)...)
+		events = append(events, performAirAttack(state, roll.aircraft, defenders, 0, diceTiers, hitUnits, report, true)...)
 	}
 	for _, roll := range rolls {
 		attack(roll)
@@ -1063,9 +1055,6 @@ func resolveBombingOn(state *State, attacker *AirUnit, target *Unit, mixed, capR
 	chance := strikeHitChance(*state, attacker, target, mixed, capRemaining)
 	tier := strikeBaseDiceTier(*state, attacker)
 	pilotTriggered := false
-	if antiShip > 0 {
-		tier, pilotTriggered = rollPilotTier(state, attacker.Skill, tier)
-	}
 	dice, advantage := tier.rollSpec()
 	attackValue := antiShip
 	rollLog := &StrikeRollLog{
@@ -1084,7 +1073,9 @@ func resolveBombingOn(state *State, attacker *AirUnit, target *Unit, mixed, capR
 		}
 	}
 	for ; antiShip > 0; antiShip-- {
-		hit, rolls := rollDiceTier(state, chance, tier)
+		attackChance, triggered := rollPilotAttackChance(state, attacker.Skill, chance)
+		pilotTriggered = pilotTriggered || triggered
+		hit, rolls := rollDiceTier(state, attackChance, tier)
 		rollLog.Attempts = append(rollLog.Attempts, StrikeRollAttempt{Attack: len(rollLog.Attempts) + 1, Rolls: rolls, Hit: hit})
 		if !hit {
 			continue
@@ -1117,6 +1108,7 @@ func resolveBombingOn(state *State, attacker *AirUnit, target *Unit, mixed, capR
 			report.TargetAllocations[index].Hits += hits
 		}
 	}
+	rollLog.PilotTriggered = pilotTriggered
 	rollLog.Hits = hits
 	events = append(events, EngineEvent{Type: "strike_roll_log", StrikeRoll: rollLog})
 	tierNote := ""
@@ -1427,7 +1419,7 @@ func armedReconStruckCoordThisTurn(state State, faction, coord string) bool {
 }
 
 // resolveArmedReconStrike 结算美军带弹侦察俯冲轰炸机突袭（跟踪返航前或正常返航途中发现落单舰队）：
-// 瞬间点亮目标 4 级情报，跳过前段 CAP 拦截与舰队重防空，直接走 进场轻防空 → 俯冲投弹 → 撤离轻防空 → 撤离单次 CAP 截击。
+// 瞬间点亮目标 4 级情报，跳过前段 CAP 拦截与舰队重防空，直接走 进场轻防空 → 俯冲投弹 → 撤离轻防空 → 单机 CAP 双骰劣势截击。
 func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID string) []EngineEvent {
 	if aircraft == nil || state.Aircraft[aircraft.ID] == nil {
 		return nil
@@ -1465,6 +1457,9 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 	for _, group := range groups {
 		defenders = append(defenders, group...)
 	}
+	if len(defenders) > 1 {
+		defenders = []*AirUnit{randomOperationalAircraft(state, defenders)}
+	}
 
 	attackers := []*AirUnit{aircraft}
 	attackerModels, attackerPictures := aircraftModelCards(attackers)
@@ -1499,10 +1494,10 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 	}}
 	// 跳过前段 CAP 与舰队重防空：resolveBombingWave 内部按序结算进场轻防空 → 俯冲投弹 → 撤离轻防空。
 	events = append(events, resolveBombingWave(state, attackers, ships, false, false, &report)...)
-	// 投弹并穿过撤离轻防空后，才吃一次撤离阶段 CAP 截击。
+	// 投弹并穿过撤离轻防空后，随机一个 CAP 算子借云层追击，以双骰劣势打一轮 1v1。
 	if len(defenders) > 0 && operationalAircraft(state, aircraft) {
 		recordCAPAirEngagement(state, report.DefenderFaction, attackers, coord)
-		events = append(events, resolveWithdrawalDogfight(state, attackers, defenders, &report)...)
+		events = append(events, resolveArmedReconWithdrawalDogfight(state, attackers, defenders, &report)...)
 	}
 
 	attackersRemaining := len(activeAircraft(state, attackers))
@@ -1534,7 +1529,7 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 		markFleetBDAPending(state, aircraft.Faction, fleetID)
 	}
 	if report.DefenderCount > 0 {
-		report.Summary = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），撤离遭CAP截击（攻击方%s，CAP%s）",
+		report.Summary = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），撤离遭单机CAP劣势截击（攻击方%s，CAP%s）",
 			coord, report.TargetName, report.AAHits, report.BombAttempts, report.StrikeHits, fleetHits, airLossText(&report, true), airLossText(&report, false))
 	} else {
 		report.Summary = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），攻击方%s",
@@ -1546,10 +1541,10 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 			atkText = fmt.Sprintf("%s带弹侦察突袭%s：侦察机失联，未能传回战果报告（攻击方%s）", coord, r.TargetName, airLossText(r, true))
 		} else if r.DefenderCount > 0 {
 			if bdaFogEnabled(*state) {
-				atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次目击命中约%d次（战损待复查），撤离遭CAP截击（攻击方%s，CAP%s）",
+				atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次目击命中约%d次（战损待复查），撤离遭单机CAP劣势截击（攻击方%s，CAP%s）",
 					coord, r.TargetName, r.AAHits, r.BombAttempts, r.ClaimedStrikeHits, airLossText(r, true), claimedAirLossText(r.ClaimedDefenderLosses))
 			} else {
-				atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），撤离遭CAP截击（攻击方%s，CAP%s）",
+				atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），撤离遭单机CAP劣势截击（攻击方%s，CAP%s）",
 					coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, fleetHits, airLossText(r, true), claimedAirLossText(r.ClaimedDefenderLosses))
 			}
 		} else if bdaFogEnabled(*state) {
@@ -1560,7 +1555,7 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 				coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, fleetHits, airLossText(r, true))
 		}
 		if r.DefenderCount > 0 {
-			defText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），撤离遭CAP截击（攻击方%s，CAP%s）",
+			defText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），撤离遭单机CAP劣势截击（攻击方%s，CAP%s）",
 				coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, fleetHits, claimedAirLossText(r.ClaimedAttackerLosses), airLossText(r, false))
 		} else {
 			defText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），攻击方%s",

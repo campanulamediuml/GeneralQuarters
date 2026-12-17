@@ -4,9 +4,8 @@ import "strings"
 
 // —— 飞行员熟练度 ——
 //
-// 熟练度不改写卡面数值和攻击次数。每个算子先做一次 50% 临场发挥判定，
-// 触发后在统一七档表上移动：新手 -1、普通 0、老兵 +1、精锐 +2。
-// 未触发时不移动档位，挂载、夜间等修正仍正常生效。
+// 熟练度不改写卡面数值、攻击次数或骰子档位。每次攻击独立进行一次 50% 临场发挥判定，
+// 触发后命中率为新手 ×0.8、普通 ×1、老兵 ×1.25、精锐 ×1.5；未触发时保持原命中率。
 //
 // 1942 年及以前日军的"精锐机组"（FactionRules.ElitePilotBonus）把熟练度升一档，
 // 1944 年起不再适用。机队熟练度由剧本的 skill 字段决定。
@@ -43,20 +42,8 @@ func PilotSkillLabel(skill string) string {
 	return "普通"
 }
 
-// PilotDiceAdvantage 返回熟练度触发后在七档表上的移动量。
-func PilotDiceAdvantage(skill string) int {
-	switch NormalizePilotSkill(skill) {
-	case PilotRookie:
-		return -1
-	case PilotRegular:
-		return 0
-	case PilotAce:
-		return 2
-	}
-	return 1
-}
-
-func PilotReconMultiplier(skill string) float64 {
+// PilotAttackMultiplier 返回临场发挥触发后的攻击命中率系数。
+func PilotAttackMultiplier(skill string) float64 {
 	switch NormalizePilotSkill(skill) {
 	case PilotRookie:
 		return 0.8
@@ -67,6 +54,24 @@ func PilotReconMultiplier(skill string) float64 {
 	default:
 		return 1
 	}
+}
+
+func PilotReconMultiplier(skill string) float64 {
+	return PilotAttackMultiplier(skill)
+}
+
+func rollPilotAttackChance(state *State, skill string, chance float64) (float64, bool) {
+	if !pilotTrigger(state) {
+		return chance, false
+	}
+	chance *= PilotAttackMultiplier(skill)
+	if chance < 0 {
+		return 0, true
+	}
+	if chance > 100 {
+		return 100, true
+	}
+	return chance, true
 }
 
 func pilotReconChance(chance float64, skill string) float64 {
@@ -80,21 +85,21 @@ func pilotReconChance(chance float64, skill string) float64 {
 	return chance
 }
 
-func PilotAdvantageLabel(skill string) string {
+func PilotAttackLabel(skill string) string {
 	switch NormalizePilotSkill(skill) {
 	case PilotRookie:
-		return "50% 触发：降 1 档"
+		return "50% 触发：命中 ×0.8"
 	case PilotVeteran:
-		return "50% 触发：升 1 档"
+		return "50% 触发：命中 ×1.25"
 	case PilotAce:
-		return "50% 触发：升 2 档"
+		return "50% 触发：命中 ×1.5"
 	default:
-		return "不变"
+		return "50% 触发：命中 ×1"
 	}
 }
 
 // elitePilotSkill 把"开战初期精锐机组"折进熟练度档位：1942 年及以前日军机组
-// 掷 DC 时升一档（新手→普通、普通→老兵、老兵→精锐、精锐不变），卡面数值一律不动。
+// 攻击和侦察时升一档（新手→普通、普通→老兵、老兵→精锐、精锐不变），卡面数值一律不动。
 // 这是"国家 + 年份"的规则，不是机型属性：1944 年的同一架 A6M2 不带这层加成。
 func elitePilotSkill(state State, faction, skill string) string {
 	normalized := NormalizePilotSkill(skill)

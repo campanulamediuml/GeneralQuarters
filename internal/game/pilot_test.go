@@ -20,28 +20,27 @@ func TestPilotSkillFromID(t *testing.T) {
 	}
 }
 
-// 熟练度不改卡面数值，只在 50% 触发后移动统一七档表。
-func TestPilotDiceAdvantageTiers(t *testing.T) {
+// 熟练度不改卡面数值或骰子档位，只在 50% 触发后乘本次攻击命中率。
+func TestPilotAttackMultipliers(t *testing.T) {
 	cases := map[string]struct {
-		level int
-		label string
+		multiplier float64
+		label      string
 	}{
-		PilotRookie:  {-1, "50% 触发：降 1 档"},
-		PilotRegular: {0, "不变"},
-		PilotVeteran: {1, "50% 触发：升 1 档"},
-		PilotAce:     {2, "50% 触发：升 2 档"},
+		PilotRookie:  {0.8, "50% 触发：命中 ×0.8"},
+		PilotRegular: {1, "50% 触发：命中 ×1"},
+		PilotVeteran: {1.25, "50% 触发：命中 ×1.25"},
+		PilotAce:     {1.5, "50% 触发：命中 ×1.5"},
 	}
 	for skill, want := range cases {
-		if got := PilotDiceAdvantage(skill); got != want.level {
-			t.Fatalf("%s 骰子档位应为 %d，实际 %d", skill, want.level, got)
+		if got := PilotAttackMultiplier(skill); got != want.multiplier {
+			t.Fatalf("%s 命中系数应为 %.2f，实际 %.2f", skill, want.multiplier, got)
 		}
-		if got := PilotAdvantageLabel(skill); got != want.label {
-			t.Fatalf("%s 档位名应为 %s，实际 %s", skill, want.label, got)
+		if got := PilotAttackLabel(skill); got != want.label {
+			t.Fatalf("%s 系数名应为 %s，实际 %s", skill, want.label, got)
 		}
 	}
-	// 认不出来的写法按普通。
-	if got := PilotDiceAdvantage("weird"); got != 0 {
-		t.Fatalf("未知熟练度应按普通，实际 %d", got)
+	if got := PilotAttackMultiplier("weird"); got != 1 {
+		t.Fatalf("未知熟练度应按普通，实际 %.2f", got)
 	}
 }
 
@@ -201,7 +200,7 @@ func TestDeploymentAppliesPilotSkill(t *testing.T) {
 	if plain.Skill != PilotRegular || plain.AirCombat != 4 {
 		t.Fatalf("缺省应是普通 4 空战，实际 %s/%d", plain.Skill, plain.AirCombat)
 	}
-	if PilotDiceAdvantage(vet.Skill) != 1 || PilotDiceAdvantage(rook.Skill) != -1 {
-		t.Fatal("老兵/新手的骰子档位没有拉开")
+	if PilotAttackMultiplier(vet.Skill) != 1.25 || PilotAttackMultiplier(rook.Skill) != 0.8 {
+		t.Fatal("老兵/新手的攻击命中系数没有拉开")
 	}
 }

@@ -941,10 +941,6 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		if aircraft.Confusion && antiGround > 0 {
 			antiGround--
 		}
-		tier := DiceTierNormal
-		if antiGround > 0 {
-			tier, _ = rollPilotTier(state, aircraft.Skill, tier)
-		}
 		chanceTarget := airfield
 		// 落点池里的物资永远是机场所属方的存货：打敌方机场炸的是对方的基地物资或对方卸的滩头物资，
 		// 清滩打的是对方卸在己方机场上的物资；己方自己的存货不进任何一副权重。
@@ -959,7 +955,8 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		hits := 0
 		report.BombAttempts += antiGround
 		for ; antiGround > 0; antiGround-- {
-			if hit, _ := rollDiceTier(state, chance, tier); !hit {
+			attackChance, _ := rollPilotAttackChance(state, aircraft.Skill, chance)
+			if hit, _ := rollDiceTier(state, attackChance, DiceTierNormal); !hit {
 				continue
 			}
 			hits++
@@ -1024,10 +1021,10 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 				continue
 			}
 			chance := groundHitChance(*state, airfield, groundAircraftView(aircraft), capRemaining)
-			tier, _ := rollPilotTier(state, aircraft.Skill, DiceTierNormal)
+			chance, _ = rollPilotAttackChance(state, aircraft.Skill, chance)
 			report.StrafeAttempts++
 			hits := 0
-			if hit, _ := rollDiceTier(state, chance, tier); hit {
+			if hit, _ := rollDiceTier(state, chance, DiceTierNormal); hit {
 				hits = 1
 				strafeHits++
 				report.StrafeHits++

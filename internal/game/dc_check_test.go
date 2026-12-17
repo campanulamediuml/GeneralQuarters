@@ -25,34 +25,34 @@ func TestPilotTriggerRate(t *testing.T) {
 	}
 }
 
-func TestPilotSkillShiftsDiceTier(t *testing.T) {
+func TestPilotSkillScalesAttackChance(t *testing.T) {
 	previous := pilotTriggerRate
 	pilotTriggerRate = 100
 	t.Cleanup(func() { pilotTriggerRate = previous })
-	cases := map[string]DiceTier{
-		PilotRookie:  DiceTier2Disadvantage,
-		PilotRegular: DiceTierNormal,
-		PilotVeteran: DiceTier2Advantage,
-		PilotAce:     DiceTier3Advantage,
+	cases := map[string]float64{
+		PilotRookie:  32,
+		PilotRegular: 40,
+		PilotVeteran: 50,
+		PilotAce:     60,
 	}
 	for skill, want := range cases {
 		state := State{RNGState: 7}
-		tier, triggered := rollPilotTier(&state, skill, DiceTierNormal)
-		if !triggered || tier != want {
-			t.Fatalf("%s 触发后应为 %s，实际 %s（triggered=%v）", skill, want, tier, triggered)
+		chance, triggered := rollPilotAttackChance(&state, skill, 40)
+		if !triggered || chance != want {
+			t.Fatalf("%s 触发后命中率应为 %.1f，实际 %.1f（triggered=%v）", skill, want, chance, triggered)
 		}
 	}
 }
 
-func TestPilotTriggerFailureKeepsBaseTier(t *testing.T) {
+func TestPilotTriggerFailureKeepsBaseChance(t *testing.T) {
 	previous := pilotTriggerRate
 	pilotTriggerRate = 0
 	t.Cleanup(func() { pilotTriggerRate = previous })
 	for _, skill := range []string{PilotRookie, PilotRegular, PilotVeteran, PilotAce} {
 		state := State{RNGState: 7}
-		tier, triggered := rollPilotTier(&state, skill, DiceTier2Disadvantage)
-		if triggered || tier != DiceTier2Disadvantage {
-			t.Fatalf("%s 未触发时不应改变基础档位：%s", skill, tier)
+		chance, triggered := rollPilotAttackChance(&state, skill, 40)
+		if triggered || chance != 40 {
+			t.Fatalf("%s 未触发时不应改变基础命中率：%.1f", skill, chance)
 		}
 	}
 }

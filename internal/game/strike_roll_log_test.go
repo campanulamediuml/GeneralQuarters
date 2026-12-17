@@ -59,7 +59,7 @@ func TestStrikeRollLogRecordsEachAttempt(t *testing.T) {
 	}
 }
 
-func TestStrikeRollLogRecordsTriggeredPilotTier(t *testing.T) {
+func TestStrikeRollLogRecordsTriggeredPilotWithoutChangingDiceTier(t *testing.T) {
 	previous := pilotTriggerRate
 	pilotTriggerRate = 100
 	t.Cleanup(func() { pilotTriggerRate = previous })
@@ -83,15 +83,19 @@ func TestStrikeRollLogRecordsTriggeredPilotTier(t *testing.T) {
 	if rollLog == nil {
 		t.Fatal("没有生成逐骰日志")
 	}
-	if !rollLog.PilotTriggered || rollLog.DiceTier != int(DiceTier3Advantage) || rollLog.Dice != 3 || !rollLog.Advantage {
-		t.Fatalf("精锐触发后应记录3骰优势：%+v", rollLog)
+	if !rollLog.PilotTriggered || rollLog.DiceTier != int(DiceTierNormal) || rollLog.Dice != 1 || rollLog.Advantage {
+		t.Fatalf("精锐触发后应只修正命中率，不改变普通骰子档位：%+v", rollLog)
 	}
 	if rollLog.AttackValue != 3 || len(rollLog.Attempts) != 3 || report.BombAttempts != 3 {
 		t.Fatalf("轰炸机普通炸弹应使用表列攻击值，熟练度不应增加投弹次数：attack=%d attempts=%d report=%d", rollLog.AttackValue, len(rollLog.Attempts), report.BombAttempts)
 	}
 	for _, attempt := range rollLog.Attempts {
-		if len(attempt.Rolls) < 1 || len(attempt.Rolls) > 3 {
-			t.Fatalf("3骰优势的实际骰值数量应为1–3：%+v", attempt)
+		if len(attempt.Rolls) != 1 {
+			t.Fatalf("熟练度不再增加骰子，实际记录应为单骰：%+v", attempt)
+		}
+		wantHit := attempt.Rolls[0] < rollLog.Chance*PilotAttackMultiplier(PilotAce)
+		if attempt.Hit != wantHit {
+			t.Fatalf("精锐触发后的命中应按基础命中率×1.5计算：%+v", attempt)
 		}
 	}
 }

@@ -54,7 +54,7 @@ func TestFactionRuleTablesAreLocked(t *testing.T) {
 	if !us.FleetLightAAMerge || jp.FleetLightAAMerge {
 		t.Fatalf("航母轻防空并入：us=%v jp=%v", us.FleetLightAAMerge, jp.FleetLightAAMerge)
 	}
-	// 1942 年及以前的日军精锐机组：机型数据不动，熟练度升一档；侦察只使用升档后的倍率。
+	// 1942 年及以前的日军精锐机组：机型数据不动，熟练度升一档；攻击和侦察只使用升档后的系数。
 	if jp.ElitePilotBonus != 1 || jp.SurpriseEliteBonus != 1 {
 		t.Fatalf("日军精锐机组加成丢失：%+v", jp)
 	}

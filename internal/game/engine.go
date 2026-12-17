@@ -434,8 +434,8 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		// 空载算子没有副油箱，航程就是机种基础航程；玩家把它拖进任务栏时再按任务自动配。
 		initialLoadout := LoadoutNone
 		fuel := MountedFuel(definition.Range, initialLoadout)
-		// 机型数值只由机型决定；飞行员熟练度不改数值，只决定触发后的七档移动量。
-		// 1942 年及以前日军机组的精锐加成也走熟练度（掷骰升一档），不再加到卡面上。
+		// 机型数值只由机型决定；飞行员熟练度不改数值，只决定临场发挥触发后的命中率系数。
+		// 1942 年及以前日军机组的精锐加成也走熟练度（提高一档），不再加到卡面上。
 		skill := elitePilotSkill(state, carrier.Faction, deployment.Skill)
 		state.Aircraft[deployment.ID] = &AirUnit{AircraftState: AircraftState{ID: deployment.ID, DefinitionID: definition.ID, Faction: carrier.Faction,
 			Model: definition.Model, Kind: definition.Kind, Skill: skill, Picture: definition.Picture, PictureMode: definition.PictureMode, Status: "hangar", Strength: definition.Strength,

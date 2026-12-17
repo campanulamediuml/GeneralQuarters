@@ -2,7 +2,7 @@ package game
 
 import "testing"
 
-// 开战初期日军精锐机组：卡面数值不动，熟练度升一档（普通按老兵，触发后升 1 档）。
+// 开战初期日军精锐机组：卡面数值不动，熟练度升一档（普通按老兵，触发后命中 ×1.25）。
 func TestElitePilotSkill1942(t *testing.T) {
 	state := sandboxState(t)
 	if state.Year != 1942 {
@@ -24,8 +24,8 @@ func TestElitePilotSkill1942(t *testing.T) {
 	}
 	// 精锐体现在熟练度：普通机组升到老兵档。
 	for _, plane := range []*AirUnit{zero, dive, torpedo} {
-		if plane.Skill != PilotVeteran || PilotDiceAdvantage(plane.Skill) != 1 {
-			t.Fatalf("%s 的精锐机组应按老兵档掷骰，实际 %s", plane.Model, plane.Skill)
+		if plane.Skill != PilotVeteran || PilotAttackMultiplier(plane.Skill) != 1.25 {
+			t.Fatalf("%s 的精锐机组应按老兵命中系数结算，实际 %s", plane.Model, plane.Skill)
 		}
 	}
 	// 美军没有这层加成。

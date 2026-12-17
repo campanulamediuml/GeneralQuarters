@@ -28,34 +28,19 @@ func TestDiceTierTableClampsAndLabels(t *testing.T) {
 	}
 }
 
-func TestStrikeModifiersShareDiceTierTable(t *testing.T) {
-	previous := pilotTriggerRate
-	pilotTriggerRate = 100
-	t.Cleanup(func() { pilotTriggerRate = previous })
-	cases := []struct {
-		name    string
-		skill   string
-		night   bool
-		loadout Loadout
-		expect  DiceTier
-	}{
-		{"新手鱼雷机挂炸弹", PilotRookie, false, LoadoutBomb, DiceTier2Disadvantage},
-		{"普通鱼雷机挂炸弹", PilotRegular, false, LoadoutBomb, DiceTierNormal},
-		{"老兵鱼雷机挂炸弹", PilotVeteran, false, LoadoutBomb, DiceTier2Advantage},
-		{"精锐鱼雷机挂炸弹", PilotAce, false, LoadoutBomb, DiceTier3Advantage},
-		{"精锐鱼雷机挂炸弹夜间", PilotAce, true, LoadoutBomb, DiceTier2Advantage},
-		{"新手鱼雷机挂炸弹夜间", PilotRookie, true, LoadoutBomb, DiceTier3Disadvantage},
-		{"精锐挂鱼雷夜间升档", PilotAce, true, LoadoutTorpedo, DiceTier2Advantage},
-	}
-	for _, test := range cases {
-		t.Run(test.name, func(t *testing.T) {
-			state := State{RNGState: 7, Night: test.night}
-			attacker := &AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber", Loadout: test.loadout, Skill: test.skill}}
-			tier, triggered := rollPilotTier(&state, test.skill, strikeBaseDiceTier(state, attacker))
-			if !triggered || tier != test.expect {
-				t.Fatalf("最终档位应为 %s，实际 %s", test.expect, tier)
+func TestStrikeDiceTierOnlyUsesEnvironment(t *testing.T) {
+	for _, skill := range []string{PilotRookie, PilotRegular, PilotVeteran, PilotAce} {
+		for _, night := range []bool{false, true} {
+			state := State{RNGState: 7, Night: night}
+			attacker := &AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber", Loadout: LoadoutBomb, Skill: skill}}
+			want := DiceTierNormal
+			if night {
+				want = DiceTier2Disadvantage
 			}
-		})
+			if got := strikeBaseDiceTier(state, attacker); got != want {
+				t.Fatalf("%s 夜间=%v 的环境档位应为 %s，实际 %s", skill, night, want, got)
+			}
+		}
 	}
 }
 
@@ -88,7 +73,7 @@ func TestDiceTierProbabilities(t *testing.T) {
 	}
 }
 
-func TestGroundStrikePilotTierDoesNotAddAttempts(t *testing.T) {
+func TestGroundStrikePilotSkillDoesNotAddAttempts(t *testing.T) {
 	previous := pilotTriggerRate
 	pilotTriggerRate = 100
 	t.Cleanup(func() { pilotTriggerRate = previous })

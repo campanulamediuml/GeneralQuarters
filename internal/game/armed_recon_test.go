@@ -153,7 +153,7 @@ func TestArmedReconStrikeSkipsPreCAPAndHeavyAAAndTakesSingleWithdrawalCAP(t *tes
 	state.Units[usCV.ID] = usCV
 	state.Units[jpCV.ID] = jpCV
 
-	// 布置两组极强敌方 CAP 在目标上空，确认不会在投弹前拦截 SBD，且投弹后只吃单次撤离截击。
+	// 布置两组极强敌方 CAP 在目标上空，确认不会在投弹前拦截 SBD，且投弹后只随机抽一架进行撤离截击。
 	cap1 := &AirUnit{
 		AircraftState: AircraftState{
 			ID: "jp-cap-1", Faction: "B", Model: "零战二一型", Kind: "fighter",
@@ -212,14 +212,46 @@ func TestArmedReconStrikeSkipsPreCAPAndHeavyAAAndTakesSingleWithdrawalCAP(t *tes
 	if report.BombAttempts != 3 {
 		t.Fatalf("应跳过前段 CAP 先完成全部 3 次俯冲投弹，实际 BombAttempts=%d", report.BombAttempts)
 	}
-	if report.DefenderCount != 2 {
-		t.Fatalf("撤离阶段应记录 2 个在场 CAP 算子，实际 %d", report.DefenderCount)
+	if report.DefenderCount != 1 {
+		t.Fatalf("撤离阶段应随机抽取 1 个 CAP 算子进行 1v1，实际 %d", report.DefenderCount)
 	}
 	if surviving := state.Aircraft[sbd.ID]; surviving != nil {
 		if !surviving.Bombed || !surviving.Returning || surviving.TrackingFleetID != "" {
 			t.Fatalf("幸存带弹侦察机应已完成投弹并返航：bombed=%v returning=%v tracking=%q", surviving.Bombed, surviving.Returning, surviving.TrackingFleetID)
 		}
 	}
+}
+
+func TestArmedReconWithdrawalCAPUsesDisadvantage(t *testing.T) {
+	previous := pilotTriggerRate
+	pilotTriggerRate = 100
+	t.Cleanup(func() { pilotTriggerRate = previous })
+
+	run := func(seed uint64, armedRecon bool) *AirUnit {
+		state := armedReconTestState("A")
+		state.RNGState = seed
+		attacker := &AirUnit{AircraftState: AircraftState{ID: "sbd", Faction: "A", Kind: "dive_bomber", Status: "recon", AirCombat: 1, Strength: 2, Skill: PilotRegular, Loadout: LoadoutBombTank}}
+		cap := &AirUnit{AircraftState: AircraftState{ID: "zero", Faction: "B", Kind: "fighter", Status: "cap", AirCombat: 3, Strength: 1, Skill: PilotAce}}
+		state.Aircraft[attacker.ID] = attacker
+		state.Aircraft[cap.ID] = cap
+		if armedRecon {
+			resolveArmedReconWithdrawalDogfight(&state, []*AirUnit{attacker}, []*AirUnit{cap}, &AirCombatReport{})
+		} else {
+			resolveWithdrawalDogfight(&state, []*AirUnit{attacker}, []*AirUnit{cap}, &AirCombatReport{})
+		}
+		return state.Aircraft[attacker.ID]
+	}
+
+	for seed := uint64(1); seed <= 256; seed++ {
+		normal := run(seed, false)
+		armed := run(seed, true)
+		normalHit := normal == nil || normal.Returning
+		armedHit := armed == nil || armed.Returning
+		if normalHit && !armedHit {
+			return
+		}
+	}
+	t.Fatal("带弹侦察撤离截击应强制 CAP 使用双骰劣势")
 }
 
 func TestArmedReconStrikeTakesLightAA(t *testing.T) {
@@ -246,7 +278,7 @@ func TestArmedReconStrikeTakesLightAA(t *testing.T) {
 			Loadout: LoadoutBombTank, LoadoutManual: true,
 			Coord: jpShip.Coord, OriginCoord: usCV.Coord, Heading: "E", SectorWidth: 60, ReconRadius: 8,
 			TrackingFleetID: jpShip.FleetID,
-			Fuel: Fuel{Tank: 0, Internal: 7, Reserve: 4}, MaxRange: 16, RemainingRange: 7,
+			Fuel:            Fuel{Tank: 0, Internal: 7, Reserve: 4}, MaxRange: 16, RemainingRange: 7,
 		},
 		CarrierID: usCV.ID,
 		Launched:  true,

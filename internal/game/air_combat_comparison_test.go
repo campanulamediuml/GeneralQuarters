@@ -55,7 +55,7 @@ func resolveLegacyDogfightPhaseForComparison(state *State, attackers, defenders 
 	if len(escorts) == 0 {
 		bomberPenalty, capBonus = -1, 1
 	}
-	pilotTiers := rollPilotTiers(state, attackers, defenders)
+	var pilotTiers map[string]DiceTier
 	for _, col := range cols {
 		for _, escort := range col.escort {
 			performAirAttack(state, escort, col.cap, 0, pilotTiers, hitUnits, report, true)
@@ -392,7 +392,7 @@ func TestDogfightUnescortedLargeStrikeSurvivors(t *testing.T) {
 
 func runLargeEscortKillAttribution(zeroStrength int, seed uint64) (int, int, int) {
 	state, attackers, defenders, report := buildLargeStrikeDogfight(10, 8, 6, zeroStrength, seed)
-	pilotTiers := rollPilotTiers(state, attackers, defenders)
+	var pilotTiers map[string]DiceTier
 	defenderIDs := map[string]bool{}
 	for _, aircraft := range defenders {
 		defenderIDs[aircraft.ID] = true
@@ -473,7 +473,7 @@ func TestDogfightSingleEscortLargeStrikeSurvivors(t *testing.T) {
 }
 
 func resolveDogfightWithoutEscortModifiersForComparison(state *State, attackers, defenders []*AirUnit, report *AirCombatReport) {
-	pilotTiers := rollPilotTiers(state, attackers, defenders)
+	var pilotTiers map[string]DiceTier
 	defenderIDs := map[string]bool{}
 	for _, aircraft := range defenders {
 		defenderIDs[aircraft.ID] = true

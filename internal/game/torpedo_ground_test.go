@@ -62,7 +62,7 @@ func TestTorpedoLoadoutZeroesAntiGround(t *testing.T) {
 	}
 }
 
-// 熟练度只移动命中档位，挂鱼雷时对地仍然是 0，不会因精锐机组而恢复攻击。
+// 熟练度只修正实际攻击的命中率，挂鱼雷时对地仍然是 0，不会因精锐机组而恢复攻击。
 func TestPilotSkillCannotRestoreTorpedoGroundAttack(t *testing.T) {
 	unit := AirUnit{AircraftState: AircraftState{Model: "九七舰攻", Skill: PilotAce, AirCombat: 6, AntiShip: 5,
 		AntiGround: 4, Loadout: LoadoutTorpedo}}
