@@ -26,15 +26,12 @@ func (s *HeuristicStrategy) newMarianasHistoricalUSMovementIntent(snapshot *Snap
 	return s.newMarianasMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, previous)
 }
 
-const (
-	// 火力支援在运输队最后进场时间之前这么多回合开始进驻滩头：留给 TF52 航程和三四轮岸轰。
-	marianasUSFireSupportLead = 16
-	// 日军航母进入这个距离后，慢速战列舰不再停留在滩头当靶子。
-	marianasUSFireSupportCarrierRadius = 12
-)
+// 日军航母进入这个距离后，慢速战列舰不再停留在滩头当靶子。
+const marianasUSFireSupportCarrierRadius = 12
 
-// marianasUSFireSupportObjective 选 TF52 要压制的岛：投送窗口已开的岛优先（正在投送的岛不能中途撤走），
-// 同为窗口开或同为窗口关时取紧迫度最高的那个。
+// marianasUSFireSupportObjective 选 TF52 要压制的岛：未完成的登陆目标里，
+// 正在卸货的岛最优先（岸炮没清完就被时限赶进去的运输队需要马上护住），
+// 其次是投送窗口已开的岛，再按紧迫度取最高的那个。
 func (s *HeuristicStrategy) marianasUSFireSupportObjective(snapshot *Snapshot) (marianasUSObjectiveState, bool) {
 	best := marianasUSObjectiveState{}
 	bestScore := 0
@@ -43,6 +40,9 @@ func (s *HeuristicStrategy) marianasUSFireSupportObjective(snapshot *Snapshot) (
 			continue
 		}
 		score := marianasUSObjectiveUrgency(state)
+		if state.transportAtBeach {
+			score += 200000
+		}
 		if !s.marianasUSFireSupportWindow(snapshot, state) {
 			score -= 2000000
 		}
@@ -53,27 +53,15 @@ func (s *HeuristicStrategy) marianasUSFireSupportObjective(snapshot *Snapshot) (
 	return best, best.objective.ID != ""
 }
 
-// marianasUSFireSupportWindow 判断投送窗口是否打开：滩头已有投送（开工后不中途撤走），
-// 负责该岛的运输队已经决定进场，或者距离它的最后进场时间已不足 marianasUSFireSupportLead 回合。
-// 最后进场时间按剩余物资倒推，投送越多越靠后，所以不能只靠它判断，否则投送途中窗口会"重新关上"。
+// marianasUSFireSupportWindow 火力压制窗口：岛成为下一个登陆目标（主目标里紧迫度最高的未完成岛）就打开，
+// 战列舰进场清岸炮，ready 一达成运输队立刻进场；运输队已经在滩头或滩头已有物资时保持打开。
+// 不按"最后进场时间"倒推——那样第三座岛天然排不进回合上限。
 func (s *HeuristicStrategy) marianasUSFireSupportWindow(snapshot *Snapshot, state marianasUSObjectiveState) bool {
-	if state.supplies > 0 {
+	if state.supplies > 0 || state.transportAtBeach {
 		return true
 	}
-	for _, fleet := range snapshot.OwnFleets() {
-		_, transport, withdrawing := fleetRole(fleet)
-		if !transport || withdrawing || s.marianasUSFleetObjective(fleet.FleetID) != state.objective.Coord {
-			continue
-		}
-		if fleet.Coord == state.objective.Coord || fleet.Destination == state.objective.Coord || s.marianasHistoricalUSTransportDestination(snapshot, fleet) == state.objective.Coord {
-			return true
-		}
-		deadline := minInt(marianasUSFinalLandingTurn, marianasUSLandingDeadline(snapshot, fleet, state))
-		if snapshot.Turn >= deadline-marianasUSFireSupportLead {
-			return true
-		}
-	}
-	return false
+	primary, ok := s.marianasUSPrimaryObjective(snapshot)
+	return ok && primary.objective.Coord == state.objective.Coord
 }
 
 func marianasUSCarrierThreatNear(snapshot *Snapshot, coord string, radius int) bool {

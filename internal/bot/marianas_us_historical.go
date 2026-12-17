@@ -140,11 +140,16 @@ func marianasUSObjectiveUrgency(state marianasUSObjectiveState) int {
 	return score
 }
 
+// marianasUSPrimaryObjective 当前主目标岛：已投送完成的岛排到所有未完成岛之后，
+// 否则空袭会一直炸已经打到 -5 的旧岛，下一个岛的岸炮和跑道整局没人碰。
 func (s *HeuristicStrategy) marianasUSPrimaryObjective(snapshot *Snapshot) (marianasUSObjectiveState, bool) {
 	best := marianasUSObjectiveState{}
 	bestScore := 0
 	for _, state := range s.marianasUSObjectiveStates(snapshot) {
 		score := marianasUSObjectiveUrgency(state)
+		if state.completed {
+			score -= 1000000
+		}
 		if best.objective.ID == "" || score > bestScore || score == bestScore && state.objective.Coord < best.objective.Coord {
 			best, bestScore = state, score
 		}
