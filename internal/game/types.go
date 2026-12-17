@@ -7,16 +7,7 @@ import (
 	"strings"
 )
 
-// HangarAdvantageLevel 是机库油气爆炸判定的骰子优势档位：
-//
-//	0 = 劣势（投两次取大，默认）
-//	1 = 单投（中性）
-//	2 = 2 骰优势（投两次取小）
-//	3 = 3 骰优势（投三次取小）
-//
-// 老存档里这个字段是布尔值（true/false），反序列化时按 true→2、false→0 兼容。
-// 档位由剧本的时代决定：1942 珊瑚海的美军航母是 2 骰，1944 马里亚纳是 3 骰（损管与
-// 机库通风设计在改进），日军航母基本没有优势。
+// HangarAdvantageLevel 仅用于兼容旧船卡和存档；机库爆炸 DCT 现在按阵营、舰种和装甲属性决定。
 type HangarAdvantageLevel int
 
 func (l *HangarAdvantageLevel) UnmarshalJSON(data []byte) error {
@@ -333,9 +324,7 @@ type ShipCard struct {
 	// OilCapacity 是油轮可转运给其他舰船的燃油库存上限，与自身燃料和运输货物分开。
 	OilCapacity    int  `json:"oil_capacity,omitempty"`
 	ArmoredCarrier bool `json:"armored_carrier"`
-	// HangarAdvantage 是机库爆炸判定的骰子优势档位：0 = 劣势（两投取大）、
-	// 2 = 2 骰优势（两投取小）、3 = 3 骰优势（三投取小）。这是单舰属性，和国籍无关：
-	// 美军航母在 1942 珊瑚海是 2 骰、1944 马里亚纳是 3 骰，列克星敦级没有优势。
+	// HangarAdvantage 仅为旧船卡和存档保留；不再影响机库爆炸判定。
 	HangarAdvantage HangarAdvantageLevel `json:"hangar_advantage"`
 	HistoricalLoss  string               `json:"historical_loss"`
 	// Supply 是这条船的弹药供给：例如护航航母（CVE）不提供鱼雷，

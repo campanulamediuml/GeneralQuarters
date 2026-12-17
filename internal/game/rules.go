@@ -61,7 +61,7 @@ type FactionRules struct {
 	// ShortRangeEngagePenalty：攻击队剩余航程不足以返航时的突袭成功率惩罚（%）。
 	ShortRangeEngagePenalty float64
 
-	// DeckDestroyChance：航母甲板被炸弹命中后彻底报废的概率（%）。
+	// DeckDestroyChance：非装甲航母被炮弹或炸弹命中后，独立判定甲板彻底报废的概率（%）。
 	DeckDestroyChance float64
 	// EarlyRadarPenalty：雷达火控还不成熟的年份里，雷击命中率的惩罚（%）。
 	EarlyRadarPenalty float64

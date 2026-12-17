@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// 6.3 甲板摧毁独立判定（不嵌套在 75%/25% 甲板损伤内）。
+// 6.3 非装甲航母的甲板摧毁独立判定；装甲航母没有这次独立判定。
 func TestDeckDestroyIndependentFromDeckDamage(t *testing.T) {
 	destroyedNormal, destroyedArmored := 0, 0
 	const trials = 2000
@@ -33,8 +33,8 @@ func TestDeckDestroyIndependentFromDeckDamage(t *testing.T) {
 	if rateNormal < 0.085 || rateNormal > 0.115 {
 		t.Fatalf("日军普通航母甲板摧毁应独立接近 10%%，实际 %.2f%%", rateNormal*100)
 	}
-	if rateArmored < 0.085 || rateArmored > 0.115 {
-		t.Fatalf("日军装甲航母甲板摧毁也应独立接近 10%%（而非 2.5%%），实际 %.2f%%", rateArmored*100)
+	if rateArmored != 0 {
+		t.Fatalf("日军装甲航母不应进行独立甲板摧毁判定，实际 %.2f%%", rateArmored*100)
 	}
 }
 

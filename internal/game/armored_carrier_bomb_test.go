@@ -2,31 +2,35 @@ package game
 
 import "testing"
 
-// 装甲航母的机库不是免单：炸弹要先过一次"击穿装甲甲板"的 DCT。
-// 损管成功＝装甲甲板扛住，机库飞机不受影响；损管失败＝打穿，机库按普通航母结算。
-func TestArmoredDeckPenetrationRequiresDCT(t *testing.T) {
-	doctrines := map[string]string{"A": DoctrineUS, "B": DoctrineJapan}
-	const runs = 20000
-	// 返回每发命中的平均毁机数：击穿才会毁 2 架，所以它约等于 2 × 击穿率。
-	lossPerHit := func(dc int) float64 {
-		card := factionProbeCard(dc, 0, true, 20)
-		lost := 0
+func TestArmoredDeckPenetrationUsesFixedChance(t *testing.T) {
+	const runs = 10000
+	penetrationRate := func(dc int) float64 {
+		card := factionProbeCard(dc, true, 20)
+		penetrated := 0
 		for run := 0; run < runs; run++ {
-			destroyed, _, _ := factionHangarHit(card, "B", doctrines, 18, true, uint64(run)*2654435761+19)
-			lost += destroyed
+			state := &State{
+				Units:     map[string]*Unit{},
+				Aircraft:  map[string]*AirUnit{},
+				RNGState:  uint64(run)*2654435761 + 19,
+				Doctrines: map[string]string{"B": DoctrineJapan},
+			}
+			carrier := &Unit{ID: "cv", Faction: "B", Name: "大凤", Type: "CV", Strength: 12, MaxStrength: 12, Card: card}
+			state.Units[carrier.ID] = carrier
+			events := carrierDeckHitEffect(state, carrier, HitBomb, false, true)
+			for _, event := range events {
+				if event.Type == "hangar_penetrated" {
+					penetrated++
+				}
+			}
 		}
-		return float64(lost) / float64(runs)
+		return float64(penetrated) * 100 / runs
 	}
-	strong := lossPerHit(9) // 损管 9：只有 10% 会被打穿
-	weak := lossPerHit(1)   // 损管 1：90% 会被打穿
-	t.Logf("装甲航母每发毁机：损管9 = %.2f 架，损管1 = %.2f 架", strong, weak)
-	if strong > 0.45 {
-		t.Fatalf("高损管的装甲航母应该很难被打穿，实际每发毁 %.2f 架", strong)
-	}
-	if weak < 1.4 {
-		t.Fatalf("低损管的装甲航母应该基本被打穿，实际每发毁 %.2f 架", weak)
-	}
-	if !(weak > strong*2) {
-		t.Fatalf("击穿率应随损管值明显变化：损管1 %.2f / 损管9 %.2f", weak, strong)
+	strong := penetrationRate(9)
+	weak := penetrationRate(1)
+	t.Logf("装甲航母本次甲板损伤后的穿透率：损管9 = %.2f%%，损管1 = %.2f%%", strong, weak)
+	for _, got := range []float64{strong, weak} {
+		if got < 4 || got > 6 {
+			t.Fatalf("装甲航母穿透率应固定接近 5%%，实际 %.2f%%", got)
+		}
 	}
 }

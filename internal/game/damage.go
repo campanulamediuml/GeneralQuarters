@@ -484,9 +484,7 @@ func dctValue(state *State, target *Unit, warned bool) int {
 	return value
 }
 
-// readyAircraft 返回航母上整装待发的飞机，按规则书 419–423 行拆成机库与甲板两批：
-// 机库 = 已经整备完、还在机库里的（hangar+ready/armed）；甲板 = 提升上来等起飞或已在甲板的。
-func readyAircraft(state State, carrierID string) (hangar, deck []*AirUnit) {
+func readyDeckAircraft(state State, carrierID string) (deck []*AirUnit) {
 	for _, id := range sortedAirUnitIDs(state) {
 		aircraft := state.Aircraft[id]
 		if aircraft == nil || aircraft.CarrierID != carrierID || !aircraft.Armed {
@@ -494,18 +492,15 @@ func readyAircraft(state State, carrierID string) (hangar, deck []*AirUnit) {
 		}
 		switch {
 		case aircraft.Status == "service" && aircraft.DeckService:
-			// 甲板上整备的算子就在甲板作业面上，被炸时按甲板那一批算。
 			deck = append(deck, aircraft)
-		case aircraft.Status == "hangar", aircraft.Status == "service":
-			hangar = append(hangar, aircraft)
 		case aircraft.Status == "deck", aircraft.Status == "ready":
 			deck = append(deck, aircraft)
 		}
 	}
-	return hangar, deck
+	return deck
 }
 
-// destroyAircraftGroup 随机摧毁一组飞机里的 n 个算子（n 至多 2，规则书 421–422 行）。
+// destroyAircraftGroup 随机摧毁一组飞机里的至多 count 个算子。
 func destroyAircraftGroup(state *State, carrier *Unit, group []*AirUnit, count int) []string {
 	names := []string{}
 	remaining := append([]*AirUnit{}, group...)
@@ -520,81 +515,102 @@ func destroyAircraftGroup(state *State, carrier *Unit, group []*AirUnit, count i
 	return names
 }
 
-// hangarExplosionTable 是机库存放整装待发飞机、被炸弹命中且 DCT 失败时的小表。
-// 这里不抽全局严重伤害表：挂弹飞机连环爆只有三种结果，也正是这一条让整装待发的航母
-// 有可能被一发炸弹炸出油气爆炸。甲板上没有这个结算（飞机在甲板上不构成封闭空间）。
+// hangarExplosionTable 是弹药穿入挂有实弹的机库后，二次爆炸 DCT 失败时使用的小表。
 var hangarExplosionTable = []string{"avgas_explosion", "ammo_explosion", "small_fire"}
 
-// hangarDCTRoll 是机库爆炸判定的 d10：卡面带 HangarAdvantage 的航母取优势（两投取小），
-// 其余取劣势（两投取大，油气积聚更容易炸）。这是单舰属性，和阵营无关。
-// DCT 失败的条件是骰点大于损管值。
-//
-// sealed 表示机库被装甲甲板封死（装甲航母被打穿）：油气排不出去，爆炸判定强制劣势，
-// 就算卡面上有 hangar_advantage 也不给优势。
-func hangarDCTRoll(state *State, unit *Unit, sealed bool) int {
-	tier := DiceTier2Disadvantage
-	if !sealed && unit.Card.HangarAdvantage > 0 {
-		tier = DiceTier(int(unit.Card.HangarAdvantage) - 1).Clamp()
+func hangarDCTTier(state *State, unit *Unit) DiceTier {
+	if unit.Card.ArmoredCarrier {
+		return DiceTier3Disadvantage
 	}
-	return rollD10Tier(state, tier)
+	switch doctrineOf(*state, unit.Faction) {
+	case DoctrineJapan:
+		return DiceTier2Disadvantage
+	case DoctrineUS, "usa":
+		if upperType(unit.Type) == "CV" {
+			return DiceTier2Advantage
+		}
+	}
+	return DiceTierNormal
 }
 
-// bombHangarDeckEffect 是炸弹命中航母时的"整装待发飞机"结算（规则书 421–423 行）：
-// 机库组和甲板组各自结算——摧毁至多 2 个算子并引起小型火灾；
-// 机库组额外掷一次 DCT，失败时从 hangarExplosionTable 抽一条（航空燃油爆炸/弹药爆炸/小型火灾）。
-// 装甲航母被炸弹命中时只损伤甲板飞机，机库飞机不受影响（规则书 486–489 行），
-// 因此这里只在普通航母上调用。
-func bombHangarDeckEffect(state *State, target *Unit, warned bool) []EngineEvent {
-	events := []EngineEvent{}
-	hangar, deck := readyAircraft(*state, target.ID)
-	if len(hangar) > 0 {
-		if names := destroyAircraftGroup(state, target, hangar, 2); len(names) > 0 {
-			events = append(events, EngineEvent{Type: "hangar_aircraft_lost", Audience: target.Faction, Text: fmt.Sprintf("炸弹命中%s机库，摧毁整装待发的%s共%d个算子", target.Name, strings.Join(names, "、"), len(names))})
-		}
-		addFire(target, "small")
-		// 机库里是挂好弹的飞机：失败就从那张三选一的小表里抽。
-		if hangarDCTRoll(state, target, false) > dctValue(state, target, warned) {
-			result := hangarExplosionTable[nextUint64(&state.RNGState)%uint64(len(hangarExplosionTable))]
-			events = append(events, applySevereDamageResult(state, target, result)...)
-		}
-	}
-	if len(deck) > 0 {
-		if names := destroyAircraftGroup(state, target, deck, 2); len(names) > 0 {
-			events = append(events, EngineEvent{Type: "deck_aircraft_lost", Audience: target.Faction, Text: fmt.Sprintf("炸弹命中%s飞行甲板，摧毁整装待发的%s共%d个算子", target.Name, strings.Join(names, "、"), len(names))})
-		}
-		addFire(target, "small")
-	}
-	return events
+func hangarDCTRoll(state *State, unit *Unit) int {
+	return rollD10Tier(state, hangarDCTTier(state, unit))
 }
 
-// armoredCarrierBombEffect 是炸弹命中装甲航母时的"整装待发飞机"结算（规则书 520 行）：
-// 机库藏在装甲甲板下面，普通命中打不到——先额外过一次 DCT，失败（骰点大于损管值）才算
-// 把装甲甲板打穿。打穿之后机库是封闭的，油气排不出去，机库爆炸那次 DCT 强制劣势（取大）。
-// 甲板上的整装待发飞机不受装甲保护，照常结算（装甲甲板挡不住摆在甲板上的飞机）。
-func armoredCarrierBombEffect(state *State, target *Unit, warned bool) []EngineEvent {
-	events := []EngineEvent{}
-	hangar, deck := readyAircraft(*state, target.ID)
-	if len(deck) > 0 {
-		if names := destroyAircraftGroup(state, target, deck, 2); len(names) > 0 {
-			events = append(events, EngineEvent{Type: "deck_aircraft_lost", Audience: target.Faction, Text: fmt.Sprintf("炸弹命中%s飞行甲板，摧毁整装待发的%s共%d个算子", target.Name, strings.Join(names, "、"), len(names))})
-		}
-		addFire(target, "small")
+func carriesExplosiveOrdnance(aircraft *AirUnit) bool {
+	switch aircraft.Loadout.Weapon() {
+	case WeaponBomb, WeaponTorpedo, WeaponDepthCharge:
+		return true
 	}
+	return false
+}
+
+func hangarPenetrationChance(target *Unit, deck []*AirUnit) float64 {
+	chance := 25.0
+	if target.Card.ArmoredCarrier {
+		chance = 5
+	}
+	for _, aircraft := range deck {
+		if carriesExplosiveOrdnance(aircraft) {
+			return chance * 1.5
+		}
+	}
+	return chance
+}
+
+func carrierHangarAircraft(state *State, carrierID string) []*AirUnit {
+	group := []*AirUnit{}
+	for _, id := range sortedAirUnitIDs(*state) {
+		aircraft := state.Aircraft[id]
+		if aircraft == nil || aircraft.CarrierID != carrierID || aircraft.DeckService {
+			continue
+		}
+		if aircraft.Status == "hangar" || aircraft.Status == "service" {
+			group = append(group, aircraft)
+		}
+	}
+	return group
+}
+
+// carrierDeckHitEffect 在本次命中摇出甲板损伤后，结算甲板飞机和弹药穿入机库的效果。
+func carrierDeckHitEffect(state *State, target *Unit, cause HitCause, warned, deckDamaged bool) []EngineEvent {
+	if !deckDamaged {
+		return nil
+	}
+	events := []EngineEvent{}
+	deck := readyDeckAircraft(*state, target.ID)
+	penetrationChance := hangarPenetrationChance(target, deck)
+	ordnance := "炸弹"
+	if cause == HitShell {
+		ordnance = "炮弹"
+	}
+	if names := destroyAircraftGroup(state, target, deck, 2); len(names) > 0 {
+		events = append(events, EngineEvent{Type: "deck_aircraft_lost", Audience: target.Faction, Text: fmt.Sprintf("%s命中%s飞行甲板，摧毁整装待发的%s共%d个算子", ordnance, target.Name, strings.Join(names, "、"), len(names))})
+	}
+	if probabilityRoll(&state.RNGState) >= penetrationChance {
+		return events
+	}
+	events = append(events, EngineEvent{Type: "hangar_penetrated", Audience: target.Faction, Text: fmt.Sprintf("%s击穿%s的飞行甲板并进入机库", ordnance, target.Name)})
+	hangar := carrierHangarAircraft(state, target.ID)
 	if len(hangar) == 0 {
 		return events
 	}
-	// 击穿装甲甲板本身要过一次 DCT：损管成功＝甲板扛住了，机库里的飞机没事。
-	if d10(state) <= dctValue(state, target, warned) {
-		events = append(events, EngineEvent{Type: "armored_deck_held", Audience: target.Faction, Text: fmt.Sprintf("%s的装甲甲板挡住了炸弹，机库里的整装待发飞机未受损失", target.Name)})
+	armedHangar := false
+	for _, aircraft := range hangar {
+		if carriesExplosiveOrdnance(aircraft) {
+			armedHangar = true
+			break
+		}
+	}
+	losses := 2 + int(nextUint64(&state.RNGState)%3)
+	if names := destroyAircraftGroup(state, target, hangar, losses); len(names) > 0 {
+		events = append(events, EngineEvent{Type: "hangar_aircraft_lost", Audience: target.Faction, Text: fmt.Sprintf("%s在%s机库内爆炸，摧毁%s共%d个算子", ordnance, target.Name, strings.Join(names, "、"), len(names))})
+	}
+	if !armedHangar {
 		return events
 	}
-	events = append(events, EngineEvent{Type: "armored_deck_penetrated", Audience: target.Faction, Text: fmt.Sprintf("炸弹击穿%s的装甲甲板", target.Name)})
-	if names := destroyAircraftGroup(state, target, hangar, 2); len(names) > 0 {
-		events = append(events, EngineEvent{Type: "hangar_aircraft_lost", Audience: target.Faction, Text: fmt.Sprintf("炸弹打进%s机库，摧毁整装待发的%s共%d个算子", target.Name, strings.Join(names, "、"), len(names))})
-	}
 	addFire(target, "small")
-	// 封闭机库：油气排不出去，机库爆炸判定强制劣势。
-	if hangarDCTRoll(state, target, true) > dctValue(state, target, warned) {
+	if hangarDCTRoll(state, target) > dctValue(state, target, warned) {
 		result := hangarExplosionTable[nextUint64(&state.RNGState)%uint64(len(hangarExplosionTable))]
 		events = append(events, applySevereDamageResult(state, target, result)...)
 	}
@@ -690,9 +706,7 @@ func hitAttacker(state *State, hit Hit) *Unit {
 	return nil
 }
 
-// applyGunOrBombHit 结算炮弹和炸弹命中：两者共用防空、甲板与 DCT 流程，
-// 差别在装甲航母的甲板损坏概率（炸弹 25%，规则书 490 行），
-// 以及"整装待发飞机被摧毁"只有炸弹才会发生（规则书 421–423 行）。
+// applyGunOrBombHit 结算炮弹和炸弹命中：两者共用防空、甲板、机库穿透与 DCT 流程。
 // roundAA 把防空值规整到 2 位小数：支持小数防空结算（仅货物保持整数），同时避免浮点尾数毛刺。
 func roundAA(value float64) float64 {
 	if value <= 0 {
@@ -714,13 +728,17 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 	events := applyTransportCargoLossWithState(state, target)
 	target.Card.HeavyAA = reduceAA(target.Card.HeavyAA)
 	target.Card.LightAA = reduceAA(target.Card.LightAA)
+	deckDamaged := false
 	if IsCarrier(target) {
-		if probabilityRoll(&state.RNGState) < deckDamageChance(hit.Cause, target) {
+		deckDamaged = probabilityRoll(&state.RNGState) < deckDamageChance(target)
+		if deckDamaged {
 			damageFlightDeck(target)
 		}
-		destroyChance := rulesFor(*state, target.Faction).DeckDestroyChance
-		if probabilityRoll(&state.RNGState) < destroyChance {
-			destroyFlightDeck(target)
+		if !target.Card.ArmoredCarrier {
+			destroyChance := rulesFor(*state, target.Faction).DeckDestroyChance
+			if probabilityRoll(&state.RNGState) < destroyChance {
+				destroyFlightDeck(target)
+			}
 		}
 	}
 	if hit.Cause == HitShell {
@@ -743,26 +761,23 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 				events = append(events, severeDamageFrom(state, target, hit.Cause, attacker)...)
 			}
 		}
+		if state.Units[target.ID] != nil {
+			events = append(events, carrierDeckHitEffect(state, target, hit.Cause, hit.Warned, deckDamaged)...)
+		}
 		return events
 	}
 	if d10(state) > dctValue(state, target, hit.Warned) {
 		events = append(events, severeDamageFrom(state, target, hit.Cause, hitAttacker(state, hit))...)
 	}
-	// 只有炸弹会打击整装待发的飞机：炮弹打穿机库再点着飞机是另一条规则，这里没有。
-	if hit.Cause == HitBomb && IsCarrier(target) && state.Units[target.ID] != nil {
-		if target.Card.ArmoredCarrier {
-			events = append(events, armoredCarrierBombEffect(state, target, hit.Warned)...)
-		} else {
-			events = append(events, bombHangarDeckEffect(state, target, hit.Warned)...)
-		}
+	if IsCarrier(target) && state.Units[target.ID] != nil {
+		events = append(events, carrierDeckHitEffect(state, target, hit.Cause, hit.Warned, deckDamaged)...)
 	}
 	return events
 }
 
-// deckDamageChance 返回一次命中损坏飞行甲板的概率（%）。
-// 装甲航母的甲板只对炸弹硬（25%，规则书 490 行）；炮弹命中仍按普通 75% 判。
-func deckDamageChance(cause HitCause, target *Unit) float64 {
-	if cause == HitBomb && target.Card.ArmoredCarrier {
+// deckDamageChance 返回一次炮弹或炸弹命中损坏飞行甲板的概率（%）。
+func deckDamageChance(target *Unit) float64 {
+	if target.Card.ArmoredCarrier {
 		return 25
 	}
 	return 75

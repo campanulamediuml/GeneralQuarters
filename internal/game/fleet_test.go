@@ -126,34 +126,38 @@ func TestFleetSessionsCountConsecutiveStays(t *testing.T) {
 	}
 }
 
-// 规则书 421–423 行：炸弹命中航母时，机库/甲板整装待发的飞机会被摧毁至多 2 个算子。
-func TestBombHitDestroysReadyAircraft(t *testing.T) {
-	state := sandboxState(t)
-	carrier := state.Units["a2-cv-01"]
-	carrier.Card.DamageControl = 10 // 排除 DCT 失败带来的额外影响
-	hangar := []*AirUnit{}
-	for _, id := range []string{"a2-cv-01-fighter-x1", "a2-cv-01-fighter-x2", "a2-cv-01-dive_bomber-x1"} {
-		aircraft := state.Aircraft[id]
-		aircraft.Armed = true
-		aircraft.Status = "hangar"
-		aircraft.TaskKind = "attack"
-		hangar = append(hangar, aircraft)
-	}
-	before := carrier.Card.Aircraft
-	applyGunOrBombHit(&state, Hit{TargetID: carrier.ID, Cause: HitBomb})
-	after := carrier.Card.Aircraft
-	lost := before - after
-	if lost < 1 || lost > 2 {
-		t.Fatalf("机库整装待发飞机摧毁数量异常：%d", lost)
-	}
-	for _, aircraft := range hangar {
-		if state.Aircraft[aircraft.ID] == nil {
+func TestBombHitCanPenetrateHangarAndDestroyAircraft(t *testing.T) {
+	for seed := uint64(1); seed <= 100; seed++ {
+		state := sandboxState(t)
+		state.RNGState = seed
+		carrier := state.Units["a2-cv-01"]
+		carrier.Card.DamageControl = 10
+		for _, id := range []string{"a2-cv-01-fighter-x1", "a2-cv-01-fighter-x2", "a2-cv-01-dive_bomber-x1"} {
+			aircraft := state.Aircraft[id]
+			aircraft.Armed = true
+			aircraft.Status = "hangar"
+			aircraft.TaskKind = "attack"
+			aircraft.Loadout = LoadoutBombTank
+		}
+		before := carrier.Card.Aircraft
+		events := carrierDeckHitEffect(&state, carrier, HitBomb, false, true)
+		penetrated := false
+		for _, event := range events {
+			penetrated = penetrated || event.Type == "hangar_penetrated"
+		}
+		if !penetrated {
 			continue
 		}
+		lost := before - carrier.Card.Aircraft
+		if lost < 2 || lost > 4 {
+			t.Fatalf("机库穿透后应摧毁 2–4 个算子，实际 %d", lost)
+		}
+		if EnsureDamage(carrier).Fire == "" {
+			t.Fatal("挂弹机库被穿透后应引起小型火灾")
+		}
+		return
 	}
-	if EnsureDamage(carrier).Fire == "" {
-		t.Fatal("命中机库整装待发飞机应引起小型火灾")
-	}
+	t.Fatal("100 个种子中没有出现机库穿透")
 }
 
 // 整装待发 = 有挂载 + 整备回合走完 + 没损伤/检修（规则书 421–423 行），

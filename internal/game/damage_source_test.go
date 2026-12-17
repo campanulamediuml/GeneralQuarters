@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -110,43 +111,42 @@ func TestTransportCargoLossOnEveryHit(t *testing.T) {
 	}
 }
 
-// 装甲航母只对炸弹硬：炸弹 25%，炮弹仍按 75%。
 func TestArmoredCarrierDeckDamageChance(t *testing.T) {
 	armored := &Unit{ID: "cv", Type: "CV", Card: ShipCard{ArmoredCarrier: true}}
 	normal := &Unit{ID: "cv2", Type: "CV"}
-	if got := deckDamageChance(HitBomb, armored); got != 25 {
-		t.Fatalf("装甲航母吃炸弹应为 25%%，实际 %v", got)
-	}
-	if got := deckDamageChance(HitShell, armored); got != 75 {
-		t.Fatalf("装甲航母吃炮弹仍应 75%%，实际 %v", got)
-	}
-	if got := deckDamageChance(HitBomb, normal); got != 75 {
-		t.Fatalf("普通航母吃炸弹应 75%%，实际 %v", got)
+	for _, cause := range []HitCause{HitBomb, HitShell} {
+		if got := deckDamageChance(armored); got != 25 {
+			t.Fatalf("装甲航母吃%s应为 25%%，实际 %v", cause, got)
+		}
+		if got := deckDamageChance(normal); got != 75 {
+			t.Fatalf("普通航母吃%s应为 75%%，实际 %v", cause, got)
+		}
 	}
 }
 
-// 炮弹命中不结算整装待发飞机；炸弹命中才结算（规则书 421–423 行）。
-func TestShellHitKeepsReadyAircraft(t *testing.T) {
-	build := func() (*State, *Unit) {
+func TestShellAndBombCanDestroyReadyDeckAircraft(t *testing.T) {
+	build := func(seed uint64) (*State, *Unit) {
 		carrier := &Unit{ID: "cv", FleetID: "cv", Name: "航母", Type: "CV", Faction: "A", Strength: 5, MaxStrength: 5, Card: ShipCard{DamageControl: 10, HangarCapacity: 2, Aircraft: 2}}
-		state := &State{RNGState: 7, Units: map[string]*Unit{"cv": carrier}, Aircraft: map[string]*AirUnit{
-			"cv-f1": {AircraftState: AircraftState{ID: "cv-f1", Status: "hangar"}, CarrierID: "cv", Armed: true},
-			"cv-f2": {AircraftState: AircraftState{ID: "cv-f2", Status: "deck"}, CarrierID: "cv", Armed: true},
+		state := &State{RNGState: seed, Doctrines: map[string]string{"A": DoctrineUS}, Units: map[string]*Unit{"cv": carrier}, Aircraft: map[string]*AirUnit{
+			"cv-f1": {AircraftState: AircraftState{ID: "cv-f1", Status: "deck", Loadout: LoadoutBomb}, CarrierID: "cv", Armed: true},
+			"cv-f2": {AircraftState: AircraftState{ID: "cv-f2", Status: "ready", Loadout: LoadoutTank}, CarrierID: "cv", Armed: true},
 		}}
 		return state, carrier
 	}
-	shellState, shellCarrier := build()
-	applyGunOrBombHit(shellState, Hit{TargetID: "cv", Cause: HitShell})
-	if shellCarrier.Card.Aircraft != 2 || len(shellState.Aircraft) != 2 {
-		t.Fatalf("炮弹命中不该摧毁整装待发飞机：%d 架 / %d 个算子", shellCarrier.Card.Aircraft, len(shellState.Aircraft))
-	}
-	if fire := EnsureDamage(shellCarrier).Fire; strings.Contains(fire, "small") {
-		t.Fatalf("炮弹命中不该引起机库小型火灾：%q", fire)
-	}
-	bombState, bombCarrier := build()
-	applyGunOrBombHit(bombState, Hit{TargetID: "cv", Cause: HitBomb})
-	if bombCarrier.Card.Aircraft >= 2 {
-		t.Fatalf("炸弹命中应当摧毁整装待发飞机，实际还剩 %d 架", bombCarrier.Card.Aircraft)
+	for _, cause := range []HitCause{HitBomb, HitShell} {
+		sawLoss, sawNoLoss := false, false
+		for seed := uint64(1); seed <= 100 && (!sawLoss || !sawNoLoss); seed++ {
+			state, carrier := build(seed)
+			applyGunOrBombHit(state, Hit{TargetID: "cv", Cause: cause})
+			if carrier.Card.Aircraft == 0 {
+				sawLoss = true
+			} else if carrier.Card.Aircraft == 2 {
+				sawNoLoss = true
+			}
+		}
+		if !sawLoss || !sawNoLoss {
+			t.Fatalf("%s应在且仅在摇出甲板损伤时摧毁甲板飞机：loss=%v noLoss=%v", cause, sawLoss, sawNoLoss)
+		}
 	}
 }
 
@@ -163,140 +163,136 @@ func TestHangarExplosionTableIsThreeEntries(t *testing.T) {
 	}
 }
 
-// 有整装待发的机库飞机时，一发炸弹就可能炸出油气爆炸；甲板组只掉飞机和点小火，不掷额外 DCT。
-// 这里直接测炸弹命中航母后的"整装待发飞机"结算，不带命中本身那一次 DCT，
-// 免得随机抽到“机库损伤”先把飞机清空、把断言搅乱。
-func TestBombAircraftGroupsSplitEffects(t *testing.T) {
-	build := func(withHangar, withDeck bool) (*State, *Unit) {
-		carrier := &Unit{ID: "cv", FleetID: "cv", Name: "航母", Type: "CV", Faction: "A", Strength: 6, MaxStrength: 6, Card: ShipCard{DamageControl: 0, HangarCapacity: 4, Aircraft: 4}}
-		aircraft := map[string]*AirUnit{}
-		if withHangar {
-			aircraft["hangar-1"] = &AirUnit{AircraftState: AircraftState{ID: "hangar-1", Status: "hangar", Model: "SBD"}, CarrierID: "cv", Armed: true}
-			aircraft["hangar-2"] = &AirUnit{AircraftState: AircraftState{ID: "hangar-2", Status: "service", Model: "SBD"}, CarrierID: "cv", Armed: true}
-		}
-		if withDeck {
-			aircraft["deck-1"] = &AirUnit{AircraftState: AircraftState{ID: "deck-1", Status: "deck", Model: "F4F"}, CarrierID: "cv", Armed: true}
-			aircraft["deck-2"] = &AirUnit{AircraftState: AircraftState{ID: "deck-2", Status: "ready", Model: "F4F"}, CarrierID: "cv", Armed: true}
-		}
-		return &State{RNGState: 11, Units: map[string]*Unit{"cv": carrier}, Aircraft: aircraft}, carrier
+func TestDeckHitDestroysReadyAircraftWithoutAutomaticFire(t *testing.T) {
+	carrier := &Unit{ID: "cv", Name: "航母", Type: "CV", Faction: "A", Strength: 6, MaxStrength: 6, Card: ShipCard{Aircraft: 2}}
+	state := &State{RNGState: 11, Doctrines: map[string]string{"A": DoctrineUS}, Units: map[string]*Unit{"cv": carrier}, Aircraft: map[string]*AirUnit{
+		"deck-1": {AircraftState: AircraftState{ID: "deck-1", Status: "deck", Model: "SBD", Loadout: LoadoutBomb}, CarrierID: "cv", Armed: true},
+		"deck-2": {AircraftState: AircraftState{ID: "deck-2", Status: "ready", Model: "F4F", Loadout: LoadoutTank}, CarrierID: "cv", Armed: true},
+	}}
+	carrierDeckHitEffect(state, carrier, HitBomb, false, true)
+	if len(state.Aircraft) != 0 || carrier.Card.Aircraft != 0 {
+		t.Fatalf("甲板损伤应摧毁至多 2 个整装待发算子：%d / %d", len(state.Aircraft), carrier.Card.Aircraft)
 	}
-	countSevere := func(events []EngineEvent) int {
-		count := 0
+	if fire := EnsureDamage(carrier).Fire; fire != "" {
+		t.Fatalf("甲板飞机损失本身不应再自动点火：%q", fire)
+	}
+}
+
+func TestHangarPenetrationChance(t *testing.T) {
+	deckWith := func(loadout Loadout) []*AirUnit {
+		return []*AirUnit{{AircraftState: AircraftState{Loadout: loadout}}}
+	}
+	for _, test := range []struct {
+		name    string
+		armored bool
+		deck    []*AirUnit
+		want    float64
+	}{
+		{name: "普通无实弹", deck: deckWith(LoadoutTank), want: 25},
+		{name: "装甲无实弹", armored: true, deck: deckWith(LoadoutTank), want: 5},
+		{name: "普通挂炸弹", deck: deckWith(LoadoutBombTank), want: 37.5},
+		{name: "普通挂鱼雷", deck: deckWith(LoadoutTorpedo), want: 37.5},
+		{name: "普通挂深弹", deck: deckWith(LoadoutDepthCharge), want: 37.5},
+		{name: "装甲挂实弹", armored: true, deck: deckWith(LoadoutBomb), want: 7.5},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			carrier := &Unit{Card: ShipCard{ArmoredCarrier: test.armored}}
+			if got := hangarPenetrationChance(carrier, test.deck); got != test.want {
+				t.Fatalf("穿透率=%v，期望 %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestHangarPenetrationDestroysTwoToFourAircraft(t *testing.T) {
+	seen := map[int]bool{}
+	for seed := uint64(1); seed <= 200; seed++ {
+		carrier := &Unit{ID: "cv", Name: "航母", Type: "CV", Faction: "A", Strength: 12, MaxStrength: 12, Card: ShipCard{Aircraft: 8}}
+		state := &State{RNGState: seed, Doctrines: map[string]string{"A": DoctrineUS}, Units: map[string]*Unit{"cv": carrier}, Aircraft: map[string]*AirUnit{}}
+		for index := 0; index < 8; index++ {
+			id := fmt.Sprintf("a%d", index)
+			state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Status: "hangar"}, CarrierID: "cv"}
+		}
+		events := carrierDeckHitEffect(state, carrier, HitShell, false, true)
+		penetrated := false
 		for _, event := range events {
-			if strings.Contains(event.Text, "严重伤害判定") {
-				count++
+			penetrated = penetrated || event.Type == "hangar_penetrated"
+			if event.Type == "critical_damage" {
+				t.Fatalf("未挂实弹的机库不应触发二次爆炸：%+v", events)
 			}
 		}
-		return count
-	}
-
-	// 只打甲板：掉两个算子 + 小火，不掷额外 DCT。
-	deckState, deckCarrier := build(false, true)
-	events := bombHangarDeckEffect(deckState, deckCarrier, false)
-	if got := countSevere(events); got != 0 {
-		t.Fatalf("甲板组不该掷额外 DCT，实际 %d 次：%v", got, events)
-	}
-	if len(deckState.Aircraft) != 0 {
-		t.Fatalf("甲板组应摧毁至多 2 个算子，剩 %d 个", len(deckState.Aircraft))
-	}
-	if EnsureDamage(deckCarrier).Fire != "small" {
-		t.Fatalf("甲板飞机被摧毁只点一把小火，实际 %q", EnsureDamage(deckCarrier).Fire)
-	}
-
-	// 机库组：额外一次 DCT，必然落到三选一，且小火升级为大火。
-	seen := map[string]bool{}
-	for seed := uint64(1); seed <= 80; seed++ {
-		state, carrier := build(true, true)
-		state.RNGState = seed
-		events := bombHangarDeckEffect(state, carrier, false)
-		if got := countSevere(events); got != 1 {
-			t.Fatalf("机库组应恰好掷一次 DCT，实际 %d 次：%v", got, events)
+		if !penetrated {
+			continue
 		}
-		for _, event := range events {
-			for _, name := range []string{"航空燃油爆炸", "弹药爆炸", "小型火灾"} {
-				if strings.Contains(event.Text, name) {
-					seen[name] = true
-				}
-			}
+		lost := 8 - carrier.Card.Aircraft
+		seen[lost] = true
+		if lost < 2 || lost > 4 {
+			t.Fatalf("穿透后应摧毁 2–4 个算子，实际 %d", lost)
 		}
-		if EnsureDamage(carrier).Fire != "burning" {
-			t.Fatalf("同回合两把小火应升级为大火，实际 %q", EnsureDamage(carrier).Fire)
+		if fire := EnsureDamage(carrier).Fire; fire != "" {
+			t.Fatalf("未挂实弹的机库不应自动起火：%q", fire)
 		}
 	}
-	for _, name := range []string{"航空燃油爆炸", "弹药爆炸", "小型火灾"} {
-		if !seen[name] {
-			t.Fatalf("80 次里没抽到%s：%v", name, seen)
+	for _, want := range []int{2, 3, 4} {
+		if !seen[want] {
+			t.Fatalf("200 个种子中没有覆盖摧毁 %d 个算子：%v", want, seen)
 		}
 	}
 }
 
-// 机库形式是卡面属性：0 = 劣势（两投取大）、2 = 2 骰优势（两投取小）、3 = 3 骰优势（三投取小）。
-// 同样 DCT 5 的失败线：劣势 75%、2 骰 25%、3 骰 12.5%。
-func TestHangarDCTAdvantageByCard(t *testing.T) {
-	trials := 2000
-	failRate := func(level HangarAdvantageLevel, sealed bool) float64 {
-		state := &State{RNGState: 1}
-		unit := &Unit{ID: "cv", Type: "CV", Faction: "A", Card: ShipCard{DamageControl: 5, HangarAdvantage: level}}
-		failures := 0
-		for i := 0; i < trials; i++ {
-			if hangarDCTRoll(state, unit, sealed) > unit.Card.DamageControl {
-				failures++
+func TestArmedHangarTriggersSmallFireAndExplosionDCT(t *testing.T) {
+	for seed := uint64(1); seed <= 100; seed++ {
+		carrier := &Unit{ID: "cv", Name: "航母", Type: "CV", Faction: "B", Strength: 12, MaxStrength: 12, Card: ShipCard{DamageControl: 0, Aircraft: 8}}
+		state := &State{RNGState: seed, Doctrines: map[string]string{"B": DoctrineJapan}, Units: map[string]*Unit{"cv": carrier}, Aircraft: map[string]*AirUnit{}}
+		for index := 0; index < 8; index++ {
+			id := fmt.Sprintf("a%d", index)
+			state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Status: "hangar", Loadout: LoadoutTorpedo}, CarrierID: "cv", Armed: true}
+		}
+		events := carrierDeckHitEffect(state, carrier, HitBomb, false, true)
+		penetrated, severe := false, 0
+		for _, event := range events {
+			penetrated = penetrated || event.Type == "hangar_penetrated"
+			if event.Type == "critical_damage" {
+				severe++
 			}
 		}
-		return float64(failures) / float64(trials)
+		if !penetrated {
+			continue
+		}
+		if EnsureDamage(carrier).Fire == "" {
+			t.Fatal("挂实弹的机库被穿透后应引起小型火灾")
+		}
+		if severe != 1 {
+			t.Fatalf("损管 0 时应恰好追加一次失败的机库爆炸 DCT，实际 %d", severe)
+		}
+		return
 	}
-	disadvantage := failRate(0, false)
-	advantage2 := failRate(2, false)
-	advantage3 := failRate(3, false)
-	if disadvantage < 0.70 || disadvantage > 0.80 {
-		t.Fatalf("劣势（两投取大）的失败率应接近 75%%，实际 %.2f", disadvantage)
-	}
-	if advantage2 < 0.21 || advantage2 > 0.29 {
-		t.Fatalf("2 骰优势的失败率应接近 25%%，实际 %.2f", advantage2)
-	}
-	if advantage3 < 0.09 || advantage3 > 0.16 {
-		t.Fatalf("3 骰优势的失败率应接近 12.5%%，实际 %.2f", advantage3)
-	}
-	if !(disadvantage > advantage2 && advantage2 > advantage3) {
-		t.Fatalf("优势档位越高越不容易被炸：劣势 %.2f / 2 骰 %.2f / 3 骰 %.2f", disadvantage, advantage2, advantage3)
-	}
-	// 装甲航母被打穿后机库封闭：就算卡面是 3 骰优势，也按劣势结算。
-	sealed := failRate(3, true)
-	if sealed < 0.70 || sealed > 0.80 {
-		t.Fatalf("封闭机库应强制劣势（75%%），实际 %.2f", sealed)
-	}
+	t.Fatal("100 个种子中没有出现机库穿透")
 }
 
-// 部署覆盖能按单舰改机库形式（剧本里微调不需要复制整张卡）。
-func TestHangarAdvantageInScenario(t *testing.T) {
-	scenario, gameMap, catalog, err := LoadScenario("../../content", "_coral_real")
-	if err != nil {
-		t.Fatal(err)
-	}
-	state, err := NewState(scenario, gameMap, catalog, 7)
-	if err != nil {
-		t.Fatal(err)
-	}
-	openCount := 0
-	for _, unit := range state.Units {
-		if unit.Card.HangarAdvantage > 0 {
-			openCount++
-		}
-	}
-	if openCount == 0 {
-		t.Fatal("珊瑚海剧本里应该有取优势的航母（约克城）")
-	}
-	for _, unit := range state.Units {
-		// 1942 珊瑚海：美军航母是 2 骰优势。
-		if unit.DefinitionID == "yorktown" && unit.Card.HangarAdvantage != 2 {
-			t.Fatalf("1942 珊瑚海的约克城应是 2 骰优势，实际 %d", unit.Card.HangarAdvantage)
-		}
-		if unit.DefinitionID == "lexington" && unit.Card.HangarAdvantage > 0 {
-			t.Fatal("列克星敦级没有机库优势")
-		}
-		if unit.DefinitionID == "shokaku" && unit.Card.HangarAdvantage > 0 {
-			t.Fatal("翔鹤级没有机库优势")
-		}
+func TestHangarDCTByFactionAndCarrierType(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		doctrine string
+		shipType string
+		armored  bool
+		want     DiceTier
+	}{
+		{name: "美军舰队航母", doctrine: DoctrineUS, shipType: "CV", want: DiceTier2Advantage},
+		{name: "美军轻航母", doctrine: DoctrineUS, shipType: "CVL", want: DiceTierNormal},
+		{name: "美军护航航母", doctrine: DoctrineUS, shipType: "CVE", want: DiceTierNormal},
+		{name: "日军舰队航母", doctrine: DoctrineJapan, shipType: "CV", want: DiceTier2Disadvantage},
+		{name: "日军轻航母", doctrine: DoctrineJapan, shipType: "CVL", want: DiceTier2Disadvantage},
+		{name: "装甲航母覆盖阵营", doctrine: DoctrineUS, shipType: "CV", armored: true, want: DiceTier3Disadvantage},
+		{name: "其他阵营", shipType: "CV", want: DiceTierNormal},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			state := &State{Doctrines: map[string]string{"A": test.doctrine}}
+			carrier := &Unit{Faction: "A", Type: test.shipType, Card: ShipCard{ArmoredCarrier: test.armored, HangarAdvantage: 3}}
+			if got := hangarDCTTier(state, carrier); got != test.want {
+				t.Fatalf("机库 DCT=%s，期望 %s", got, test.want)
+			}
+		})
 	}
 }
 
