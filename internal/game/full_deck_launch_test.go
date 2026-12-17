@@ -41,9 +41,9 @@ func TestFullDeckAircraftLaunchBeforeSubsequentLift(t *testing.T) {
 	}
 }
 
-func TestStoppedSameWindAtMinimumLaunchesThenLiftsOnePerTurn(t *testing.T) {
+func TestStoppedSideTailwindAtMinimumLaunchesThenLiftsOnePerTurn(t *testing.T) {
 	carrier := &Unit{
-		ID: "cv", FleetID: "fleet", Faction: "A", Type: "CV", Coord: "0101", Strength: 4, Heading: "SW", TailwindStopTurns: 4,
+		ID: "cv", FleetID: "fleet", Faction: "A", Type: "CV", Coord: "0101", Strength: 4, Heading: "SE", StopTurns: 4,
 		Card: ShipCard{HangarCapacity: 10, Aircraft: 3, DeckCapacity: 4, ElevatorCount: 1},
 		Deck: &FlightDeck{
 			Length: 1, BaseLength: 4,
@@ -67,7 +67,7 @@ func TestStoppedSameWindAtMinimumLaunchesThenLiftsOnePerTurn(t *testing.T) {
 
 	AdvanceAviation(&state)
 	if !airborne(state.Aircraft["p1"]) || airborne(state.Aircraft["p2"]) || state.Aircraft["p3"].Status != "service" {
-		t.Fatalf("停船顺风递减到 1 后应只放飞一架：p1=%s p2=%s p3=%s", state.Aircraft["p1"].Status, state.Aircraft["p2"].Status, state.Aircraft["p3"].Status)
+		t.Fatalf("停船侧顺风扣到 1 后应只放飞一架：p1=%s p2=%s p3=%s", state.Aircraft["p1"].Status, state.Aircraft["p2"].Status, state.Aircraft["p3"].Status)
 	}
 	AdvanceAviation(&state)
 	if !airborne(state.Aircraft["p2"]) || state.Aircraft["p3"].Status != "elevator" {

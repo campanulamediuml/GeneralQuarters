@@ -641,10 +641,10 @@ type Unit struct {
 	Moved        bool   `json:"moved"`
 	MoveCooldown int    `json:"move_cooldown"`
 	// WindPoints 是移动后获得的在航操作点数（等于移动冷却回合数），到下一个可移动回合归零。
-	// 开局部署后默认为 0（停船状态）；持有操作点数时享受全速航行风向修正。
+	// 开局部署后默认为 0（停船状态）；没有操作点数时甲板作业长度按停船扣减。
 	WindPoints int `json:"wind_points"`
-	// TailwindStopTurns 是已经连续停船顺风作业了多少个后续回合；移动或改变朝向后归零。
-	TailwindStopTurns int `json:"tailwind_stop_turns"`
+	// StopTurns 是已经连续停船的回合数（不含归零当回合）；移动后清零，调整朝向不清零。
+	StopTurns int `json:"stop_turns"`
 	// Fuel 是当前自身燃料；只有 Card.FuelCapacity > 0 时启用，0 是合法的断油状态。
 	Fuel int `json:"fuel"`
 	// Oil 是油轮当前可转运库存；只有 Card.OilCapacity > 0 时启用。

@@ -15,10 +15,10 @@ import (
 //   BaseLength（真实长度）：标准整备停机区。停满后不能继续提升或降落，但已有算子仍可起飞；逆风可临时超停 1 个算子。
 //   Length（等效作业长度）：本回合可起飞/降落数与升降机可提升的空间上限。
 //
-// 每次移动后获得等于移动冷却回合数的在航操作点数（WindPoints）。
-// 到下一个可移动回合点数归零，失去全速自造甲板风：
-//   para 在航作业长度 +1，ortho 不变，meta -1（占 1 真实空位），same -2（占 2 真实空位）；
-//   停船 para 失去加成，ortho/meta 降一档；same 首回合为 5，之后每连续停船回合 -1，最低 1，移动后重置。
+// 每次移动后获得等于移动冷却回合数的在航操作点数（WindPoints）。作业长度分两部分叠加：
+//   风向修正只看舰艏与来风的关系，在航停船都一样：para +1，ortho 不变，meta -1，same -2；
+//   停船扣减只看航速：持有操作点数时不扣；归零后第 1 回合 -1，之后每回合 -2，移动后重置。
+// meta 占 1 个真实空位，same 占 2 个真实空位。调整朝向不重置停船扣减。
 
 func windHeadingAngle(heading string) (float64, bool) {
 	angle, ok := reconHeadings[strings.ToUpper(heading)]
@@ -70,27 +70,22 @@ func carrierUnderway(state State, carrier *Unit) bool {
 	return FleetUnderway(state, FleetKey(carrier))
 }
 
-// advanceTailwindStopTurn 在回合开始记录上一回合是否为停船顺风；实际移动、仍在航或脱离顺风都清零。
-func advanceTailwindStopTurn(state State, unit *Unit) {
+// advanceStopTurn 在回合开始累计连续停船回合；上一回合实际移动或仍在航则清零。
+func advanceStopTurn(unit *Unit) {
 	if unit == nil || unit.Deck == nil || !IsCarrier(unit) {
 		return
 	}
-	direction, hasWind := state.WindDirectionAt(unit.Coord)
-	if unit.Moved || unit.WindPoints > 0 || !hasWind || windRelation(direction, unit.Heading) != "same" {
-		unit.TailwindStopTurns = 0
+	if unit.Moved || unit.WindPoints > 0 {
+		unit.StopTurns = 0
 		return
 	}
-	unit.TailwindStopTurns++
+	unit.StopTurns++
 }
 
-// stoppedTailwindDeckLength 是停船顺风的递减作业长度：首回合 5，逐回合 -1，最低 1。
-func stoppedTailwindDeckLength(unit *Unit) int {
-	base := 0
-	if unit != nil && unit.Deck != nil {
-		base = unit.Deck.BaseLength
-	}
-	length := max(1, 5-unit.TailwindStopTurns)
-	return min(base, length)
+// stoppedDeckPenalty 是停船扣减：没有操作点的第 1 回合 -1，之后 -2。
+// 回合开始的累计早于操作点数归零，所以停船首回合的计数还是 0。
+func stoppedDeckPenalty(turns int) int {
+	return min(turns+1, 2)
 }
 
 // deckLengthFor 计算本回合等效作业长度（dummy）；BaseLength 保持真实长度不变。
@@ -119,31 +114,9 @@ func deckLengthFor(state State, unit *Unit) int {
 		}
 		return base
 	}
-	relation := windRelation(direction, heading)
-	underway := carrierUnderway(state, unit)
-	length := base
-	if underway {
-		switch relation {
-		case "para":
-			length = base + 1
-		case "ortho":
-			length = base
-		case "meta":
-			length = base - 1
-		case "same":
-			length = base - 2
-		}
-	} else {
-		switch relation {
-		case "para":
-			length = base
-		case "ortho":
-			length = base - 1
-		case "meta":
-			length = base - 2
-		case "same":
-			length = stoppedTailwindDeckLength(unit)
-		}
+	length := base + windDeckModifier(direction, heading)
+	if !carrierUnderway(state, unit) {
+		length -= stoppedDeckPenalty(unit.StopTurns)
 	}
 	if length < 0 {
 		return 0
@@ -151,50 +124,20 @@ func deckLengthFor(state State, unit *Unit) int {
 	return length
 }
 
-// deckReserveFor 返回当前风向/在航状态下，为起降跑道预留的真实甲板空位。
+// deckReserveFor 返回当前风向关系下，为起降跑道预留的真实甲板空位；在航与停船相同。
 func deckReserveFor(state State, unit *Unit) int {
 	if unit == nil || !IsCarrier(unit) || unit.Deck == nil {
-		return 0
-	}
-	direction, hasWind := state.WindDirectionAt(unit.Coord)
-	if !hasWind {
 		return 0
 	}
 	// 无风场设置（旧测试/自定义场景）保留旧行为：只算等效长度，不占额外真实停机位。
 	if state.Wind == "" && state.WindField == nil {
 		return 0
 	}
-	if !hasWind {
-		return 0
+	direction, hasWind := state.WindDirectionAt(unit.Coord)
+	if !hasWind || windRelation(direction, unit.Heading) != "same" {
+		return 1
 	}
-	relation := windRelation(direction, unit.Heading)
-	underway := carrierUnderway(state, unit)
-	reserve := 1
-	if underway {
-		switch relation {
-		case "para", "ortho":
-			reserve = 1
-		case "meta":
-			reserve = 1
-		case "same":
-			reserve = 2
-		}
-	} else {
-		switch relation {
-		case "para":
-			reserve = 1
-		case "ortho":
-			reserve = 1
-		case "meta":
-			reserve = 2
-		case "same":
-			reserve = unit.Deck.BaseLength - stoppedTailwindDeckLength(unit)
-		}
-	}
-	if reserve < 0 {
-		return 0
-	}
-	return reserve
+	return 2
 }
 
 // deckParkingLimit 返回允许停放在甲板上的最大算子数：真实长度，逆风在航可超停 1。
@@ -302,7 +245,6 @@ func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
 			continue
 		}
 		unit.Heading = heading
-		unit.TailwindStopTurns = 0
 		names = append(names, unit.Name)
 	}
 	if len(names) == 0 {
@@ -312,11 +254,22 @@ func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
 	updateOverparkLocks(state)
 	faction := ""
 	fleetCoord := ""
+	stopTurns := 0
+	hasCarrier := false
 	for _, id := range sortedUnitIDs(state.Units) {
-		if FleetKey(state.Units[id]) == fleetID {
-			faction = state.Units[id].Faction
-			fleetCoord = state.Units[id].Coord
-			break
+		unit := state.Units[id]
+		if unit == nil || FleetKey(unit) != fleetID {
+			continue
+		}
+		if faction == "" {
+			faction = unit.Faction
+			fleetCoord = unit.Coord
+		}
+		if IsCarrier(unit) {
+			hasCarrier = true
+			if unit.StopTurns > stopTurns {
+				stopTurns = unit.StopTurns
+			}
 		}
 	}
 	direction, hasWind := state.WindDirectionAt(fleetCoord)
@@ -324,17 +277,10 @@ func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
 	if hasWind {
 		relation = windRelation(direction, heading)
 	}
-	hasCarrier := false
-	for _, id := range sortedUnitIDs(state.Units) {
-		if unit := state.Units[id]; unit != nil && FleetKey(unit) == fleetID && IsCarrier(unit) {
-			hasCarrier = true
-			break
-		}
-	}
 	note := windRelationName(relation)
 	if hasCarrier && hasWind {
-		unit := &Unit{Heading: heading, Coord: fleetCoord, Deck: &FlightDeck{BaseLength: 8}}
-		note = fmt.Sprintf("%s，等效作业长度%d", note, deckLengthFor(*state, unit))
+		probe := &Unit{FleetID: fleetID, Type: "CV", Heading: heading, Coord: fleetCoord, StopTurns: stopTurns, Deck: &FlightDeck{BaseLength: 8}}
+		note = fmt.Sprintf("%s，等效作业长度%d", note, deckLengthFor(*state, probe))
 	}
 	windLabel := "无风"
 	if hasWind {
@@ -435,6 +381,7 @@ func VisibleWind(state State, faction string) WindView {
 		hasCarrier := false
 		moved := false
 		windPoints := 0
+		stopTurns := 0
 		for _, id := range sortedUnitIDs(state.Units) {
 			unit := state.Units[id]
 			if FleetKey(unit) != fleetID {
@@ -442,6 +389,9 @@ func VisibleWind(state State, faction string) WindView {
 			}
 			if IsCarrier(unit) {
 				hasCarrier = true
+				if unit.StopTurns > stopTurns {
+					stopTurns = unit.StopTurns
+				}
 			}
 			if unit.Moved {
 				moved = true
@@ -453,48 +403,21 @@ func VisibleWind(state State, faction string) WindView {
 		direction, hasWind := state.WindDirectionAt(leader.Coord)
 		relation := "none"
 		deckModifier := 0
-		if hasWind {
+		stopPenalty := 0
+		if hasWind && hasCarrier {
 			relation = windRelation(direction, heading)
-			if hasCarrier {
-				base := 0
-				for _, id := range sortedUnitIDs(state.Units) {
-					unit := state.Units[id]
-					if unit == nil || FleetKey(unit) != fleetID || !IsCarrier(unit) || unit.Deck == nil {
-						continue
-					}
-					if unit.Deck.BaseLength > base {
-						base = unit.Deck.BaseLength
-					}
-				}
-				if base <= 0 {
-					base = 8
-				}
-				underway := windPoints > 0
-				if underway {
-					switch relation {
-					case "para":
-						deckModifier = 1
-					case "meta":
-						deckModifier = -1
-					case "same":
-						deckModifier = -2
-					}
-				} else {
-					switch relation {
-					case "ortho":
-						deckModifier = -1
-					case "meta":
-						deckModifier = -2
-					case "same":
-						deckModifier = stoppedTailwindDeckLength(leader) - base
-					}
-				}
+			deckModifier = windDeckModifier(direction, heading)
+			if windPoints <= 0 {
+				stopPenalty = stoppedDeckPenalty(stopTurns)
+				deckModifier -= stopPenalty
 			}
+		} else if hasWind {
+			relation = windRelation(direction, heading)
 		}
 		view.Fleets = append(view.Fleets, FleetWind{
 			FleetID: fleetID, Heading: heading, Relation: relation, Direction: direction,
 			DeckModifier: deckModifier, HasCarrier: hasCarrier, Changed: state.HeadingChanged[fleetID], Moved: moved,
-			WindPoints: windPoints, Underway: windPoints > 0,
+			WindPoints: windPoints, Underway: windPoints > 0, StopPenalty: stopPenalty,
 		})
 	}
 	return view
@@ -517,6 +440,8 @@ type FleetWind struct {
 	Moved        bool   `json:"moved"`
 	WindPoints   int    `json:"wind_points"`
 	Underway     bool   `json:"underway"`
+	// StopPenalty 是停船扣减（在航 0，停船第 1 回合 1，之后 2），已计入 DeckModifier。
+	StopPenalty int `json:"stop_penalty"`
 }
 
 func updateOverparkLocks(state *State) {

@@ -1475,7 +1475,7 @@ const aircraftScoreRule = computed(() => {
                 <template v-if="selectedFleetWind">
                   <i>朝向 {{ selectedFleetWind.heading }}</i>
                   <span v-if="selectedFleetWind.has_carrier" :class="selectedFleetWind.underway ? 'gain' : 'loss'" class="wind-status">
-                    {{ selectedFleetWind.underway ? `在航·操作点 ${selectedFleetWind.wind_points}` : '停船' }}
+                    {{ selectedFleetWind.underway ? `在航·操作点 ${selectedFleetWind.wind_points}` : `停船 · 甲板 −${selectedFleetWind.stop_penalty || 0}` }}
                   </span>
                   <!-- 风力只影响航母甲板：没有航母的舰队（巡洋舰水侦、驱逐舰）只显示风从哪来。 -->
                   <em v-if="selectedFleetWind.has_carrier" :class="selectedFleetWind.deck_modifier > 0 ? 'gain' : selectedFleetWind.deck_modifier < 0 ? 'loss' : ''">{{ label('wind_relation', selectedFleetWind.relation) }} {{ selectedFleetWind.deck_modifier > 0 ? '+' : '' }}{{ selectedFleetWind.deck_modifier }} 作业</em>

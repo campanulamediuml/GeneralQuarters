@@ -284,7 +284,12 @@ func scheduleDeckCycle(state State, carrier *Unit) {
 		}
 		candidates = append(candidates, aircraft)
 	}
-	yield := len(candidates) - carrier.Deck.Length/2
+	// 半个甲板按真实停机区算：停船扣减和风向压缩的是每回合作业量，不是停机位。
+	parking := carrier.Deck.BaseLength
+	if parking <= 0 {
+		parking = carrier.Deck.Length
+	}
+	yield := len(candidates) - parking/2
 	for index := 0; index < yield; index++ {
 		aircraft := candidates[index]
 		aircraft.DeckCycle = false

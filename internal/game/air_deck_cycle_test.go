@@ -214,3 +214,37 @@ func TestDeckCycleParksAtMostHalfTheDeck(t *testing.T) {
 		t.Fatalf("其余算子应下降回机库：留下 %d、下降 %d、共 %d", parked, lowered, len(state.Aircraft))
 	}
 }
+
+// 循环上限按真实甲板长度算：停船顺风把作业长度压低时，已在甲板热加油的循环机不应被赶回机库。
+func TestDeckCycleLimitIgnoresStopPenalty(t *testing.T) {
+	state := sandboxState(t)
+	carrier := state.Units["a2-cv-01"]
+	state.Wind = "SE"
+	for _, unit := range state.Units {
+		if FleetKey(unit) == FleetKey(carrier) {
+			unit.WindPoints = 0
+		}
+	}
+	carrier.Heading = "NW"
+	carrier.StopTurns = 1
+	RefreshDeckLengths(&state)
+	if carrier.Deck.BaseLength < 4 || carrier.Deck.Length >= carrier.Deck.BaseLength {
+		t.Fatalf("夹具应处于顺风停船扣减状态：真实 %d 作业 %d", carrier.Deck.BaseLength, carrier.Deck.Length)
+	}
+	limit := carrier.Deck.BaseLength / 2
+	state.Aircraft = map[string]*AirUnit{}
+	fleet := []*AirUnit{}
+	for i := 0; i < limit; i++ {
+		cap := deckCycleCAP("us-cap-stop-"+string(rune('a'+i)), "A", "F4F", carrier)
+		state.Aircraft[cap.ID] = cap
+		fleet = append(fleet, cap)
+	}
+	for turn := 0; turn < 3; turn++ {
+		AdvanceAviation(&state)
+	}
+	for _, cap := range fleet {
+		if !cap.DeckCycle {
+			t.Fatalf("%s 在甲板循环上限内却被撤回循环：%s deck_cycle=%v", cap.ID, cap.Status, cap.DeckCycle)
+		}
+	}
+}
