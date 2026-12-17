@@ -417,12 +417,17 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 		} else {
 			forward = nextReconCoord(state.Map, aircraft.Coord, aircraft.Heading)
 		}
+		// 只在"这一步新被打中 / 新投完弹"时停下：下一步起照常朝母舰返航。
+		// 之前就带着损伤或撤退标记的算子不能被拦住，否则它会永远悬在原地——
+		// 不移动、不耗油、不降落，夜里地图上还挂着一堆侦察机。
 		wasBombed := aircraft.Bombed
+		wasDamaged := aircraft.Damaged
+		wasMaintenance := aircraft.Maintenance
 		events = append(events, searchReconStep(state, aircraft, forward, scannedRings)...)
 		if state.Aircraft[aircraft.ID] == nil || aircraft.TrackingFleetID != "" {
 			return events
 		}
-		if !wasBombed && (aircraft.Bombed || aircraft.Damaged || aircraft.Maintenance > 0) {
+		if (!wasBombed && aircraft.Bombed) || (!wasDamaged && aircraft.Damaged) || aircraft.Maintenance > wasMaintenance {
 			return events
 		}
 		if forward == "" {

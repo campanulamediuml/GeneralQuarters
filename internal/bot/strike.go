@@ -389,6 +389,10 @@ func (s *HeuristicStrategy) planCarrierStrikes(snapshot *Snapshot, used map[stri
 		if s.santaCruzUS() && role == "ferry_carrier" {
 			continue
 		}
+		// 强制撤离中的舰队不能再给甲板/机库里的算子派任务（引擎会拒），和其他战区的 bot 一样直接跳过。
+		if _, _, withdrawing := fleetRole(own); withdrawing {
+			continue
+		}
 		hold := s.holdsAirfieldStrikes(snapshot, memory, own, role)
 		task := unlaunchedStrikeTask(snapshot.Aviation.Tasks, own.FleetID)
 		if len(available) == 0 || task != nil && !airTaskHasTarget(task) {

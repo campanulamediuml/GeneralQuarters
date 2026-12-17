@@ -3025,12 +3025,16 @@ func advanceGroundRecon(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
 			coords = append(coords, ReconRingHexes(state.Map, origin, aircraft.Heading, aircraft.SectorWidth, r)...)
 		}
 		wasBombed := aircraft.Bombed
+		wasDamaged := aircraft.Damaged
+		wasMaintenance := aircraft.Maintenance
 		events = append(events, searchGroundReconStep(state, aircraft, coords, ring)...)
 		// 本步发现并锁定了舰队，或返航顺手完成带弹突袭/被击落：这一回合不再沿扇面继续飞。
 		if state.GroundAir[aircraft.ID] == nil || aircraft.TrackingFleetID != "" {
 			return events
 		}
-		if !wasBombed && (aircraft.Bombed || aircraft.Damaged || aircraft.Maintenance > 0) {
+		// 只在"这一步新被打中 / 新投完弹"时停下；之前就带伤或撤退标记的算子照常返航，
+		// 否则它会永远悬在原地（不移动、不耗油、不降落）。
+		if (!wasBombed && aircraft.Bombed) || (!wasDamaged && aircraft.Damaged) || aircraft.Maintenance > wasMaintenance {
 			return events
 		}
 		if forward == "" {
