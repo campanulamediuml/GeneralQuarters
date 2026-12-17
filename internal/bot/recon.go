@@ -550,7 +550,7 @@ func (s *HeuristicStrategy) marianasReconHeading(snapshot *Snapshot, memory *Mem
 		if snapshot.Faction() == "A" {
 			focus = "1023"
 		} else {
-			focus = "2384"
+			focus = "3074"
 		}
 	}
 	type candidate struct {

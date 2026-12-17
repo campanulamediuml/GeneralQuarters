@@ -262,8 +262,8 @@ func profileByName(name string) (Profile, error) {
 			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
 			FleetAssignments: map[string]FleetAssignment{
 				"TG1": {Role: "objective", Area: "3550", SearchCenter: "2863"},
-				"TG2": {Role: "main", Area: "1850", SearchCenter: "2384"},
-				"TG3": {Role: "main", Area: "2052", SearchCenter: "2384"},
+				"TG2": {Role: "main", Area: "1850", SearchCenter: "3074"},
+				"TG3": {Role: "main", Area: "2052", SearchCenter: "3074"},
 				"TG4": {Role: "objective", Area: "3452", SearchCenter: "3162"},
 				"TG5": {Role: "surface", Area: "3357", SearchCenter: "3162"},
 			},

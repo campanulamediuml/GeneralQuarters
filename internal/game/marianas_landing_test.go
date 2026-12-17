@@ -266,7 +266,7 @@ func TestMarianasLandingGroups(t *testing.T) {
 		}
 	}
 	zones := deployZonesFor(state.DeployZones, "A")
-	if len(zones) != 1 || zones[0].Anchor != "2384" {
+	if len(zones) != 1 || zones[0].Anchor != "3074" {
 		t.Fatalf("美军部署区不对：%+v", zones)
 	}
 
