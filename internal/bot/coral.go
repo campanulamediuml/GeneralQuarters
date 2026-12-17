@@ -24,6 +24,9 @@ func (s *HeuristicStrategy) usesCampaignDoctrine() bool {
 }
 
 func (s *HeuristicStrategy) transportDestination(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup) string {
+	if s.marianasHistoricalUSSnapshot(snapshot) {
+		return s.marianasHistoricalUSTransportDestination(snapshot, fleet)
+	}
 	if s.santaCruzUS() {
 		return s.santaCruzUSTransportDestination(snapshot, memory, fleet)
 	}

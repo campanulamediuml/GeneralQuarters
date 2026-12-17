@@ -1,0 +1,291 @@
+package bot
+
+import (
+	"encoding/json"
+	"fmt"
+	"testing"
+
+	"generalquarters/internal/game"
+)
+
+func marianasHistoricalUSSnapshotForTest() *Snapshot {
+	snapshot := marianasUSSnapshot()
+	snapshot.Scenario.ID = "_marianas_historical"
+	return snapshot
+}
+
+func marianasHistoricalUSMemory() *Memory {
+	return &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}, Objectives: map[string]ObjectiveMemory{}}
+}
+
+func addHistoricalUSCarrier(snapshot *Snapshot, fleetID, coord string, bombers, fighters int, status string) {
+	addMarianasCarrierFleet(snapshot, fleetID, coord, bombers, fighters)
+	carrier := snapshot.Aviation.Carriers[len(snapshot.Aviation.Carriers)-1]
+	for index := range carrier.Aircraft {
+		carrier.Aircraft[index].Status = status
+		carrier.Aircraft[index].BaseRange = 14
+		if carrier.Aircraft[index].Kind == "dive_bomber" {
+			carrier.Aircraft[index].BombCapable = true
+		}
+	}
+	snapshot.Aviation.Carriers[len(snapshot.Aviation.Carriers)-1] = carrier
+}
+
+func addHistoricalUSContact(snapshot *Snapshot, fleetID, coord string, capitals ...string) {
+	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{ID: fleetID, FleetID: fleetID, Faction: "B", Coord: coord, ContactLevel: 4, ContactCapitals: capitals, ContactSize: "large"})
+}
+
+func TestMarianasHistoricalUSMainPrioritizesTG3AndCloses(t *testing.T) {
+	strategy, err := NewStrategy("marianas_us")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := marianasHistoricalUSSnapshotForTest()
+	addHistoricalUSCarrier(snapshot, "TF58.1", "2050", 8, 0, "ready")
+	addHistoricalUSContact(snapshot, "TG2", "2063", "carrier")
+	addHistoricalUSContact(snapshot, "TG3", "2060", "carrier")
+	addHistoricalUSContact(snapshot, "TG5", "2761", "battleship")
+	memory := marianasHistoricalUSMemory()
+	strategy.updateMarianasHistoricalUSOperation(snapshot, memory)
+	if memory.MarianasHistoricalUS.TargetFleetID != "TG3" || memory.MarianasHistoricalUS.Phase != "close" {
+		t.Fatalf("主力应优先接近TG3：%+v", memory.MarianasHistoricalUS)
+	}
+	intent := strategy.newMarianasHistoricalUSMainIntent(snapshot, memory, snapshot.OwnFleets()[0], MovementIntent{})
+	if intent.Kind != movementApproach || intent.TargetFleetID != "TG3" {
+		t.Fatalf("10–15 hex内应主动接近TG3：%+v", intent)
+	}
+	scores := map[string]int{}
+	for _, contact := range snapshot.Contacts() {
+		scores[contact.FleetID] = strategy.marianasHistoricalUSFleetTargetScore(snapshot, "main", contact)
+	}
+	if scores["TG3"] <= scores["TG2"] {
+		t.Fatalf("主力目标评分应优先TG3：%v", scores)
+	}
+	if scores["TG3"] <= scores["TG5"] {
+		t.Fatalf("主力不应因TG5靠近岛屿而放弃TG3：%v", scores)
+	}
+	innerTG5 := strategy.marianasHistoricalUSFleetTargetScore(snapshot, "beach_support", snapshot.Fleets[3])
+	innerTG3 := strategy.marianasHistoricalUSFleetTargetScore(snapshot, "beach_support", snapshot.Fleets[2])
+	if innerTG5 <= innerTG3 {
+		t.Fatalf("内层部队应优先处理TG5：TG5=%d TG3=%d", innerTG5, innerTG3)
+	}
+}
+
+func TestMarianasHistoricalUSMainReturnsBeyondHardLeash(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	snapshot := marianasHistoricalUSSnapshotForTest()
+	addHistoricalUSCarrier(snapshot, "TF58.1", "1040", 8, 0, "ready")
+	addHistoricalUSContact(snapshot, "TG3", "1045", "carrier")
+	memory := marianasHistoricalUSMemory()
+	strategy.updateMarianasHistoricalUSOperation(snapshot, memory)
+	fleet := snapshot.OwnFleets()[0]
+	intent := strategy.newMarianasHistoricalUSMainIntent(snapshot, memory, fleet, MovementIntent{})
+	if intent.Kind != movementWithdraw || game.Distance(intent.Destination, memory.MarianasHistoricalUS.Objective) >= game.Distance(fleet.Coord, memory.MarianasHistoricalUS.Objective) {
+		t.Fatalf("超过18 hex牵引绳后应回防责任岛：%+v objective=%s", intent, memory.MarianasHistoricalUS.Objective)
+	}
+}
+
+func TestMarianasHistoricalUSMainStrikeCoordinatesFollowup(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	newSnapshot := func(count int) (*Snapshot, *Memory) {
+		snapshot := marianasHistoricalUSSnapshotForTest()
+		addHistoricalUSCarrier(snapshot, "TF58.1", "1850", count, 0, "ready")
+		addHistoricalUSCarrier(snapshot, "TF58.2", "2052", count, 0, "ready")
+		addHistoricalUSContact(snapshot, "TG3", "2056", "carrier")
+		memory := marianasHistoricalUSMemory()
+		strategy.updateMarianasHistoricalUSOperation(snapshot, memory)
+		return snapshot, memory
+	}
+	snapshot, memory := newSnapshot(3)
+	orders := ordersOfType(strategy.planCarrierStrikes(snapshot, map[string]bool{}, memory), "LAUNCH_STRIKE")
+	targeted := []game.Order{}
+	for _, order := range orders {
+		if order.TargetFleetID != "" {
+			targeted = append(targeted, order)
+		}
+	}
+	if len(targeted) != 0 {
+		t.Fatalf("合计6个攻击算子不应投入主力协同波：%+v", targeted)
+	}
+	snapshot, memory = newSnapshot(4)
+	orders = ordersOfType(strategy.planCarrierStrikes(snapshot, map[string]bool{}, memory), "LAUNCH_STRIKE")
+	if len(orders) != 1 || memory.StrikePlan == nil || memory.StrikePlan.TargetFleetID != "TG3" {
+		t.Fatalf("合计8个攻击算子应建立协同计划：%+v plan=%+v", orders, memory.StrikePlan)
+	}
+	for index := range snapshot.Aviation.Carriers[0].Aircraft {
+		snapshot.Aviation.Carriers[0].Aircraft[index].TaskID = "first-wave"
+	}
+	snapshot.Turn++
+	strategy.updateMarianasHistoricalUSOperation(snapshot, memory)
+	followup := ordersOfType(strategy.planCarrierStrikes(snapshot, map[string]bool{}, memory), "LAUNCH_STRIKE")
+	if len(followup) != 1 || followup[0].TargetFleetID != "TG3" {
+		t.Fatalf("后续协同波必须继续攻击TG3：%+v", followup)
+	}
+}
+
+func TestMarianasHistoricalUSTransportLandingGate(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	snapshot := marianasHistoricalUSSnapshotForTest()
+	addMarianasTransport(snapshot, "TRN1", "2384")
+	addHistoricalUSCarrier(snapshot, "CVE1", "2760", 4, 2, "hangar")
+	snapshot.Airfields = []game.Airfield{{ID: "af-b-saipan", Faction: "B", Coord: "2763", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 4}}
+	transport := snapshot.OwnFleets()[0]
+	holding := strategy.marianasHistoricalUSTransportDestination(snapshot, transport)
+	if holding == "2763" || holding == "" {
+		t.Fatalf("岸炮未清除时运输队应进入等待区：%s", holding)
+	}
+	_, holdCol, _ := game.ParseCoord(holding)
+	if holdCol <= 63 {
+		t.Fatalf("等待区应位于岛屿东侧：%s", holding)
+	}
+	states := strategy.marianasUSObjectiveStates(snapshot)
+	if deadline := marianasUSLandingDeadline(snapshot, transport, states[0]); deadline >= marianasUSFinalLandingTurn {
+		t.Fatalf("最后进场时间必须为慢速运输船预留航行和卸载时间：%d", deadline)
+	}
+	snapshot.Airfields[0].Coastal = 0
+	snapshot.Airfields[0].Runways = 1
+	if got := strategy.marianasHistoricalUSTransportDestination(snapshot, transport); got != "2763" {
+		t.Fatalf("岸炮清除、机场压制且有空中掩护时应进场：%s", got)
+	}
+	addHistoricalUSContact(snapshot, "TG5", "2761", "battleship")
+	if got := strategy.marianasHistoricalUSTransportDestination(snapshot, transport); got == "2763" {
+		t.Fatal("近距水面威胁存在时不得强行进场")
+	}
+	snapshot.Fleets = snapshot.Fleets[:2]
+	snapshot.Airfields[0].Coastal = 4
+	snapshot.Airfields[0].Runways = 4
+	snapshot.Turn = marianasUSFinalLandingTurn
+	if got := strategy.marianasHistoricalUSTransportDestination(snapshot, transport); got != "2763" {
+		t.Fatalf("最后时限且有空中掩护时应强制尝试登陆：%s", got)
+	}
+}
+
+func TestMarianasHistoricalUSTF58_7InterceptsOnlyLandingRaiders(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	snapshot := marianasHistoricalUSSnapshotForTest()
+	unit := game.Unit{ID: "tf58-7-bb", Type: "BB", FleetID: "TF58.7", Faction: "A", Coord: "2957"}
+	fleet := game.FleetGroup{ID: unit.ID, FleetID: "TF58.7", Faction: "A", Coord: "2957", Members: []game.Unit{unit}, MoveKnots: 27}
+	snapshot.Fleets = []game.FleetGroup{fleet}
+	addHistoricalUSContact(snapshot, "TG5", "3160", "battleship")
+	intent := strategy.newMarianasHistoricalUSBattlelineIntent(snapshot, marianasHistoricalUSMemory(), fleet, 0, MovementIntent{})
+	if intent.Kind != movementBeachDefense || intent.TargetFleetID != "TG5" {
+		t.Fatalf("TG5进入登陆区后TF58.7应积极拦截：%+v", intent)
+	}
+	snapshot.Fleets[1].Coord = "1020"
+	intent = strategy.newMarianasHistoricalUSBattlelineIntent(snapshot, marianasHistoricalUSMemory(), fleet, 0, MovementIntent{})
+	if intent.Kind != movementPatrol {
+		t.Fatalf("远离登陆区的TG5不应牵走TF58.7：%+v", intent)
+	}
+}
+
+func TestMarianasHistoricalUSIncomingRaidRaisesCAPRelay(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	newSnapshot := func() *Snapshot {
+		snapshot := marianasHistoricalUSSnapshotForTest()
+		addHistoricalUSCarrier(snapshot, "TF58.1", "2050", 0, 6, "hangar")
+		return snapshot
+	}
+	snapshot := newSnapshot()
+	baseline := ordersOfType(strategy.planCAP(snapshot, map[string]bool{}), "LAUNCH_CAP")
+	if len(baseline) != 1 || len(baseline[0].AircraftIDs) != 1 {
+		t.Fatalf("普通状态下首批CAP应为1：%+v", baseline)
+	}
+	contacts, _ := json.Marshal([]game.AirContact{{TaskID: "raid", Kind: "attack", Coord: "2052", SizeBand: game.AirSizeLarge}})
+	snapshot.EnemyAir = contacts
+	raised := ordersOfType(strategy.planCAP(snapshot, map[string]bool{}), "LAUNCH_CAP")
+	if len(raised) != 1 || len(raised[0].AircraftIDs) != 2 {
+		t.Fatalf("发现大型来袭编队后首批CAP应提高到2：%+v", raised)
+	}
+}
+
+func TestMarianasHistoricalUSDiveBomberReconUsesBombTank(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	snapshot := marianasHistoricalUSSnapshotForTest()
+	addHistoricalUSCarrier(snapshot, "TF58.1", "2353", 4, 0, "hangar")
+	orders := strategy.planRecon(snapshot, marianasHistoricalUSMemory(), map[string]bool{})
+	loadouts := ordersOfType(orders, "SET_LOADOUT")
+	recons := ordersOfType(orders, "LAUNCH_RECON")
+	if len(recons) != 2 || len(loadouts) != 2 {
+		t.Fatalf("两路俯冲轰炸机侦察都应先设置带弹挂载：%+v", orders)
+	}
+	for _, order := range loadouts {
+		if order.Loadout != string(game.LoadoutBombTank) || len(order.AircraftIDs) != 2 {
+			t.Fatalf("带弹侦察挂载错误：%+v", order)
+		}
+	}
+}
+
+func TestMarianasHistoricalUSArmedReconDoesNotMixSeaplaneBatch(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	snapshot := marianasHistoricalUSSnapshotForTest()
+	addHistoricalUSCarrier(snapshot, "TF58.1", "2353", 4, 0, "hangar")
+	ship := game.Unit{ID: "tf58-ca", Type: "CA", FleetID: "TF58.1", Faction: "A", Coord: "2353"}
+	snapshot.Fleets[0].Members = append(snapshot.Fleets[0].Members, ship)
+	snapshot.Aviation.Carriers[0].Aircraft[0].Status = "ready"
+	snapshot.Aviation.Carriers[0].Aircraft[0].Loadout = game.LoadoutBombTank
+	snapshot.Aviation.Carriers[0].Aircraft[0].LoadoutManual = true
+	snapshot.Aviation.Carriers[0].Aircraft[1].Status = "ready"
+	snapshot.Aviation.Carriers[0].Aircraft[1].Loadout = game.LoadoutTank
+	carrier := game.CarrierAirStatus{UnitID: ship.ID, Faction: "A"}
+	for index := 0; index < 2; index++ {
+		carrier.Aircraft = append(carrier.Aircraft, game.AirUnit{AircraftState: game.AircraftState{ID: fmt.Sprintf("os2u-%d", index), Faction: "A", Kind: "recon", Status: "hangar", BaseRange: 12, Seaplane: true}, CarrierID: ship.ID})
+	}
+	snapshot.Aviation.Carriers = append(snapshot.Aviation.Carriers, carrier)
+	orders := ordersOfType(strategy.planRecon(snapshot, marianasHistoricalUSMemory(), map[string]bool{}), "LAUNCH_RECON")
+	kinds := map[string]string{}
+	statuses := map[string]string{}
+	for _, air := range snapshot.Aviation.Carriers {
+		for _, aircraft := range air.Aircraft {
+			kinds[aircraft.ID] = aircraft.Kind
+			statuses[aircraft.ID] = aircraft.Status
+		}
+	}
+	for _, order := range orders {
+		dive, seaplane := false, false
+		first, second := false, false
+		status := ""
+		for _, id := range order.AircraftIDs {
+			first = first || id == "TF58.1-d-00"
+			second = second || id == "TF58.1-d-01"
+			dive = dive || kinds[id] == "dive_bomber"
+			seaplane = seaplane || kinds[id] == "recon"
+			if status == "" {
+				status = statuses[id]
+			} else if status != statuses[id] {
+				t.Fatalf("同一侦察批次不能混合作业阶段：%+v", order)
+			}
+		}
+		if first && second {
+			t.Fatalf("已挂弹和待挂弹飞机不能混入同一批次：%+v", order)
+		}
+		if dive && seaplane {
+			t.Fatalf("带弹舰载机和水机不能混入同一作业批次：%+v", order)
+		}
+	}
+}
+
+func TestMarianasHistoricalUSDoesNotAffectFictionalScenario(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	snapshot := marianasUSSnapshot()
+	memory := marianasHistoricalUSMemory()
+	strategy.updateMarianasHistoricalUSOperation(snapshot, memory)
+	if memory.MarianasHistoricalUS != nil {
+		t.Fatal("架空马里亚纳不应进入历史美军状态机")
+	}
+}
+
+func TestMarianasHistoricalUSOperationStateSerializable(t *testing.T) {
+	memory := marianasHistoricalUSMemory()
+	memory.MarianasHistoricalUS = &MarianasHistoricalUSState{Phase: "close", TargetFleetID: "TG3", TargetCoord: "2058"}
+	data, err := json.Marshal(memory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded := &Memory{}
+	if err := json.Unmarshal(data, decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.MarianasHistoricalUS == nil || decoded.MarianasHistoricalUS.TargetFleetID != "TG3" {
+		t.Fatalf("历史美军状态必须能跨Bot进程保存：%s", data)
+	}
+}

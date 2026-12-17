@@ -101,16 +101,34 @@ type CoralJapanState struct {
 	LandingCommitted   bool   `json:"landing_committed,omitempty"`
 }
 
+type MarianasHistoricalJapanState struct {
+	Phase         string `json:"phase,omitempty"`
+	ObjectiveID   string `json:"objective_id,omitempty"`
+	Objective     string `json:"objective,omitempty"`
+	TargetFleetID string `json:"target_fleet_id,omitempty"`
+	TargetCoord   string `json:"target_coord,omitempty"`
+}
+
+type MarianasHistoricalUSState struct {
+	Phase         string `json:"phase,omitempty"`
+	ObjectiveID   string `json:"objective_id,omitempty"`
+	Objective     string `json:"objective,omitempty"`
+	TargetFleetID string `json:"target_fleet_id,omitempty"`
+	TargetCoord   string `json:"target_coord,omitempty"`
+}
+
 type Memory struct {
-	Contacts       map[string]ContactMemory      `json:"contacts"`
-	Movements      map[string]MovementIntent     `json:"movements"`
-	Objectives     map[string]ObjectiveMemory    `json:"objectives,omitempty"`
-	EnemyRecons    map[string]EnemyReconSighting `json:"enemy_recons,omitempty"`
-	ReconOffset    int                           `json:"recon_offset"`
-	StrikePlan     *CoordinatedStrikePlan        `json:"strike_plan,omitempty"`
-	SantaCruzJapan *SantaCruzJapanState          `json:"santa_cruz_japan,omitempty"`
-	CoralJapan     *CoralJapanState              `json:"coral_japan,omitempty"`
-	Rationale      string                        `json:"rationale,omitempty"`
+	Contacts                map[string]ContactMemory      `json:"contacts"`
+	Movements               map[string]MovementIntent     `json:"movements"`
+	Objectives              map[string]ObjectiveMemory    `json:"objectives,omitempty"`
+	EnemyRecons             map[string]EnemyReconSighting `json:"enemy_recons,omitempty"`
+	ReconOffset             int                           `json:"recon_offset"`
+	StrikePlan              *CoordinatedStrikePlan        `json:"strike_plan,omitempty"`
+	SantaCruzJapan          *SantaCruzJapanState          `json:"santa_cruz_japan,omitempty"`
+	CoralJapan              *CoralJapanState              `json:"coral_japan,omitempty"`
+	MarianasHistoricalJapan *MarianasHistoricalJapanState `json:"marianas_historical_japan,omitempty"`
+	MarianasHistoricalUS    *MarianasHistoricalUSState    `json:"marianas_historical_us,omitempty"`
+	Rationale               string                        `json:"rationale,omitempty"`
 }
 
 func loadMemory(stateDir string) (*Memory, error) {

@@ -67,6 +67,12 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 		} else if s.marianasJapan() && s.assignment(fleet.FleetID).Role == "surface" && !carrier {
 			intent = s.newMarianasSurfaceIntent(snapshot, memory, fleet, fleetIndex, intent)
 			memory.Movements[fleet.FleetID] = intent
+		} else if s.marianasHistoricalJapanSnapshot(snapshot) && carrier {
+			intent = s.newMarianasHistoricalJapanCarrierIntent(snapshot, memory, fleet, intent)
+			memory.Movements[fleet.FleetID] = intent
+		} else if s.marianasHistoricalUSSnapshot(snapshot) && (carrier && (s.assignment(fleet.FleetID).Role == "main" || s.assignment(fleet.FleetID).Role == "beach_support") || fleet.FleetID == "TF58.7" && !carrier) {
+			intent = s.newMarianasHistoricalUSMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, intent)
+			memory.Movements[fleet.FleetID] = intent
 		} else {
 			routeActive := false
 			if exists && intent.RouteGoal != "" {
@@ -186,6 +192,12 @@ func (s *HeuristicStrategy) newMarianasMovementIntent(snapshot *Snapshot, memory
 	assignment := s.assignment(fleet.FleetID)
 	if assignment.Role == "surface" && !carrier {
 		return s.newMarianasSurfaceIntent(snapshot, memory, fleet, fleetIndex, previous)
+	}
+	if s.marianasHistoricalJapanSnapshot(snapshot) && carrier {
+		return s.newMarianasHistoricalJapanCarrierIntent(snapshot, memory, fleet, previous)
+	}
+	if s.marianasHistoricalUSSnapshot(snapshot) && (carrier && (assignment.Role == "main" || assignment.Role == "beach_support") || fleet.FleetID == "TF58.7" && !carrier) {
+		return s.newMarianasHistoricalUSMovementIntent(snapshot, memory, fleet, fleetIndex, carrier, previous)
 	}
 	if s.marianasJapan() && carrier {
 		if intent, ok := s.newJapaneseCarrierIntent(snapshot, fleet, fleetIndex, previous); ok {

@@ -128,6 +128,12 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 	for _, fleetID := range fleetIDs {
 		watch := watches[fleetID]
 		desired := carrierCounts[fleetID] * s.profile.CAPPerCarrier
+		if s.marianasHistoricalUSSnapshot(snapshot) && s.assignment(fleetID).Role == "main" {
+			coord := marianasUSFleetCoord(snapshot, fleetID)
+			if coord != "" && marianasUSIncomingAir(snapshot, coord, 6) {
+				desired = carrierCounts[fleetID] * 3
+			}
+		}
 		if s.assignment(fleetID).Role == "escort_carrier" && desired > 1 {
 			desired = 1
 		}
@@ -263,6 +269,9 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 			desiredGroundCAP = santaCruzUSGroundCAPDesired(key.owner)
 		} else if s.santaCruzJapan() {
 			desiredGroundCAP = santaCruzJapanGroundCAPDesired(key.owner)
+		}
+		if s.marianasHistoricalJapanSnapshot(snapshot) {
+			desiredGroundCAP = marianasHistoricalJapanGroundCAPDesired(snapshot, key.owner)
 		}
 		missing := desiredGroundCAP - groundCurrent[key.owner]
 		if missing <= 0 {

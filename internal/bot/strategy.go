@@ -59,6 +59,8 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 	memory.Update(snapshot)
 	updateObjectiveEstimates(snapshot, memory)
 	s.updateCoralJapanOperation(snapshot, memory)
+	s.updateMarianasHistoricalJapanOperation(snapshot, memory)
+	s.updateMarianasHistoricalUSOperation(snapshot, memory)
 	memory.MarkTargeted(snapshot.Aviation.Tasks)
 	if s.santaCruzJapan() {
 		s.updateSantaCruzJapanOperation(snapshot, memory)
@@ -93,6 +95,12 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 	if s.coralJapan() {
 		memory.Rationale = coralJapanPhaseRationale(memory.CoralJapan)
 	}
+	if s.marianasHistoricalJapanSnapshot(snapshot) && memory.MarianasHistoricalJapan != nil {
+		memory.Rationale = marianasHistoricalJapanRationale(memory.MarianasHistoricalJapan)
+	}
+	if s.marianasHistoricalUSSnapshot(snapshot) && memory.MarianasHistoricalUS != nil {
+		memory.Rationale = marianasHistoricalUSRationale(memory.MarianasHistoricalUS)
+	}
 	used := map[string]bool{}
 	orders := s.planMovement(snapshot, memory)
 	orders = append(orders, s.planCarrierWindHeading(snapshot, memory)...)
@@ -104,6 +112,7 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 		orders = append(orders, s.planCoralJapanTransfers(snapshot, used)...)
 		orders = append(orders, s.planSantaCruzUSTransfers(snapshot, used)...)
 		orders = append(orders, s.planSantaCruzJapanTransfers(snapshot, used)...)
+		orders = append(orders, s.planMarianasHistoricalJapanTransfers(snapshot, used)...)
 		orders = append(orders, s.planStrikesWithMemory(snapshot, used, memory)...)
 		orders = append(orders, s.planCoralUSTransfers(snapshot, used)...)
 	} else {

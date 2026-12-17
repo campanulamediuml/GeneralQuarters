@@ -303,7 +303,7 @@ func TestSantaCruzJapanCoordinatesCarrierArrival(t *testing.T) {
 		{candidate: carrierStrikeCandidate{target: target, coordinated: true}, eta: 3},
 		{candidate: carrierStrikeCandidate{target: target, coordinated: true}, eta: 5},
 	}
-	plan := strategy.coordinatedArrivalPlan(memory, prepared)
+	plan := strategy.coordinatedArrivalPlan(santaCruzJapanSnapshot(), memory, prepared)
 	if plan == nil || plan.TargetFleetID != "TF16" || plan.ArriveTurn != 5 {
 		t.Fatalf("圣克鲁斯日军应协调四航母到达时间，实际 %+v", plan)
 	}

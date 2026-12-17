@@ -175,7 +175,9 @@ func (s *HeuristicStrategy) planMarianasRecon(snapshot *Snapshot, memory *Memory
 				seaplaneCount++
 			}
 			ids := carrierIDs(planes[:seaplaneCount])
-			if !night {
+			if s.marianasHistoricalUSSnapshot(snapshot) && len(attack) > 0 {
+				ids = carrierIDs(marianasUSReconBatch(attack))
+			} else if !night {
 				ids = append(ids, carrierIDs(attack[:minInt(2, len(attack))])...)
 			}
 			if len(ids) == 0 || !night && len(planes) == 0 && len(attack) < 2 {
@@ -196,6 +198,9 @@ func (s *HeuristicStrategy) planMarianasRecon(snapshot *Snapshot, memory *Memory
 			}
 			if heading == "" || stringInSlice(heading, existing) {
 				break
+			}
+			if s.marianasHistoricalUSSnapshot(snapshot) {
+				orders = append(orders, marianasUSArmedReconLoadout(snapshot, ids)...)
 			}
 			orders = append(orders, game.Order{Type: "LAUNCH_RECON", AircraftIDs: ids, Heading: heading, SectorWidth: 120})
 			reserveReadyLaunches(snapshot, ids)
