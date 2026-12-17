@@ -29,19 +29,49 @@ func (s *HeuristicStrategy) newMarianasHistoricalUSMovementIntent(snapshot *Snap
 // 日军航母进入这个距离后，慢速战列舰不再停留在滩头当靶子。
 const marianasUSFireSupportCarrierRadius = 12
 
-// marianasUSFireSupportObjective 选 TF52 要压制的岛：未完成的登陆目标里，
+// marianasUSFireSupportObjective 选要压制的岛：未完成的登陆目标里，
 // 正在卸货的岛最优先（岸炮没清完就被时限赶进去的运输队需要马上护住），
-// 其次是投送窗口已开的岛，再按紧迫度取最高的那个。
-func (s *HeuristicStrategy) marianasUSFireSupportObjective(snapshot *Snapshot) (marianasUSObjectiveState, bool) {
+// 其次是主目标岛，再按紧迫度取最高的那个。
+//
+// 战列线 TF58.7 负责提前清理：只要还有没清完的岛，它就不去守卸货的滩头，先去清下一座岛，
+// 不等运输队把上一座岛卸满。TF52 不在时它回到守滩头的选法。
+func (s *HeuristicStrategy) marianasUSFireSupportObjective(snapshot *Snapshot, fleetID string) (marianasUSObjectiveState, bool) {
+	states := s.marianasUSObjectiveStates(snapshot)
+	primary, _ := s.marianasUSPrimaryObjective(snapshot)
+	advance := false
+	if fleetID == "TF58.7" && marianasUSFleetCoord(snapshot, "TF52") != "" {
+		for _, state := range states {
+			if !state.completed && !state.cleared && s.marianasUSFireSupportWindow(snapshot, state) {
+				advance = true
+				break
+			}
+		}
+	}
+	origin := marianasUSFleetCoord(snapshot, fleetID)
 	best := marianasUSObjectiveState{}
 	bestScore := 0
-	for _, state := range s.marianasUSObjectiveStates(snapshot) {
+	for _, state := range states {
 		if state.completed {
 			continue
 		}
 		score := marianasUSObjectiveUrgency(state)
-		if state.transportAtBeach {
-			score += 200000
+		if advance {
+			if state.transportAtBeach {
+				score -= 400000
+			}
+			if !state.cleared {
+				score += 300000
+			}
+		} else {
+			if state.transportAtBeach {
+				score += 400000
+			}
+			if primary.objective.Coord == state.objective.Coord {
+				score += 150000
+			}
+		}
+		if origin != "" {
+			score -= game.Distance(origin, state.objective.Coord) * 10
 		}
 		if !s.marianasUSFireSupportWindow(snapshot, state) {
 			score -= 2000000
@@ -55,13 +85,17 @@ func (s *HeuristicStrategy) marianasUSFireSupportObjective(snapshot *Snapshot) (
 
 // marianasUSFireSupportWindow 火力压制窗口：岛成为下一个登陆目标（主目标里紧迫度最高的未完成岛）就打开，
 // 战列舰进场清岸炮，ready 一达成运输队立刻进场；运输队已经在滩头或滩头已有物资时保持打开。
+// 主目标岛的岸炮和跑道清完以后，其余未完成的岛一并打开：两支战列舰先清岛，不等上一座岛卸满。
 // 不按"最后进场时间"倒推——那样第三座岛天然排不进回合上限。
 func (s *HeuristicStrategy) marianasUSFireSupportWindow(snapshot *Snapshot, state marianasUSObjectiveState) bool {
 	if state.supplies > 0 || state.transportAtBeach {
 		return true
 	}
 	primary, ok := s.marianasUSPrimaryObjective(snapshot)
-	return ok && primary.objective.Coord == state.objective.Coord
+	if !ok {
+		return false
+	}
+	return primary.objective.Coord == state.objective.Coord || primary.cleared
 }
 
 func marianasUSCarrierThreatNear(snapshot *Snapshot, coord string, radius int) bool {
@@ -74,8 +108,8 @@ func marianasUSCarrierThreatNear(snapshot *Snapshot, coord string, radius int) b
 }
 
 // marianasHistoricalUSFireSupportTarget 火力压制目标：投送窗口已打开、日军航母未逼近、舰队可以进驻的目标岛。
-func (s *HeuristicStrategy) marianasHistoricalUSFireSupportTarget(snapshot *Snapshot) (marianasUSObjectiveState, bool) {
-	state, ok := s.marianasUSFireSupportObjective(snapshot)
+func (s *HeuristicStrategy) marianasHistoricalUSFireSupportTarget(snapshot *Snapshot, fleetID string) (marianasUSObjectiveState, bool) {
+	state, ok := s.marianasUSFireSupportObjective(snapshot, fleetID)
 	if !ok || !s.marianasUSFireSupportWindow(snapshot, state) ||
 		marianasUSCarrierThreatNear(snapshot, state.objective.Coord, marianasUSFireSupportCarrierRadius) ||
 		!surfaceFleetCanEnter(snapshot, state.objective.Coord) {
@@ -89,13 +123,26 @@ func marianasHistoricalUSFireSupportIntent(coord string, turn int) MovementInten
 	return MovementIntent{Kind: movementBeachDefense, Objective: coord, Destination: coord, ReplanTurn: turn + 1}
 }
 
-// newMarianasHistoricalUSFireSupportIntent TF52 火力压制：窗口未开或日军航母逼近时回到岛链屏哨点。
+// newMarianasHistoricalUSFireSupportIntent TF52 火力压制：跟着登陆进度守正在卸货的滩头；
+// 袭击舰队已经贴到两格内时先上去拦。窗口未开或日军航母逼近时回到岛链屏哨点。
 func (s *HeuristicStrategy) newMarianasHistoricalUSFireSupportIntent(snapshot *Snapshot, fleet game.FleetGroup, fleetIndex int, previous MovementIntent) MovementIntent {
-	if state, ok := s.marianasHistoricalUSFireSupportTarget(snapshot); ok {
+	if target, ok := marianasUSRaiderThreat(snapshot, fleet.Coord); ok && game.Distance(fleet.Coord, target.Coord) <= marianasUSSlowBattlelineInterceptRadius {
+		intent := s.newSurfaceInterceptIntent(snapshot, fleet, previous, target.FleetID, target.Coord)
+		intent.Kind = movementBeachDefense
+		if surfaceFleetCanEnter(snapshot, target.Coord) {
+			intent.Destination = target.Coord
+		}
+		intent.ReplanTurn = snapshot.Turn + 1
+		return intent
+	}
+	if state, ok := s.marianasHistoricalUSFireSupportTarget(snapshot, fleet.FleetID); ok {
 		return marianasHistoricalUSFireSupportIntent(state.objective.Coord, snapshot.Turn)
 	}
 	return s.newMarianasPatrolIntent(snapshot, fleet, fleetIndex, previous, s.islandScreenWaypoint(snapshot, fleetIndex))
 }
+
+// marianasUSSlowBattlelineInterceptRadius 慢速战列舰只拦已经贴脸的袭击舰队：再远就追不上，留在滩头更有用。
+const marianasUSSlowBattlelineInterceptRadius = 2
 
 // marianasHistoricalUSSurfaceFleet 历史马里亚纳里每回合重新规划的水面舰队：战列线 TF58.7 和火力支援 TF52。
 func marianasHistoricalUSSurfaceFleet(fleetID string) bool {
@@ -266,11 +313,92 @@ func (s *HeuristicStrategy) newMarianasHistoricalUSBattlelineIntent(snapshot *Sn
 		}
 		return intent
 	}
-	// 没有袭击舰队要拦截时，战列线同样参加火力压制。
-	if state, ok := s.marianasHistoricalUSFireSupportTarget(snapshot); ok {
+	// 没有袭击舰队要拦截时，战列线先去清还没清的岛，清完了同样参加火力压制。
+	if state, ok := s.marianasHistoricalUSFireSupportTarget(snapshot, fleet.FleetID); ok {
 		return marianasHistoricalUSFireSupportIntent(state.objective.Coord, snapshot.Turn)
 	}
 	return s.newMarianasPatrolIntent(snapshot, fleet, fleetIndex, previous, s.islandScreenWaypoint(snapshot, fleetIndex))
+}
+
+// marianasUSConvoyThreatRadius 已知敌水面编队进入这个距离，运输队就离开当前格。
+const marianasUSConvoyThreatRadius = 5
+
+// marianasUSConvoyHazard 运输队停在 coord 的风险：敌水面编队越近分越高；
+// 还带岸炮的敌机场格和它的相邻格不进（岸炮只打同格舰队，相邻格是航线禁区）。
+// ignoreAirfield 是运输队要卸货的那座机场：岸炮清完后停在那里不算风险。
+func marianasUSConvoyHazard(snapshot *Snapshot, coord, ignoreAirfield string) int {
+	score := 0
+	for _, contact := range snapshot.Contacts() {
+		if contact.ContactLevel < 2 || contact.ContactStaleTurns > 2 {
+			continue
+		}
+		if distance := game.Distance(coord, contact.Coord); distance < marianasUSConvoyThreatRadius {
+			score += (marianasUSConvoyThreatRadius - distance) * 120
+		}
+	}
+	for _, airfield := range snapshot.Airfields {
+		if airfield.Faction == snapshot.Faction() || airfield.Coord == ignoreAirfield || airfield.Coastal <= 0 {
+			continue
+		}
+		if distance := game.Distance(coord, airfield.Coord); distance <= 1 {
+			score += (2 - distance) * 600
+		}
+	}
+	return score
+}
+
+// marianasUSConvoyRemainingCargo 运输队还没卸的物资点数。
+func marianasUSConvoyRemainingCargo(fleet game.FleetGroup) int {
+	total := 0
+	for index := range fleet.Members {
+		if !fleet.Members[index].Withdrawing {
+			total += maxInt(0, fleet.Members[index].Card.Cargo)
+		}
+	}
+	return total
+}
+
+// marianasUSRedeliveryTarget 本岛已投满后，余货去补跌破阈值的岛。
+// 那座岛自己的运输队还有货，或者另一支机动运输队离它更近，就不抢。
+func (s *HeuristicStrategy) marianasUSRedeliveryTarget(snapshot *Snapshot, states []marianasUSObjectiveState, fleet game.FleetGroup, own string) (marianasUSObjectiveState, bool) {
+	completed := map[string]bool{}
+	for _, state := range states {
+		completed[state.objective.Coord] = state.completed
+	}
+	best, bestScore := marianasUSObjectiveState{}, 0
+	for _, state := range states {
+		if state.completed || state.objective.Coord == own {
+			continue
+		}
+		distance := game.Distance(fleet.Coord, state.objective.Coord)
+		claimed := false
+		for _, other := range snapshot.OwnFleets() {
+			_, transport, withdrawing := fleetRole(other)
+			if other.FleetID == fleet.FleetID || !transport || withdrawing || marianasUSConvoyRemainingCargo(other) == 0 {
+				continue
+			}
+			otherObjective := s.marianasUSFleetObjective(other.FleetID)
+			if otherObjective == state.objective.Coord || completed[otherObjective] && game.Distance(other.Coord, state.objective.Coord) < distance {
+				claimed = true
+				break
+			}
+		}
+		if claimed {
+			continue
+		}
+		score := -distance*10 - state.supplies
+		if best.objective.ID == "" || score > bestScore || score == bestScore && state.objective.Coord < best.objective.Coord {
+			best, bestScore = state, score
+		}
+	}
+	return best, best.objective.ID != ""
+}
+
+// marianasUSConvoyEvade 避开风险格，往 safe 方向退。
+func (s *HeuristicStrategy) marianasUSConvoyEvade(snapshot *Snapshot, fleet game.FleetGroup, safe string) string {
+	return s.scoredMovementDestination(snapshot, fleet, MovementIntent{}, func(coord string) int {
+		return marianasUSConvoyHazard(snapshot, coord, "")*10 + game.Distance(coord, safe)*6
+	})
 }
 
 func marianasUSHoldingCoord(snapshot *Snapshot, fleet game.FleetGroup, objective string) string {
@@ -289,7 +417,7 @@ func marianasUSHoldingCoord(snapshot *Snapshot, fleet game.FleetGroup, objective
 		if distance < 4 {
 			continue
 		}
-		score := absInt(distance-6)*20 + game.Distance(fleet.Coord, coord)
+		score := absInt(distance-6)*20 + game.Distance(fleet.Coord, coord) + marianasUSConvoyHazard(snapshot, coord, objective)
 		if best == "" || score < bestScore || score == bestScore && coord < best {
 			best, bestScore = coord, score
 		}
@@ -320,29 +448,53 @@ func marianasUSLandingDeadline(snapshot *Snapshot, fleet game.FleetGroup, object
 	return 360 - travel - waves*6 - 4
 }
 
+// marianasHistoricalUSTransportDestination 运输队去向：
+//   - 敌水面编队贴近，或旁边还有带岸炮的敌机场：立刻避让。
+//   - 本岛没投满：窗口一开就进滩头卸货。
+//   - 本岛投满 40 点就离滩，余货不当场卸空——留在手里当机动补投，哪座岛跌破阈值就去补；
+//     卸空会被引擎强制撤离，剩下的局就没货可补了。
 func (s *HeuristicStrategy) marianasHistoricalUSTransportDestination(snapshot *Snapshot, fleet game.FleetGroup) string {
-	objective := s.marianasUSFleetObjective(fleet.FleetID)
-	if objective == "" {
+	own := s.marianasUSFleetObjective(fleet.FleetID)
+	if own == "" {
 		return ""
 	}
-	state := marianasUSObjectiveState{objective: game.Objective{Coord: objective}}
-	for _, candidate := range s.marianasUSObjectiveStates(snapshot) {
-		if candidate.objective.Coord == objective {
+	states := s.marianasUSObjectiveStates(snapshot)
+	state := marianasUSObjectiveState{objective: game.Objective{Coord: own}}
+	for _, candidate := range states {
+		if candidate.objective.Coord == own {
 			state = candidate
 			break
 		}
 	}
-	_, surfaceThreat := marianasUSSurfaceThreat(snapshot, objective, 4)
-	if fleet.Coord == objective && !state.surfaceThreat && !marianasUSIncomingAir(snapshot, fleet.Coord, 4) {
-		return objective
+	target := own
+	reserve := state.completed && marianasUSConvoyRemainingCargo(fleet) > 0
+	if reserve {
+		if top, ok := s.marianasUSRedeliveryTarget(snapshot, states, fleet, own); ok {
+			target, state, reserve = top.objective.Coord, top, false
+		}
+	}
+	ignoreAirfield := ""
+	if fleet.Coord == target {
+		ignoreAirfield = target
+	}
+	if marianasUSConvoyHazard(snapshot, fleet.Coord, ignoreAirfield) > 0 {
+		return s.marianasUSConvoyEvade(snapshot, fleet, marianasUSHoldingCoord(snapshot, fleet, own))
+	}
+	_, surfaceThreat := marianasUSSurfaceThreat(snapshot, target, 4)
+	incoming := marianasUSIncomingAir(snapshot, fleet.Coord, 4)
+	if fleet.Coord == target && (reserve || !surfaceThreat && !incoming) {
+		if reserve {
+			return marianasUSHoldingCoord(snapshot, fleet, own)
+		}
+		return target
 	}
 	deadline := minInt(marianasUSFinalLandingTurn, marianasUSLandingDeadline(snapshot, fleet, state))
-	force := snapshot.Turn >= deadline && s.marianasUSAirCover(snapshot, objective)
+	force := snapshot.Turn >= deadline && s.marianasUSAirCover(snapshot, target)
 	if snapshot.Turn >= marianasUSFinalLandingTurn+15 {
 		force = true
 	}
-	if !surfaceThreat && (state.ready || force) {
-		return objective
+	if !reserve && !surfaceThreat && (state.ready || force) {
+		return target
 	}
-	return marianasUSHoldingCoord(snapshot, fleet, objective)
+	return marianasUSHoldingCoord(snapshot, fleet, target)
 }

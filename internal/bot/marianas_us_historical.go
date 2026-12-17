@@ -23,6 +23,8 @@ type marianasUSObjectiveState struct {
 	transportAtBeach bool
 	ready            bool
 	surfaceThreat    bool
+	// cleared：岛上的岸炮和跑道已被压制，运输队随时可以进场。
+	cleared bool
 }
 
 func (s *HeuristicStrategy) marianasHistoricalUSSnapshot(snapshot *Snapshot) bool {
@@ -107,6 +109,7 @@ func (s *HeuristicStrategy) marianasUSObjectiveStates(snapshot *Snapshot) []mari
 				airfieldReady = airfield.Coastal == 0 && airfield.Runways <= 1
 			}
 		}
+		state.cleared = airfieldReady
 		_, surfaceThreat := marianasUSSurfaceThreat(snapshot, objective.Coord, 4)
 		if transportCoord != "" {
 			_, transportThreat := marianasUSSurfaceThreat(snapshot, transportCoord, 4)

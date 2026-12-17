@@ -3,6 +3,7 @@ package bot
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"generalquarters/internal/game"
@@ -278,6 +279,125 @@ func TestMarianasHistoricalUSTF58_7JoinsFireSupportWhenNoRaider(t *testing.T) {
 	intent = strategy.newMarianasHistoricalUSBattlelineIntent(snapshot, marianasHistoricalUSMemory(), fleet, 0, MovementIntent{})
 	if intent.Kind != movementBeachDefense || intent.TargetFleetID != "TG5" || intent.Destination != "3160" {
 		t.Fatalf("袭击舰队出现时TF58.7应先拦截：%+v", intent)
+	}
+}
+
+func addHistoricalUSBattlelineFleet(snapshot *Snapshot, fleetID, coord string, knots int) game.FleetGroup {
+	unit := game.Unit{ID: strings.ToLower(fleetID) + "-bb", Type: "BB", FleetID: fleetID, Faction: "A", Coord: coord}
+	fleet := game.FleetGroup{ID: unit.ID, FleetID: fleetID, Faction: "A", Coord: coord, Members: []game.Unit{unit}, MoveKnots: knots}
+	snapshot.Fleets = append(snapshot.Fleets, fleet)
+	return fleet
+}
+
+func TestMarianasHistoricalUSBattlelineClearsNextIslandAhead(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	snapshot := marianasHistoricalUSSnapshotForTest()
+	addMarianasTransport(snapshot, "TRN1", "2384")
+	snapshot.Airfields = []game.Airfield{
+		{ID: "af-b-saipan", Faction: "B", Coord: "2763", Type: game.AirfieldLarge, Runways: 1, Strength: 0, Coastal: 0},
+		{ID: "af-b-tinian", Faction: "B", Coord: "2863", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 4},
+		{ID: "af-b-guam", Faction: "B", Coord: "3162", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 4},
+	}
+	tf52 := addHistoricalUSFireSupportFleet(snapshot, "2763")
+	battleline := addHistoricalUSBattlelineFleet(snapshot, "TF58.7", "2764", 27)
+
+	// 塞班岸炮已清完、运输队还没卸满：TF52 留在塞班，战列线先去清天宁。
+	intent := strategy.newMarianasHistoricalUSBattlelineIntent(snapshot, marianasHistoricalUSMemory(), battleline, 0, MovementIntent{})
+	if intent.Kind != movementBeachDefense || intent.Destination != "2863" {
+		t.Fatalf("主目标岛清完后TF58.7应提前去清天宁：%+v", intent)
+	}
+	if got := strategy.newMarianasHistoricalUSFireSupportIntent(snapshot, tf52, 1, MovementIntent{}); got.Destination != "2763" {
+		t.Fatalf("TF52应留在主目标岛塞班：%+v", got)
+	}
+
+	// 天宁也清完：战列线继续去关岛。
+	snapshot.Airfields[1].Coastal = 0
+	snapshot.Airfields[1].Runways = 1
+	intent = strategy.newMarianasHistoricalUSBattlelineIntent(snapshot, marianasHistoricalUSMemory(), battleline, 0, MovementIntent{})
+	if intent.Destination != "3162" {
+		t.Fatalf("天宁清完后TF58.7应继续去清关岛：%+v", intent)
+	}
+
+	// 三座岛都清完：战列线回到正在卸货的滩头。
+	snapshot.Airfields[2].Coastal = 0
+	snapshot.Airfields[2].Runways = 1
+	snapshot.Fleets[0].Coord = "2763"
+	snapshot.Fleets[0].Members[0].Coord = "2763"
+	intent = strategy.newMarianasHistoricalUSBattlelineIntent(snapshot, marianasHistoricalUSMemory(), battleline, 0, MovementIntent{})
+	if intent.Destination != "2763" {
+		t.Fatalf("没有要清的岛时TF58.7应回到卸货的滩头：%+v", intent)
+	}
+
+	// TF52 贴脸的袭击舰队：先上去拦。
+	addHistoricalUSContact(snapshot, "TG5", "2761", "battleship")
+	post := ""
+	for _, coord := range movementCandidates(snapshot, "2761", 2) {
+		if game.Distance(coord, "2761") == 2 {
+			post = coord
+			break
+		}
+	}
+	if post == "" {
+		t.Fatal("袭击舰队两格外找不到水面格")
+	}
+	tf52.Coord = post
+	snapshot.Fleets[1].Coord = post
+	snapshot.Fleets[1].Members[0].Coord = post
+	if got := strategy.newMarianasHistoricalUSFireSupportIntent(snapshot, tf52, 1, MovementIntent{}); got.TargetFleetID != "TG5" || got.Kind != movementBeachDefense || got.Destination == post {
+		t.Fatalf("袭击舰队贴到两格内时TF52应先拦截：%+v", got)
+	}
+}
+
+func TestMarianasHistoricalUSTransportEvadesAndKeepsReserveCargo(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	snapshot := marianasHistoricalUSSnapshotForTest()
+	snapshot.Airfields = []game.Airfield{
+		{ID: "af-b-saipan", Faction: "B", Coord: "2763", Type: game.AirfieldLarge, Runways: 1, Strength: 0, Coastal: 0},
+		{ID: "af-b-tinian", Faction: "B", Coord: "2863", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 4},
+	}
+	addMarianasTransport(snapshot, "TRN1", "2763")
+	addHistoricalUSCarrier(snapshot, "CVE1", "2760", 0, 2, "hangar")
+
+	// 塞班刚到 40 点：不把余货卸空，离滩回待机点。
+	snapshot.ShoreSupplies = map[string]int{"2763": 40}
+	transport := snapshot.OwnFleets()[0]
+	reserve := strategy.marianasHistoricalUSTransportDestination(snapshot, transport)
+	if reserve == "" || reserve == "2763" {
+		t.Fatalf("本岛投满后运输队应带着余货离滩：%s", reserve)
+	}
+
+	// 待机点旁边贴上来一支敌水面编队：立刻避让，远离对方和带岸炮的天宁。
+	snapshot.Fleets[0].Coord = reserve
+	snapshot.Fleets[0].Members[0].Coord = reserve
+	near := ""
+	for _, coord := range movementCandidates(snapshot, reserve, 2) {
+		if game.Distance(coord, reserve) == 2 && coord != "2863" {
+			near = coord
+			break
+		}
+	}
+	if near == "" {
+		t.Fatalf("待机点 %s 周围找不到两格外的水面格", reserve)
+	}
+	addHistoricalUSContact(snapshot, "TG5", near, "cruiser")
+	evade := strategy.marianasHistoricalUSTransportDestination(snapshot, transport)
+	if evade == "" || evade == reserve {
+		t.Fatalf("敌水面编队贴近待机点时运输队应避让：%s -> %s", reserve, evade)
+	}
+	if marianasUSConvoyHazard(snapshot, evade, "") >= marianasUSConvoyHazard(snapshot, reserve, "") {
+		t.Fatalf("避让目的地的风险应低于原地：%d -> %d", marianasUSConvoyHazard(snapshot, reserve, ""), marianasUSConvoyHazard(snapshot, evade, ""))
+	}
+
+	// 天宁被日军打回阈值以下且岛已清完：余货去补投天宁，而不是回塞班待机。
+	snapshot.Fleets = snapshot.Fleets[:2]
+	snapshot.Fleets[0].Coord = "2768"
+	snapshot.Fleets[0].Members[0].Coord = "2768"
+	snapshot.ShoreSupplies = map[string]int{"2763": 40, "2863": 30}
+	snapshot.Airfields[1].Coastal = 0
+	snapshot.Airfields[1].Runways = 1
+	addHistoricalUSCarrier(snapshot, "CVE2", "2860", 0, 2, "hangar")
+	if got := strategy.marianasHistoricalUSTransportDestination(snapshot, transport); got != "2863" {
+		t.Fatalf("天宁跌破阈值时余货应去补投：%s", got)
 	}
 }
 
