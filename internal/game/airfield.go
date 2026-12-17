@@ -3776,10 +3776,10 @@ func selectCoastalTarget(state *State, members []*Unit) *Unit {
 const defaultCoastalCaliber = 8.0
 
 // coastalFortifiedDestroyChance 是有永备掩体的岸炮被命中时的摧毁概率（%）。
-const coastalFortifiedDestroyChance = 25.0
+const coastalFortifiedDestroyChance = 50.0
 
 // hitCoastalBattery 结算一次落在岸炮上的命中：
-// 普通岸炮直接摧毁 1 门；有永备掩体的岸炮（CoastalFortified）仅 25% 概率摧毁 1 门，其余被掩体挡下。
+// 普通岸炮直接摧毁 1 门；有永备掩体的岸炮（CoastalFortified）仅 50% 概率摧毁 1 门，其余被掩体挡下。
 func hitCoastalBattery(state *State, airfield *Airfield) (destroyed, blocked bool) {
 	if airfield == nil || airfield.Coastal <= 0 {
 		return false, false

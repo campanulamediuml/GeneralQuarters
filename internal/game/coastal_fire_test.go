@@ -281,7 +281,7 @@ func TestCoastalFireHeavyCaliberAppliesMultipleCaliberDCTResolutions(t *testing.
 	}
 }
 
-func TestFortifiedCoastalBatteryOnlyDestroys25Percent(t *testing.T) {
+func TestFortifiedCoastalBatteryOnlyDestroys50Percent(t *testing.T) {
 	state := &State{RNGState: 42}
 	af := &Airfield{ID: "fort", Coastal: 10000, CoastalCaliber: 8, CoastalFortified: true}
 	destroyed, blocked := 0, 0
@@ -299,8 +299,8 @@ func TestFortifiedCoastalBatteryOnlyDestroys25Percent(t *testing.T) {
 		t.Fatalf("每次命中应要么摧毁要么被掩体挡住：destroyed=%d blocked=%d", destroyed, blocked)
 	}
 	share := float64(destroyed) / draws
-	if share < 0.23 || share > 0.27 {
-		t.Fatalf("有掩体岸炮摧毁率应约 25%%，实际 %.4f", share)
+	if share < 0.48 || share > 0.52 {
+		t.Fatalf("有掩体岸炮摧毁率应约 50%%，实际 %.4f", share)
 	}
 	if af.Coastal != 10000-destroyed {
 		t.Fatalf("岸炮剩余门数不匹配：want=%d got=%d", 10000-destroyed, af.Coastal)

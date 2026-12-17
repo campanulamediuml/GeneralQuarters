@@ -564,3 +564,108 @@ func TestMarianasHistoricalUSOperationStateSerializable(t *testing.T) {
 		t.Fatalf("历史美军状态必须能跨Bot进程保存：%s", data)
 	}
 }
+
+func TestMarianasHistoricalUSSurfaceWaitsForCoastalSuppression(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	snapshot := marianasHistoricalUSSnapshotForTest()
+	addMarianasTransport(snapshot, "TRN1", "2384")
+	snapshot.Airfields = []game.Airfield{
+		{ID: "af-b-saipan", Faction: "B", Coord: "2763", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 12},
+		{ID: "af-b-tinian", Faction: "B", Coord: "2863", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 10},
+		{ID: "af-b-guam", Faction: "B", Coord: "3162", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 12},
+	}
+	tf52 := addHistoricalUSFireSupportFleet(snapshot, "2765")
+	battleline := addHistoricalUSBattlelineFleet(snapshot, "TF58.7", "2765", 27)
+	addHistoricalUSCarrier(snapshot, "CVE1", "2769", 6, 4, "ready")
+	carrier := snapshot.Aviation.Carriers[0]
+	surface := map[string]game.FleetGroup{"TF52": tf52, "TF58.7": battleline}
+	plan := func(fleet game.FleetGroup) MovementIntent {
+		return strategy.newMarianasHistoricalUSMovementIntent(snapshot, marianasHistoricalUSMemory(), fleet, 0, false, MovementIntent{})
+	}
+	assertStaging := func(step string, fleet game.FleetGroup) {
+		t.Helper()
+		if intent := plan(fleet); intent.Destination == "2763" || game.Distance(intent.Destination, "2763") != marianasUSBombardStandoffDistance {
+			t.Fatalf("%s：%s 岸炮未压制时应停在塞班外侧两格，实际 %+v", step, fleet.FleetID, intent)
+		}
+	}
+	assertEnter := func(step string, fleet game.FleetGroup) {
+		t.Helper()
+		if intent := plan(fleet); intent.Destination != "2763" {
+			t.Fatalf("%s：%s 应进驻塞班炮击，实际 %+v", step, fleet.FleetID, intent)
+		}
+	}
+
+	// 护航航母还有轰炸机、塞班岸炮满编：两支水面舰队都在外侧等，不进去挨岸炮。
+	for _, fleet := range surface {
+		assertStaging("岸炮满编", fleet)
+	}
+	// 护航航母先压要炮击的岛：主目标塞班最优先。
+	if bonus := strategy.marianasUSAirfieldStrikeBonus(snapshot, snapshot.Airfields[0], "landing_support"); bonus <= strategy.marianasUSAirfieldStrikeBonus(snapshot, snapshot.Airfields[2], "landing_support") {
+		t.Fatalf("护航航母应优先压主目标岛塞班：saipan=%d guam=%d", bonus, strategy.marianasUSAirfieldStrikeBonus(snapshot, snapshot.Airfields[2], "landing_support"))
+	}
+	// 岸炮压到门数以下：立刻进驻。
+	snapshot.Airfields[0].Coastal = marianasUSSurfaceBombardCoastalLimit
+	for _, fleet := range surface {
+		assertEnter("岸炮压制后", fleet)
+	}
+	// 护航航母的轰炸机都打光了：没人压制，不再等。
+	snapshot.Airfields[0].Coastal = 12
+	for index := range carrier.Aircraft {
+		carrier.Aircraft[index].Damaged = true
+	}
+	snapshot.Aviation.Carriers[0] = carrier
+	for _, fleet := range surface {
+		assertEnter("无压制兵力", fleet)
+	}
+	// 拖到后期也不再等。
+	for index := range carrier.Aircraft {
+		carrier.Aircraft[index].Damaged = false
+	}
+	snapshot.Aviation.Carriers[0] = carrier
+	snapshot.Turn = marianasUSForcedBombardTurn
+	for _, fleet := range surface {
+		assertEnter("后期强攻", fleet)
+	}
+	// 运输队已经被时限赶进滩头：岸炮没压下去也得进去清。
+	snapshot.Turn = 30
+	snapshot.Fleets[0].Coord = "2763"
+	snapshot.Fleets[0].Members[0].Coord = "2763"
+	for _, fleet := range surface {
+		assertEnter("运输队在滩头", fleet)
+	}
+
+	// 塞班清完、战列线提前去天宁：护航航母跟着压天宁，不再回头炸已清完的塞班。
+	snapshot.Fleets[0].Coord = "2384"
+	snapshot.Fleets[0].Members[0].Coord = "2384"
+	snapshot.Airfields[0].Coastal = 0
+	snapshot.Airfields[0].Runways = 1
+	saipan := strategy.marianasUSAirfieldStrikeBonus(snapshot, snapshot.Airfields[0], "landing_support")
+	tinian := strategy.marianasUSAirfieldStrikeBonus(snapshot, snapshot.Airfields[1], "landing_support")
+	if tinian <= saipan {
+		t.Fatalf("塞班清完后护航航母应转去压战列线的下一座岛天宁：saipan=%d tinian=%d", saipan, tinian)
+	}
+	if intent := plan(battleline); intent.Destination == "2863" || game.Distance(intent.Destination, "2863") != marianasUSBombardStandoffDistance {
+		t.Fatalf("天宁岸炮未压制时TF58.7应停在天宁外侧两格：%+v", intent)
+	}
+	snapshot.Airfields[1].Coastal = marianasUSSurfaceBombardCoastalLimit
+	if intent := plan(battleline); intent.Destination != "2863" {
+		t.Fatalf("天宁岸炮压制后TF58.7应进驻：%+v", intent)
+	}
+}
+
+func TestMarianasHistoricalUSMainKeepsStandoffFromVagueContact(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	snapshot := marianasHistoricalUSSnapshotForTest()
+	addHistoricalUSCarrier(snapshot, "TF58.1", "2353", 8, 4, "ready")
+	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{ID: "TG3", FleetID: "TG3", Faction: "B", Coord: "2356", ContactLevel: 1})
+	snapshot.Clock.Night = true
+	memory := marianasHistoricalUSMemory()
+	strategy.updateMarianasHistoricalUSOperation(snapshot, memory)
+	fleet := snapshot.OwnFleets()[0]
+
+	// 空袭在途、原地待机：锚点在低等级接触那一侧时，不会为了回锚点挪进它的三格圈。
+	_, destination := strategy.marianasUSHoldStation(snapshot, fleet, MovementIntent{Waypoints: []string{"2354"}})
+	if game.Distance(destination, "2356") < marianasUSCarrierStandoff {
+		t.Fatalf("航母编队待机时不应挪到低等级接触 %d 格内：%s", marianasUSCarrierStandoff, destination)
+	}
+}

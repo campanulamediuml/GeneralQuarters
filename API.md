@@ -348,7 +348,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `units, fleets` | 当前阵营可见舰船及舰队投影；己方包含完整卡面、`legal_moves` 与累计被命中次数 `torpedo_hits` / `bomb_hits` / `shell_hits`（鱼雷、航空炸弹、炮弹含岸炮；观测方视角下双方都保留），敌方按情报等级裁剪、命中计数清零 |
 | `entry, deploy_zone` | 仅己方的待命/进场舰队摘要、单方部署状态，以及开局或进场时可用的部署区 |
 | `aviation` | 舰载航空：`carriers` 为母舰设施与算子，`tasks` 为任务编队，`landing_queues` 为按 `fleet_id` 分组的共享等待降落队列 |
-| `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子。机场上的 `coastal` / `coastal_caliber` 为岸炮门数与口径（英寸，按口径映射舰炮档次与射速，30% 基础命中），`coastal_fortified=true` 表示永备掩体岸炮（被岸轰/空袭命中仅 25% 概率摧毁 1 门，界面以橙色标出）；`supplies` 是机场所属方的物资（补给基地存货），`enemy_supplies` 是对方卸在这格上的滩头物资。`max_runways=0` 是没有跑道的空机场：不能起降，`picture` 为空 |
+| `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子。机场上的 `coastal` / `coastal_caliber` 为岸炮门数与口径（英寸，按口径映射舰炮档次与射速，30% 基础命中），`coastal_fortified=true` 表示永备掩体岸炮（被岸轰/空袭命中仅 50% 概率摧毁 1 门，界面以橙色标出）；`supplies` 是机场所属方的物资（补给基地存货），`enemy_supplies` 是对方卸在这格上的滩头物资。`max_runways=0` 是没有跑道的空机场：不能起降，`picture` 为空 |
 | `ground_aircraft, ground_tasks` | 机场算子的通用航空投影、机场任务编队 |
 | `enemy_air` | 本回合实时探测到的敌方空中编队接触：未与我方 CAP 接敌前仅给出 `size_band`（`small` 小编队 / `large` 大编队，`identified=false`），隐藏精确 `count`、`models`、`pictures`、`kind` 与 `target_coord`；当回合 CAP 接敌后才判明 `identified=true`、迎战数量与机型。已脱离返航或飞出探测范围的编队不再可见 |
 | `air_combats, sub_battles` | 当前阵营投影后的空战报告与潜艇战报。对局中敌方飞机损失替换为带误报的声称数（`enemy_losses_estimated=true`），攻击方对敌舰/敌机场的命中替换为目击估测（`bda_pending=true`），全灭无跟踪机时标注 `lost_contact=true`；清滩报告 `supply_strike=true`。对地报告的 `airfield_runway_hits`、`airfield_coastal`、`airfield_heavy_aa`、`airfield_light_aa` 分别记录跑道、岸炮、重防空和轻防空损失，攻击方 BDA 未确认时隐藏这些精确落点。观战视图保留客观真值 |

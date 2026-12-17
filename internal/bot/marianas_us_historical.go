@@ -25,6 +25,8 @@ type marianasUSObjectiveState struct {
 	surfaceThreat    bool
 	// cleared：岛上的岸炮和跑道已被压制，运输队随时可以进场。
 	cleared bool
+	// coastal：岛上敌机场剩余岸炮门数之和，决定水面舰艇能不能进驻炮击。
+	coastal int
 }
 
 func (s *HeuristicStrategy) marianasHistoricalUSSnapshot(snapshot *Snapshot) bool {
@@ -104,10 +106,13 @@ func (s *HeuristicStrategy) marianasUSObjectiveStates(snapshot *Snapshot) []mari
 			state.transportAtBeach = state.transportAtBeach || fleet.Coord == objective.Coord
 		}
 		airfieldReady := true
+		state.coastal = 0
 		for _, airfield := range snapshot.Airfields {
-			if airfield.Coord == objective.Coord && airfield.Faction != snapshot.Faction() {
-				airfieldReady = airfield.Coastal == 0 && airfield.Runways <= 1
+			if airfield.Coord != objective.Coord || airfield.Faction == snapshot.Faction() {
+				continue
 			}
+			state.coastal += airfield.Coastal
+			airfieldReady = airfieldReady && airfield.Coastal == 0 && airfield.Runways <= 1
 		}
 		state.cleared = airfieldReady
 		_, surfaceThreat := marianasUSSurfaceThreat(snapshot, objective.Coord, 4)

@@ -123,6 +123,65 @@ func marianasHistoricalUSFireSupportIntent(coord string, turn int) MovementInten
 	return MovementIntent{Kind: movementBeachDefense, Objective: coord, Destination: coord, ReplanTurn: turn + 1}
 }
 
+const (
+	// marianasUSSurfaceBombardCoastalLimit 岛上敌岸炮压到这个门数以下，水面舰艇才进驻炮击。
+	marianasUSSurfaceBombardCoastalLimit = 4
+	// marianasUSBombardStandoffDistance 等待压制时水面舰艇离目标岛的距离：岸炮只打同格舰队。
+	marianasUSBombardStandoffDistance = 2
+	// marianasUSForcedBombardTurn 到这个回合岸炮还没压下去就不再等，直接进场。
+	marianasUSForcedBombardTurn = 216
+)
+
+// marianasUSSuppressionAvailable 还有护航航母/滩头支援航母带着轰炸机可以压岸炮。
+func (s *HeuristicStrategy) marianasUSSuppressionAvailable(snapshot *Snapshot) bool {
+	fleetByCarrier := carrierFleets(snapshot)
+	for _, fleet := range snapshot.OwnFleets() {
+		if !closeSupportRole(s.assignment(fleet.FleetID).Role) {
+			continue
+		}
+		for _, carrier := range snapshot.Aviation.Carriers {
+			if fleetByCarrier[carrier.UnitID] != fleet.FleetID {
+				continue
+			}
+			for _, aircraft := range carrier.Aircraft {
+				if aircraft.Kind != "fighter" && aircraft.Kind != "recon" && !aircraft.Damaged {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// marianasUSBombardReady 水面舰艇进驻目标岛炮击的时机：岸炮满编时停在那格里每回合都在挨打，
+// 先由护航航母炸到门数以下再上去。运输队已经在滩头、没有航母可压制、或拖到后期时不再等。
+func (s *HeuristicStrategy) marianasUSBombardReady(snapshot *Snapshot, state marianasUSObjectiveState) bool {
+	return state.coastal <= marianasUSSurfaceBombardCoastalLimit || state.transportAtBeach ||
+		snapshot.Turn >= marianasUSForcedBombardTurn || !s.marianasUSSuppressionAvailable(snapshot)
+}
+
+// marianasUSBombardStagingIntent 岸炮还没压下去：停在目标岛外侧两格的海面待机，压下去后一回合内进场。
+func (s *HeuristicStrategy) marianasUSBombardStagingIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent, island string) MovementIntent {
+	intent := MovementIntent{Kind: movementBeachDefense, Objective: island, ReplanTurn: snapshot.Turn + 1}
+	intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+		distance := game.Distance(coord, island)
+		score := absInt(distance-marianasUSBombardStandoffDistance) * 30
+		if distance < marianasUSBombardStandoffDistance {
+			score += 300
+		}
+		return score + marianasUSConvoyHazard(snapshot, coord, island)*10
+	})
+	return intent
+}
+
+// marianasUSFireSupportMovement 火力压制舰队在目标岛的动向：进驻炮击，或在外侧等护航航母压岸炮。
+func (s *HeuristicStrategy) marianasUSFireSupportMovement(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent, state marianasUSObjectiveState) MovementIntent {
+	if s.marianasUSBombardReady(snapshot, state) {
+		return marianasHistoricalUSFireSupportIntent(state.objective.Coord, snapshot.Turn)
+	}
+	return s.marianasUSBombardStagingIntent(snapshot, fleet, previous, state.objective.Coord)
+}
+
 // newMarianasHistoricalUSFireSupportIntent TF52 火力压制：跟着登陆进度守正在卸货的滩头；
 // 袭击舰队已经贴到两格内时先上去拦。窗口未开或日军航母逼近时回到岛链屏哨点。
 func (s *HeuristicStrategy) newMarianasHistoricalUSFireSupportIntent(snapshot *Snapshot, fleet game.FleetGroup, fleetIndex int, previous MovementIntent) MovementIntent {
@@ -136,7 +195,7 @@ func (s *HeuristicStrategy) newMarianasHistoricalUSFireSupportIntent(snapshot *S
 		return intent
 	}
 	if state, ok := s.marianasHistoricalUSFireSupportTarget(snapshot, fleet.FleetID); ok {
-		return marianasHistoricalUSFireSupportIntent(state.objective.Coord, snapshot.Turn)
+		return s.marianasUSFireSupportMovement(snapshot, fleet, previous, state)
 	}
 	return s.newMarianasPatrolIntent(snapshot, fleet, fleetIndex, previous, s.islandScreenWaypoint(snapshot, fleetIndex))
 }
@@ -192,6 +251,38 @@ func marianasUSMainHasAttackers(snapshot *Snapshot, fleetID string) bool {
 	return false
 }
 
+// marianasUSCarrierStandoff 航母编队与任何近期敌接触至少隔开的格数。
+const marianasUSCarrierStandoff = 3
+
+// marianasUSCarrierStandoffPenaltyForOthers 接敌接近时只避开目标以外的接触：目标本身就是要贴到打击半径的。
+func marianasUSCarrierStandoffPenaltyForOthers(snapshot *Snapshot, coord, except string) int {
+	score := 0
+	for _, contact := range snapshot.Contacts() {
+		if contact.Coord == except || contact.ContactLevel < 1 || contact.ContactStaleTurns > 1 || contact.Coord == "" {
+			continue
+		}
+		if distance := game.Distance(coord, contact.Coord); distance < marianasUSCarrierStandoff {
+			score += (marianasUSCarrierStandoff - distance) * 600
+		}
+	}
+	return score
+}
+
+// marianasUSCarrierStandoffPenalty 低等级接触的坐标有误差，夜里贴着它走过去就是一场夜战，
+// 驱逐舰替航母吃鱼雷；挪到站位时也不进这个圈。
+func marianasUSCarrierStandoffPenalty(snapshot *Snapshot, coord string) int {
+	score := 0
+	for _, contact := range snapshot.Contacts() {
+		if contact.ContactLevel < 1 || contact.ContactStaleTurns > 1 || contact.Coord == "" {
+			continue
+		}
+		if distance := game.Distance(coord, contact.Coord); distance < marianasUSCarrierStandoff {
+			score += (marianasUSCarrierStandoff - distance) * 600
+		}
+	}
+	return score
+}
+
 func (s *HeuristicStrategy) newMarianasHistoricalUSMainIntent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
 	objective := ""
 	if memory != nil && memory.MarianasHistoricalUS != nil {
@@ -214,7 +305,7 @@ func (s *HeuristicStrategy) newMarianasHistoricalUSMainIntent(snapshot *Snapshot
 			if target == "" {
 				target = station
 			}
-			return game.Distance(coord, target)*12 + marianasUSLeashPenalty(coord, objective)
+			return game.Distance(coord, target)*12 + marianasUSLeashPenalty(coord, objective) + marianasUSCarrierStandoffPenalty(snapshot, coord)
 		})
 		return intent
 	}
@@ -224,7 +315,7 @@ func (s *HeuristicStrategy) newMarianasHistoricalUSMainIntent(snapshot *Snapshot
 	}
 	if !hasTarget || target.fleetID() == "" || game.Distance(fleet.Coord, target.coord()) > marianasUSJapanStrikeRadius {
 		intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
-			return game.Distance(coord, station)*10 + marianasUSLeashPenalty(coord, objective)
+			return game.Distance(coord, station)*10 + marianasUSLeashPenalty(coord, objective) + marianasUSCarrierStandoffPenalty(snapshot, coord)
 		})
 		return intent
 	}
@@ -241,7 +332,7 @@ func (s *HeuristicStrategy) newMarianasHistoricalUSMainIntent(snapshot *Snapshot
 		if targetDistance > marianasUSOwnStrikeRadius {
 			score += (targetDistance - marianasUSOwnStrikeRadius) * 30
 		}
-		return score + marianasUSLeashPenalty(coord, objective)
+		return score + marianasUSLeashPenalty(coord, objective) + marianasUSCarrierStandoffPenaltyForOthers(snapshot, coord, target.coord())
 	})
 	return intent
 }
@@ -261,7 +352,7 @@ func (s *HeuristicStrategy) marianasUSHoldStation(snapshot *Snapshot, fleet game
 		if game.Distance(fleet.Coord, anchor) >= 2 && game.Distance(coord, anchor) > game.Distance(fleet.Coord, anchor) {
 			score += 80
 		}
-		return score
+		return score + marianasUSCarrierStandoffPenalty(snapshot, coord)
 	})
 	return []string{anchor}, destination
 }
@@ -313,9 +404,9 @@ func (s *HeuristicStrategy) newMarianasHistoricalUSBattlelineIntent(snapshot *Sn
 		}
 		return intent
 	}
-	// 没有袭击舰队要拦截时，战列线先去清还没清的岛，清完了同样参加火力压制。
+	// 没有袭击舰队要拦截时，战列线先去清还没清的岛，清完了同样参加火力压制；岸炮没压下去前先在外侧等。
 	if state, ok := s.marianasHistoricalUSFireSupportTarget(snapshot, fleet.FleetID); ok {
-		return marianasHistoricalUSFireSupportIntent(state.objective.Coord, snapshot.Turn)
+		return s.marianasUSFireSupportMovement(snapshot, fleet, previous, state)
 	}
 	return s.newMarianasPatrolIntent(snapshot, fleet, fleetIndex, previous, s.islandScreenWaypoint(snapshot, fleetIndex))
 }

@@ -180,9 +180,7 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 		}
 		score := 45 + airfield.Runways*4 + snapshot.EnemyBaseSupplies[airfield.Coord]*10
 		if s.marianasHistoricalUSSnapshot(snapshot) {
-			if primary, ok := s.marianasUSPrimaryObjective(snapshot); ok && airfield.Coord == primary.objective.Coord {
-				score += 1000000
-			}
+			score += s.marianasUSAirfieldStrikeBonus(snapshot, airfield, role)
 		}
 		switch airfield.Type {
 		case game.AirfieldLarge:
@@ -271,6 +269,33 @@ func battleshipThreatensLanding(snapshot *Snapshot, coord string) bool {
 
 func closeSupportRole(role string) bool {
 	return role == "landing_support" || role == "beach_support"
+}
+
+// marianasUSAirfieldStrikeBonus 历史马里亚纳美军压机场的优先级。主力航母只盯主目标岛。
+// 护航航母/滩头支援航母负责给水面舰艇开路：投送窗口打开、还没清完的岛都算（主目标岛本身也在内），
+// 战列线接下来要进驻的岛再提一档，剩下的按岸炮门数排——先把要炮击的岛的岸炮炸下去。
+func (s *HeuristicStrategy) marianasUSAirfieldStrikeBonus(snapshot *Snapshot, airfield game.Airfield, role string) int {
+	score := 0
+	primary, hasPrimary := s.marianasUSPrimaryObjective(snapshot)
+	if hasPrimary && airfield.Coord == primary.objective.Coord {
+		score += 1000000
+	}
+	if !closeSupportRole(role) {
+		return score
+	}
+	for _, state := range s.marianasUSObjectiveStates(snapshot) {
+		if state.objective.Coord != airfield.Coord || state.completed || state.cleared {
+			continue
+		}
+		if s.marianasUSFireSupportWindow(snapshot, state) {
+			score += 1000000
+		}
+		score += state.coastal * 40
+	}
+	if battleline, ok := s.marianasUSFireSupportObjective(snapshot, "TF58.7"); ok && battleline.objective.Coord == airfield.Coord && !battleline.completed {
+		score += 500000
+	}
+	return score
 }
 
 type carrierStrikeCandidate struct {
