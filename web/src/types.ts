@@ -772,6 +772,9 @@ export interface ShipLoss {
   name: string
   type: string
   fleet?: string
+  /** 沉没前累计被鱼雷 / 航空炸弹命中的次数。 */
+  torpedo_hits?: number
+  bomb_hits?: number
   card?: ShipCard
 }
 

@@ -725,6 +725,9 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 	if target == nil {
 		return nil
 	}
+	if hit.Cause == HitBomb {
+		target.BombHits++
+	}
 	events := applyTransportCargoLossWithState(state, target)
 	target.Card.HeavyAA = reduceAA(target.Card.HeavyAA)
 	target.Card.LightAA = reduceAA(target.Card.LightAA)
@@ -800,6 +803,7 @@ func applyTorpedoHit(state *State, hit Hit) []EngineEvent {
 	if target == nil {
 		return nil
 	}
+	target.TorpedoHits++
 	events := applyTransportCargoLossWithState(state, target)
 	events = append(events, damageStrength(state, target, 1)...)
 	if target.Strength <= 0 {

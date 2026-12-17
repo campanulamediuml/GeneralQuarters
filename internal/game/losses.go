@@ -15,9 +15,51 @@ type ShipLoss struct {
 	Name  string `json:"name"`
 	Type  string `json:"type"`
 	Fleet string `json:"fleet"`
+	// TorpedoHits / BombHits 是沉没前累计被鱼雷、航空炸弹命中的次数（战果页面标注用）。
+	TorpedoHits int `json:"torpedo_hits,omitempty"`
+	BombHits    int `json:"bomb_hits,omitempty"`
 	// Card 是沉没那一刻的舰船卡：战果页面要按原样画兵牌，
 	// 不能拿一张全零的占位卡拉倒（会显示成 0 强度、0-0 防空）。
 	Card ShipCard `json:"card"`
+}
+
+// shipLossRank 是战果页面的舰种排序：CV、CVL、CVE、BB、BC、CA、CL、DD、TRS，未知舰种排最后。
+func shipLossRank(unitType string) int {
+	switch unitType {
+	case "CV":
+		return 0
+	case "CVL":
+		return 1
+	case "CVE":
+		return 2
+	case "BB":
+		return 3
+	case "BC":
+		return 4
+	case "CA":
+		return 5
+	case "CL":
+		return 6
+	case "DD":
+		return 7
+	case "TRS":
+		return 8
+	}
+	return 9
+}
+
+// sortShipLosses 按舰种排序，同舰种内保持沉没回合先后。
+func sortShipLosses(ships []ShipLoss) {
+	sort.SliceStable(ships, func(i, j int) bool {
+		ri, rj := shipLossRank(ships[i].Type), shipLossRank(ships[j].Type)
+		if ri != rj {
+			return ri < rj
+		}
+		if ships[i].Turn != ships[j].Turn {
+			return ships[i].Turn < ships[j].Turn
+		}
+		return ships[i].Name < ships[j].Name
+	})
 }
 
 // CrippledCarrier 是一艘"丧失作战能力但还浮着"的航母：
@@ -84,7 +126,10 @@ func RecordShipLoss(state *State, unit *Unit) {
 		}
 	}
 	ledger := ledgerFor(state, unit.Faction)
-	ledger.Ships = append(ledger.Ships, ShipLoss{Turn: turn, ID: unit.ID, Name: unit.Name, Type: unit.Type, Fleet: unit.FleetName, Card: unit.Card})
+	ledger.Ships = append(ledger.Ships, ShipLoss{
+		Turn: turn, ID: unit.ID, Name: unit.Name, Type: unit.Type, Fleet: unit.FleetName,
+		TorpedoHits: unit.TorpedoHits, BombHits: unit.BombHits, Card: unit.Card,
+	})
 	ledger.ShipTotal = len(ledger.Ships)
 }
 
@@ -226,6 +271,7 @@ func VisibleLosses(state State, faction string) map[string]LossLedger {
 			}
 			return copied.Aircraft[i].Count > copied.Aircraft[j].Count
 		})
+		sortShipLosses(copied.Ships)
 		out[side] = copied
 	}
 	for _, side := range []string{"A", "B"} {
@@ -258,6 +304,7 @@ func SpectatorLosses(state State) map[string]LossLedger {
 				}
 				return copied.Aircraft[i].Count > copied.Aircraft[j].Count
 			})
+			sortShipLosses(copied.Ships)
 		}
 		out[side] = copied
 	}

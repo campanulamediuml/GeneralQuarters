@@ -358,7 +358,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `base_supplies, enemy_base_supplies, supply_bases` | 己方补给基地存货、敌方补给基地存货（对局中按侦察快照冻结）；`supply_bases` 是剧本给各阵营指定的补给基地坐标 |
 | `radio_used, radio_tasks` | 本方已通信任务 ID、当前可通信空中编队及状态 |
 | `weather_cells, wind, night, clock` | 天气格、风场与舰队迎风关系、夜间标记、剧本时间线 |
-| `losses, scores, score_breakdown, scores_final` | 按迷雾裁剪的损失台账（对局中敌方仅含已确认沉船/瘫痪航母与声称击落敌机 `claimed_aircraft`）、已确认 VP 与明细；`scores_final=true` 表示终局已 100% 确认并揭晓全部真实敌损 |
+| `losses, scores, score_breakdown, scores_final` | 按迷雾裁剪的损失台账（对局中敌方仅含已确认沉船/瘫痪航母与声称击落敌机 `claimed_aircraft`）、已确认 VP 与明细；`ships` 按 CV→CVL→CVE→BB→BC→CA→CL→DD→TRS 排列，同舰种按沉没回合先后，每条带 `turn` 与沉没前累计被命中的 `torpedo_hits` / `bomb_hits`（仅鱼雷与航空炸弹计数，炮弹不计）；`scores_final=true` 表示终局已 100% 确认并揭晓全部真实敌损 |
 | `display` | 状态枚举和错误的展示文案字典 |
 
 客户端不得假设未返回的敌舰、敌机或潜艇不存在，也不得用其他接口绕过战争迷雾。

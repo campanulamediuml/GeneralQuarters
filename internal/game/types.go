@@ -638,8 +638,11 @@ type Unit struct {
 	Heading      string `json:"heading"`
 	Strength     int    `json:"strength"`
 	MaxStrength  int    `json:"max_strength"`
-	Moved        bool   `json:"moved"`
-	MoveCooldown int    `json:"move_cooldown"`
+	// TorpedoHits / BombHits 累计本舰被鱼雷、航空炸弹命中的次数，只用于战果页面标注，不参与结算。
+	TorpedoHits  int  `json:"torpedo_hits"`
+	BombHits     int  `json:"bomb_hits"`
+	Moved        bool `json:"moved"`
+	MoveCooldown int  `json:"move_cooldown"`
 	// WindPoints 是移动后获得的在航操作点数（等于移动冷却回合数），到下一个可移动回合归零。
 	// 开局部署后默认为 0（停船状态）；没有操作点数时甲板作业长度按停船扣减。
 	WindPoints int `json:"wind_points"`

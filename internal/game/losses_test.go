@@ -1,6 +1,9 @@
 package game
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestShipLossRecordedOnSink 舰船沉没必须进战果台账（含回合与舰种），
 // 之前沉船只是从 state 里删掉，玩家再也看不到这一局打掉了什么。
@@ -71,5 +74,57 @@ func TestLossesExposedForBothSides(t *testing.T) {
 		if _, ok := losses[side]; !ok {
 			t.Fatalf("阵营 %s 缺少战果账", side)
 		}
+	}
+}
+
+// TestShipLossCarriesTorpedoAndBombHits 沉船记录带下沉没前累计的中雷 / 中炸弹次数；炮弹命中不计。
+func TestShipLossCarriesTorpedoAndBombHits(t *testing.T) {
+	state := sandboxState(t)
+	unit := state.Units["b-ca-01"]
+	state.Turn = 7
+	applyHits(&state, []Hit{
+		{AttackerType: "SS", TargetID: unit.ID, Cause: HitTorpedo},
+		{AttackerType: "SS", TargetID: unit.ID, Cause: HitTorpedo},
+		{AttackerType: "DB", TargetID: unit.ID, Cause: HitBomb},
+		{AttackerType: "CA", AttackerCaliber: 8, TargetID: unit.ID, Cause: HitShell},
+	})
+	damageStrength(&state, unit, 99)
+
+	ships := VisibleLosses(state, "B")["B"].Ships
+	if len(ships) != 1 {
+		t.Fatalf("己方台账应记录 1 艘沉船，实际 %d", len(ships))
+	}
+	if ships[0].TorpedoHits != 2 || ships[0].BombHits != 1 {
+		t.Fatalf("沉船应记录中雷 2、中炸弹 1（炮弹不计），实际 雷%d 炸%d", ships[0].TorpedoHits, ships[0].BombHits)
+	}
+}
+
+// TestShipLossesSortedByType 台账按 CV→CVL→CVE→BB→BC→CA→CL→DD→TRS 排列，同舰种按沉没回合。
+func TestShipLossesSortedByType(t *testing.T) {
+	state := sandboxState(t)
+	ledger := ledgerFor(&state, "A")
+	ledger.Ships = []ShipLoss{
+		{Turn: 6, Name: "DD-2", Type: "DD"}, {Turn: 1, Name: "TRS-1", Type: "TRS"},
+		{Turn: 5, Name: "DD-1", Type: "DD"}, {Turn: 2, Name: "CA-1", Type: "CA"},
+		{Turn: 9, Name: "CV-1", Type: "CV"}, {Turn: 3, Name: "BB-1", Type: "BB"},
+		{Turn: 4, Name: "CVE-1", Type: "CVE"},
+	}
+	ledger.ShipTotal = len(ledger.Ships)
+
+	want := []string{"CV-1", "CVE-1", "BB-1", "CA-1", "DD-1", "DD-2", "TRS-1"}
+	for name, ships := range map[string][]ShipLoss{
+		"VisibleLosses":   VisibleLosses(state, "A")["A"].Ships,
+		"SpectatorLosses": SpectatorLosses(state)["A"].Ships,
+	} {
+		got := make([]string, 0, len(ships))
+		for _, ship := range ships {
+			got = append(got, ship.Name)
+		}
+		if strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Fatalf("%s 排序不对：得到 %v，期望 %v", name, got, want)
+		}
+	}
+	if ledger.Ships[0].Name != "DD-2" {
+		t.Fatalf("排序只作用于下发副本，不应改写台账本身，实际首条 %s", ledger.Ships[0].Name)
 	}
 }

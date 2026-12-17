@@ -49,7 +49,7 @@ const verdictTitle = computed(() => {
     <span class="section-kicker">AFTER ACTION</span>
     <h1>损失情况</h1>
     <p class="results-note">
-      击沉的舰船与打掉的航空算子按回合记账。飞机按机型统计，含空战被击落、随舰沉没、机库被炸和燃油耗尽。
+      击沉的舰船按舰种排列，下方标注沉没回合与沉没前被鱼雷、炸弹命中的次数。飞机按机型统计，含空战被击落、随舰沉没、机库被炸和燃油耗尽。
     </p>
 
     <div v-if="verdict" class="results-verdict">
@@ -99,6 +99,11 @@ const verdictTitle = computed(() => {
                 }"
               />
               <span class="lost-turn">T{{ ship.turn }} · 沉没</span>
+              <span v-if="ship.torpedo_hits || ship.bomb_hits" class="lost-hits">
+                <template v-if="ship.torpedo_hits">鱼雷×{{ ship.torpedo_hits }}</template>
+                <template v-if="ship.torpedo_hits && ship.bomb_hits"> · </template>
+                <template v-if="ship.bomb_hits">炸弹×{{ ship.bomb_hits }}</template>
+              </span>
             </div>
           </div>
         </section>
