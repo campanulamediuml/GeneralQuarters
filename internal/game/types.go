@@ -638,9 +638,11 @@ type Unit struct {
 	Heading      string `json:"heading"`
 	Strength     int    `json:"strength"`
 	MaxStrength  int    `json:"max_strength"`
-	// TorpedoHits / BombHits 累计本舰被鱼雷、航空炸弹命中的次数，只用于战果页面标注，不参与结算。
+	// TorpedoHits / BombHits / ShellHits 累计本舰被鱼雷、航空炸弹、炮弹命中的次数，只用于战果与卡片标注，不参与结算；
+	// 敌舰视图由 maskEnemyUnitForFog 清零，不随目视泄露战损。
 	TorpedoHits  int  `json:"torpedo_hits"`
 	BombHits     int  `json:"bomb_hits"`
+	ShellHits    int  `json:"shell_hits"`
 	Moved        bool `json:"moved"`
 	MoveCooldown int  `json:"move_cooldown"`
 	// WindPoints 是移动后获得的在航操作点数（等于移动冷却回合数），到下一个可移动回合归零。

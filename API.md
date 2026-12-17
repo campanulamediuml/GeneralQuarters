@@ -345,7 +345,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `scenario, map, objectives, outcome` | 剧本摘要、地图、胜利目标；对局未结束时 `outcome` 为 null |
 | `you, players, join_token` | 当前玩家、房间玩家及在线/ready 状态；双方玩家都获得 `join_token`，可用于邀请和观战 |
 | `orders, events` | 仅本玩家本回合的待结算命令；当前阵营可见事件 |
-| `units, fleets` | 当前阵营可见舰船及舰队投影；己方包含完整卡面和 `legal_moves`，敌方按情报等级裁剪 |
+| `units, fleets` | 当前阵营可见舰船及舰队投影；己方包含完整卡面、`legal_moves` 与累计被命中次数 `torpedo_hits` / `bomb_hits` / `shell_hits`（鱼雷、航空炸弹、炮弹含岸炮；观测方视角下双方都保留），敌方按情报等级裁剪、命中计数清零 |
 | `entry, deploy_zone` | 仅己方的待命/进场舰队摘要、单方部署状态，以及开局或进场时可用的部署区 |
 | `aviation` | 舰载航空：`carriers` 为母舰设施与算子，`tasks` 为任务编队，`landing_queues` 为按 `fleet_id` 分组的共享等待降落队列 |
 | `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子。机场上的 `coastal` / `coastal_caliber` 为岸炮门数与口径（英寸，按口径映射舰炮档次与射速，30% 基础命中），`coastal_fortified=true` 表示永备掩体岸炮（被岸轰/空袭命中仅 25% 概率摧毁 1 门，界面以橙色标出）；`supplies` 是机场所属方的物资（补给基地存货），`enemy_supplies` 是对方卸在这格上的滩头物资。`max_runways=0` 是没有跑道的空机场：不能起降，`picture` 为空 |

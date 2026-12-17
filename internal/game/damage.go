@@ -725,8 +725,11 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 	if target == nil {
 		return nil
 	}
-	if hit.Cause == HitBomb {
+	switch hit.Cause {
+	case HitBomb:
 		target.BombHits++
+	case HitShell:
+		target.ShellHits++
 	}
 	events := applyTransportCargoLossWithState(state, target)
 	target.Card.HeavyAA = reduceAA(target.Card.HeavyAA)

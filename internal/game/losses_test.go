@@ -99,6 +99,30 @@ func TestShipLossCarriesTorpedoAndBombHits(t *testing.T) {
 	}
 }
 
+// TestUnitHitCountersMaskedForEnemy 己方卡片能看到自己被什么命中；满级情报的敌舰视图必须把这些计数清零。
+func TestUnitHitCountersMaskedForEnemy(t *testing.T) {
+	state := sandboxState(t)
+	unit := state.Units["b-ca-01"]
+	applyHits(&state, []Hit{
+		{AttackerType: "SS", TargetID: unit.ID, Cause: HitTorpedo},
+		{AttackerType: "DB", TargetID: unit.ID, Cause: HitBomb},
+		{AttackerType: "CA", AttackerCaliber: 8, TargetID: unit.ID, Cause: HitShell},
+		{AttackerType: "CA", AttackerCaliber: 8, TargetID: unit.ID, Cause: HitShell},
+	})
+	if unit.TorpedoHits != 1 || unit.BombHits != 1 || unit.ShellHits != 2 {
+		t.Fatalf("己方计数应为 雷1 炸1 炮2，实际 雷%d 炸%d 炮%d", unit.TorpedoHits, unit.BombHits, unit.ShellHits)
+	}
+	for _, view := range VisibleUnits(state, "B") {
+		if view.ID == unit.ID && (view.TorpedoHits != 1 || view.BombHits != 1 || view.ShellHits != 2) {
+			t.Fatalf("己方视图应保留命中计数，实际 雷%d 炸%d 炮%d", view.TorpedoHits, view.BombHits, view.ShellHits)
+		}
+	}
+	masked := maskEnemyUnitForFog(state, cloneUnit(*unit))
+	if masked.TorpedoHits != 0 || masked.BombHits != 0 || masked.ShellHits != 0 {
+		t.Fatalf("敌舰视图不应泄露命中计数，实际 雷%d 炸%d 炮%d", masked.TorpedoHits, masked.BombHits, masked.ShellHits)
+	}
+}
+
 // TestShipLossesSortedByType 台账按 CV→CVL→CVE→BB→BC→CA→CL→DD→TRS 排列，同舰种按沉没回合。
 func TestShipLossesSortedByType(t *testing.T) {
 	state := sandboxState(t)

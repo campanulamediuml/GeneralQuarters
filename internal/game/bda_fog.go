@@ -409,6 +409,10 @@ func maskEnemyUnitForFog(state State, unit Unit) Unit {
 	unit.Fuel = 0
 	unit.Oil = 0
 	unit.StopTurns = 0
+	// 累计中雷 / 中弹次数是战损明细，和生命值一样不随目视泄露。
+	unit.TorpedoHits = 0
+	unit.BombHits = 0
+	unit.ShellHits = 0
 	unit.Card.FuelCapacity = 0
 	unit.Card.OilCapacity = 0
 	if unit.Damage != nil {

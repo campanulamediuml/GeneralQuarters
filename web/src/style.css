@@ -157,7 +157,7 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
 
 .fleet-shore{margin-right:8px;padding:1px 6px;border:1px solid #b08a4a;background:#3b2f1c;color:#e8c98d;font-size:9px;animation:shore-pulse 1.4s ease-in-out infinite}
 @keyframes shore-pulse{0%,100%{opacity:1}50%{opacity:.55}}
-.fleet-ready{color:var(--mint);font-weight:500}.fleet-cooling{color:#79b7d0;font-weight:500}.ship-damage-report{padding:9px 12px;border-top:1px solid #6e493f;background:#4a2a2555}.ship-damage-report>strong{color:#e6a08a;font-size:9px}.ship-damage-report>div{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ship-damage-report span{padding:2px 5px;border:1px solid #8b5d50;color:#e6b2a2;font-size:8px}
+.fleet-ready{color:var(--mint);font-weight:500}.fleet-cooling{color:#79b7d0;font-weight:500}.ship-damage-report{padding:9px 12px;border-top:1px solid #6e493f;background:#4a2a2555}.ship-damage-report>strong{color:#e6a08a;font-size:9px}.ship-damage-report>div{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ship-damage-report span{padding:2px 5px;border:1px solid #8b5d50;color:#e6b2a2;font-size:8px}.ship-hit-record{background:#3a332455;border-top-color:#5c5238}.ship-hit-record>strong{color:#d9c27a}.ship-hit-record span{border-color:#8a7a4a;color:#e4d79a}
 
 .elevator-card.elevator-damaged{border-color:#8b5d50;background:#3c2724}.elevator-card.elevator-damaged>header span{border-color:#b77968;color:#e6a08a}
 

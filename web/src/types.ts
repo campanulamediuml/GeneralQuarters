@@ -105,6 +105,10 @@ export interface Unit {
   contact_level?: 1 | 2 | 3 | 4
   strength: number
   max_strength: number
+  /** 本舰累计被鱼雷 / 航空炸弹 / 炮弹命中的次数；敌舰视图已清零。 */
+  torpedo_hits?: number
+  bomb_hits?: number
+  shell_hits?: number
   card: ShipCard
   damage?: ShipDamage
   deck?: FlightDeck

@@ -46,6 +46,14 @@ const speedLabel = computed(() => {
   return name + ' · 约' + speedKnotsValue.value + '节'
 })
 const damageLabels = computed(() => shipDamageDetailLabels(props.unit))
+// 被命中记录只统计真正打到船上的次数：鱼雷、航空炸弹、炮弹（含岸炮）。己方和观战能看到，敌舰由服务端清零。
+const hitRecord = computed(() => {
+  const items: string[] = []
+  if (props.unit.torpedo_hits) items.push(`鱼雷×${props.unit.torpedo_hits}`)
+  if (props.unit.bomb_hits) items.push(`炸弹×${props.unit.bomb_hits}`)
+  if (props.unit.shell_hits) items.push(`炮弹×${props.unit.shell_hits}`)
+  return items
+})
 const maskedDamageLabel = computed(() => {
   switch (props.unit.observed_damage) {
     case 'crippled':
@@ -104,6 +112,7 @@ function number(value: number) {
     </dl>
 
     <section v-if="damageLabels.length" class="ship-damage-report"><strong>当前损伤</strong><div><span v-for="label in damageLabels" :key="label">{{ label }}</span></div></section>
+    <section v-if="hitRecord.length" class="ship-damage-report ship-hit-record"><strong>被命中</strong><div><span v-for="item in hitRecord" :key="item">{{ item }}</span></div></section>
 
     <div v-if="isCarrier" class="carrier-systems">
       <span>航空作业</span>
