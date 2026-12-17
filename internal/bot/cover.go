@@ -16,7 +16,7 @@ func (s *HeuristicStrategy) planSurfaceCover(snapshot *Snapshot, memory *Memory,
 	if !serviceOpen(snapshot) || snapshot.Clock != nil && snapshot.Clock.Night {
 		return nil
 	}
-	if s.coralJapan() || s.midwayJapan() {
+	if s.coralJapan() || s.midwayJapan() || s.marianasHistoricalUSSnapshot(snapshot) {
 		return s.planEscortCarrierCover(snapshot, used)
 	}
 	if !s.marianasJapan() {
@@ -130,7 +130,7 @@ func (s *HeuristicStrategy) planEscortCarrierCover(snapshot *Snapshot, used map[
 	orders := []game.Order{}
 	for _, escortCarrier := range snapshot.OwnFleets() {
 		assignment := s.assignment(escortCarrier.FleetID)
-		if assignment.Role != "escort_carrier" || assignment.EscortFleetID == "" {
+		if assignment.Role != "escort_carrier" && assignment.Role != "landing_support" || assignment.EscortFleetID == "" {
 			continue
 		}
 		protectedID := assignment.EscortFleetID

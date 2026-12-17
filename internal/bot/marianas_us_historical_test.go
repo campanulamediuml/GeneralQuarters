@@ -281,6 +281,58 @@ func TestMarianasHistoricalUSTF58_7JoinsFireSupportWhenNoRaider(t *testing.T) {
 	}
 }
 
+func TestMarianasHistoricalUSEscortCarrierFollowsTransportAndCovers(t *testing.T) {
+	strategy, _ := NewStrategy("marianas_us")
+	memory := marianasHistoricalUSMemory()
+	snapshot := marianasHistoricalUSSnapshotForTest()
+	snapshot.Airfields = []game.Airfield{{ID: "af-b-saipan", Faction: "B", Coord: "2763", Type: game.AirfieldLarge, Runways: 4, Strength: 20, Coastal: 4}}
+	addMarianasTransport(snapshot, "TRN1", "2384")
+	snapshot.Fleets[0].Destination = "2382"
+	addHistoricalUSCarrier(snapshot, "CVE1", "2386", 0, 4, "hangar")
+	var cve game.FleetGroup
+	for _, fleet := range snapshot.OwnFleets() {
+		if fleet.FleetID == "CVE1" {
+			cve = fleet
+		}
+	}
+
+	// 运输队在航：护航航母贴着它的目的地，不再跑去目标岛 3 格外待机。
+	intent := strategy.newMarianasMovementIntent(snapshot, memory, cve, 2, true, MovementIntent{})
+	if game.Distance(intent.Destination, "2382") > 1 {
+		t.Fatalf("护航航母应贴着运输队目的地：%+v", intent)
+	}
+
+	// 运输队进滩头卸货：航母不能进机场格，在相邻水面格待机。
+	snapshot.Fleets[0].Coord = "2763"
+	snapshot.Fleets[0].Members[0].Coord = "2763"
+	snapshot.Fleets[0].Destination = ""
+	for index := range snapshot.Fleets {
+		if snapshot.Fleets[index].FleetID == "CVE1" {
+			snapshot.Fleets[index].Coord = "2764"
+			snapshot.Fleets[index].Members[0].Coord = "2764"
+			cve = snapshot.Fleets[index]
+		}
+	}
+	intent = strategy.newMarianasMovementIntent(snapshot, memory, cve, 2, true, MovementIntent{})
+	if intent.Destination == "2763" || game.Distance(intent.Destination, "2763") != 1 {
+		t.Fatalf("运输队在滩头时护航航母应在相邻水面格：%+v", intent)
+	}
+
+	// 运输队上空保持 2 架战斗机掩护（LAUNCH_COVER），不再只罩航母自己。
+	snapshot.Fleets[0].Coord = "2384"
+	snapshot.Fleets[0].Members[0].Coord = "2384"
+	for index := range snapshot.Fleets {
+		if snapshot.Fleets[index].FleetID == "CVE1" {
+			snapshot.Fleets[index].Coord = "2386"
+			snapshot.Fleets[index].Members[0].Coord = "2386"
+		}
+	}
+	covers := ordersOfType(strategy.planSurfaceCover(snapshot, memory, map[string]bool{}), "LAUNCH_COVER")
+	if len(covers) != 1 || covers[0].Coord != "2384" || len(covers[0].AircraftIDs) != 2 {
+		t.Fatalf("护航航母应给运输队派 2 架掩护机：%+v", covers)
+	}
+}
+
 func TestMarianasHistoricalUSIncomingRaidRaisesCAPRelay(t *testing.T) {
 	strategy, _ := NewStrategy("marianas_us")
 	newSnapshot := func() *Snapshot {

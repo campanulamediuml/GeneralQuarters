@@ -102,6 +102,34 @@ func marianasHistoricalUSSurfaceFleet(fleetID string) bool {
 	return fleetID == "TF58.7" || fleetID == "TF52"
 }
 
+// newMarianasHistoricalUSEscortIntent 护航航母贴着被护航的运输队：运输队在航时跟着它的目的地，
+// 进滩头卸货时在旁边相邻水面格待机（航母不能进机场格），让掩护机和本队 CAP 都罩在运输队上空。
+func (s *HeuristicStrategy) newMarianasHistoricalUSEscortIntent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
+	anchor := ""
+	for _, own := range snapshot.OwnFleets() {
+		if own.FleetID != s.assignment(fleet.FleetID).EscortFleetID {
+			continue
+		}
+		anchor = own.Coord
+		if own.Destination != "" && botCoordPassable(snapshot, own.Destination, true) {
+			anchor = own.Destination
+		}
+		break
+	}
+	if anchor == "" {
+		return s.newBeachSupportIntent(snapshot, memory, fleet, previous)
+	}
+	intent := MovementIntent{Kind: movementScreen, Objective: anchor, ReplanTurn: snapshot.Turn + 2}
+	intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+		distance := game.Distance(coord, anchor)
+		if distance <= 1 {
+			return 0
+		}
+		return (distance-1)*20 + maxInt(0, distance-2)*40
+	})
+	return intent
+}
+
 func marianasUSMainHasAttackers(snapshot *Snapshot, fleetID string) bool {
 	fleetByCarrier := carrierFleets(snapshot)
 	for _, carrier := range snapshot.Aviation.Carriers {

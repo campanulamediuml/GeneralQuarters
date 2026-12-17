@@ -204,6 +204,9 @@ func (s *HeuristicStrategy) newMarianasMovementIntent(snapshot *Snapshot, memory
 			return intent
 		}
 	}
+	if assignment.Role == "landing_support" && carrier && s.marianasHistoricalUSSnapshot(snapshot) && assignment.EscortFleetID != "" {
+		return s.newMarianasHistoricalUSEscortIntent(snapshot, memory, fleet, previous)
+	}
 	if (assignment.Role == "beach_support" || assignment.Role == "landing_support") && carrier {
 		return s.newBeachSupportIntent(snapshot, memory, fleet, previous)
 	}
