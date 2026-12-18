@@ -400,3 +400,42 @@ func TestSymmetricSupplyRun(t *testing.T) {
 		t.Fatalf("基地物资减少 3 点后日军 VP 应少 3，实际 %+v → %+v", before, after)
 	}
 }
+
+// 走完整回合流程再确认一次：运输船只能向己方滩头投送。同一回合里，停在己方投送点的船队正常卸货，
+// 停在对方投送点的船队停留再久也一点不卸，也不会伤到对方投送点。
+func TestSymmetricTransportsCannotDeliverToEnemyBeach(t *testing.T) {
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_symmetric")
+	if err != nil {
+		t.Fatalf("加载剧本失败：%v", err)
+	}
+	state, err := NewState(scenario, gameMap, catalog, 7)
+	if err != nil {
+		t.Fatalf("建局失败：%v", err)
+	}
+	state.FleetSessions = map[string]int{}
+	for _, unit := range state.Units {
+		switch unit.FleetID {
+		case "A-TR1":
+			unit.Coord = "2120"
+		case "A-TR2":
+			unit.Coord = "2021"
+		}
+	}
+	for turn := 1; turn <= 12; turn++ {
+		for _, event := range ResolveOrders(&state, nil) {
+			if event.Type == "supply_unloading" && strings.Contains(event.Text, "前卫运输船队") {
+				t.Fatalf("第 %d 回合停在日军投送点的美军前卫运输船队不该卸货：%s", turn, event.Text)
+			}
+		}
+	}
+	if state.ShoreSupplies["A|2021"] != 0 {
+		t.Fatalf("美军运输船不该在日军投送点留下物资，实际 %d 点", state.ShoreSupplies["A|2021"])
+	}
+	if state.ShoreSupplies["A|2120"] == 0 {
+		t.Fatal("停在己方投送点的外海运输船队应该正常卸货")
+	}
+	depot := state.Airfields["af-b-central-depot"]
+	if depot.Strength != depot.MaxStrength {
+		t.Fatalf("对方运输船停靠不应损坏日军投送点：%d/%d", depot.Strength, depot.MaxStrength)
+	}
+}
