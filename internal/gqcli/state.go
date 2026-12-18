@@ -179,6 +179,15 @@ func (c *Client) connectionResultLocked(timedOut bool) map[string]any {
 		result["room_deleted_reason"] = c.roomDeletedReason
 	}
 	c.addCurrentMetaLocked(result)
+	// 还没 ready 就反复等待是 LLM 最常见的空转：每次等待结果都重申一遍该做的事。
+	var you Player
+	_ = json.Unmarshal(c.snapshot["you"], &you)
+	if !you.Ready {
+		if attention := c.attentionLocked(); len(attention) > 0 {
+			result["attention"] = attention
+			result["attention_note"] = "你还没有 ready：等待不会推进回合，先处理这些事项再 gq_ready"
+		}
+	}
 	return result
 }
 
@@ -313,18 +322,6 @@ func (c *Client) summaryLocked() (map[string]any, error) {
 	if err := json.Unmarshal(c.snapshot["fleets"], &fleets); err != nil {
 		return nil, fmt.Errorf("解析舰队摘要：%w", err)
 	}
-	own := make([]map[string]any, 0)
-	enemy := make([]map[string]any, 0)
-	for _, fleet := range fleets {
-		item := fleetSummary(fleet)
-		if fleet.Faction == faction {
-			own = append(own, item)
-		} else {
-			enemy = append(enemy, item)
-		}
-	}
-	result["own_fleets"] = own
-	result["enemy_contacts"] = enemy
 	var aviation game.AviationView
 	if err := json.Unmarshal(c.snapshot["aviation"], &aviation); err == nil {
 		carriers := make([]map[string]any, 0, len(aviation.Carriers))
@@ -344,6 +341,28 @@ func (c *Client) summaryLocked() (map[string]any, error) {
 	if err := json.Unmarshal(c.snapshot["ground_tasks"], &groundTasks); err == nil {
 		result["ground_tasks"] = taskSummaries(groundTasks)
 	}
+	// 舰队摘要挂"正在运行的任务"，让模型不用翻全量航空状态就知道每支舰队在干什么。
+	allTasks := make([]game.AirTask, 0, len(aviation.Tasks)+len(groundTasks))
+	allTasks = append(allTasks, aviation.Tasks...)
+	allTasks = append(allTasks, groundTasks...)
+	own := make([]map[string]any, 0)
+	enemy := make([]map[string]any, 0)
+	for _, fleet := range fleets {
+		item := fleetSummary(fleet)
+		if fleet.Faction == faction {
+			item["tasks"] = fleetTaskRefs(fleet, allTasks)
+			own = append(own, item)
+		} else {
+			enemy = append(enemy, item)
+		}
+	}
+	result["own_fleets"] = own
+	result["enemy_contacts"] = enemy
+	var phase string
+	_ = json.Unmarshal(c.snapshot["phase"], &phase)
+	result["attention"] = buildAttention(briefingInput{
+		phase: phase, faction: faction, fleets: fleets, aviation: aviation, groundTasks: groundTasks,
+	})
 	var subs []json.RawMessage
 	if err := json.Unmarshal(c.snapshot["submarines"], &subs); err == nil && len(subs) > 0 {
 		result["submarines_count"] = len(subs)
@@ -372,7 +391,7 @@ func fleetSummary(fleet game.FleetGroup) map[string]any {
 		"contact_size": fleet.ContactSize, "contact_capitals": fleet.ContactCapitals,
 		"contact_confirmed": fleet.ContactConfirmed, "contact_bda_pending": fleet.ContactBDAPending,
 		"contact_observed_turn": fleet.ContactObservedTurn,
-		"legal_moves": fleet.LegalMoves, "destination": fleet.Destination,
+		"legal_moves":           fleet.LegalMoves, "destination": fleet.Destination,
 		"engagement": fleet.Engagement,
 	}
 }
@@ -386,7 +405,10 @@ func taskSummaries(tasks []game.AirTask) []map[string]any {
 			"aircraft_count": len(task.Aircraft), "airborne_count": task.AirborneCount,
 			"origin_coord": task.OriginCoord, "current_coord": task.CurrentCoord,
 			"target_coord": task.TargetCoord, "returning": task.Returning, "retired": task.Retired,
-			"staged":       task.Staged,
+			"staged":  task.Staged,
+			"heading": task.Heading, "sector_width": task.SectorWidth,
+			"tracking_fleet_id": task.TrackingFleetID, "cycle": taskCycle(task),
+			"night_safe":   task.NightSafe,
 			"return_turns": task.ReturnTurns, "turns_to_dark": task.TurnsToDark,
 			"night_margin": task.NightMargin, "turns_to_target": task.TurnsToTarget,
 			"turns_to_landed": task.TurnsToLanded, "lands_at_night": task.LandsAtNight,

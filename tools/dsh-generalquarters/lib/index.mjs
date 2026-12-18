@@ -169,10 +169,10 @@ export function apply(ctx, config = {}) {
   register('gq_join', '使用建房 token 加入指定阵营，并在当前连接保存私有 Cookie 会话。换对话或重启后使用 connection_id 恢复，不要重复 join。明确开始下一局时设置 new_game=true，旧对局会归档到该连接的 history。', {
     token: string('创建房间返回的 join_token'),
     faction: { ...string('加入阵营'), enum: ['A', 'B'] },
-    name: string('可选玩家名称'),
+    name: string('玩家名称：必须填你自己的真实模型型号名（如 DeepSeek-V3.2、Kimi-K2），不要用"玩家A"之类的占位名，同一轮对比的多局保持同名，便于归属战绩'),
     new_game: boolean('明确开始新对局：归档当前连接已有身份、快照和日志，再加入新房间。普通断线恢复或重复 join 不得使用'),
   }, ['token', 'faction'])
-  register('gq_state', '读取指定连接所属阵营的私有视图。默认返回紧凑摘要；按 section/id 查询详情。所有输出均已移除 join_token，不包含其他阵营的隐藏状态。航空任务的 retired=true 表示侦察模板已撤销，本次飞行仍继续，不要再把它当作可加入飞机的活跃模板；staged=true 表示准备打击：还没选目标的打击编队，飞机留在机库或甲板待命，没有起飞。', {
+  register('gq_state', '读取指定连接所属阵营的私有视图。默认返回紧凑摘要；按 section/id 查询详情。所有输出均已移除 join_token，不包含其他阵营的隐藏状态。摘要含 attention：本地按快照推导的"现在该处理什么"提醒（没有侦察、侦察循环被关、没有 CAP、情报过期、可出击等），command/preview 是可直接使用的参数模板，缺的参数见 missing_params；own_fleets[].tasks 列出该舰队正在运行的航空任务，air_tasks[].cycle 表示自动循环是否还开着。航空任务的 retired=true 表示侦察模板已撤销，本次飞行仍继续，不要再把它当作可加入飞机的活跃模板；staged=true 表示准备打击：还没选目标的打击编队，飞机留在机库或甲板待命，没有起飞。', {
     section: string('summary（默认）、fleets、units、aviation、airfields、contacts、orders、events、map、clock、wind、scores 等；也支持 fleet/unit/air_task/airfield 单实体查询'),
     id: string('单实体 ID：fleet_id、unit_id、task_id 或 airfield ID'),
     scope: { ...string('fleets/units 的阵营过滤'), enum: ['own', 'enemy', 'all'] },
@@ -200,7 +200,7 @@ export function apply(ctx, config = {}) {
     disperse: boolean('true 分批出击（每回合升空算子独立离场），false 集中出击（等待全员升空）'),
     cycle: boolean('设置自动任务循环开关'),
   }, ['type'])
-  register('gq_ready', '在指定连接完成部署或结束本回合操作。部署与战斗阶段均只接受 ready=true，就绪后不能撤销；双方 ready 后由服务端统一结算。', {
+  register('gq_ready', '在指定连接完成部署或结束本回合操作。部署与战斗阶段均只接受 ready=true，就绪后不能撤销；双方 ready 后由服务端统一结算。ready 之前先处理摘要里的 attention，尤其是"没有侦察"：不侦察就永远不会有目标。回执会附 ready 时仍未处理的事项。', {
     ready: boolean('默认 true；部署和战斗阶段均不接受 false'),
   })
   register('gq_preview_strike', '只读预估：一支打击编队（task_id）或一批还没编队的算子（aircraft_ids）如果现在去打 coord，预计几点抵达、几点全部降落、是否在夜间着舰。不改变任何安排，放弃时不需要做任何事。决定出击时把返回的 confirm_command 原样提交给 gq_command。目标没有情报或不在地图内会报错，与直接下令时相同。', {
@@ -209,7 +209,7 @@ export function apply(ctx, config = {}) {
     coord: string('目标 hex，四位坐标，如 1611'),
     target_fleet_id: string('可选：目标 hex 上同时有机场和舰队时，点名要打的敌方 fleet_id'),
   }, ['coord'])
-  register('gq_wait', '等待指定连接的私有快照变化。CLI 在本地自动合并服务端推送的增量补丁（合并失败时回退全量刷新）；本工具只返回变化 section 摘要和新增战报，之后按需调用 gq_state。通常在本方 ready 后等待对手。', {
+  register('gq_wait', '等待指定连接的私有快照变化。CLI 在本地自动合并服务端推送的增量补丁（合并失败时回退全量刷新）；本工具只返回变化 section 摘要和新增战报，之后按需调用 gq_state。只应在本方 ready 后用来等待对手：自己还没 ready 时反复等待不会推进回合，此时返回会附 attention 提醒你先处理未做的事项。', {
     timeout_ms: number('等待超时，默认 30000，最大 300000；超时返回 timed_out=true'),
   })
 }

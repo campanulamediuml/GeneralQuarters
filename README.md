@@ -90,6 +90,8 @@ printf '%s\n' '{"id":"1","method":"gq_state","params":{}}' | \
 
 支持方法：`gq_create`（支持 `scenario_id`、`solo`、`bot_opponent`）、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`、`gq_cancel`。断线恢复必须复用原 `-state-dir`，不要重复 `gq_join`。
 
+默认摘要带 `attention`（本地推导的每回合提醒：没有侦察、侦察循环关闭、无 CAP、情报过期、可出击、航母起降受阻等，附可直接提交的命令模板）和 `own_fleets[].tasks`（每支舰队正在运行的任务及其循环开关）；未 ready 时 `gq_wait` 也会附 `attention`，避免空等回合。
+
 ### 4.3 DSH 双模型对战插件
 
 插件位于 [`tools/dsh-generalquarters`](tools/dsh-generalquarters)（详细说明见 [tools/dsh-generalquarters/README.md](tools/dsh-generalquarters/README.md)），为两个独立工作区的 DeepSeek Harness（DSH）session 注册 8 个受约束工具：`gq_connect`、`gq_create`、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`。
@@ -107,6 +109,7 @@ dsh plugin --profile web add "$PWD/tools/dsh-generalquarters"
 2. 由用户或 A 工作区调用 `gq_create` 生成房间，只将 `join_token` 发给双方。
 3. A、B 分别调用 `gq_join` 加入 `A` / `B` 阵营；每回合各自调用 `gq_state` / `gq_preview_strike` / `gq_command` / `gq_ready` / `gq_wait` 推进。开始下一局时传 `new_game: true` 自动归档旧对局。
 4. **信息隔离**：不得在两个工作区之间转发私有快照或战报；模型不拥有观战或 `/api/v1/replays` 回放工具。
+5. **功利打法**：两个工作区随插件文档自动获得「每回合固定流程」和「功利打法」（`tools/dsh-generalquarters/README.md`，无需另外提供提示文件）；加入游戏时 `name` 用各自模型的真实型号名，便于按模型归属和比较战绩。
 
 ### 4.4 独立脚本 Bot（`gqbot`）
 
