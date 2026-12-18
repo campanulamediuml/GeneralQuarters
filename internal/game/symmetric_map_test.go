@@ -79,7 +79,7 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	if cloudCounts[1] == 0 || cloudCounts[2] == 0 || cloudCounts[3] == 0 {
 		t.Fatalf("开局应包含多云、降雨和风暴，实际各档数量 %v", cloudCounts)
 	}
-	if state.Year != 1943 || state.MaxTurns != 361 {
+	if state.Year != 1943 || state.MaxTurns != 361 || state.FleetMaxShips != 45 {
 		t.Fatalf("剧本应为 1943 年、361 回合，实际 %d / %d", state.Year, state.MaxTurns)
 	}
 
@@ -93,10 +93,10 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 		trs     int
 		coord   string
 	}{
-		"B-CV1": {faction: "B", name: "机动部队（甲）", cv: 5, bb: 3, ca: 3, dd: 3},
-		"B-CV2": {faction: "B", name: "机动部队（乙）", cv: 4, bb: 3, ca: 3, dd: 3},
-		"A-CV1": {faction: "A", name: "第1特混大队", cv: 2, cvl: 1, bb: 2, ca: 2, cl: 2, dd: 3},
-		"A-CV2": {faction: "A", name: "第2特混大队", cv: 2, cvl: 2, bb: 2, ca: 2, cl: 2, dd: 3},
+		"B-CV1": {faction: "B", name: "机动部队（甲）", cv: 5, bb: 4, ca: 3, dd: 3},
+		"B-CV2": {faction: "B", name: "机动部队（乙）", cv: 4, bb: 4, ca: 3, dd: 3},
+		"A-CV1": {faction: "A", name: "第1特混大队", cv: 3, bb: 2, ca: 2, cl: 4, dd: 3},
+		"A-CV2": {faction: "A", name: "第2特混大队", cv: 3, bb: 2, ca: 2, cl: 3, dd: 3},
 		"B-TR1": {faction: "B", name: "外海运输船队", dd: 4, trs: 4, coord: "0101"},
 		"B-TR2": {faction: "B", name: "前卫运输船队", dd: 4, trs: 4, coord: "1616"},
 		"A-TR1": {faction: "A", name: "外海运输船队", dd: 4, trs: 4, coord: "4040"},
@@ -119,8 +119,8 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 			t.Errorf("%s 的阵营为 %s，期望 %s", unit.Name, unit.Faction, fleets[unit.FleetID].faction)
 		}
 	}
-	if len(counts) != len(fleets) || len(state.Units) != 84 {
-		t.Fatalf("应为双方各 2 支航母编队、2 支运输船队，共 84 艘舰船，实际 %d 支 %d 艘", len(counts), len(state.Units))
+	if len(counts) != len(fleets) || len(state.Units) != 88 {
+		t.Fatalf("应为双方各 2 支航母编队、2 支运输船队，共 88 艘舰船，实际 %d 支 %d 艘", len(counts), len(state.Units))
 	}
 	for fleetID, expected := range fleets {
 		got := counts[fleetID]
@@ -229,22 +229,21 @@ func TestSymmetricAirGroups(t *testing.T) {
 		air   map[string]int
 	}
 	carriers := map[string]group{
-		"sym-b-cv-01":  {"翔鹤", "veteran", map[string]int{"a6m2": 6, "d4y": 6, "b6n": 6}},
-		"sym-b-cv-02":  {"瑞鹤", "veteran", map[string]int{"a6m2": 6, "d4y": 6, "b6n": 6}},
-		"sym-b-cv-03":  {"隼鹰", "veteran", map[string]int{"a6m2": 6, "d4y": 3, "b6n": 3}},
-		"sym-b-cv-04":  {"飞鹰", "veteran", map[string]int{"a6m2": 6, "d4y": 3, "b6n": 3}},
-		"sym-b-cv-05":  {"大凤", "regular", map[string]int{"a6m2": 6, "d4y": 7, "b6n": 7}},
-		"sym-b-cv-06":  {"赤城", "ace", map[string]int{"a6m2": 6, "d3a1": 6, "b5n2": 6}},
-		"sym-b-cv-07":  {"加贺", "ace", map[string]int{"a6m2": 6, "d3a1": 7, "b5n2": 7}},
-		"sym-b-cv-08":  {"飞龙", "ace", map[string]int{"a6m2": 5, "d3a1": 5, "b5n2": 5}},
-		"sym-b-cv-09":  {"苍龙", "ace", map[string]int{"a6m2": 5, "d3a1": 5, "b5n2": 5}},
-		"sym-a-cv-01":  {"企业", "veteran", map[string]int{"f6f": 11, "sbd5": 9, "tbf": 4}},
-		"sym-a-cv-02":  {"埃塞克斯", "veteran", map[string]int{"f6f": 11, "sbd5": 9, "tbf": 4}},
-		"sym-a-cv-03":  {"邦克山", "veteran", map[string]int{"f6f": 11, "sb2c": 9, "tbf": 4}},
-		"sym-a-cv-04":  {"约克城", "veteran", map[string]int{"f6f": 11, "sb2c": 9, "tbf": 4}},
-		"sym-a-cvl-01": {"独立", "veteran", map[string]int{"f6f": 6, "tbf": 3}},
-		"sym-a-cvl-02": {"圣哈辛托", "veteran", map[string]int{"f6f": 6, "tbf": 3}},
-		"sym-a-cvl-03": {"贝劳伍德", "veteran", map[string]int{"f6f": 6, "tbf": 3}},
+		"sym-b-cv-01": {"翔鹤", "veteran", map[string]int{"a6m2": 6, "d4y": 6, "b6n": 6}},
+		"sym-b-cv-02": {"瑞鹤", "veteran", map[string]int{"a6m2": 6, "d4y": 6, "b6n": 6}},
+		"sym-b-cv-03": {"隼鹰", "veteran", map[string]int{"a6m2": 6, "d4y": 3, "b6n": 3}},
+		"sym-b-cv-04": {"飞鹰", "veteran", map[string]int{"a6m2": 6, "d4y": 3, "b6n": 3}},
+		"sym-b-cv-05": {"大凤", "regular", map[string]int{"a6m2": 6, "d4y": 7, "b6n": 7}},
+		"sym-b-cv-06": {"赤城", "ace", map[string]int{"a6m2": 6, "d3a1": 6, "b5n2": 6}},
+		"sym-b-cv-07": {"加贺", "ace", map[string]int{"a6m2": 6, "d3a1": 7, "b5n2": 7}},
+		"sym-b-cv-08": {"飞龙", "ace", map[string]int{"a6m2": 5, "d3a1": 5, "b5n2": 5}},
+		"sym-b-cv-09": {"苍龙", "ace", map[string]int{"a6m2": 5, "d3a1": 5, "b5n2": 5}},
+		"sym-a-cv-01": {"企业", "veteran", map[string]int{"f6f": 11, "sbd5": 9, "tbf": 4}},
+		"sym-a-cv-02": {"埃塞克斯", "veteran", map[string]int{"f6f": 11, "sbd5": 9, "tbf": 4}},
+		"sym-a-cv-03": {"邦克山", "veteran", map[string]int{"f6f": 11, "sb2c": 9, "tbf": 4}},
+		"sym-a-cv-04": {"约克城二世", "veteran", map[string]int{"f6f": 11, "sb2c": 9, "tbf": 4}},
+		"sym-a-cv-05": {"约克城", "veteran", map[string]int{"f6f": 11, "sbd5": 9, "tbf": 4}},
+		"sym-a-cv-06": {"大黄蜂", "veteran", map[string]int{"f6f": 11, "sb2c": 9, "tbf": 4}},
 	}
 	airGroups := map[string]map[string]int{}
 	scouts := map[string]int{}
@@ -264,14 +263,14 @@ func TestSymmetricAirGroups(t *testing.T) {
 			t.Errorf("舰载水侦机型不符：%s", aircraft.Model)
 		}
 	}
-	if len(state.Aircraft) != 307 {
-		t.Fatalf("舰载机与舰载水侦总数为 %d（运输船队不带飞机），期望 307", len(state.Aircraft))
+	if len(state.Aircraft) != 335 {
+		t.Fatalf("舰载机与舰载水侦总数为 %d（运输船队不带飞机），期望 335", len(state.Aircraft))
 	}
-	if scouts["A"] != 12 || scouts["B"] != 24 {
+	if scouts["A"] != 15 || scouts["B"] != 28 {
 		t.Errorf("舰载水侦应为美军 12、日军 24，实际 %v", scouts)
 	}
 	names := map[string]bool{}
-	for _, name := range strings.Fields("翔鹤 瑞鹤 隼鹰 飞鹰 大凤 赤城 加贺 飞龙 苍龙 金刚 榛名 雾岛 比叡 大和 武藏 高雄 爱宕 妙高 羽黑 摩耶 鸟海 朝云 矶风 秋月 初月 浦风 若月 企业 埃塞克斯 邦克山 约克城 独立 圣哈辛托 贝劳伍德 衣阿华 新泽西 北卡罗来纳 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 圣胡安 奥克兰 圣菲 莫比尔 贝尔 博伊德 布拉德福德 布朗 伯恩斯 沙雷特 阳炎 不知火 早潮 初风 夏潮 雪风 天津风 时津风 崎户丸 大福丸 山浦丸 山月丸 山雾丸 金龙丸 高阳丸 爱国丸 弗莱彻 拉德纳 詹金斯 拉福莱特 奥班农 索夫利 沃勒 泰勒 伦纳德伍德 巴尼特 海伍德 迪克曼 麦考利 内维尔 多延 比德尔") {
+	for _, name := range strings.Fields("翔鹤 瑞鹤 隼鹰 飞鹰 大凤 赤城 加贺 飞龙 苍龙 长门 陆奥 金刚 榛名 雾岛 比叡 大和 武藏 高雄 爱宕 妙高 羽黑 摩耶 鸟海 朝云 矶风 秋月 初月 浦风 若月 企业 埃塞克斯 邦克山 约克城 约克城 约克城二世 大黄蜂 衣阿华 新泽西 北卡罗来纳 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 圣胡安 奥克兰 圣菲 莫比尔 哥伦比亚 蒙彼利埃 丹佛 贝尔 博伊德 布拉德福德 布朗 伯恩斯 沙雷特 阳炎 不知火 早潮 初风 夏潮 雪风 天津风 时津风 崎户丸 大福丸 山浦丸 山月丸 山雾丸 金龙丸 高阳丸 爱国丸 弗莱彻 拉德纳 詹金斯 拉福莱特 奥班农 索夫利 沃勒 泰勒 伦纳德伍德 巴尼特 海伍德 迪克曼 麦考利 内维尔 多延 比德尔") {
 		names[name] = true
 	}
 	seenNames := map[string]bool{}
@@ -284,7 +283,7 @@ func TestSymmetricAirGroups(t *testing.T) {
 	for ship, want := range map[string]struct {
 		shipType string
 		elev     int
-	}{"翔鹤": {"CV", 3}, "大凤": {"CV", 2}, "赤城": {"CV", 3}, "苍龙": {"CV", 3}, "企业": {"CV", 3}, "独立": {"CVL", 2}, "贝劳伍德": {"CVL", 2}, "衣阿华": {"BB", 0}, "北卡罗来纳": {"BB", 0}, "华盛顿": {"BB", 0}, "金刚": {"BC", 0}, "比叡": {"BC", 0}, "大和": {"BB", 0}, "高雄": {"CA", 0}, "圣胡安": {"CL", 0}, "贝尔": {"DD", 0}} {
+	}{"翔鹤": {"CV", 3}, "大凤": {"CV", 2}, "赤城": {"CV", 3}, "苍龙": {"CV", 3}, "企业": {"CV", 3}, "约克城二世": {"CV", 3}, "长门": {"BB", 0}, "衣阿华": {"BB", 0}, "北卡罗来纳": {"BB", 0}, "华盛顿": {"BB", 0}, "金刚": {"BC", 0}, "比叡": {"BC", 0}, "大和": {"BB", 0}, "高雄": {"CA", 0}, "圣胡安": {"CL", 0}, "贝尔": {"DD", 0}} {
 		unit := unitByName(state, ship)
 		if unit == nil || unit.Type != want.shipType {
 			t.Errorf("缺少 %s 或舰种应为 %s", ship, want.shipType)
