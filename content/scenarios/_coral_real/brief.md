@@ -1,6 +1,6 @@
 # 珊瑚海 · 1942 年 5 月
 
-[返回剧本附录](README.md) · 对应配置：[`content/scenarios/_coral_real/scenario.json`](../content/scenarios/_coral_real/scenario.json)
+[返回剧本附录](../../../剧本/README.md) · 对应配置：[`content/scenarios/_coral_real/scenario.json`](scenario.json)
 
 ## 战役简报
 
@@ -17,7 +17,7 @@
 | 项目 | 内容 |
 |---|---|
 | 投送目标 | 日军在莫尔兹比港投送 20 点物资；结算时仍有至少 20 点，日军获得 20 VP，否则美军获得 20 VP |
-| 战果 VP | 击沉舰船、航母瘫痪和摧毁航空算子按[通用附录 A](README.md#附录-a胜利结算表)计算 |
+| 战果 VP | 击沉舰船、航母瘫痪和摧毁航空算子按[通用附录 A](../../../剧本/README.md#附录-a胜利结算表)计算 |
 | 结算点 | 第 360 回合；一方全军覆没时立即结束 |
 | 战略胜利限制 | 日军必须保有至少 20 点投送物资，才可获得战略胜利 |
 

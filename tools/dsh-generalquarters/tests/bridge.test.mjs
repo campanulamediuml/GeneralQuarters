@@ -108,7 +108,7 @@ test('DSH 插件只注册受约束的 GQ 工具和两个文档工具', async () 
   const { ctx, tools, dispose } = pluginContext()
   apply(ctx, { cliPath: process.execPath, cliArgs: [fakeCLI] })
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_playbook', 'gq_preview_strike', 'gq_readme', 'gq_ready', 'gq_state', 'gq_wait',
+    'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_playbook', 'gq_preview_strike', 'gq_readme', 'gq_ready', 'gq_rulebook', 'gq_scenario', 'gq_state', 'gq_wait',
   ])
   const preview = tools.find(tool => tool.name === 'gq_preview_strike')
   assert.deepEqual(preview.parameters.required, ['coord'])

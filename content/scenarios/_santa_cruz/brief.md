@@ -1,6 +1,6 @@
 # 圣克鲁斯 · 1942 年 10 月
 
-[返回剧本附录](README.md) · 对应配置：[`content/scenarios/_santa_cruz/scenario.json`](../content/scenarios/_santa_cruz/scenario.json)
+[返回剧本附录](../../../剧本/README.md) · 对应配置：[`content/scenarios/_santa_cruz/scenario.json`](scenario.json)
 
 ## 战役简报
 

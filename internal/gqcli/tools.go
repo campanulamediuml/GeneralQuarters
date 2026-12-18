@@ -54,6 +54,18 @@ func (c *Client) call(ctx context.Context, request Request) (any, error) {
 			return nil, err
 		}
 		return c.wait(ctx, params)
+	case "gq_rulebook":
+		var params rulebookParams
+		if err := decodeParams(request.Params, &params); err != nil {
+			return nil, err
+		}
+		return c.rulebook(ctx, params)
+	case "gq_scenario":
+		var params scenarioDocParams
+		if err := decodeParams(request.Params, &params); err != nil {
+			return nil, err
+		}
+		return c.scenarioDoc(ctx, params)
 	default:
 		return nil, &ToolError{Message: "未知工具：" + request.Method, Kind: "protocol"}
 	}

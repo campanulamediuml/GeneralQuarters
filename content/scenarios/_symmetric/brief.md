@@ -1,6 +1,6 @@
 # 对称海域 · 1943 年（架空）
 
-[返回剧本附录](README.md) · 对应配置：[`content/scenarios/_symmetric/scenario.json`](../content/scenarios/_symmetric/scenario.json)
+[返回剧本附录](../../../剧本/README.md) · 对应配置：[`content/scenarios/_symmetric/scenario.json`](scenario.json)
 
 ## 战役简报
 
@@ -29,7 +29,7 @@
 | 初始天气 | 按通用规则生成 0–3 层云；云层每 3 回合移动一次 |
 | 胜负结算 | 第 144 回合按双方 VP 比值结算；一方全军覆没时立即结束 |
 
-战果 VP 按[通用附录 A](README.md#附录-a胜利结算表)计算。双方 VP 比值小于 1.25 为平分秋色，1.25–2 为战术胜利，大于 2 为战略胜利。本剧本没有投送目标，因此没有战略胜利的投送限制。
+战果 VP 按[通用附录 A](../../../剧本/README.md#附录-a胜利结算表)计算。双方 VP 比值小于 1.25 为平分秋色，1.25–2 为战术胜利，大于 2 为战略胜利。本剧本没有投送目标，因此没有战略胜利的投送限制。
 
 ## 地图与部署区
 

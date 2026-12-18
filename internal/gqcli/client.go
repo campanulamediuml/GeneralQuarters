@@ -467,6 +467,29 @@ func (c *Client) postJSON(ctx context.Context, path string, request any, target 
 	return response.Cookies(), nil
 }
 
+func (c *Client) getJSON(ctx context.Context, path string, target any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.cfg.ServerURL+path, nil)
+	if err != nil {
+		return err
+	}
+	response, err := c.http.Do(req)
+	if err != nil {
+		return &ToolError{Message: "连接服务端失败：" + err.Error(), Kind: "connection"}
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(response.Body, 2<<20))
+	if err != nil {
+		return err
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return domainError(response.StatusCode, body, "HTTP 请求失败")
+	}
+	if err := json.Unmarshal(body, target); err != nil {
+		return fmt.Errorf("解析服务端响应：%w", err)
+	}
+	return nil
+}
+
 func (c *Client) loadSession() {
 	data, err := os.ReadFile(filepath.Join(c.cfg.StateDir, "session.json"))
 	if err != nil {

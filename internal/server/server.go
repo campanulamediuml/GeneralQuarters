@@ -544,6 +544,9 @@ func New(store *store.Store, contentDir string, secureCookie bool, logDir string
 func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/rooms", s.createRoom)
 	mux.HandleFunc("POST /api/v1/rooms/join", s.joinRoom)
+	mux.HandleFunc("GET /api/v1/rulebook", s.rulebookDoc)
+	mux.HandleFunc("GET /api/v1/scenarios", s.listScenarioDocs)
+	mux.HandleFunc("GET /api/v1/scenarios/{id}/brief", s.scenarioBriefDoc)
 	mux.HandleFunc("GET /api/v1/watch/", s.resolveWatchRoom)
 	mux.HandleFunc("GET /api/v1/replays", s.listReplays)
 	mux.HandleFunc("GET /api/v1/replays/{roomID}/turns/{turn}", s.replayTurn)

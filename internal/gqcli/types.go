@@ -82,6 +82,14 @@ type waitParams struct {
 	TimeoutMS int `json:"timeout_ms"`
 }
 
+type rulebookParams struct {
+	Section string `json:"section"`
+}
+
+type scenarioDocParams struct {
+	ScenarioID string `json:"scenario_id"`
+}
+
 type readyParams struct {
 	Ready *bool `json:"ready"`
 }

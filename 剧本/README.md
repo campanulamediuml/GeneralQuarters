@@ -2,24 +2,24 @@
 
 本目录收录各剧本的背景、胜负条件、地图、部署、舰队与航空编成、陆上基地和特殊规则。每套剧本单独成文：
 
-- [珊瑚海 · 1942 年 5 月](珊瑚海.md)
-- [中途岛 · 1942 年 6 月](中途岛.md)
-- [圣克鲁斯 · 1942 年 10 月](圣克鲁斯.md)
-- [马里亚纳 · 1944 年 6 月（架空）](马里亚纳.md)
-- [马里亚纳 · 1944 年 6 月（历史编成）](马里亚纳历史.md)
-- [对称海域 · 1943 年（架空）](对称海域.md)
+- [珊瑚海 · 1942 年 5 月](../content/scenarios/_coral_real/brief.md)
+- [中途岛 · 1942 年 6 月](../content/scenarios/_midway/brief.md)
+- [圣克鲁斯 · 1942 年 10 月](../content/scenarios/_santa_cruz/brief.md)
+- [马里亚纳 · 1944 年 6 月（架空）](../content/scenarios/_marianas/brief.md)
+- [马里亚纳 · 1944 年 6 月（历史编成）](../content/scenarios/_marianas_historical/brief.md)
+- [对称海域 · 1943 年（架空）](../content/scenarios/_symmetric/brief.md)
 
-通用判定方法见[《规则书》](../规则书.md)，引擎实现与剧本字段说明见[《实现注记》](../实现注记.md)。剧本中的机制摘要只用于说明剧本目标；发生表述差异时，以《规则书》的通用规则和对应剧本的特殊规则为准。
+通用判定方法见[《规则书》](../content/docs/rulebook.md)，引擎实现与剧本字段说明见[《实现注记》](../实现注记.md)。剧本中的机制摘要只用于说明剧本目标；发生表述差异时，以《规则书》的通用规则和对应剧本的特殊规则为准。
 
 ## 目录
 
 1. 通用剧本参数
-2. [珊瑚海 1942](珊瑚海.md)
-3. [中途岛 1942](中途岛.md)
-4. [圣克鲁斯 1942](圣克鲁斯.md)
-5. [马里亚纳 1944（架空）](马里亚纳.md)
-6. [马里亚纳 1944（历史编成）](马里亚纳历史.md)
-7. [对称海域 1943（架空）](对称海域.md)
+2. [珊瑚海 1942](../content/scenarios/_coral_real/brief.md)
+3. [中途岛 1942](../content/scenarios/_midway/brief.md)
+4. [圣克鲁斯 1942](../content/scenarios/_santa_cruz/brief.md)
+5. [马里亚纳 1944（架空）](../content/scenarios/_marianas/brief.md)
+6. [马里亚纳 1944（历史编成）](../content/scenarios/_marianas_historical/brief.md)
+7. [对称海域 1943（架空）](../content/scenarios/_symmetric/brief.md)
 8. 附录 A：胜利结算表
 9. 附录 B：剧本特殊规则汇总
 

@@ -1,6 +1,6 @@
 # General Quarters API
 
-本文描述当前服务端实现的 HTTP、WebSocket、命令和快照契约。游戏规则见 `规则书.md`，剧本说明见 `剧本/README.md` 及同目录的独立剧本文档；本文不重复战斗公式。
+本文描述当前服务端实现的 HTTP、WebSocket、命令和快照契约。游戏规则见 `content/docs/rulebook.md`，剧本说明见 `剧本/README.md` 与各剧本 `content/scenarios/<id>/brief.md`；本文不重复战斗公式。规则书与剧本公开说明也可通过 2.5 的只读接口获取。
 
 - 在线速查：`GET /api/docs`
 - 完整在线协议文档：`/api-docs`
@@ -167,6 +167,18 @@ Content-Type: application/json
 ```
 
 数组只包含当前阵营可见的最近 100 条事件，并按事件 ID 升序返回。
+
+## 2.5 公开文档（规则书与剧本说明）
+
+只读、无需会话。内容直接读数据目录，改文档后立即生效，不需要重启。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/rulebook` | 规则书全文：`{"document":"rulebook","markdown":"..."}` |
+| GET | `/api/v1/scenarios` | 公开剧本列表：`id/name/year/description/max_turns/map_rows/map_cols/has_brief`，按历史时间排序 |
+| GET | `/api/v1/scenarios/{id}/brief` | 该剧本公开说明：`{"id","name","markdown"}`；无说明返回 404，ID 非法返回 400 |
+
+说明文件位置：规则书 `content/docs/rulebook.md`，剧本 `content/scenarios/<id>/brief.md`。**这些接口只提供公开文字**；双方完整编成仍在 `scenario.json` 中，属于对局内部数据，不通过这些接口下发。
 
 ## 3. 命令 RPC
 

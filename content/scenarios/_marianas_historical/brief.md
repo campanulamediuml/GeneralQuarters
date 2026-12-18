@@ -1,6 +1,6 @@
 # 马里亚纳 · 1944 年 6 月（历史编成）
 
-[返回剧本附录](README.md) · 对应配置：[`content/scenarios/_marianas_historical/scenario.json`](../content/scenarios/_marianas_historical/scenario.json)
+[返回剧本附录](../../../剧本/README.md) · 对应配置：[`content/scenarios/_marianas_historical/scenario.json`](scenario.json)
 
 ## 战役简报
 
@@ -18,7 +18,7 @@
 |---|---|
 | 登陆目标 | 塞班（2763）、天宁（2863）、关岛（3162）各投送 40 点物资 |
 | 投送 VP | 三个地点各有 40 VP，初始均由日军持有；某地实时达到 40 点后，日军失去该地 40 VP、美军获得该地 40 VP；跌回 40 以下时立即还给日军 |
-| 战果 VP | 击沉舰船、航母瘫痪和摧毁航空算子按[通用附录 A](README.md#附录-a胜利结算表)计算 |
+| 战果 VP | 击沉舰船、航母瘫痪和摧毁航空算子按[通用附录 A](../../../剧本/README.md#附录-a胜利结算表)计算 |
 | 结算点 | 第 360 回合；一方全军覆没时立即结束 |
 | 战略胜利限制 | 美军必须完成全部三个登陆目标；缺少任意一个，最高为战术胜利 |
 

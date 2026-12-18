@@ -19,7 +19,7 @@ General Quarters 模拟 1942–1944 年太平洋战场上的航母机动部队�
 
 ## 2. 规则介绍
 
-完整判定表与边界条件见 [规则书.md](规则书.md)，界面操作说明见 [操作指引.md](操作指引.md)，规则到代码的对应见 [实现注记.md](实现注记.md)（网页端均可在 `/rules`、`/guide` 在线阅读）。以下为核心骨架：
+完整判定表与边界条件见 [规则书.md](content/docs/rulebook.md)，界面操作说明见 [操作指引.md](操作指引.md)，规则到代码的对应见 [实现注记.md](实现注记.md)（网页端均可在 `/rules`、`/guide` 在线阅读）。以下为核心骨架：
 
 - **尺度与环境**：每格 25 海里、每回合 20 分钟（每天 72 回合）；含昼夜时间窗（整备/起飞/入夜回收）、每 3 回合漂移的动态云层天气（晴/多云/降雨/风暴）以及影响航母甲板容量的动态风场。
 - **侦察与情报**：
@@ -46,12 +46,12 @@ General Quarters 模拟 1942–1944 年太平洋战场上的航母机动部队�
 
 | `scenario_id` | 剧本 | 地图与回合上限 | 战役看点与目标 | 详细简报 |
 |---|---|---:|---|---|
-| `_coral_real` | 珊瑚海 · 1942 年 5 月（默认） | 64×52 · 360 回合 | 早期航母小编队遭遇战；日军需向莫尔兹比港投送并保有 20 点滩头物资 | [珊瑚海.md](剧本/珊瑚海.md) |
-| `_midway` | 中途岛 · 1942 年 6 月 | 80×40 · 216 回合 | 美军 TF16/TF17 单方随时进场伏击；美军初始 1 VP，日军登陆中途岛达 20 点扣美 1 分并奖 40 VP | [中途岛.md](剧本/中途岛.md) |
-| `_santa_cruz` | 圣克鲁斯 · 1942 年 10 月 | 63×77 · 360 回合 | 瓜岛补给线争夺：美军增援亨德森机场、日军增援塔萨法隆加（0 跑道基地）各按存货实时 1 VP；日军每损 1 航空算子美军得 0.5 VP | [圣克鲁斯.md](剧本/圣克鲁斯.md) |
-| `_marianas_historical` | 马里亚纳 · 1944 年 6 月（历史编成） | 89×60 · 360 回合 | TF58 对阵小泽机动部队，大编队空战与三岛（塞班/天宁/关岛各 40 点）两栖登陆 | [马里亚纳历史.md](剧本/马里亚纳历史.md) |
-| `_marianas` | 马里亚纳 · 1944 年 6 月（架空） | 89×60 · 360 回合 | 扩编海空决战（舰队上限 45 艘，日军含四支航母群 17 航母与栗田 10 战列舰），三岛各 40 点登陆争夺 | [马里亚纳.md](剧本/马里亚纳.md) |
-| `_symmetric` | 对称海域 · 1943 年（架空） | 40×40 · 144 回合 | 中央对称海图，日军左上（翔鹤瑞鹤隼鹰飞鹰信浓 + 大和武藏金刚级）对美军右下（埃塞克斯级四舰 + 独立级三舰 + 衣阿华级），各 3 座水机基地，无陆基航空兵 | [对称海域.md](剧本/对称海域.md) |
+| `_coral_real` | 珊瑚海 · 1942 年 5 月（默认） | 64×52 · 360 回合 | 早期航母小编队遭遇战；日军需向莫尔兹比港投送并保有 20 点滩头物资 | [珊瑚海.md](content/scenarios/_coral_real/brief.md) |
+| `_midway` | 中途岛 · 1942 年 6 月 | 80×40 · 216 回合 | 美军 TF16/TF17 单方随时进场伏击；美军初始 1 VP，日军登陆中途岛达 20 点扣美 1 分并奖 40 VP | [中途岛.md](content/scenarios/_midway/brief.md) |
+| `_santa_cruz` | 圣克鲁斯 · 1942 年 10 月 | 63×77 · 360 回合 | 瓜岛补给线争夺：美军增援亨德森机场、日军增援塔萨法隆加（0 跑道基地）各按存货实时 1 VP；日军每损 1 航空算子美军得 0.5 VP | [圣克鲁斯.md](content/scenarios/_santa_cruz/brief.md) |
+| `_marianas_historical` | 马里亚纳 · 1944 年 6 月（历史编成） | 89×60 · 360 回合 | TF58 对阵小泽机动部队，大编队空战与三岛（塞班/天宁/关岛各 40 点）两栖登陆 | [马里亚纳历史.md](content/scenarios/_marianas_historical/brief.md) |
+| `_marianas` | 马里亚纳 · 1944 年 6 月（架空） | 89×60 · 360 回合 | 扩编海空决战（舰队上限 45 艘，日军含四支航母群 17 航母与栗田 10 战列舰），三岛各 40 点登陆争夺 | [马里亚纳.md](content/scenarios/_marianas/brief.md) |
+| `_symmetric` | 对称海域 · 1943 年（架空） | 40×40 · 144 回合 | 中央对称海图，日军左上（翔鹤瑞鹤隼鹰飞鹰信浓 + 大和武藏金刚级）对美军右下（埃塞克斯级四舰 + 独立级三舰 + 衣阿华级），各 3 座水机基地，无陆基航空兵 | [对称海域.md](content/scenarios/_symmetric/brief.md) |
 
 剧本、单位卡与地图数据分别位于 `content/scenarios/`、`content/units/`、`content/maps/`。
 
@@ -88,13 +88,15 @@ printf '%s\n' '{"id":"1","method":"gq_state","params":{}}' | \
   .gq/bin/gqcli -server http://127.0.0.1:8100 -state-dir .gq/dsh/player-a
 ```
 
-支持方法：`gq_create`（支持 `scenario_id`、`solo`、`bot_opponent`）、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`、`gq_cancel`。断线恢复必须复用原 `-state-dir`，不要重复 `gq_join`。
+支持方法：`gq_create`（支持 `scenario_id`、`solo`、`bot_opponent`）、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`、`gq_rulebook`、`gq_scenario`、`gq_cancel`。断线恢复必须复用原 `-state-dir`，不要重复 `gq_join`。
+
+`gq_rulebook` 按章节读服务端规则书（默认只返回目录），`gq_scenario` 读剧本公开说明（不带参数时读本局剧本，未进房时列出公开剧本）。
 
 默认摘要带 `attention`（本地推导的每回合提醒：没有侦察、侦察循环关闭、无 CAP、情报过期、可出击、航母起降受阻等，附可直接提交的命令模板）和 `own_fleets[].tasks`（每支舰队正在运行的任务及其循环开关）；未 ready 时 `gq_wait` 也会附 `attention`，避免空等回合。
 
 ### 4.3 DSH 双模型对战插件
 
-插件位于 [`tools/dsh-generalquarters`](tools/dsh-generalquarters)（详细说明见 [tools/dsh-generalquarters/README.md](tools/dsh-generalquarters/README.md)），为两个独立工作区的 DeepSeek Harness（DSH）session 注册 10 个受约束工具：`gq_connect`、`gq_create`、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`，以及无需连接即可读取文档的 `gq_readme`、`gq_playbook`。
+插件位于 [`tools/dsh-generalquarters`](tools/dsh-generalquarters)（详细说明见 [tools/dsh-generalquarters/README.md](tools/dsh-generalquarters/README.md)），为两个独立工作区的 DeepSeek Harness（DSH）session 注册 12 个受约束工具：`gq_connect`、`gq_create`、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`，无需连接即可读取文档的 `gq_readme`、`gq_playbook`，以及读取服务端规则书与剧本公开说明的 `gq_rulebook`、`gq_scenario`。
 
 ```bash
 go build -o .gq/bin/gqcli ./cmd/gqcli

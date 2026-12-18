@@ -231,6 +231,12 @@ export function apply(ctx, config = {}) {
   }
   registerDoc('gq_readme', 'README.md', '读取 General Quarters 插件的完整接入文档：连接与房间、每回合固定流程、attention 提醒、工具与信息边界。不需要参数，也不需要先建立连接。')
   registerDoc('gq_playbook', 'PLAYBOOK.md', '读取 General Quarters《功利打法》：按终局 VP 比值做取舍，含计分优先级、补侦察确认战果、交换比、投送与滩头、航空兵节奏、残局处理和模型间对比规则。以赢为目标时请在对局开始前读取。不需要参数，也不需要先建立连接。')
+  register('gq_rulebook', '读取服务端当前使用的规则书。不带参数返回章节目录；用 section 取某一章/节全文（如 "9"、"9.2"），section="all" 返回整本。规则以服务端这份为准，不要凭记忆。', {
+    section: string('章节编号或标题关键词，例如 "8"、"9.2"、"母舰沉没"；省略返回目录，"all" 返回全文'),
+  })
+  register('gq_scenario', '读取剧本公开说明。不带参数：已加入房间时读本局剧本，未加入时返回公开剧本列表；scenario_id="list" 同样返回列表。只含公开背景、目标与特殊规则，不含双方完整编成。', {
+    scenario_id: string('剧本 ID，如 _coral_real、_midway、_santa_cruz、_marianas_historical、_marianas、_symmetric；省略时读本局剧本或列表'),
+  })
 }
 
 function normalizeServer(value) {
