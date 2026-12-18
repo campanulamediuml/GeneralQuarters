@@ -15,7 +15,7 @@ func symmetricMirrorCoord(t *testing.T, coord string) string {
 	return Coord(41-row, 41-col)
 }
 
-// 对称海域 40×40：日军左上、美军右下，地形 / 部署区 / 水机基地全部中心对称。
+// 对称海域 40×40：日军左上、美军右下，地形 / 部署区 / 水机基地 / 中央投送点全部中心对称。
 func TestSymmetricScenarioLayout(t *testing.T) {
 	scenario, gameMap, catalog, err := LoadScenario("../../content", "_symmetric")
 	if err != nil {
@@ -79,21 +79,28 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	if cloudCounts[1] == 0 || cloudCounts[2] == 0 || cloudCounts[3] == 0 {
 		t.Fatalf("开局应包含多云、降雨和风暴，实际各档数量 %v", cloudCounts)
 	}
-	if state.Year != 1943 || state.MaxTurns != 144 {
-		t.Fatalf("剧本应为 1943 年、144 回合，实际 %d / %d", state.Year, state.MaxTurns)
+	if state.Year != 1943 || state.MaxTurns != 361 {
+		t.Fatalf("剧本应为 1943 年、361 回合，实际 %d / %d", state.Year, state.MaxTurns)
 	}
 
+	// 航母编队从部署区随机出生；运输船队固定出生在剧本写死的坐标（角落 / 接近中场），不参与部署区检查。
 	fleets := map[string]struct {
 		faction string
 		name    string
 		cv, cvl int
 		bb, ca  int
 		cl, dd  int
+		trs     int
+		coord   string
 	}{
 		"B-CV1": {faction: "B", name: "机动部队（甲）", cv: 3, cvl: 1, bb: 3, ca: 3, dd: 3},
 		"B-CV2": {faction: "B", name: "机动部队（乙）", cv: 2, cvl: 2, bb: 3, ca: 3, dd: 3},
 		"A-CV1": {faction: "A", name: "第1特混大队", cv: 2, cvl: 1, bb: 2, ca: 2, cl: 2, dd: 3},
 		"A-CV2": {faction: "A", name: "第2特混大队", cv: 2, cvl: 2, bb: 2, ca: 2, cl: 2, dd: 3},
+		"B-TR1": {faction: "B", name: "外海运输船队", dd: 4, trs: 4, coord: "0101"},
+		"B-TR2": {faction: "B", name: "前卫运输船队", dd: 4, trs: 4, coord: "1616"},
+		"A-TR1": {faction: "A", name: "外海运输船队", dd: 4, trs: 4, coord: "4040"},
+		"A-TR2": {faction: "A", name: "前卫运输船队", dd: 4, trs: 4, coord: "2525"},
 	}
 	fleetCoord := map[string]string{}
 	counts := map[string]map[string]int{}
@@ -112,13 +119,20 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 			t.Errorf("%s 的阵营为 %s，期望 %s", unit.Name, unit.Faction, fleets[unit.FleetID].faction)
 		}
 	}
-	if len(counts) != len(fleets) || len(state.Units) != 51 {
-		t.Fatalf("应为双方各 2 支编队、共 51 艘舰船，实际 %d 支 %d 艘", len(counts), len(state.Units))
+	if len(counts) != len(fleets) || len(state.Units) != 83 {
+		t.Fatalf("应为双方各 2 支航母编队、2 支运输船队，共 83 艘舰船，实际 %d 支 %d 艘", len(counts), len(state.Units))
 	}
 	for fleetID, expected := range fleets {
 		got := counts[fleetID]
-		if got["CV"] != expected.cv || got["CVL"] != expected.cvl || got["BB"]+got["BC"] != expected.bb || got["CA"] != expected.ca || got["CL"] != expected.cl || got["DD"] != expected.dd {
-			t.Errorf("%s 编成应为 %d CV＋%d CVL＋%d BB＋%d CA＋%d CL＋%d DD，实际 %v", expected.name, expected.cv, expected.cvl, expected.bb, expected.ca, expected.cl, expected.dd, got)
+		if got["CV"] != expected.cv || got["CVL"] != expected.cvl || got["BB"]+got["BC"] != expected.bb || got["CA"] != expected.ca || got["CL"] != expected.cl || got["DD"] != expected.dd || got["TRS"] != expected.trs {
+			t.Errorf("%s 编成应为 %d CV＋%d CVL＋%d BB＋%d CA＋%d CL＋%d DD＋%d TRS，实际 %v", expected.name, expected.cv, expected.cvl, expected.bb, expected.ca, expected.cl, expected.dd, expected.trs, got)
+		}
+		if expected.coord != "" {
+			leader := state.Units[firstUnitOfFleet(state, fleetID)]
+			if fleetCoord[fleetID] != expected.coord || leader == nil || !leader.DeployFixed {
+				t.Errorf("%s 应固定出生在 %s，实际 %s（固定=%v）", expected.name, expected.coord, fleetCoord[fleetID], leader != nil && leader.DeployFixed)
+			}
+			continue
 		}
 		zone := zones[expected.faction]
 		moves := DeployMoves(state, state.Units[firstUnitOfFleet(state, fleetID)])
@@ -142,8 +156,26 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 		{"af-a-pby-3727", "af-b-h6k-0414"},
 		{"af-a-pby-2737", "af-b-h6k-1404"},
 	}
-	if len(state.Airfields) != len(airfieldPairs)*2 {
-		t.Fatalf("机场数量为 %d，期望 %d（只保留水机基地）", len(state.Airfields), len(airfieldPairs)*2)
+	// 中央两个相邻的投送点：2020 只收日军的货，2121 只收美军的货，互为中心对称。
+	depots := state.Airfields
+	if depots["af-b-central-depot"] == nil || depots["af-a-central-depot"] == nil {
+		t.Fatalf("缺少中央投送点：%v", depots)
+	}
+	jpDepot, usDepot := depots["af-b-central-depot"], depots["af-a-central-depot"]
+	if jpDepot.Coord != "2021" || jpDepot.Faction != "B" || usDepot.Coord != "2120" || usDepot.Faction != "A" {
+		t.Fatalf("投送点坐标或阵营错误：%+v / %+v", jpDepot, usDepot)
+	}
+	if Distance(jpDepot.Coord, usDepot.Coord) != 1 || usDepot.Coord != symmetricMirrorCoord(t, jpDepot.Coord) {
+		t.Fatalf("两个投送点应相邻且中心对称：%s / %s", jpDepot.Coord, usDepot.Coord)
+	}
+	if !isSupplyBase(state, "B", "2021") || !isSupplyBase(state, "A", "2120") || isSupplyBase(state, "A", "2021") || isSupplyBase(state, "B", "2120") {
+		t.Fatalf("投送点应只作为己方补给基地：%v", state.SupplyBases)
+	}
+	if jpDepot.Runways != usDepot.Runways || jpDepot.Radar != usDepot.Radar || jpDepot.HeavyAA != usDepot.HeavyAA || jpDepot.LightAA != usDepot.LightAA || jpDepot.Coastal != usDepot.Coastal {
+		t.Errorf("投送点属性不对称：%+v / %+v", jpDepot, usDepot)
+	}
+	if len(state.Airfields) != len(airfieldPairs)*2+2 {
+		t.Fatalf("机场数量为 %d，期望 %d（三对水机基地＋两个投送点）", len(state.Airfields), len(airfieldPairs)*2+2)
 	}
 	for _, pair := range airfieldPairs {
 		blue := state.Airfields[pair[0]]
@@ -232,13 +264,13 @@ func TestSymmetricAirGroups(t *testing.T) {
 		}
 	}
 	if len(state.Aircraft) != 255 {
-		t.Fatalf("舰载机与舰载水侦总数为 %d，期望 255", len(state.Aircraft))
+		t.Fatalf("舰载机与舰载水侦总数为 %d（运输船队不带飞机），期望 255", len(state.Aircraft))
 	}
 	if scouts["A"] != 12 || scouts["B"] != 24 {
 		t.Errorf("舰载水侦应为美军 12、日军 24，实际 %v", scouts)
 	}
 	names := map[string]bool{}
-	for _, name := range strings.Fields("翔鹤 瑞鹤 隼鹰 飞鹰 信浓 龙凤 千岁 千代田 金刚 榛名 雾岛 比叡 大和 武藏 高雄 爱宕 妙高 羽黑 摩耶 鸟海 朝云 矶风 秋月 初月 浦风 若月 企业 埃塞克斯 邦克山 约克城 独立 圣哈辛托 贝劳伍德 衣阿华 新泽西 北卡罗来纳 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 圣胡安 奥克兰 圣菲 莫比尔 贝尔 博伊德 布拉德福德 布朗 伯恩斯 沙雷特") {
+	for _, name := range strings.Fields("翔鹤 瑞鹤 隼鹰 飞鹰 信浓 龙凤 千岁 千代田 金刚 榛名 雾岛 比叡 大和 武藏 高雄 爱宕 妙高 羽黑 摩耶 鸟海 朝云 矶风 秋月 初月 浦风 若月 企业 埃塞克斯 邦克山 约克城 独立 圣哈辛托 贝劳伍德 衣阿华 新泽西 北卡罗来纳 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 圣胡安 奥克兰 圣菲 莫比尔 贝尔 博伊德 布拉德福德 布朗 伯恩斯 沙雷特 阳炎 不知火 早潮 初风 夏潮 雪风 天津风 时津风 崎户丸 大福丸 山浦丸 山月丸 山雾丸 金龙丸 高阳丸 爱国丸 弗莱彻 拉德纳 詹金斯 拉福莱特 奥班农 索夫利 沃勒 泰勒 伦纳德伍德 巴尼特 海伍德 迪克曼 麦考利 内维尔 多延 比德尔") {
 		names[name] = true
 	}
 	seenNames := map[string]bool{}
@@ -295,4 +327,76 @@ func unitByName(state State, name string) *Unit {
 		}
 	}
 	return nil
+}
+
+// 对称海域的投送任务：双方运输船队各 4 艘运输船、每艘 10 点货，只能卸在己方的中央投送点；
+// 基地现存物资按每点 1 VP 实时计分，敌方运输船停在对方投送点上不卸货。
+func TestSymmetricSupplyRun(t *testing.T) {
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_symmetric")
+	if err != nil {
+		t.Fatalf("加载剧本失败：%v", err)
+	}
+	state, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatalf("建局失败：%v", err)
+	}
+	for fleetID, depot := range map[string]string{"B-TR1": "2021", "B-TR2": "2021", "A-TR1": "2120", "A-TR2": "2120"} {
+		cargo := 0
+		for _, unit := range state.Units {
+			if unit.FleetID != fleetID {
+				continue
+			}
+			if unit.Type == "TRS" && unit.Card.Cargo != 10 {
+				t.Fatalf("%s %s 应装 10 点物资，实际 %d", fleetID, unit.Name, unit.Card.Cargo)
+			}
+			if unit.Type == "TRS" {
+				cargo += unit.Card.Cargo
+			}
+			unit.Coord = depot
+		}
+		if cargo != 40 {
+			t.Fatalf("%s 运输船应共载 40 点物资，实际 %d", fleetID, cargo)
+		}
+		if state.FleetSessions == nil {
+			state.FleetSessions = map[string]int{}
+		}
+		state.FleetSessions[fleetID] = 3
+	}
+	events := resolveUnloading(&state)
+	if state.ShoreSupplies["B|2021"] != 8 || state.ShoreSupplies["A|2120"] != 8 {
+		t.Fatalf("停留 3 回合后两支船队各应卸 4 点，实际日军 %d / 美军 %d：%v", state.ShoreSupplies["B|2021"], state.ShoreSupplies["A|2120"], events)
+	}
+	vp := VictoryPoints(state)
+	if vp["A"] != 8 || vp["B"] != 8 {
+		t.Fatalf("投送物资应按每点 1 VP 计分，实际 %+v", vp)
+	}
+	for _, event := range events {
+		if event.Type == "fleet_exposed" {
+			t.Fatalf("往己方投送点卸货不应暴露舰队：%s", event.Text)
+		}
+	}
+
+	// 美军运输船队开到日军投送点上：停留再久也不卸货。
+	for _, unit := range state.Units {
+		if unit.FleetID == "A-TR2" {
+			unit.Coord = "2021"
+		}
+	}
+	state.FleetSessions["A-TR2"] = 9
+	resolveUnloading(&state)
+	if state.ShoreSupplies["A|2021"] != 0 {
+		t.Fatalf("敌方运输船不该在对方投送点卸货，实际卸了 %d 点", state.ShoreSupplies["A|2021"])
+	}
+	depot := state.Airfields["af-b-central-depot"]
+	if depot.Strength != depot.MaxStrength {
+		t.Fatalf("敌方运输船停靠不应损坏投送点：%d/%d", depot.Strength, depot.MaxStrength)
+	}
+
+	// 物资被炸掉后 VP 同步回落：每少 1 点少 1 VP。
+	before := VictoryPoints(state)
+	removeShoreSupplies(&state, "B", "2021", 3)
+	after := VictoryPoints(state)
+	if before["B"]-after["B"] != 3 || before["A"] != after["A"] {
+		t.Fatalf("基地物资减少 3 点后日军 VP 应少 3，实际 %+v → %+v", before, after)
+	}
 }

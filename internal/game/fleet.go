@@ -469,7 +469,9 @@ func unitUnloading(state State, unit *Unit) *Airfield {
 	if !fleetCanEnter(state, unit.Coord, FleetHasCarrier(state, FleetKey(unit))) {
 		return nil
 	}
-	if airfield := shoreTargetAt(state, unit.Faction, unit.Coord); airfield != nil {
+	// 对方的补给基地是有守军驻守的锚地，不是可以抢滩的敌占机场：敌方运输船停在上面也不卸货，
+	// 投送点永远只收基地所属阵营的货。
+	if airfield := shoreTargetAt(state, unit.Faction, unit.Coord); airfield != nil && !isSupplyBase(state, airfield.Faction, unit.Coord) {
 		return airfield
 	}
 	return supplyBaseAt(state, unit.Faction, unit.Coord)

@@ -1,6 +1,6 @@
 {
  "id": "_symmetric",
- "version": 4,
+ "version": 5,
  "name": "对称海域 · 40×40",
  "rows": 40,
  "cols": 40,
@@ -26,14 +26,14 @@
    "name": "西南岛"
   },
   {
-   "coord": "2020",
+   "coord": "2021",
    "terrain": "island",
-   "name": "中央岛"
+   "name": "中央北岛"
   },
   {
-   "coord": "2121",
+   "coord": "2120",
    "terrain": "island",
-   "name": "中央礁"
+   "name": "中央南岛"
   },
   {
    "coord": "0526",
