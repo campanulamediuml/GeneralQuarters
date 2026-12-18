@@ -17,6 +17,15 @@ func marianasHistoricalJapanRationale(state *MarianasHistoricalJapanState) strin
 		return "岛屿登陆预警，集结远程打击波并补充侦察"
 	case "night":
 		return "夜间航母脱离，TG5寻找运输队实施突袭"
+	case "flank":
+		switch state.FlankStage {
+		case "strike":
+			return "迂回到位，集中打击运输队和护航航母群"
+		case "retire":
+			return "见好就收，撤出美军打击圈休整"
+		default:
+			return "南路迂回，绕到关岛东南寻找运输队"
+		}
 	default:
 		return "搜索美军航母，TG2/TG3保持远程打击准备"
 	}
@@ -49,6 +58,11 @@ func (s *HeuristicStrategy) filterMarianasHistoricalJapanStrikeWaves(snapshot *S
 	}
 	counts := map[string]int{}
 	mainPrepared := map[string]bool{}
+	flank := memory != nil && memory.MarianasHistoricalJapan != nil && memory.MarianasHistoricalJapan.Doctrine == "flank"
+	// 迂回时没到位、或者已经在见好就收，舰载机一个都不放。
+	if flank && !marianasJapanFlankReady(snapshot, memory.MarianasHistoricalJapan) {
+		return []preparedCarrierStrike{}
+	}
 	for _, item := range prepared {
 		if item.candidate.coordinated {
 			key := item.candidate.target.fleetID() + "@" + item.candidate.target.coord()
@@ -58,9 +72,13 @@ func (s *HeuristicStrategy) filterMarianasHistoricalJapanStrikeWaves(snapshot *S
 			}
 		}
 	}
-	minimum := marianasJapanMinimumStrike
+	// 正面战术是集中大编队：TG2/TG3 凑够一个波才一起放飞，由协同抵达计划保证同时到达。
+	minimum := marianasJapanMassedStrike
+	if flank {
+		minimum = marianasJapanMinimumStrike
+	}
 	urgent := false
-	if memory != nil && memory.MarianasHistoricalJapan != nil && memory.MarianasHistoricalJapan.Phase == "breakthrough" {
+	if !flank && memory != nil && memory.MarianasHistoricalJapan != nil && memory.MarianasHistoricalJapan.Phase == "breakthrough" {
 		minimum = marianasJapanBreakthroughStrike
 		if critical, ok := marianasJapanPrimaryObjective(snapshot, true); ok {
 			urgent = critical.supplies >= critical.objective.Value || critical.supplies >= critical.objective.Value-marianasJapanCriticalSupplyBuffer || critical.eta > 0 && critical.eta-snapshot.Turn <= marianasJapanUrgentETA

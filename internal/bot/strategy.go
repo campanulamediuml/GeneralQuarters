@@ -36,6 +36,10 @@ type Profile struct {
 
 type HeuristicStrategy struct {
 	profile Profile
+	// marianasJapanDoctrineOverride 非空时强制历史马里亚纳日军采用指定航母战术，用于对比测试。
+	marianasJapanDoctrineOverride string
+	// marianasJapanMemory 是本轮规划用到的记忆，供不带 memory 参数的目标选择函数读取战术状态。
+	marianasJapanMemory *Memory
 }
 
 func NewStrategy(name string) (*HeuristicStrategy, error) {

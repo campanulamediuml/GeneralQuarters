@@ -553,6 +553,22 @@ func (s *HeuristicStrategy) marianasReconHeading(snapshot *Snapshot, memory *Mem
 			focus = "3074"
 		}
 	}
+	source := group.fleetID
+	if source == "" {
+		source = group.airfieldID
+	}
+	offset := memory.ReconOffset + stableSourceOffset(source)
+	// 历史马里亚纳美军：守滩头时搜索转向东南的迂回扇区，出击时盯着目标位置。
+	if s.marianasHistoricalUSSnapshot(snapshot) && memory.MarianasHistoricalUS != nil {
+		switch memory.MarianasHistoricalUS.Posture {
+		case "defend":
+			focus = marianasUSFlankSearchFocus[offset%len(marianasUSFlankSearchFocus)]
+		case "sortie":
+			if memory.MarianasHistoricalUS.SortieCoord != "" {
+				focus = memory.MarianasHistoricalUS.SortieCoord
+			}
+		}
+	}
 	type candidate struct {
 		coord string
 		score int
@@ -580,11 +596,13 @@ func (s *HeuristicStrategy) marianasReconHeading(snapshot *Snapshot, memory *Mem
 		score := stale*10 + contact.ContactLevel*3 - game.Distance(group.coord, coord) - game.Distance(focus, coord)/2
 		candidates = append(candidates, candidate{coord: coord, score: score})
 	}
-	source := group.fleetID
-	if source == "" {
-		source = group.airfieldID
+	// 历史马里亚纳美军：大编队从来袭方向压过来而航母没被发现时，顺着方向搜过去，不调动航母；
+	// 守滩头时东南扇区本身就是搜索焦点，不再叠加。
+	if s.marianasHistoricalUSSnapshot(snapshot) && (memory.MarianasHistoricalUS == nil || memory.MarianasHistoricalUS.Posture != "defend") {
+		for _, coord := range marianasUSRaidSearchFocus(snapshot) {
+			candidates = append(candidates, candidate{coord: coord, score: 70 - game.Distance(group.coord, coord)})
+		}
 	}
-	offset := memory.ReconOffset + stableSourceOffset(source)
 	if len(candidates) > 0 {
 		sort.Slice(candidates, func(i, j int) bool {
 			if candidates[i].score != candidates[j].score {

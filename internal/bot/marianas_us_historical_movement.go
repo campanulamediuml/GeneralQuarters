@@ -285,56 +285,127 @@ func marianasUSCarrierStandoffPenalty(snapshot *Snapshot, coord string) int {
 
 func (s *HeuristicStrategy) newMarianasHistoricalUSMainIntent(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
 	objective := ""
+	posture, sortie := "screen", ""
 	if memory != nil && memory.MarianasHistoricalUS != nil {
 		objective = memory.MarianasHistoricalUS.Objective
+		posture, sortie = memory.MarianasHistoricalUS.Posture, memory.MarianasHistoricalUS.SortieCoord
 	}
 	station := s.assignment(fleet.FleetID).Area
 	if station == "" {
 		station = objective
 	}
+	// 守滩头：阵位换到滩头附近的守备点。
+	if posture == "defend" {
+		if defend := marianasUSDefendStations[fleet.FleetID]; defend != "" {
+			station = defend
+		}
+	}
+	// 出击时放开牵引绳：日军远程航母常在离登陆岛 20 格外。
+	leash, softLeash := marianasUSHardLeash, marianasUSSoftLeash
+	if posture == "sortie" {
+		leash, softLeash = marianasUSSortieLeash, marianasUSSortieLeash
+	}
 	intent := MovementIntent{Kind: movementScreen, Objective: objective, ReplanTurn: snapshot.Turn + 1}
+	night := snapshot.Clock != nil && snapshot.Clock.Night
 	if carrierStrikeActive(snapshot, fleet.FleetID) {
 		intent.Kind = movementManeuver
 		intent.Waypoints, intent.Destination = s.marianasUSHoldStation(snapshot, fleet, previous)
 		return intent
 	}
-	if !marianasUSMainHasAttackers(snapshot, fleet.FleetID) || objective != "" && game.Distance(fleet.Coord, objective) > marianasUSHardLeash {
+	// 夜间停船：交战规则里本回合移动过的舰队没有规避判定，航母编队设的是避战，停着不动等敌舰撞进来
+	// 反而能摇点脱离；摸黑挪动只会撞进水面编队的鱼雷射程。
+	if night {
+		intent.Hold = true
+		return intent
+	}
+	if !marianasUSMainHasAttackers(snapshot, fleet.FleetID) || objective != "" && game.Distance(fleet.Coord, objective) > leash {
 		intent.Kind = movementWithdraw
 		intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
 			target := objective
 			if target == "" {
 				target = station
 			}
-			return game.Distance(coord, target)*12 + marianasUSLeashPenalty(coord, objective) + marianasUSCarrierStandoffPenalty(snapshot, coord)
+			return game.Distance(coord, target)*12 + marianasUSLeashPenalty(coord, objective, softLeash) + marianasUSCarrierStandoffPenalty(snapshot, coord) + marianasUSSurfaceDanger(snapshot, memory, coord)
 		})
 		return intent
 	}
 	target, hasTarget := marianasUSOperationTarget(snapshot, memory)
-	if snapshot.Clock != nil && snapshot.Clock.Night {
-		hasTarget = false
-	}
-	if !hasTarget || target.fleetID() == "" || game.Distance(fleet.Coord, target.coord()) > marianasUSJapanStrikeRadius {
+	if hasTarget && target.fleetID() != "" && game.Distance(fleet.Coord, target.coord()) <= marianasUSJapanStrikeRadius {
+		intent.TargetFleetID = target.fleetID()
+		distance := game.Distance(fleet.Coord, target.coord())
+		intent.Kind = movementApproach
+		if distance <= marianasUSOwnStrikeRadius {
+			intent.Kind = movementManeuver
+		}
+		desired := marianasUSOwnStrikeRadius - 2
 		intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
-			return game.Distance(coord, station)*10 + marianasUSLeashPenalty(coord, objective) + marianasUSCarrierStandoffPenalty(snapshot, coord)
+			targetDistance := game.Distance(coord, target.coord())
+			score := absInt(targetDistance-desired) * 14
+			if targetDistance > marianasUSOwnStrikeRadius {
+				score += (targetDistance - marianasUSOwnStrikeRadius) * 30
+			}
+			return score + marianasUSLeashPenalty(coord, objective, softLeash) + marianasUSCarrierStandoffPenaltyForOthers(snapshot, coord, target.coord())
 		})
 		return intent
 	}
-	intent.TargetFleetID = target.fleetID()
-	distance := game.Distance(fleet.Coord, target.coord())
-	intent.Kind = movementApproach
-	if distance <= marianasUSOwnStrikeRadius {
-		intent.Kind = movementManeuver
+	// 出击：已看见的日军航母在 15 格外，主力朝它推进，进入 15 格后由上面的接近逻辑接管。
+	// 三支主力保持集结，落单的那支会被日军两个航母编队集中打击。
+	if posture == "sortie" && sortie != "" {
+		intent.Kind = movementApproach
+		intent.Objective = sortie
+		intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+			return game.Distance(coord, sortie)*14 + marianasUSSortieCohesionPenalty(snapshot, fleet, coord) +
+				marianasUSLeashPenalty(coord, objective, softLeash) + marianasUSCarrierStandoffPenalty(snapshot, coord) + marianasUSSurfaceDanger(snapshot, memory, coord)
+		})
+		return intent
 	}
-	desired := marianasUSOwnStrikeRadius - 2
 	intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
-		targetDistance := game.Distance(coord, target.coord())
-		score := absInt(targetDistance-desired) * 14
-		if targetDistance > marianasUSOwnStrikeRadius {
-			score += (targetDistance - marianasUSOwnStrikeRadius) * 30
-		}
-		return score + marianasUSLeashPenalty(coord, objective) + marianasUSCarrierStandoffPenaltyForOthers(snapshot, coord, target.coord())
+		return game.Distance(coord, station)*10 + marianasUSLeashPenalty(coord, objective, softLeash) + marianasUSCarrierStandoffPenalty(snapshot, coord) + marianasUSSurfaceDanger(snapshot, memory, coord)
 	})
 	return intent
+}
+
+// marianasUSSortieCohesionPenalty 出击时和最近的主力编队拉开超过 marianasUSSortieCohesion 的部分每格罚分。
+func marianasUSSortieCohesionPenalty(snapshot *Snapshot, fleet game.FleetGroup, coord string) int {
+	nearest := 999
+	for _, fleetID := range marianasUSMainFleetIDs(snapshot) {
+		if fleetID == fleet.FleetID {
+			continue
+		}
+		if own := marianasUSFleetCoord(snapshot, fleetID); own != "" {
+			nearest = minInt(nearest, game.Distance(coord, own))
+		}
+	}
+	return maxInt(0, nearest-marianasUSSortieCohesion) * 40
+}
+
+// marianasUSSurfaceDanger 已知敌水面编队周围的禁入圈（含几回合内的记忆位置），只在白天生效：
+// 航母编队被战列舰、巡洋舰贴上来，驱逐舰先替航母吃鱼雷，接着就是航母自己。夜里靠停船规避，不靠挪动。
+func marianasUSSurfaceDanger(snapshot *Snapshot, memory *Memory, coord string) int {
+	if snapshot.Clock == nil || snapshot.Clock.Night {
+		return 0
+	}
+	score := 0
+	danger := func(position string) {
+		if distance := game.Distance(coord, position); distance < marianasUSSurfaceStandoff {
+			score += (marianasUSSurfaceStandoff - distance) * 400
+		}
+	}
+	for _, contact := range snapshot.Contacts() {
+		if contact.Coord == "" || contact.ContactLevel < 1 || fleetHasCarrierContact(contact) {
+			continue
+		}
+		danger(contact.Coord)
+	}
+	if memory != nil {
+		for _, contact := range memory.Contacts {
+			if contact.Coord == "" || contact.ContactLevel < 1 || fleetHasCarrierContact(game.FleetGroup{ContactCapitals: contact.ContactCapitals}) || snapshot.Turn-contact.LastSeenTurn > 4 {
+				continue
+			}
+			danger(estimateContactCoord(contact, snapshot.Turn))
+		}
+	}
+	return score
 }
 
 // marianasUSHoldStation 原地待机：还有操作点时停船（停船的航母由朝向指令转向逆风），

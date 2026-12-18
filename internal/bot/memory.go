@@ -63,6 +63,8 @@ type MovementIntent struct {
 	RouteGoal     string       `json:"route_goal,omitempty"`
 	RouteUntil    int          `json:"route_until,omitempty"`
 	Objective     string       `json:"objective,omitempty"`
+	// Hold 为原地停船：取消还在执行的自动航行，本回合不挪动。
+	Hold bool `json:"hold,omitempty"`
 }
 
 type CoordinatedStrikePlan struct {
@@ -107,6 +109,15 @@ type MarianasHistoricalJapanState struct {
 	Objective     string `json:"objective,omitempty"`
 	TargetFleetID string `json:"target_fleet_id,omitempty"`
 	TargetCoord   string `json:"target_coord,omitempty"`
+	// Doctrine 是航母编队的战术：frontal 为远程集中大编队，flank 为南路迂回打运输队。
+	Doctrine string `json:"doctrine,omitempty"`
+	// FlankWaves / FlankStruck 记录本轮迂回已经放出去的攻击波，凑满就见好就收。
+	FlankWaves     int      `json:"flank_waves,omitempty"`
+	FlankStruck    []string `json:"flank_struck,omitempty"`
+	FlankRestUntil int      `json:"flank_rest_until,omitempty"`
+	FlankStage     string   `json:"flank_stage,omitempty"`
+	// ForwardSeenTurn 是最近一次确认美军航母大队离开滩头、前压出来的回合。
+	ForwardSeenTurn int `json:"forward_seen_turn,omitempty"`
 }
 
 type MarianasHistoricalUSState struct {
@@ -115,6 +126,13 @@ type MarianasHistoricalUSState struct {
 	Objective     string `json:"objective,omitempty"`
 	TargetFleetID string `json:"target_fleet_id,omitempty"`
 	TargetCoord   string `json:"target_coord,omitempty"`
+	// Posture 是主力的姿态：screen 前出封锁，defend 回守滩头，sortie 主动出击。
+	Posture string `json:"posture,omitempty"`
+	// FlankWarnTurn 是最近一次发现日军迂回迹象的回合，之后一段时间都按守滩头打。
+	FlankWarnTurn int `json:"flank_warn_turn,omitempty"`
+	// SortieCoord / SortieTurn 是最近一次日军远程消耗迹象指向的位置和回合。
+	SortieCoord string `json:"sortie_coord,omitempty"`
+	SortieTurn  int    `json:"sortie_turn,omitempty"`
 }
 
 type Memory struct {

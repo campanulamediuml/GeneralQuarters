@@ -2,22 +2,46 @@ package bot
 
 import (
 	"sort"
+	"strings"
 
 	"generalquarters/internal/game"
 )
 
 const (
 	marianasJapanUSStrikeRadius       = 9
-	marianasJapanAdvantageDistance    = 10
+	marianasJapanAdvantageDistance    = 12
 	marianasJapanStrikeReserve        = 2
 	marianasJapanNightDistance        = 17
 	marianasJapanWarningETA           = 18
 	marianasJapanBreakthroughETA      = 12
 	marianasJapanUrgentETA            = 6
 	marianasJapanMinimumStrike        = 8
+	marianasJapanMassedStrike         = 16
 	marianasJapanBreakthroughStrike   = 12
 	marianasJapanCriticalSupplyBuffer = 8
+	// marianasJapanCarrierStandoff 是航母编队与任何一个已知美军航母大队保持的最小距离：
+	// 日军带副油箱的打击半径是 12-14，美军是 9，站在这条线外打得着对方、对方够不着自己。
+	marianasJapanCarrierStandoff = 12
+	// marianasJapanForwardDistance 美军航母大队离三座岛都超过这个格数，视为离开滩头前压。
+	marianasJapanForwardDistance = 18
+	// marianasJapanForwardMemory 前压消失后多久以内仍按迂回打，避免来回摇摆。
+	marianasJapanForwardMemory = 36
+	// marianasJapanFlankWaves 一轮迂回放出这么多波以后后撤休整。
+	marianasJapanFlankWaves = 2
+	// marianasJapanFlankRestTurns 见好就收以后离开美军打击圈休整的回合数。
+	marianasJapanFlankRestTurns = 48
+	// marianasJapanFlankAnchorTolerance 距离迂回阵位这个格数以内算到位。
+	marianasJapanFlankAnchorTolerance = 3
 )
+
+// marianasJapanFlankRoute 是南路迂回航线：沿关岛以南的纬度向东，绕开美军朝西的搜索扇面和潜艇巡逻区。
+var marianasJapanFlankRoute = []string{"4040", "4152", "4062"}
+
+// marianasJapanFlankAnchors 是关岛东南的迂回阵位：滩头在打击半径内，TF58.3 常驻的岛东侧站位在美军打击半径外。
+var marianasJapanFlankAnchors = map[string]string{"TG2": "3967", "TG3": "3866"}
+
+// marianasJapanFlankRear 是见好就收后的休整位，轻型航母编队全程停在这里当预备队。
+var marianasJapanFlankRear = map[string]string{"TG2": "4159", "TG3": "4258", "TG4": "4259"}
 
 type marianasJapanObjectiveState struct {
 	objective        game.Objective
@@ -163,16 +187,152 @@ func marianasJapanLockedTaskTarget(snapshot *Snapshot) (string, bool) {
 	return "", false
 }
 
+// marianasJapanBattleGroup 识别美军主力航母大队：舰载机航程够得着 9-11 格的那种。
+func marianasJapanBattleGroup(id string, capitals []string) bool {
+	if strings.HasPrefix(id, "TF58") {
+		return true
+	}
+	for _, capital := range capitals {
+		if capital == "carrier" && !strings.HasPrefix(id, "CVE") {
+			return true
+		}
+	}
+	return false
+}
+
+// marianasJapanUSCarriersForward 判断有没有美军航母大队离开滩头、往西前压到离三座岛都很远的位置。
+func marianasJapanUSCarriersForward(snapshot *Snapshot, memory *Memory) bool {
+	if memory == nil {
+		return false
+	}
+	for id, contact := range memory.Contacts {
+		if !marianasJapanBattleGroup(id, contact.ContactCapitals) || contact.Coord == "" || snapshot.Turn-contact.LastSeenTurn > 6 {
+			continue
+		}
+		coord := estimateContactCoord(contact, snapshot.Turn)
+		nearest := 999
+		for _, objective := range snapshot.Objectives {
+			if objective.Kind == game.ObjectiveSupplies && objective.Faction != "" && objective.Faction != snapshot.Faction() {
+				nearest = minInt(nearest, game.Distance(coord, objective.Coord))
+			}
+		}
+		if nearest >= marianasJapanForwardDistance {
+			return true
+		}
+	}
+	return false
+}
+
+// marianasJapanDoctrine 选航母战术：美军前压就南路迂回打运输队，否则远程集中大编队压航母。
+func (s *HeuristicStrategy) marianasJapanDoctrine(snapshot *Snapshot, memory *Memory, previous *MarianasHistoricalJapanState) string {
+	if s.marianasJapanDoctrineOverride != "" {
+		return s.marianasJapanDoctrineOverride
+	}
+	if marianasJapanUSCarriersForward(snapshot, memory) {
+		return "flank"
+	}
+	if previous != nil && previous.Doctrine == "flank" && snapshot.Turn-previous.ForwardSeenTurn <= marianasJapanForwardMemory {
+		return "flank"
+	}
+	return "frontal"
+}
+
+// marianasJapanFlankTarget 迂回目标：运输队优先，其次是护航航母群；主力航母大队永远不碰。
+func marianasJapanFlankTarget(snapshot *Snapshot) (game.FleetGroup, bool) {
+	best := game.FleetGroup{}
+	bestScore := 0
+	for _, contact := range snapshot.Contacts() {
+		if contact.Coord == "" || contact.ContactLevel < 2 || contact.ContactStaleTurns > 2 {
+			continue
+		}
+		transport := fleetHasTransport(contact) || strings.HasPrefix(contact.FleetID, "TRN")
+		if !transport && !strings.HasPrefix(contact.FleetID, "CVE") {
+			continue
+		}
+		score := 3000000 - game.Distance(marianasJapanFlankAnchors["TG3"], contact.Coord)*100
+		if transport {
+			score += 2000000
+		}
+		if score > bestScore || score == bestScore && contact.FleetID < best.FleetID {
+			best, bestScore = contact, score
+		}
+	}
+	return best, best.FleetID != ""
+}
+
+// marianasJapanFlankRetiring 本轮迂回的波次已经放完，正在后撤休整。
+func marianasJapanFlankRetiring(state *MarianasHistoricalJapanState, turn int) bool {
+	return state != nil && state.FlankRestUntil > turn
+}
+
+// marianasJapanFlankReady 主力航母编队是否已经到位、可以开始打运输队。
+func marianasJapanFlankReady(snapshot *Snapshot, state *MarianasHistoricalJapanState) bool {
+	if state == nil || marianasJapanFlankRetiring(state, snapshot.Turn) {
+		return false
+	}
+	for _, fleet := range snapshot.OwnFleets() {
+		anchor := marianasJapanFlankAnchors[fleet.FleetID]
+		if anchor != "" && game.Distance(fleet.Coord, anchor) <= marianasJapanFlankAnchorTolerance {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *HeuristicStrategy) updateMarianasHistoricalJapanOperation(snapshot *Snapshot, memory *Memory) {
 	if !s.marianasHistoricalJapanSnapshot(snapshot) || memory == nil {
 		return
 	}
+	s.marianasJapanMemory = memory
 	state := memory.MarianasHistoricalJapan
 	if state == nil {
 		state = &MarianasHistoricalJapanState{}
 		memory.MarianasHistoricalJapan = state
 	}
+	previous := *state
 	*state = MarianasHistoricalJapanState{Phase: "search"}
+	state.ForwardSeenTurn = previous.ForwardSeenTurn
+	if marianasJapanUSCarriersForward(snapshot, memory) {
+		state.ForwardSeenTurn = snapshot.Turn
+	}
+	state.Doctrine = s.marianasJapanDoctrine(snapshot, memory, &previous)
+	if state.Doctrine == "flank" {
+		if previous.Doctrine != "flank" {
+			previous.FlankWaves, previous.FlankStruck, previous.FlankRestUntil, previous.FlankStage = 0, nil, 0, ""
+		}
+		state.FlankWaves, state.FlankStruck, state.FlankRestUntil = previous.FlankWaves, previous.FlankStruck, previous.FlankRestUntil
+		for _, task := range snapshot.Aviation.Tasks {
+			if task.Kind != "attack" || task.Retired || task.AirborneCount == 0 || task.FleetID != "TG2" && task.FleetID != "TG3" {
+				continue
+			}
+			known := false
+			for _, id := range state.FlankStruck {
+				if id == task.ID {
+					known = true
+					break
+				}
+			}
+			if !known {
+				state.FlankStruck = append(state.FlankStruck, task.ID)
+				state.FlankWaves++
+			}
+		}
+		if state.FlankWaves >= marianasJapanFlankWaves && (state.FlankRestUntil == 0 || snapshot.Turn >= state.FlankRestUntil) {
+			if state.FlankRestUntil > 0 {
+				state.FlankWaves, state.FlankStruck = 0, nil
+				state.FlankRestUntil = 0
+			} else {
+				state.FlankRestUntil = snapshot.Turn + marianasJapanFlankRestTurns
+			}
+		}
+		state.Phase = "flank"
+		if marianasJapanFlankReady(snapshot, state) {
+			if target, ok := marianasJapanFlankTarget(snapshot); ok {
+				state.TargetFleetID, state.TargetCoord = target.FleetID, target.Coord
+			}
+		}
+		return
+	}
 	critical, hasCritical := marianasJapanPrimaryObjective(snapshot, true)
 	objective, hasObjective := marianasJapanPrimaryObjective(snapshot, false)
 	if hasCritical {
@@ -240,6 +400,43 @@ func (s *HeuristicStrategy) updateMarianasHistoricalJapanOperation(snapshot *Sna
 	} else if distance < marianasJapanAdvantageDistance {
 		state.Phase = "counterstrike"
 	}
+}
+
+// marianasJapanCarrierDanger 是航母编队的危险图：每个还记得位置的美军航母大队周围画一个禁入圈，
+// 刚看见的按 12 格算，信息越旧圈越小但至少留 6 格。夜间接敌 4 回合就丢失，没有这张图，
+// 航母会贴着几回合前的旧位置直接开进对方炮口。except 是当前锁定的打击目标，对它只让到 11 格。
+func marianasJapanCarrierDanger(snapshot *Snapshot, memory *Memory, coord, except string) int {
+	if memory == nil {
+		return 0
+	}
+	score := 0
+	for id, contact := range memory.Contacts {
+		if contact.Coord == "" || contact.ContactLevel < 1 {
+			continue
+		}
+		battle := marianasJapanBattleGroup(id, contact.ContactCapitals)
+		if !battle && !strings.HasPrefix(id, "CVE") && !fleetHasCarrierContact(game.FleetGroup{ContactCapitals: contact.ContactCapitals}) {
+			continue
+		}
+		age := maxInt(0, snapshot.Turn-contact.LastSeenTurn)
+		if age > 48 {
+			continue
+		}
+		radius := marianasJapanCarrierStandoff
+		if !battle {
+			radius = 9
+		} else if id == except {
+			radius = marianasJapanCarrierStandoff - 1
+		}
+		if age > 1 {
+			radius = minInt(radius, maxInt(6, marianasJapanCarrierStandoff-age/3))
+		}
+		distance := game.Distance(coord, estimateContactCoord(contact, snapshot.Turn))
+		if distance < radius {
+			score += (radius - distance) * 400
+		}
+	}
+	return score
 }
 
 func marianasJapanEmergencyTarget(snapshot *Snapshot, target strikeTarget) bool {
@@ -323,6 +520,9 @@ func (s *HeuristicStrategy) marianasJapanFleetRadius(snapshot *Snapshot, fleetID
 }
 
 func (s *HeuristicStrategy) selectMarianasHistoricalJapanStrikeTarget(snapshot *Snapshot, origin string, aircraft []game.AirUnit, role string, fleetsOnly bool) (strikeTarget, bool) {
+	if state := s.marianasJapanFlankState(snapshot); state != nil {
+		return s.selectMarianasJapanFlankStrikeTarget(snapshot, state, origin, aircraft)
+	}
 	critical, hasCritical := marianasJapanPrimaryObjective(snapshot, true)
 	warning, hasWarning := marianasJapanPrimaryObjective(snapshot, false)
 	best := strikeTarget{}
@@ -388,6 +588,41 @@ func (s *HeuristicStrategy) selectMarianasHistoricalJapanStrikeTarget(snapshot *
 			continue
 		}
 		consider(strikeTarget{airfield: airfield, score: 45 + airfield.Runways*4 + snapshot.EnemyBaseSupplies[airfield.Coord]*10})
+	}
+	return best, best.coord() != ""
+}
+
+// marianasJapanFlankMemory 返回处于迂回战术下的航母状态机，其他情况返回 nil。
+func (s *HeuristicStrategy) marianasJapanFlankState(snapshot *Snapshot) *MarianasHistoricalJapanState {
+	memory := s.marianasJapanMemory
+	if !s.marianasHistoricalJapanSnapshot(snapshot) || memory == nil || memory.MarianasHistoricalJapan == nil || memory.MarianasHistoricalJapan.Doctrine != "flank" {
+		return nil
+	}
+	return memory.MarianasHistoricalJapan
+}
+
+// selectMarianasJapanFlankStrikeTarget 迂回时只打够得着的运输队和护航航母群。
+func (s *HeuristicStrategy) selectMarianasJapanFlankStrikeTarget(snapshot *Snapshot, state *MarianasHistoricalJapanState, origin string, aircraft []game.AirUnit) (strikeTarget, bool) {
+	if !marianasJapanFlankReady(snapshot, state) || origin == "" {
+		return strikeTarget{}, false
+	}
+	best := strikeTarget{}
+	for _, contact := range snapshot.Contacts() {
+		transport := fleetHasTransport(contact) || strings.HasPrefix(contact.FleetID, "TRN")
+		if contact.Coord == "" || contact.ContactLevel < 2 || contact.ContactStaleTurns > 2 || !transport && !strings.HasPrefix(contact.FleetID, "CVE") {
+			continue
+		}
+		distance := game.Distance(origin, contact.Coord)
+		if !nightAllows(snapshot, distance) || !s.marianasJapanAnyStrikeAircraftInRange(snapshot, aircraft, distance, strikeTarget{fleet: contact}) {
+			continue
+		}
+		score := 3000000 - distance*10
+		if transport {
+			score += 2000000
+		}
+		if best.coord() == "" || score > best.score || score == best.score && contact.Coord < best.coord() {
+			best = strikeTarget{fleet: contact, score: score}
+		}
 	}
 	return best, best.coord() != ""
 }

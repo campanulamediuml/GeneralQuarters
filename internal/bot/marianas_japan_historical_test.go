@@ -149,14 +149,14 @@ func TestMarianasHistoricalJapanStrikeMassThreshold(t *testing.T) {
 		strategy.updateMarianasHistoricalJapanOperation(snapshot, memory)
 		return snapshot, memory
 	}
-	snapshot, memory := newSnapshot(3)
+	snapshot, memory := newSnapshot(7)
 	if orders := ordersOfType(strategy.planCarrierStrikes(snapshot, map[string]bool{}, memory), "LAUNCH_STRIKE"); len(orders) != 0 {
-		t.Fatalf("合计6个攻击算子不应零星投入普通优势打击：%+v", orders)
+		t.Fatalf("合计14个攻击算子不够一个集中大编队，不应零星投入：%+v", orders)
 	}
-	snapshot, memory = newSnapshot(4)
+	snapshot, memory = newSnapshot(8)
 	orders := ordersOfType(strategy.planCarrierStrikes(snapshot, map[string]bool{}, memory), "LAUNCH_STRIKE")
 	if len(orders) != 1 || memory.StrikePlan == nil || memory.StrikePlan.TargetFleetID != "TF58.1" {
-		t.Fatalf("合计8个远程攻击算子应建立TG2/TG3协同计划：%+v plan=%+v", orders, memory.StrikePlan)
+		t.Fatalf("合计16个远程攻击算子应建立TG2/TG3协同计划：%+v plan=%+v", orders, memory.StrikePlan)
 	}
 	for index := range snapshot.Aviation.Carriers[0].Aircraft {
 		snapshot.Aviation.Carriers[0].Aircraft[index].TaskID = "first-wave"

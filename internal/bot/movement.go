@@ -93,6 +93,12 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 		if intent.Kind == movementTorpedoRun {
 			engagement = "aggressive"
 		}
+		if intent.Hold {
+			if fleet.Destination != "" {
+				orders = append(orders, game.Order{Type: "SET_AUTO_NAV", UnitID: fleet.ID, Engagement: engagement})
+			}
+			continue
+		}
 		if intent.Destination != "" && fleet.Coord != intent.Destination && fleet.Destination != intent.Destination {
 			orders = append(orders, game.Order{Type: "SET_AUTO_NAV", UnitID: fleet.ID, Coord: intent.Destination, Engagement: engagement})
 		}
