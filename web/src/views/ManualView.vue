@@ -2,7 +2,7 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import rulesMarkdown from '../../../content/docs/rulebook.md?raw'
 import guideMarkdown from '../../../操作指引.md?raw'
-import apiMarkdown from '../../../API.md?raw'
+import apiMarkdown from '../../../content/docs/api.md?raw'
 import coralMarkdown from '../../../content/scenarios/_coral_real/brief.md?raw'
 import midwayMarkdown from '../../../content/scenarios/_midway/brief.md?raw'
 import marianasMarkdown from '../../../content/scenarios/_marianas/brief.md?raw'

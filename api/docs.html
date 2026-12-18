@@ -1,6 +1,6 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>General Quarters API</title><style>body{max-width:1040px;margin:0 auto;padding:40px 24px;background:#0b1519;color:#d9e3df;font:15px/1.75 system-ui}h1,h2{color:#e6c98a}code,pre{background:#13252b;color:#a9d8ce;border-radius:5px}code{padding:2px 5px}pre{padding:16px;overflow:auto}a{color:#8fc8bb}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #294047;text-align:left}.muted{color:#9fb2b3}</style></head><body>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>General Quarters API</title><style>body{max-width:1040px;margin:0 auto;padding:40px 24px;background:#0b1519;color:#d9e3df;font:15px/1.75 system-ui}h1,h2{color:#e6c98a}code,pre{background:#13252b;color:#a9d8ce;border-radius:5px}code{padding:2px 5px}pre{padding:16px;overflow:auto}a{color:#8fc8bb}table{width:100%;border-collapse:collapse}.table-wrap{overflow:auto}td,th{padding:10px;border-bottom:1px solid #294047;text-align:left}.muted{color:#9fb2b3}</style></head><body>
 <h1>General Quarters API</h1>
-<p>版本 0.5.0 · <a href="/api/v1/openapi.yaml">下载 OpenAPI 定义</a> · <a href="/api-docs">完整接口文档</a> · <a href="/">返回游戏</a></p>
+<p>版本 0.5.0 · <a href="/api/v1/openapi.yaml">下载 OpenAPI 定义</a> · <a href="/api/v1/api-docs">接口文档 Markdown</a> · <a href="/api-docs">完整接口文档</a> · <a href="/">返回游戏</a></p>
 <p class="muted">本页是速查表。完整命令、快照字段和补丁语义见<a href="/api-docs">在线完整接口文档</a>。</p>
 
 <h2>约定</h2>
@@ -25,7 +25,11 @@
 </table>
 
 <h2>命令与回合</h2>
-<p>以下 JSON 是 WebSocket RPC 的 <code>body</code>；对应 HTTP 房间接口已删除。</p>
+<p>进房后的每一次操作都是一条 WebSocket RPC 帧，对应 HTTP 房间接口已删除：读状态 <code>GET …/state</code>、读战报 <code>GET …/events</code>、下令 <code>POST …/commands</code>、就绪 <code>POST …/ready</code>、只读预估 <code>POST …/strike_preview</code>。</p>
+<p class="muted">全部 29 条命令的入口表如下（由 <code>/api/v1/api-docs</code> 实时生成，与完整文档 3.1 节一致）。每个 key 的含义、取值来源与各命令的约束见完整文档 3.2–3.7 节。</p>
+<div class="table-wrap"><table id="command-index"><thead><tr><th>想做的事</th><th>命令 type</th><th>必填</th><th>可选</th></tr></thead><tbody><tr><td colspan="4" class="muted">正在从 /api/v1/api-docs 加载…</td></tr></tbody></table></div>
+<h3>示例</h3>
+<p>以下 JSON 是 WebSocket RPC 的 <code>body</code>。</p>
 <pre>命令  {"command_id":"唯一ID","base_turn":3,"type":"SET_MOVE","unit_id":"a-flag","coord":"0203"}
 就绪  {"base_turn":3,"ready":true}</pre>
 <p>战斗阶段的 <code>SET_MOVE</code> 只登记规划，回合结算才移动；整编、拆分和非无线电航空命令立即修改状态。无线电 <code>RECALL_AIR</code>、<code>RETASK_AIR</code>、<code>RETARGET_AIR</code> 在结算时判定。<code>CLEAR_MOVE</code> 用 <code>unit_id</code> 撤销移动规划，或用 <code>task_id</code> 撤销无线电规划。</p>
@@ -54,4 +58,28 @@
 <li>服务端每 30 秒 ping，90 秒未收到 pong 断开；单帧上限 1 MiB，发送队列 32 帧。</li>
 <li>底座缺失、合并失败或跳帧时，应重连并重新获取全量，不要继续应用补丁。对局被删除时先发 <code>{"type":"room_deleted","error":"…"}</code> 再以关闭码 4001 断开，客户端应停止重连。</li>
 </ul>
+<script>
+// 命令速查不手抄：从 /api/v1/api-docs 取 3.1 节的操作索引表，保证与完整文档一致。
+(async () => {
+  const body = document.querySelector('#command-index tbody')
+  const escape = text => text.replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))
+  const code = text => escape(text).replace(/`([^`]+)`/g, '<code>$1</code>')
+  try {
+    const response = await fetch('/api/v1/api-docs')
+    if (!response.ok) throw new Error('HTTP ' + response.status)
+    const {markdown} = await response.json()
+    const lines = markdown.split('\n')
+    const start = lines.findIndex(line => /^### 3\.1\b/.test(line))
+    if (start < 0) throw new Error('文档里找不到 3.1 节')
+    const rows = []
+    let i = start + 1
+    while (i < lines.length && !lines[i].startsWith('|')) i++
+    for (; i < lines.length && lines[i].startsWith('|'); i++) rows.push(lines[i])
+    const cells = row => row.slice(1, -1).split('|').map(cell => cell.trim())
+    body.innerHTML = rows.slice(2).map(row => '<tr>' + cells(row).map(code).map(cell => '<td>' + cell + '</td>').join('') + '</tr>').join('')
+  } catch (error) {
+    body.innerHTML = '<tr><td colspan="4">命令速查加载失败：' + escape(error.message) + '；请直接看 <a href="/api-docs">完整接口文档</a>。</td></tr>'
+  }
+})()
+</script>
 </body></html>

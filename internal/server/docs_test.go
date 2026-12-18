@@ -23,6 +23,7 @@ func newDocTestServer(t *testing.T) (*Server, *httptest.Server) {
 		}
 	}
 	mustWrite("docs/rulebook.md", "# 9. 空袭\n内容\n")
+	mustWrite("docs/api.md", "# General Quarters API\n\n## 3. 命令 RPC\n内容\n")
 	mustWrite("scenarios/_coral_real/scenario.json", `{"id":"_coral_real","name":"珊瑚海","year":1942,"max_turns":120}`)
 	mustWrite("scenarios/_coral_real/brief.md", "珊瑚海公开说明\n")
 	mustWrite("maps/_coral_real/map.json", `{"rows":40,"cols":30}`)
@@ -34,6 +35,7 @@ func newDocTestServer(t *testing.T) (*Server, *httptest.Server) {
 	s := &Server{contentDir: dir}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/rulebook", s.rulebookDoc)
+	mux.HandleFunc("GET /api/v1/api-docs", s.apiDocs)
 	mux.HandleFunc("GET /api/v1/scenarios", s.listScenarioDocs)
 	mux.HandleFunc("GET /api/v1/scenarios/{id}/brief", s.scenarioBriefDoc)
 	server := httptest.NewServer(mux)
@@ -59,8 +61,14 @@ func TestPublicDocEndpoints(t *testing.T) {
 	_, server := newDocTestServer(t)
 
 	status, rulebook := getDocJSON(t, server.URL+"/api/v1/rulebook")
-	if status != 200 || rulebook["markdown"] != "# 9. 空袭\n内容\n" {
+	if status != 200 || rulebook["document"] != "rulebook" || rulebook["markdown"] != "# 9. 空袭\n内容\n" {
 		t.Fatalf("规则书接口异常：%d %#v", status, rulebook)
+	}
+
+	// API 文档与规则书同源：读数据目录，原样下发，供 gqcli 的 gq_api 切分。
+	status, apiDocument := getDocJSON(t, server.URL+"/api/v1/api-docs")
+	if status != 200 || apiDocument["document"] != "api" || apiDocument["markdown"] != "# General Quarters API\n\n## 3. 命令 RPC\n内容\n" {
+		t.Fatalf("API 文档接口异常：%d %#v", status, apiDocument)
 	}
 
 	status, list := getDocJSON(t, server.URL+"/api/v1/scenarios")

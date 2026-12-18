@@ -9,8 +9,8 @@ import (
 	"strings"
 )
 
-// 公开文档接口：规则书和各剧本的公开说明。
-// 内容直接读数据目录（content/docs/rulebook.md、content/scenarios/<id>/brief.md），
+// 公开文档接口：规则书、API 文档和各剧本的公开说明。
+// 内容直接读数据目录（content/docs/rulebook.md、content/docs/api.md、content/scenarios/<id>/brief.md），
 // 和机型默认库一样改文件即生效，不需要重启。
 // 这里只提供公开文字，绝不返回双方编成、部署等内部剧本数据。
 
@@ -42,6 +42,17 @@ func (s *Server) rulebookDoc(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"document": "rulebook", "markdown": markdown})
+}
+
+// apiDocs 下发 API 文档（content/docs/api.md）。gqcli 的 gq_api 工具按章节、按命令切分它，
+// 让模型在不下发整份文档的前提下查到"做某件事发哪条命令、每个 key 填什么"。
+func (s *Server) apiDocs(w http.ResponseWriter, r *http.Request) {
+	markdown, err := readPublicDoc(filepath.Join(s.contentDir, "docs", "api.md"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "API 文档不可用")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"document": "api", "markdown": markdown})
 }
 
 type scenarioDocSummary struct {

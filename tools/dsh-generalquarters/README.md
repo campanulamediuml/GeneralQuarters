@@ -88,16 +88,39 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
    - `strike_opportunity`：有闲置攻击算子且有可用情报，附 `gq_preview_strike` 参数。
    - `carrier_blocked` / `night_risk` / `cannot_land` / `staged_strike` / `fleet_idle`：起降受阻、天黑前回不来、降不下去、打击编队没目标、舰队可动未动。
 3. 检查 `own_fleets[].tasks`：每支舰队正在运行哪些任务、是否返航、循环是否还开着（`cycle`）。不需要为此再拉全量 `aviation`。
-4. 需要细节时再按 section/id 查 `gq_state`，需要出击先 `gq_preview_strike`。
+4. 需要细节时再按 section/id 查 `gq_state`，需要出击先 `gq_preview_strike`。不确定命令字段时先 `gq_api command="…"`，不要猜 key。
 5. 处理完才 `gq_ready`；回执会附上 ready 时仍未处理的事项，下回合优先处理。
 6. 只有 ready 之后才用 `gq_wait` 等对手。自己没 ready 时反复等待不会推进回合，返回里会再次附 `attention`。
 
 **没有敌情不等于没有事做：没有敌情时最该做的就是侦察。** 等待不消耗任何成本，但也不会带来任何情报和战果。
 
+## 命令与字段速查：`gq_api`
+
+`gq_command` 一共 29 条命令，每条的必填/可选字段和每个 key 的含义都在服务端接口文档里，用 `gq_api` 按需取，不要凭记忆拼命令：
+
+- 不带参数：返回章节目录 + **操作索引**（“想做某件事 → 发哪条命令 → 必填 / 可选字段”）。第一次进房、或者不知道某件事该用什么命令时先调一次。
+- `command="LAUNCH_RECON"`：这条命令在索引与详解表里的行（必填、可选、约束），以及正文里提到它的全部段落（例如 `LAUNCH_STRIKE` 的准备打击、无线电每编队每回合一次）。**提交前不确定字段就查它。**
+- `section="3.2"`：字段速查，每个 key 的类型、用在哪些命令、从快照哪里取值（`unit_id` 取 `fleets[].members[].id`，`task_id` 取 `aviation.tasks[].id` 等）。
+- `section="3.5"` / `"3.4"` / `"3.6"`：航空 / 舰队 / 无线电命令整节；`section="6"` 看 WS 帧对照；`section="all"` 返回全文。
+
+常用字段速记（完整版见 `gq_api section="3.2"`）：
+
+| key | 填什么 | 用在 |
+|---|---|---|
+| `unit_id` | 舰船 ID（不是 `fleet_id`），任一成员舰代表整队；潜艇填 `submarines[].id` | 舰队命令、`DEPLOY_SUB` |
+| `coord` | 四位 hex 坐标，如 `0203` | 移动、目标、目的地；`SET_AUTO_NAV` 空串＝取消 |
+| `aircraft_ids` | 算子 ID 数组（1–20 个） | 全部 `LAUNCH_*`、`SET_LOADOUT`、`LIFT_TO_DECK`、`RETURN_TO_HANGAR`、`RECOVER_AIR`、`SET_AIR_CYCLE` |
+| `aircraft_id` | **任务 ID**（恰好一个） | `SET_STRIKE_TARGET`、`SET_STRIKE_DISPERSION`、`PRIORITIZE_AIR_TASK` |
+| `task_id` | 任务 ID（`aviation.tasks[].id` / `ground_tasks[].id`） | 加入已有侦察/打击编队、机场编队级命令、全部无线电命令 |
+| `target_fleet_id` | 点名目标 hex 上的舰队；打机场时省略 | `LAUNCH_STRIKE`、`SET_STRIKE_TARGET`、`LAUNCH_TRANSFER`、`RETASK_AIR`、`RETARGET_AIR` |
+| `loadout` | 算子 `loadout_options` 里的 ID；空＝卸弹 | `SET_LOADOUT` |
+| `disperse` / `cycle` | `true`/`false`，省略等于 `false` | `SET_STRIKE_DISPERSION` / `SET_AIR_CYCLE` |
+
 ## 文档工具
 
 - `gq_readme`：重新读取本文件（协议、连接、每回合固定流程）。不需要连接或参数。
 - `gq_playbook`：读取《功利打法》：终局 VP 比值的取舍、补侦察确认战果、交换比、投送全或无、撤离保分、残局抢分，以及多局对比与复盘规则。**以赢为目标的对局请先读它。**
+- `gq_api`：读服务端接口文档——操作索引、每条命令的必填/可选字段、字段速查（见上一节）。
 - `gq_rulebook`：读服务端规则书，不带参数返回章节目录，`section="9"` / `"9.2"` 取对应章节，`"all"` 取全文。规则以这份为准。
 - `gq_scenario`：读剧本公开说明；不带参数读本局剧本（未进房则列出公开剧本）。不含双方完整编成。
 
@@ -128,13 +151,14 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 | `gq_create` | 通过指定连接创建房间并取得建房 token |
 | `gq_join` | 加入 A 或 B 阵营；`new_game` 用于归档旧局并换房 |
 | `gq_state` | 读取本方摘要、指定 section 或单个实体详情 |
-| `gq_command` | 提交移动、航空、整编、无线电等游戏命令 |
+| `gq_command` | 提交移动、航空、整编、无线电等游戏命令（29 条，字段见 `gq_api`） |
 | `gq_preview_strike` | 只读预估一支打击编队出击的抵达、降落时刻和夜间着舰风险 |
 | `gq_ready` | 完成部署或结束当前回合 |
 | `gq_wait` | 等待私有状态变化并读取增量战报 |
 | `gq_readme` | 读取本文件；不需要连接或参数 |
 | `gq_playbook` | 读取《功利打法》；不需要连接或参数 |
 | `gq_rulebook` | 按章节读取服务端规则书 |
+| `gq_api` | 读接口文档：操作索引、某条命令的必填/可选字段、字段速查 |
 | `gq_scenario` | 读取剧本公开说明或公开剧本列表 |
 
 ## 准备打击与出击预估

@@ -108,7 +108,7 @@ test('DSH 插件只注册受约束的 GQ 工具和两个文档工具', async () 
   const { ctx, tools, dispose } = pluginContext()
   apply(ctx, { cliPath: process.execPath, cliArgs: [fakeCLI] })
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_playbook', 'gq_preview_strike', 'gq_readme', 'gq_ready', 'gq_rulebook', 'gq_scenario', 'gq_state', 'gq_wait',
+    'gq_api', 'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_playbook', 'gq_preview_strike', 'gq_readme', 'gq_ready', 'gq_rulebook', 'gq_scenario', 'gq_state', 'gq_wait',
   ])
   const preview = tools.find(tool => tool.name === 'gq_preview_strike')
   assert.deepEqual(preview.parameters.required, ['coord'])
@@ -127,6 +127,14 @@ test('DSH 插件只注册受约束的 GQ 工具和两个文档工具', async () 
   assert.ok(tools.filter(tool => !connectionLess.includes(tool.name)).every(tool => tool.parameters.properties.connection_id))
   assert.doesNotMatch(tools.find(tool => tool.name === 'gq_state').parameters.properties.section.description, /full/)
   assert.match(tools.find(tool => tool.name === 'gq_connect').parameters.properties.server.description, /nat100\.top/)
+  const api = tools.find(tool => tool.name === 'gq_api')
+  assert.match(api.description, /操作索引/)
+  assert.match(api.description, /必填/)
+  assert.deepEqual(Object.keys(api.parameters.properties).sort(), ['command', 'connection_id', 'section'])
+  const command = tools.find(tool => tool.name === 'gq_command')
+  assert.match(command.description, /gq_api/)
+  assert.match(command.parameters.properties.unit_id.description, /不是 fleet_id/)
+  assert.match(command.parameters.properties.aircraft_id.description, /任务 ID/)
   await dispose()
 })
 

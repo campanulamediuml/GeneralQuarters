@@ -254,7 +254,7 @@ VP 剧本只有**回合上限（360 回合）一个强制结算点**。投送完
 
 ## 接口文档
 
-HTTP OpenAPI源文件位于`api/openapi.yaml`，运行时可访问`/api/v1/openapi.yaml`，描述大厅、健康检查、观战token解析和只读历史回放。完整WebSocket RPC、私有快照、观战帧、错误格式与补丁合并契约见`API.md`，在线速查入口为`/api/docs`。
+HTTP OpenAPI源文件位于`api/openapi.yaml`，运行时可访问`/api/v1/openapi.yaml`，描述大厅、健康检查、观战token解析和只读历史回放。完整WebSocket RPC、命令字段、私有快照、观战帧、错误格式与补丁合并契约见`content/docs/api.md`（源文件在内容目录，`GET /api/v1/api-docs` 下发同一份 Markdown，改文档即时生效），在线速查入口为`/api/docs`。
 
 ## 验证
 

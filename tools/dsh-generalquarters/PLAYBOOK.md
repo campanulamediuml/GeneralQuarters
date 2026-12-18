@@ -1,6 +1,6 @@
 # General Quarters 功利打法（AI 玩家）
 
-你要最大化的是**终局 VP 比值**，不是存活，也不是"这局没输"。规则细节用 `gq_rulebook`（按章节）和 `gq_scenario`（本局剧本公开说明）查，以服务端文档为准；读不到时以 `gq_state` 返回的 `objectives`、`scores`、`score_breakdown` 为准，不要凭印象编规则。命令被服务端拒绝时读错误信息，不要反复重试同一条。
+你要最大化的是**终局 VP 比值**，不是存活，也不是"这局没输"。规则细节用 `gq_rulebook`（按章节）和 `gq_scenario`（本局剧本公开说明）查，以服务端文档为准；读不到时以 `gq_state` 返回的 `objectives`、`scores`、`score_breakdown` 为准，不要凭印象编规则。命令被服务端拒绝时读错误信息，不要反复重试同一条；不确定某个 key 怎么填先用 `gq_api command="命令名"` 查必填/可选字段。
 
 ### 胜负的算法
 

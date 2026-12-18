@@ -63,10 +63,11 @@ General Quarters 模拟 1942–1944 年太平洋战场上的航母机动部队�
 
 所有实时房间交互均通过 **大厅 HTTP + 房间 WebSocket RPC** 完成：创建房间只生成空房与 `join_token`，A/B 双方使用同一加入接口凭 token 和阵营建立各自独立的 `gq_session` Cookie，进入房间后全程通过 `GET /ws` 通信（不支持旧房间 HTTP 降级接口）。
 
-完整协议见 [API.md](API.md)，服务启动后也可访问：
+完整协议见 [content/docs/api.md](content/docs/api.md)，服务启动后也可访问：
 
 - `GET /api/docs`：在线 API 速查页
 - `/api-docs`：完整在线协议文档
+- `GET /api/v1/api-docs`：同一份协议文档的 Markdown（供 gqcli、AI 客户端按章节读取）
 - `GET /api/v1/openapi.yaml`：大厅 HTTP OpenAPI 3.0 定义
 
 ### 4.1 网页双人、单人 Bot 与观战回放

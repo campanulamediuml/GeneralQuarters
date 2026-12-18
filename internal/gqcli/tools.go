@@ -60,6 +60,12 @@ func (c *Client) call(ctx context.Context, request Request) (any, error) {
 			return nil, err
 		}
 		return c.rulebook(ctx, params)
+	case "gq_api":
+		var params apiDocParams
+		if err := decodeParams(request.Params, &params); err != nil {
+			return nil, err
+		}
+		return c.apiDoc(ctx, params)
 	case "gq_scenario":
 		var params scenarioDocParams
 		if err := decodeParams(request.Params, &params); err != nil {

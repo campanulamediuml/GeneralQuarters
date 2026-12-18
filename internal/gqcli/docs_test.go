@@ -26,6 +26,18 @@ const testRulebook = `# General Quarters 规则书
 
 func newDocTestClient(t *testing.T) *Client {
 	t.Helper()
+	server := httptest.NewServer(newDocMux())
+	t.Cleanup(server.Close)
+	client, err := NewClient(Config{StateDir: t.TempDir(), ServerURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
+	return client
+}
+
+// newDocMux 是公开文档接口的假服务端；接口文档测试再往里挂 /api/v1/api-docs。
+func newDocMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/rulebook", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"document": "rulebook", "markdown": testRulebook})
@@ -39,14 +51,7 @@ func newDocTestClient(t *testing.T) *Client {
 	mux.HandleFunc("GET /api/v1/scenarios/_midway/brief", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": "_midway", "name": "中途岛", "markdown": "中途岛说明"})
 	})
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
-	client, err := NewClient(Config{StateDir: t.TempDir(), ServerURL: server.URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
-	return client
+	return mux
 }
 
 func TestRulebookCatalogAndSections(t *testing.T) {

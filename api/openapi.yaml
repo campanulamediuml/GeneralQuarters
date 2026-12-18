@@ -7,7 +7,7 @@ info:
     创建房间只生成空房间；A/B 玩家都凭 token 和指定阵营加入，分别取得独立会话。
     实时房间内的 state、events、commands、ready 与观战统一使用 WebSocket，不再提供 HTTP 接口。
     回放是只读 HTTP 接口，直接读取逐回合历史快照，不改变实时房间。
-    WebSocket RPC、快照和增量补丁契约见在线完整文档 /api-docs；OpenAPI 3.0 不描述这些帧协议。
+    WebSocket RPC、快照和增量补丁契约见在线完整文档 /api-docs，其 Markdown 全文由 /api/v1/api-docs 下发（gqcli 的 gq_api 按章节、按命令切分它）；OpenAPI 3.0 不描述这些帧协议。
 servers:
   - url: /
 tags:
@@ -15,6 +15,7 @@ tags:
   - name: Rooms
   - name: Spectator
   - name: Replay
+  - name: Docs
 paths:
   /healthz:
     get:
@@ -50,6 +51,83 @@ paths:
           content:
             application/yaml:
               schema: {type: string}
+  /api/v1/rulebook:
+    get:
+      tags: [Docs]
+      summary: 规则书全文（Markdown）
+      responses:
+        '200':
+          description: content/docs/rulebook.md 原文，改文件即时生效
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document, markdown]
+                properties:
+                  document: {type: string, example: rulebook}
+                  markdown: {type: string}
+        '404': {description: 规则书文件不可用}
+  /api/v1/api-docs:
+    get:
+      tags: [Docs]
+      summary: API 协议文档全文（Markdown）
+      description: 与 /api-docs 页面同一份 content/docs/api.md；含操作索引（3.1）、字段速查（3.2）、全部命令的必填/可选字段与 WebSocket 帧对照。
+      responses:
+        '200':
+          description: API 文档原文
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document, markdown]
+                properties:
+                  document: {type: string, example: api}
+                  markdown: {type: string}
+        '404': {description: API 文档文件不可用}
+  /api/v1/scenarios:
+    get:
+      tags: [Docs]
+      summary: 公开剧本列表
+      responses:
+        '200':
+          description: 按历史时间排序的剧本摘要
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  scenarios:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, example: _coral_real}
+                        name: {type: string, example: 珊瑚海}
+                        year: {type: integer, example: 1942}
+                        description: {type: string}
+                        max_turns: {type: integer}
+                        map_rows: {type: integer}
+                        map_cols: {type: integer}
+                        has_brief: {type: boolean}
+  /api/v1/scenarios/{id}/brief:
+    get:
+      tags: [Docs]
+      summary: 剧本公开说明
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: 剧本 brief.md；不含双方完整编成
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string}
+                  name: {type: string}
+                  markdown: {type: string}
+        '400': {description: 剧本 ID 非法}
+        '404': {description: 该剧本没有公开说明}
   /api/v1/rooms:
     post:
       tags: [Rooms]

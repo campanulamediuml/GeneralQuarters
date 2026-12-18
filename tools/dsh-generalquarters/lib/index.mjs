@@ -181,25 +181,25 @@ export function apply(ctx, config = {}) {
     limit: number('数组分页大小，默认 100，最大 500'),
     refresh: boolean('读取前是否先向服务端强制拉取最新全量私有状态'),
   })
-  register('gq_command', '向指定连接提交一条游戏命令。CLI 自动填 base_turn、生成并持久化 command_id。accepted=true 只表示服务端接受，不代表规划已执行或通信/战斗判定成功。', {
-    type: string('命令类型，如 SET_MOVE、CLEAR_MOVE、SET_HEADING、SET_AUTO_NAV、SET_ENGAGEMENT、MERGE_FLEET、REORGANIZE_HEX、SPLIT_FLEET、DEPLOY_SUB、BEGIN_ENTRY、CONFIRM_ENTRY、SURRENDER、SET_LOADOUT、LIFT_TO_DECK、RETURN_TO_HANGAR、RECOVER_AIR、LAUNCH_CAP、LAUNCH_COVER、LAUNCH_RECON、LAUNCH_STRIKE、LAUNCH_ASW、LAUNCH_TRANSFER、SET_STRIKE_TARGET、SET_STRIKE_DISPERSION、PRIORITIZE_AIR_TASK、SET_AIR_CYCLE、RECALL_AIR、RETASK_AIR、RETARGET_AIR。LAUNCH_STRIKE 不带 coord 时只建立准备打击（飞机照常整备但不起飞），之后用 SET_STRIKE_TARGET 选定目标才会出击；美军俯冲轰炸机手动挂 bomb+tank 后执行 LAUNCH_RECON 可启用带弹侦察'),
-    unit_id: string('舰船 ID，不是 fleet_id'),
-    target_unit_id: string('目标舰队中的舰船 ID'),
-    coord: string('四位 hex 坐标，如 0203'),
-    heading: { ...string('舰队或侦察航向'), enum: ['E', 'SE', 'SW', 'W', 'NW', 'NE'] },
-    engagement: { ...string('自动航行交战策略'), enum: ['aggressive', 'advantage', 'avoid'] },
-    assignments: { type: 'object', additionalProperties: { type: 'string' }, description: 'REORGANIZE_HEX 的舰船 ID -> fleet_id 完整映射' },
-    split_ids: strings('SPLIT_FLEET 要拆出的舰船 ID'),
-    aircraft_id: string('航空算子 ID；编队级命令按 API 使用任务 ID'),
-    aircraft_ids: strings('一批航空算子 ID，1–20 个'),
-    task_id: string('航空任务 ID'),
-    task_kind: { ...string('无线电改令目标类型'), enum: ['attack', 'transfer'] },
-    target_fleet_id: string('明确指定攻击的敌方 fleet_id'),
-    sector_width: { ...number('侦察扇面角度'), enum: [60, 120] },
-    lane: number('新建航空编队的栏位偏好，从 1 开始'),
-    loadout: string('挂载 ID；空字符串表示卸弹'),
-    disperse: boolean('true 分批出击（每回合升空算子独立离场），false 集中出击（等待全员升空）'),
-    cycle: boolean('设置自动任务循环开关'),
+  register('gq_command', '向指定连接提交一条游戏命令。CLI 自动填 base_turn、生成并持久化 command_id。accepted=true 只表示服务端接受，不代表规划已执行或通信/战斗判定成功。不确定用哪条命令或某个 key 填什么时先调 gq_api：不带参数返回"做某件事发哪条命令"的操作索引，command="LAUNCH_RECON" 返回该命令的必填/可选字段与约束。', {
+    type: string('命令类型（必须大写）。移动与舰队：SET_MOVE、CLEAR_MOVE、SET_HEADING、SET_AUTO_NAV、SET_ENGAGEMENT、MERGE_FLEET、REORGANIZE_HEX、SPLIT_FLEET、BEGIN_ENTRY、CONFIRM_ENTRY、SURRENDER、DEPLOY_SUB；航空：SET_LOADOUT、LIFT_TO_DECK、RETURN_TO_HANGAR、RECOVER_AIR、LAUNCH_CAP、LAUNCH_COVER、LAUNCH_RECON、LAUNCH_STRIKE、LAUNCH_ASW、LAUNCH_TRANSFER、SET_STRIKE_TARGET、SET_STRIKE_DISPERSION、PRIORITIZE_AIR_TASK、SET_AIR_CYCLE；无线电（只填 task_id）：RECALL_AIR、RETASK_AIR、RETARGET_AIR'),
+    unit_id: string('舰船 ID（不是 fleet_id），任意一艘成员舰代表整支舰队；取 fleets[].members[].id。用于舰队命令；DEPLOY_SUB 填 submarines[].id'),
+    target_unit_id: string('MERGE_FLEET：目标舰队中任意一艘舰的 ID'),
+    coord: string('四位 hex 坐标（行+列，如 0203）。SET_MOVE/DEPLOY_SUB 的目标格；LAUNCH_RECON 不用；LAUNCH_STRIKE/SET_STRIKE_TARGET/RETARGET_AIR/RETASK_AIR 的目标；LAUNCH_COVER/LAUNCH_TRANSFER 的目的地；SET_AUTO_NAV 空串=取消'),
+    heading: { ...string('SET_HEADING 的舰队朝向；LAUNCH_RECON 新建侦察组时的扇面朝向（加入已有组不用填）'), enum: ['E', 'SE', 'SW', 'W', 'NW', 'NE'] },
+    engagement: { ...string('SET_AUTO_NAV / SET_ENGAGEMENT 的交战策略；省略=默认 aggressive'), enum: ['aggressive', 'advantage', 'avoid'] },
+    assignments: { type: 'object', additionalProperties: { type: 'string' }, description: 'REORGANIZE_HEX：{舰船ID: fleet_id}，必须恰好覆盖该 hex 内全部己方舰船' },
+    split_ids: strings('SPLIT_FLEET：要拆出的舰船 ID，必须都属于 unit_id 所在舰队'),
+    aircraft_id: string('编队级命令填任务 ID（恰好一个）：SET_STRIKE_TARGET、SET_STRIKE_DISPERSION、PRIORITIZE_AIR_TASK'),
+    aircraft_ids: strings('航空算子 ID 数组（1–20 个，不重复），取 aviation.carriers[].aircraft[].id、aviation.tasks[].aircraft[].id、ground_aircraft[].id；用于 SET_LOADOUT、LIFT_TO_DECK、RETURN_TO_HANGAR、RECOVER_AIR、SET_AIR_CYCLE 和全部 LAUNCH_*'),
+    task_id: string('任务 ID：加入已有侦察/打击编队（LAUNCH_RECON/LAUNCH_STRIKE）、机场编队级命令、全部无线电命令与 CLEAR_MOVE 撤销无线电。取 aviation.tasks[].id / ground_tasks[].id（机场任务以 af- 开头）'),
+    task_kind: { ...string('RETASK_AIR：改成哪种任务'), enum: ['attack', 'transfer'] },
+    target_fleet_id: string('目标 hex 上同时有机场和舰队时点名 fleet_id：LAUNCH_STRIKE、SET_STRIKE_TARGET、LAUNCH_TRANSFER、RETASK_AIR、RETARGET_AIR；打机场时省略'),
+    sector_width: { ...number('LAUNCH_RECON 新建侦察组的扇面角度'), enum: [60, 120] },
+    lane: number('新建侦察/打击编队的面板栏位偏好，从 1 起；只是偏好'),
+    loadout: string('SET_LOADOUT 的挂载 ID，取算子的 loadout_options；空串=卸弹'),
+    disperse: boolean('SET_STRIKE_DISPERSION：true 分批出击；false 或省略=集中出击'),
+    cycle: boolean('SET_AIR_CYCLE：true 开自动循环；false 或省略=关闭（是设为，不是取反）'),
   }, ['type'])
   register('gq_ready', '在指定连接完成部署或结束本回合操作。部署与战斗阶段均只接受 ready=true，就绪后不能撤销；双方 ready 后由服务端统一结算。ready 之前先处理摘要里的 attention，尤其是"没有侦察"：不侦察就永远不会有目标。回执会附 ready 时仍未处理的事项。', {
     ready: boolean('默认 true；部署和战斗阶段均不接受 false'),
@@ -233,6 +233,10 @@ export function apply(ctx, config = {}) {
   registerDoc('gq_playbook', 'PLAYBOOK.md', '读取 General Quarters《功利打法》：按终局 VP 比值做取舍，含计分优先级、补侦察确认战果、交换比、投送与滩头、航空兵节奏、残局处理和模型间对比规则。以赢为目标时请在对局开始前读取。不需要参数，也不需要先建立连接。')
   register('gq_rulebook', '读取服务端当前使用的规则书。不带参数返回章节目录；用 section 取某一章/节全文（如 "9"、"9.2"），section="all" 返回整本。规则以服务端这份为准，不要凭记忆。', {
     section: string('章节编号或标题关键词，例如 "8"、"9.2"、"母舰沉没"；省略返回目录，"all" 返回全文'),
+  })
+  register('gq_api', '读取服务端的接口文档（与网页 /api-docs 同一份）。不带参数返回章节目录和"操作索引"：做某件事该发哪条 gq_command、必填与可选字段；command="SET_MOVE" 返回该命令在索引与详解表中的行，以及正文里提到它的全部段落（约束、准备打击、无线电次数等）；section="3.2" 取字段速查（每个 key 的含义、用在哪、从哪里取），section="3.5" 取航空命令一节，section="all" 返回全文。不知道某条命令怎么填时先查这里，不要猜。', {
+    command: string('命令类型，如 LAUNCH_RECON、SET_MOVE；大小写不敏感'),
+    section: string('章节编号或标题关键词，如 "3.2"、"6"、"操作索引"；"all" 返回全文'),
   })
   register('gq_scenario', '读取剧本公开说明。不带参数：已加入房间时读本局剧本，未加入时返回公开剧本列表；scenario_id="list" 同样返回列表。只含公开背景、目标与特殊规则，不含双方完整编成。', {
     scenario_id: string('剧本 ID，如 _coral_real、_midway、_santa_cruz、_marianas_historical、_marianas、_symmetric；省略时读本局剧本或列表'),

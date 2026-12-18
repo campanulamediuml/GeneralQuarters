@@ -4,7 +4,9 @@
 
 - 在线速查：`GET /api/docs`
 - 完整在线协议文档：`/api-docs`
+- 本文档 Markdown（供 AI 客户端按章节读取）：`GET /api/v1/api-docs`；gqcli 对应 `gq_api`
 - 大厅 HTTP 的机器可读定义：`GET /api/v1/openapi.yaml`；WebSocket 契约以本文为准
+- 想快速知道“做某件事该发什么”：第 3.1 节操作索引；每个 key 的含义：第 3.2 节；WS 帧对照：第 6 节开头
 - 架构与存储设计：`DESIGN.md`
 
 ## 1. 通用约定
@@ -168,21 +170,22 @@ Content-Type: application/json
 
 数组只包含当前阵营可见的最近 100 条事件，并按事件 ID 升序返回。
 
-## 2.5 公开文档（规则书与剧本说明）
+## 2.5 公开文档（规则书、API 与剧本说明）
 
 只读、无需会话。内容直接读数据目录，改文档后立即生效，不需要重启。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/v1/rulebook` | 规则书全文：`{"document":"rulebook","markdown":"..."}` |
+| GET | `/api/v1/api-docs` | 本文档的 Markdown 全文：`{"document":"api","markdown":"..."}`；供 gqcli `gq_api` 与其他 AI 客户端按章节、按命令切分读取 |
 | GET | `/api/v1/scenarios` | 公开剧本列表：`id/name/year/description/max_turns/map_rows/map_cols/has_brief`，按历史时间排序 |
 | GET | `/api/v1/scenarios/{id}/brief` | 该剧本公开说明：`{"id","name","markdown"}`；无说明返回 404，ID 非法返回 400 |
 
-说明文件位置：规则书 `content/docs/rulebook.md`，剧本 `content/scenarios/<id>/brief.md`。**这些接口只提供公开文字**；双方完整编成仍在 `scenario.json` 中，属于对局内部数据，不通过这些接口下发。
+说明文件位置：规则书 `content/docs/rulebook.md`，API 文档 `content/docs/api.md`，剧本 `content/scenarios/<id>/brief.md`。**这些接口只提供公开文字**；双方完整编成仍在 `scenario.json` 中，属于对局内部数据，不通过这些接口下发。
 
 ## 3. 命令 RPC
 
-命令只能通过 WebSocket RPC 提交，请求体结构为：
+命令只能通过 WebSocket RPC `POST /api/v1/rooms/ROOM/commands` 提交（帧格式见 6.1；gqcli 对应 `gq_command`），请求体结构为：
 
 ```json
 {
@@ -202,31 +205,76 @@ Content-Type: application/json
 
 `turn` 并非所有命令回执都包含。最新状态通过快照或补丁获取。无线电命令的“已接受”也不等于通信判定成功；结果在回合结算后通过事件和快照体现。
 
-### 3.1 通用字段
+### 3.1 操作索引：想做某件事，发哪条命令
 
-按需提交字段，不要给无关命令补空字段以外的自定义参数。
+全部 29 条命令只有这一张入口表。"必填 / 可选"是服务端实际校验的结果；每条命令的约束与生效时机见 3.4–3.7。字段含义与取值来源见 3.2。
 
-| 字段 | 类型 | 用途 |
-|---|---|---|
-| `unit_id` | string | 舰船 ID；不是 `fleet_id` |
-| `target_unit_id` | string | 目标舰队中的舰船 ID |
-| `coord` | string | 移动、部署、目标或目的地 hex |
-| `heading` | string | `E/SE/SW/W/NW/NE` |
-| `engagement` | string | `aggressive/advantage/avoid` |
-| `assignments` | object | `舰船ID -> fleet_id` 的整编映射 |
-| `split_ids` | string[] | 要拆出的舰船 ID |
-| `aircraft_id` | string | 单个航空算子 ID；编队级命令中也可传任务 ID |
-| `aircraft_ids` | string[] | 一批航空算子 ID，1–20 个 |
-| `task_id` | string | 要加入的航空任务，或无线电命令的任务 ID |
-| `task_kind` | string | 无线电改令目标：`attack` 或 `transfer` |
-| `target_fleet_id` | string | 明确指定要攻击的敌方舰队 |
-| `sector_width` | integer | 侦察扇面：60 或 120 |
-| `lane` | integer | 新建打击/侦察编队的面板栏位偏好，从 1 开始 |
-| `loadout` | string | 挂载 ID；空字符串表示卸弹 |
-| `disperse` | boolean | `true` 分批出击，`false` 集中出击；只控制升空组织方式，不改变投弹目标权重 |
-| `cycle` | boolean | 设置自动任务循环开关 |
+| 想做的事 | 命令 `type` | 必填 | 可选 |
+|---|---|---|---|
+| 开局部署时把舰队放进部署区；战斗阶段规划移动 | `SET_MOVE` | `unit_id, coord` | — |
+| 撤销舰队的移动规划 | `CLEAR_MOVE` | `unit_id` | — |
+| 撤销某空中编队本回合已登记的无线电 | `CLEAR_MOVE` | `task_id` | — |
+| 调整舰队朝向（影响航母迎风关系） | `SET_HEADING` | `unit_id, heading` | — |
+| 设定或取消自动航行 | `SET_AUTO_NAV` | `unit_id` | `coord`（空或省略＝取消）, `engagement` |
+| 只改交战策略，不改航线 | `SET_ENGAGEMENT` | `unit_id` | `engagement` |
+| 两支同格舰队合并 | `MERGE_FLEET` | `unit_id, target_unit_id` | — |
+| 重编同一 hex 内全部己方舰船 | `REORGANIZE_HEX` | `coord, assignments` | — |
+| 把部分舰船拆成新舰队 | `SPLIT_FLEET` | `unit_id, split_ids` | — |
+| 待命舰队开始单方进场部署 | `BEGIN_ENTRY` | — | — |
+| 确认进场位置并退出单方部署 | `CONFIRM_ENTRY` | — | — |
+| 投降 | `SURRENDER` | — | — |
+| 部署阶段摆放潜艇 | `DEPLOY_SUB` | `unit_id, coord` | — |
+| 给飞机换挂载或卸弹 | `SET_LOADOUT` | `aircraft_ids` | `loadout`（空或省略＝卸弹） |
+| 机库飞机提上甲板；机场飞机滑行上跑道 | `LIFT_TO_DECK` | `aircraft_ids` | — |
+| 取消未升空飞机的任务并送回机库 | `RETURN_TO_HANGAR` | `aircraft_ids` | — |
+| 回收空中 CAP | `RECOVER_AIR` | `aircraft_ids` | — |
+| 战斗机在本舰队／本机场上空巡逻 | `LAUNCH_CAP` | `aircraft_ids` | — |
+| 战斗机去指定 hex 掩护 | `LAUNCH_COVER` | `aircraft_ids` | `coord`（空＝本机场／母舰上空） |
+| 新建扇面侦察 | `LAUNCH_RECON` | `aircraft_ids, heading, sector_width` | `lane` |
+| 飞机加入已有侦察组 | `LAUNCH_RECON` | `aircraft_ids, task_id` | — |
+| 新建打击编队出击 | `LAUNCH_STRIKE` | `aircraft_ids, coord` | `target_fleet_id, lane` |
+| 建立准备打击（先整备，选目标后才起飞） | `LAUNCH_STRIKE` | `aircraft_ids` | `lane` |
+| 飞机加入已有打击编队 | `LAUNCH_STRIKE` | `aircraft_ids, task_id` | — |
+| 反潜巡逻 | `LAUNCH_ASW` | `aircraft_ids` | — |
+| 转场到别的机场或航母 | `LAUNCH_TRANSFER` | `aircraft_ids` | `coord, target_fleet_id` |
+| 给未离场的打击／掩护／转场编队定目标 | `SET_STRIKE_TARGET` | `aircraft_id=任务ID, coord` | `target_fleet_id`；机场编队另填 `task_id` |
+| 集中出击或分批出击 | `SET_STRIKE_DISPERSION` | `aircraft_id=任务ID, disperse` | 机场编队另填 `task_id` |
+| 把任务调到最高优先级 | `PRIORITIZE_AIR_TASK` | `aircraft_id=任务ID` | 机场编队另填 `task_id` |
+| 开关自动循环（CAP、掩护、反潜、侦察） | `SET_AIR_CYCLE` | `aircraft_ids, cycle` | — |
+| 无线电召回空中编队 | `RECALL_AIR` | `task_id` | — |
+| 无线电把空中打击编队改为转场，或反之 | `RETASK_AIR` | `task_id, task_kind, coord` | `target_fleet_id` |
+| 无线电给空中编队改目标 | `RETARGET_AIR` | `task_id, coord` | `target_fleet_id` |
 
-### 3.2 生效时机
+读状态、读战报、ready 和出击预估不是命令，是另外四个 WS RPC，见第 6 节的操作对照表。
+
+### 3.2 字段速查：每个 key 的含义、用在哪、从哪里取
+
+| key | 类型 | 用在哪些命令 | 含义与取值来源 |
+|---|---|---|---|
+| `type` | string | 全部命令 | 命令类型，必须大写（见 3.1）；未知类型返回 400 |
+| `command_id` | string | 全部命令 | 必填，≤128 字节，同一玩家范围内唯一；重试沿用原 ID 和原请求体 |
+| `base_turn` | integer | 全部命令、ready | 可选；大于 0 时必须等于当前回合，否则 409 |
+| `unit_id` | string | 舰队命令、`DEPLOY_SUB` | 舰船 ID，不是 `fleet_id`。取 `fleets[].members[].id` 或 `units[].id`；任意一艘成员舰都代表整支舰队。`DEPLOY_SUB` 时取 `submarines[].id` |
+| `target_unit_id` | string | `MERGE_FLEET` | 目标舰队中任意一艘舰的 ID |
+| `coord` | string | 移动、部署、目标、目的地 | `ABCD` hex 坐标（行＋列，如 `0203`）。`SET_MOVE` 须在 `legal_moves` 内（部署阶段为 `deploy_zone`）；`SET_AUTO_NAV` 空串＝取消；侦察／打击／掩护／转场按各自规则校验 |
+| `heading` | string | `SET_HEADING`、`LAUNCH_RECON` | `E/SE/SW/W/NW/NE`；舰队朝向或侦察扇面朝向 |
+| `engagement` | string | `SET_AUTO_NAV`、`SET_ENGAGEMENT` | `aggressive` 逢敌必战 / `advantage` 优势交战 / `avoid` 避战；省略或空串＝恢复默认 `aggressive` |
+| `assignments` | object | `REORGANIZE_HEX` | `{"舰船ID": "fleet_id"}`；必须恰好覆盖该 hex 内全部己方舰船，不能遗漏或多出 |
+| `split_ids` | string[] | `SPLIT_FLEET` | 要拆出的舰船 ID；必须都属于 `unit_id` 所在舰队，不能重复 |
+| `aircraft_id` | string | `SET_STRIKE_TARGET`、`SET_STRIKE_DISPERSION`、`PRIORITIZE_AIR_TASK`；其他航空命令可代替单个 `aircraft_ids` | 航空算子 ID；编队级命令填任务 ID，且只能填一个 |
+| `aircraft_ids` | string[] | 批量航空命令、`SET_LOADOUT`、`SET_AIR_CYCLE` | 1–20 个航空算子 ID，不能重复。取 `aviation.carriers[].aircraft[].id`、`aviation.tasks[].aircraft[].id`、`ground_aircraft[].id` 或 `ground_tasks[].aircraft[].id` |
+| `task_id` | string | 加入任务（`LAUNCH_RECON`、`LAUNCH_STRIKE`）；任务级命令；全部无线电命令 | 任务 ID。取 `aviation.tasks[].id`、`ground_tasks[].id`；机场任务以 `af-` 开头，舰载任务以 `air-` 开头。加入已有编队时只接受未离场的侦察组／打击编队 |
+| `task_kind` | string | `RETASK_AIR` | 改令目标：`attack` 或 `transfer` |
+| `target_fleet_id` | string | `LAUNCH_STRIKE`、`SET_STRIKE_TARGET`、`LAUNCH_TRANSFER`、`RETASK_AIR`、`RETARGET_AIR`、`strike_preview` | 目标 hex 上同时有机场和舰队时点名要打／要降的 `fleet_id`（敌方取 `fleets[].fleet_id`，己方取己方舰队）；省略时按机场处理，不会自动改认同格舰队 |
+| `sector_width` | integer | `LAUNCH_RECON` | `60` 或 `120`；只在新建侦察组时需要，加入已有组时继承原组参数 |
+| `lane` | integer | `LAUNCH_RECON`、`LAUNCH_STRIKE` | 新建编队的面板栏位偏好，从 1 起；被占用时服务端挑最小空位，只是偏好不是约束 |
+| `loadout` | string | `SET_LOADOUT` | 挂载 ID，只能取算子的 `loadout_options`；空串或省略＝卸弹。不要自行拼写旧挂载 ID |
+| `disperse` | boolean | `SET_STRIKE_DISPERSION` | `true` 分批出击；`false` 或省略＝集中出击 |
+| `cycle` | boolean | `SET_AIR_CYCLE` | `true` 开启自动循环；`false` 或省略＝关闭。是“设为”不是“取反” |
+
+不要给命令补上表以外的字段（例如 `recon_radius`），JSON 解码会拒绝未知字段并返回 400。
+
+### 3.3 生效时机
 
 | 命令 | 提交时 | 回合结算时 |
 |---|---|---|
@@ -239,24 +287,24 @@ Content-Type: application/json
 
 玩家 ready 后，除 `SURRENDER` 外的本侧命令均被拒绝，不能用新命令自动取消 ready。
 
-### 3.3 舰队、部署与潜艇命令
+### 3.4 舰队、部署与潜艇命令
 
-| `type` | 主要字段 | 契约 |
-|---|---|---|
-| `SET_MOVE` | `unit_id, coord` | 部署阶段放入合法部署格；战斗阶段规划移动到 `legal_moves` 中的相邻格 |
-| `CLEAR_MOVE` | `unit_id` | 撤销该舰船所在舰队本回合的移动规划；无需 `coord` |
-| `SET_HEADING` | `unit_id, heading` | 设置舰队朝向；是否可改由服务端按移动和每回合限制校验 |
-| `SET_AUTO_NAV` | `unit_id, coord, engagement?` | 设置自动航行目的地及交战策略；空 `coord` 取消自动航行 |
-| `SET_ENGAGEMENT` | `unit_id, engagement` | 设置交战策略；含航母舰队的限制由服务端校验 |
-| `MERGE_FLEET` | `unit_id, target_unit_id` | 将源舰队并入目标舰船所在舰队；两队须同格且分属不同舰队 |
-| `REORGANIZE_HEX` | `coord, assignments` | 重编该 hex 的全部己方舰船；映射不得遗漏或包含其他单位 |
-| `SPLIT_FLEET` | `unit_id, split_ids` | 将指定舰船拆成新舰队；允许混乱舰队拆分，不附加整编移动锁 |
-| `BEGIN_ENTRY` | 无 | 将本方全部待命舰队及所属舰载机转入单方进场部署；可发生在开局部署或战斗回合 |
-| `CONFIRM_ENTRY` | 无 | 确认本次进场位置，退出单方部署并返回当前阶段；战斗中确认后，本回合作业仍锁定，只能 ready 结束回合 |
-| `SURRENDER` | 无 | 立即结束对局，对方获得战略胜利；`outcome.scores` 保留投降瞬间的当前 VP，不提前发放未完成投送目标的阻止分 |
-| `DEPLOY_SUB` | `unit_id, coord` | 部署阶段摆放潜艇；`unit_id` 取 `submarines[].id` |
+| 命令 | 必填 | 可选 | 说明 |
+|---|---|---|---|
+| `SET_MOVE` | `unit_id, coord` | — | 部署阶段放入合法部署格；战斗阶段规划移动到 `legal_moves` 中的相邻格。本回合已移动或仍在冷却的舰队被拒绝 |
+| `CLEAR_MOVE` | `unit_id` | — | 撤销该舰船所在舰队本回合的移动规划 |
+| `SET_HEADING` | `unit_id, heading` | — | 设置舰队朝向；每舰队每回合一次，且本回合已移动的舰队不能改（朝向由移动方向决定） |
+| `SET_AUTO_NAV` | `unit_id` | `coord, engagement` | 设置自动航行目的地及交战策略；`coord` 空串取消自动航行。目的地须有可通行航线 |
+| `SET_ENGAGEMENT` | `unit_id` | `engagement` | 只改交战策略，不改已有目的地；含航母舰队的限制由服务端校验 |
+| `MERGE_FLEET` | `unit_id, target_unit_id` | — | 将源舰队并入目标舰船所在舰队；两队须同格且分属不同舰队，合并后仍受舰队规模与护航要求约束 |
+| `REORGANIZE_HEX` | `coord, assignments` | — | 重编该 hex 的全部己方舰船；映射不得遗漏或包含其他单位 |
+| `SPLIT_FLEET` | `unit_id, split_ids` | — | 将指定舰船拆成新舰队，留在原格；允许混乱舰队拆分，不附加整编移动锁，也不重置移动冷却或停留计时 |
+| `BEGIN_ENTRY` | — | — | 将本方全部待命舰队及所属舰载机转入单方进场部署；可发生在开局部署或战斗回合 |
+| `CONFIRM_ENTRY` | — | — | 确认本次进场位置，退出单方部署并返回当前阶段；战斗中确认后本回合作业仍锁定，只能 ready |
+| `SURRENDER` | — | — | 立即结束对局，对方获得战略胜利；`outcome.scores` 保留投降瞬间的当前 VP，不提前发放未完成投送目标的阻止分 |
+| `DEPLOY_SUB` | `unit_id, coord` | — | 部署阶段摆放潜艇；`unit_id` 取 `submarines[].id`，预备艇不受玩家控制 |
 
-`MERGE_FLEET` 与 `REORGANIZE_HEX` 在战斗阶段会使相关编队锁定移动 3 回合；混乱舰队不能合并或整编。部署阶段允许整编、合并和拆分，且不附加该锁。拆分不重置移动冷却或停留计时。
+`MERGE_FLEET` 与 `REORGANIZE_HEX` 在战斗阶段会使相关编队锁定移动 3 回合；混乱舰队不能合并或整编。部署阶段允许整编、合并和拆分，且不附加该锁。
 
 单方进场部署不改变全局 `phase`，也不改变对手的命令或 ready 状态。`entry.deploying == true` 时，本方只能移动、整编、拆分本次进场舰队或提交 `CONFIRM_ENTRY`；未确认前不能 ready。战斗中确认后 `entry.locked == true`，本回合继续禁止所有作业命令，只能 ready 结束回合，下一回合自动解除；开局部署阶段确认不附加这个回合锁。进场开始和确认事件只发给本方，待命与部署中的舰队不会出现在对手视图。确认后返回原回合，舰队按通用侦察和战斗规则参与后续结算。启用 `entry_notice` 的剧本会向对手额外持久化一条 `enemy_entry_reported` 私密事件，只说明进场阵营，不包含坐标、数量或编成；战斗中确认时立即发送，开局部署期间确认时延迟到开战发送。
 
@@ -275,28 +323,30 @@ Content-Type: application/json
 }
 ```
 
-### 3.4 航空命令
+### 3.5 航空命令
 
-航空命令中的任务 ID 取自 `aviation.tasks[].id` 或 `ground_tasks[].id`，由服务端生成。向已有侦察或打击编队加入飞机时使用 `task_id`。修改整个编队时，将任务 ID 放在 `aircraft_id` 中；机场编队级命令还应把同一个任务 ID 填入 `task_id`，确保服务端按岸基任务分流。客户端不应把任一成员飞机 ID 当作全组 ID 使用。
+舰载与机场算子共用同一批航空命令，服务端按算子所属自动分流。任务 ID 取自 `aviation.tasks[].id` 或 `ground_tasks[].id`，由服务端生成。向已有侦察或打击编队加入飞机时使用 `task_id`。修改整个编队时，将任务 ID 放在 `aircraft_id` 中；机场编队级命令还应把同一个任务 ID 填入 `task_id`，确保服务端按岸基任务分流。客户端不应把任一成员飞机 ID 当作全组 ID 使用。
 
-| `type` | 主要字段 | 契约 |
-|---|---|---|
-| `SET_LOADOUT` | `aircraft_ids, loadout` | 设置挂载；可用 ID 读取算子的 `loadout_options`，空串卸弹 |
-| `LIFT_TO_DECK` | `aircraft_ids` | 舰载算子排队上甲板；机场算子表示滑行到跑道 |
-| `RETURN_TO_HANGAR` | `aircraft_ids` | 取消未升空算子的任务或上甲板请求，并安排返回机库 |
-| `RECOVER_AIR` | `aircraft_ids` | 将空中 CAP 加入所属舰队共享的等待降落队列；下一回合结算时才分配可用航母并实际着舰，成功后才改绑接收舰；其他任务按自动返航或无线电召回处理 |
-| `LAUNCH_CAP` | `aircraft_ids` | 战斗机执行 CAP；机场 CAP 只守本机场，远程掩护使用 `LAUNCH_COVER` |
-| `LAUNCH_COVER` | `aircraft_ids, coord?` | 战斗机掩护指定 hex；留空时为本机场上空 |
-| `LAUNCH_RECON` | `aircraft_ids, heading, sector_width, task_id?, lane?` | 新建扇面侦察；允许同舰队多母舰混编；加入已有组时继承其参数 |
-| `LAUNCH_STRIKE` | `aircraft_ids, coord?, target_fleet_id?, task_id?, lane?` | 新建或加入打击编队；不带目标时建立准备打击（见下） |
-| `LAUNCH_ASW` | `aircraft_ids` | 非战斗机执行反潜巡逻 |
-| `LAUNCH_TRANSFER` | `aircraft_ids, coord?, target_fleet_id?` | 转场到合法己方机场或具备接收条件的航母；舰船水机只能转场到己方水上飞机基地；可先建组再设目的地 |
-| `SET_STRIKE_TARGET` | `aircraft_id=任务ID, task_id, coord, target_fleet_id?` | 设置未离场打击、掩护或转场编队的目标；`task_id` 填同一任务 ID |
-| `SET_STRIKE_DISPERSION` | `aircraft_id=任务ID, task_id, disperse` | 设置集中或分批出击；`task_id` 填同一任务 ID。集中等待全员升空，分批把每回合升空算子拆成独立波次 |
-| `PRIORITIZE_AIR_TASK` | `aircraft_id=任务ID, task_id` | 将任务调整为最高优先级；`task_id` 填同一任务 ID |
-| `SET_AIR_CYCLE` | `aircraft_ids, cycle` | 设置 CAP、侦察、空中掩护或反潜巡逻的自动循环 |
+| 命令 | 必填 | 可选 | 说明 |
+|---|---|---|---|
+| `SET_LOADOUT` | `aircraft_ids` | `loadout` | 设置挂载；可用 ID 读取算子的 `loadout_options`，空串或省略卸弹。已升空、升降机上或排队下降的算子不能换弹；CAP／掩护／反潜中的算子不能挂武器 |
+| `LIFT_TO_DECK` | `aircraft_ids` | — | 舰载算子排队上甲板；机场算子表示滑行到跑道。升降机不可用或算子带伤时被拒绝 |
+| `RETURN_TO_HANGAR` | `aircraft_ids` | — | 取消未升空算子的任务或上甲板请求，并安排返回机库；空中算子不能直接撤回 |
+| `RECOVER_AIR` | `aircraft_ids` | — | 只接受空中 CAP：取消任务并加入所属舰队共享的等待降落队列，下一回合结算时才分配可用航母并实际着舰，成功后才改绑接收舰。侦察与攻击算子等任务完成或无线电召回 |
+| `LAUNCH_CAP` | `aircraft_ids` | — | 战斗机执行 CAP；机场 CAP 只守本机场，远程掩护使用 `LAUNCH_COVER`。舰载 CAP 的母舰须属于同一舰队，同型算子 |
+| `LAUNCH_COVER` | `aircraft_ids` | `coord` | 战斗机掩护指定 hex；留空时为本机场／母舰上空 |
+| `LAUNCH_RECON` | 新建：`aircraft_ids, heading, sector_width`；加入：`aircraft_ids, task_id` | `lane` | 新建扇面侦察；允许同舰队多母舰混编；加入已有组时继承其参数。单座飞机不能搜索；每舰队最多同时两个侦察组 |
+| `LAUNCH_STRIKE` | `aircraft_ids` | `coord, target_fleet_id, task_id, lane` | 新建或加入打击编队；不带目标时建立准备打击（见下）。只能由舰载轰炸机与护航战斗机组成，母舰须同舰队 |
+| `LAUNCH_ASW` | `aircraft_ids` | — | 非战斗机执行反潜巡逻 |
+| `LAUNCH_TRANSFER` | `aircraft_ids` | `coord, target_fleet_id` | 转场到合法己方机场或具备接收条件的航母；舰船水机只能转场到己方水上飞机基地；可先建组再设目的地 |
+| `SET_STRIKE_TARGET` | `aircraft_id=任务ID, coord` | `target_fleet_id`；机场编队另填 `task_id` | 设置未离场打击、掩护或转场编队的目标 |
+| `SET_STRIKE_DISPERSION` | `aircraft_id=任务ID, disperse` | 机场编队另填 `task_id` | 设置集中或分批出击。集中等待全员升空，分批把每回合升空算子拆成独立波次；只有攻击编队可用 |
+| `PRIORITIZE_AIR_TASK` | `aircraft_id=任务ID` | 机场编队另填 `task_id` | 将任务调整为最高优先级；恰好一个任务 ID |
+| `SET_AIR_CYCLE` | `aircraft_ids, cycle` | — | 设置 CAP、侦察、空中掩护或反潜巡逻的自动循环；可跨母舰一次点一批，没有可循环任务的算子在开启时被拒绝 |
 
-批量任务的主体、机型、作业阶段、母舰或机场限制不完全相同，均由服务端校验。攻击编队可以跨同一舰队的母舰并混合攻击机与护航战斗机；已离场编队不能再加入飞机。攻击任务栏只列尚未起飞的算子，已升空波次使用自己的任务 ID 在海图操作；集中出击时撤回全部剩余算子会让已升空部分立即离场。各分批波次分别结算 CAP、防空和投弹，所有波次的投弹算子均按相同舰种权重独立选船。侦察半径由服务端按机型和燃料计算，命令不接受 `recon_radius`。
+`PREPARE_AIR` 与 `ARM_AIR` 已废弃，固定返回 400；整备用 `LIFT_TO_DECK` 或任务命令。
+
+批量任务的主体、机型、作业阶段、母舰或机场限制不完全相同，均由服务端校验：同批算子须同作业阶段、不带伤不检修、尚未属于其他任务；机场算子还须同机场。攻击编队可以跨同一舰队的母舰并混合攻击机与护航战斗机；已离场编队不能再加入飞机。攻击任务栏只列尚未起飞的算子，已升空波次使用自己的任务 ID 在海图操作；集中出击时撤回全部剩余算子会让已升空部分立即离场。各分批波次分别结算 CAP、防空和投弹，所有波次的投弹算子均按相同舰种权重独立选船。侦察半径由服务端按机型和燃料计算，命令不接受 `recon_radius`。
 
 美军 doctrine 下，开着自动循环的 CAP／空中掩护算子着舰后 `deck_cycle=true`：留在甲板上，下一回合 `status="service"`、`deck_service=true` 原地热加油整备，整备完成的当回合直接再次放飞，不经过升降机和机库。停在甲板上的这类算子不超过甲板长度的一半；超出的、飞机带伤、玩家关闭循环或当天来不及再飞一轮的，服务端撤回 `deck_cycle`，照常下降回机库。`aviation.deck_cycle` 表示本阵营是否采用这套循环。
 
@@ -312,20 +362,35 @@ Content-Type: application/json
 
 `SET_STRIKE_TARGET` 不会自动更换已有挂载。目标 hex 同时存在机场和舰队时，`target_fleet_id` 用来明确选择舰队；点选机场时必须省略，服务端不会自动改认同格舰队，后续情报跟踪也不会把机场目标切换成舰队。敌方机场可直接选择；己方机场只有在存在敌方滩头物资时才可作为清滩目标。清滩按对地命中判定，每次命中摧毁 1 点敌方物资，不结算己方 CAP、防空及其命中惩罚、设施、驻机损伤或战斗机扫射。转场目标遵循同样的点选规则；舰船水机选择舰队会被拒绝，选择己方水上飞机基地后在抵达时转为机场算子。已经升空的攻击编队改目标应使用 `RETARGET_AIR`，不要用它绕过无线电判定。
 
-`PREPARE_AIR` 已废弃，固定返回 400；使用 `LIFT_TO_DECK` 或任务命令。前端不得自行推算整备、升降机、跑道、扇面、发现、命中或夜间着舰结果。
+前端不得自行推算整备、升降机、跑道、扇面、发现、命中或夜间着舰结果。
 
-### 3.5 无线电命令
+### 3.6 无线电命令
 
 无线电命令只提交任务 ID，不提交 `aircraft_ids`。每个空中编队每回合最多登记一次通信，无论最终成功或失败都消耗机会。
 
-| `type` | 主要字段 | 成功后的效果 |
-|---|---|---|
-| `RECALL_AIR` | `task_id` | CAP、侦察、打击或转场编队返航，并取消自动循环 |
-| `RETASK_AIR` | `task_id, task_kind, coord, target_fleet_id?` | 打击与转场之间改令并使用新目标；`task_kind` 只能是 `attack` 或 `transfer` |
-| `RETARGET_AIR` | `task_id, coord, target_fleet_id?` | 打击或转场编队改目标，保留任务类型 |
-| `CLEAR_MOVE` | `task_id` | 在结算前撤销该任务已登记的无线电规划 |
+| 命令 | 必填 | 可选 | 说明 |
+|---|---|---|---|
+| `RECALL_AIR` | `task_id` | — | CAP、侦察、打击或转场编队返航，并取消自动循环 |
+| `RETASK_AIR` | `task_id, task_kind, coord` | `target_fleet_id` | 打击与转场之间改令并使用新目标；`task_kind` 只能是 `attack` 或 `transfer` |
+| `RETARGET_AIR` | `task_id, coord` | `target_fleet_id` | 打击或转场编队改目标，保留任务类型 |
+| `CLEAR_MOVE` | `task_id` | — | 在结算前撤销该任务已登记的无线电规划 |
 
 CAP 和侦察只能召回，不能在空中改任务或改目标。通信成功率和实际结果由服务端在回合结算时计算。基础成功率为 100%；美军 1941–1945 年每 hex 衰减依次为 10/8/6/4/2%，日军为 30/25/20/20/20%。编队全部由单座机组成时，美军衰减乘 1.5、日军乘 2；该修正只看座位数，不看战斗机／轰炸机分类。
+
+### 3.7 常见命令错误
+
+| 报错 | 原因与处理 |
+|---|---|
+| 不支持的命令类型 | `type` 拼错或没有大写；对照 3.1 |
+| 单位不存在或不属于当前玩家 | `unit_id` 应是舰船 ID，不是 `fleet_id`，也不能是敌舰 |
+| 航空命令至少需要一个航空算子 | 航空命令要带 `aircraft_ids`（或单个 `aircraft_id`） |
+| 航空算子不存在或不属于当前玩家 | 算子 ID 取自本方 `aviation`／`ground_aircraft`，不是任务 ID |
+| 要加入的航空任务不存在 | `task_id` 不对；机场任务以 `af-` 开头，舰载任务以 `air-` 开头 |
+| 该航空任务不属于当前玩家 | 无线电命令只能发给本方空中编队 |
+| 该编队本回合已经发过无线电 | 每编队每回合一次通信机会，下回合再发 |
+| 侦察航向必须是…／侦察扇面只能选择… | 新建 `LAUNCH_RECON` 必须带 `heading` 和 `sector_width`（60 或 120） |
+| 本回合已就绪，操作已锁定（409） | ready 后本侧只接受 `SURRENDER`，等下一回合 |
+| `command_id`已被其他命令使用（400） | 同一 ID 配了不同的请求体；网络重试必须复用原 ID 和完全相同的请求体 |
 
 ## 4. Ready 与部署
 
@@ -398,6 +463,21 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 ## 6. WebSocket RPC
 
 路径：`GET /ws`。升级时校验同源；没有 `Origin` 的非浏览器客户端可直接连接。所有 RPC 和推送均为文本帧。
+
+进房后的每一次操作都对应下表中的一个 WS 帧；没有例外，也没有 HTTP 降级路径。命令 `type` 与字段见第 3 节。
+
+| 想做的事 | 发送帧 | 回复 / 推送 | 详见 |
+|---|---|---|---|
+| 连接后建立补丁底座 | `rpc_request` `GET /api/v1/rooms/{room}/state` | `rpc_response` 200，`body` 为第 5 节私有快照 | 6.1 |
+| 读取最近 100 条可见战报 | `rpc_request` `GET /api/v1/rooms/{room}/events` | `rpc_response` 200，`body.events[]` | 2.4 |
+| 移动、整编、航空、无线电等全部命令 | `rpc_request` `POST /api/v1/rooms/{room}/commands`，`body` 为第 3 节命令 | `rpc_response` 200 `{"accepted":true,...}`；状态变化随后以 `state.patch` 推送 | 3、6.1 |
+| 完成部署 / 结束回合 | `rpc_request` `POST /api/v1/rooms/{room}/ready`，`body {"base_turn":N,"ready":true}` | `rpc_response` 200 `{"accepted":true,"phase":...,"turn":...}`；双方 ready 后服务端结算并推送新回合补丁 | 4 |
+| 出击前只读预估 | `rpc_request` `POST /api/v1/rooms/{room}/strike_preview` | `rpc_response` 200，时间表；不合法 409 | 6.1 |
+| 接收状态变化 | 无需发送 | 服务端主动推 `{"type":"state","patch":{...}}` | 7 |
+| 观战 | 连接 `GET /ws?mode=spectator` 后发 `{"type":"subscribe","room_id":...,"token":...}` | 首帧 `snapshot.view`，之后 `snapshot.patch` | 6.2 |
+| 对局被删除 | 无需发送 | `{"type":"room_deleted","error":"..."}`，随后关闭码 4001 | 6.3 |
+
+使用 gqcli／DSH 插件的客户端不直接拼这些帧，工具与帧的对应关系见 6.4。
 
 ### 6.1 玩家连接
 
@@ -500,6 +580,27 @@ RPC 限制：
 - 每条连接的发送队列为 32 帧；客户端读取过慢导致队列满时，服务端主动断开。
 - 玩家重连后必须重新 `GET state`，以新快照作为补丁底座。不要在房间中轮询 HTTP 状态。
 - 对局被删除时，服务端先发一帧 `{"type":"room_deleted","error":"..."}`，再以关闭码 4001（原因“对局已被删除”）关闭连接。客户端收到后应停止重连并退出房间，重连只会得到 401。
+
+### 6.4 gqcli / DSH 插件工具对照
+
+gqcli 是常驻进程，通过 stdio JSON Lines 收发请求；DSH 插件把每个方法包装成一个同名工具。插件自动补 `connection_id`，CLI 自动填 `base_turn`、生成并持久化 `command_id`、在本地合并补丁。模型只需要调用工具，不需要自己处理 Cookie、WS 帧和补丁。
+
+| 工具 | 实际发出的请求 | 模型要填的 key | 详见 |
+|---|---|---|---|
+| `gq_connect` | `GET /healthz`（只检查连通） | `server`，可选 `connection_id` | 插件 README |
+| `gq_create` | `POST /api/v1/rooms` | 可选 `scenario_id, solo, bot_opponent` | 2.1 |
+| `gq_join` | `POST /api/v1/rooms/join`，保存 Cookie 后连 `GET /ws` 并取全量 | `token, faction`，可选 `name, new_game` | 2.2 |
+| `gq_state` | 读本地合并后的快照；`refresh=true` 时重新 `GET state` | 可选 `section, id, scope, offset, limit, refresh` | 5 |
+| `gq_command` | `POST .../commands` | `type` ＋ 第 3 节对应命令的字段 | 3 |
+| `gq_preview_strike` | `POST .../strike_preview` | `coord` ＋ `task_id` 或 `aircraft_ids`，可选 `target_fleet_id` | 6.1 |
+| `gq_ready` | `POST .../ready`（固定 `ready:true`） | 可选 `ready` | 4 |
+| `gq_wait` | 不发请求，等待 `state.patch`，返回变化摘要与新战报 | 可选 `timeout_ms` | 7 |
+| `gq_api` | `GET /api/v1/api-docs` | 可选 `command`（某条命令的字段说明）或 `section`（某节全文）；都不填返回操作索引与章节目录 | 本文档 |
+| `gq_rulebook` | `GET /api/v1/rulebook` | 可选 `section` | 2.5 |
+| `gq_scenario` | `GET /api/v1/scenarios` 或 `.../{id}/brief` | 可选 `scenario_id` | 2.5 |
+| `gq_readme` / `gq_playbook` | 不发请求（插件内置文档） | 无 | 插件 README |
+
+`gq_state` 的 `section` 可取 `summary`（默认）、`fleets`、`units`、`aviation`、`airfields`、`contacts`、`orders`、`events`、`map`、`clock`、`wind`、`scores` 等快照顶层键，以及 `fleet`/`unit`/`air_task`/`airfield` 单实体查询（配合 `id`）。
 
 ## 7. 状态补丁
 
