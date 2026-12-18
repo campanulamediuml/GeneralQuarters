@@ -48,10 +48,10 @@ func TestFactionSpecificAircraft(t *testing.T) {
 		{"a2-cv-01-dive_bomber-x1", "SBD 无畏", 14, LoadoutNone, 14, 7},
 		{"a2-cv-01-torpedo_bomber-x1", "TBD 蹂躏者", 9, LoadoutNone, 9, 4},
 		{"air-a-11", "SOC 海鸥", 9, LoadoutNone, 9, 4},
-		// 日军：零战 32、B5N 20、D3A 18、E13A 16
-		{"b-cv-01-fighter-x1", "A6M2 零战", 32, LoadoutNone, 32, 16},
-		{"b-cv-01-dive_bomber-x1", "D3A1 九九舰爆", 16, LoadoutNone, 16, 8},
-		{"b-cv-01-torpedo_bomber-x1", "B5N2 九七舰攻", 16, LoadoutNone, 16, 8},
+		// 日军：零战 29、D3A 15、B5N 15、E13A 14
+		{"b-cv-01-fighter-x1", "A6M2 零战", 29, LoadoutNone, 29, 14},
+		{"b-cv-01-dive_bomber-x1", "D3A1 九九舰爆", 15, LoadoutNone, 15, 7},
+		{"b-cv-01-torpedo_bomber-x1", "B5N2 九七舰攻", 15, LoadoutNone, 15, 7},
 		{"air-b-11", "E13A 零式水侦", 14, LoadoutNone, 14, 7},
 	}
 	for _, test := range cases {
@@ -81,7 +81,7 @@ func TestFactionSpecificAircraft(t *testing.T) {
 func TestAirfieldAircraftUsesFaction(t *testing.T) {
 	state := sandboxState(t)
 	japanese := state.GroundAir["af-b-fighter-1"]
-	if japanese == nil || japanese.Model != "A6M2 零战" || japanese.BaseRange != 32 {
+	if japanese == nil || japanese.Model != "A6M2 零战" || japanese.BaseRange != 29 {
 		t.Fatalf("日军机场战斗机解析错误：%+v", japanese)
 	}
 	american := state.GroundAir["af-a-fighter-1"]
