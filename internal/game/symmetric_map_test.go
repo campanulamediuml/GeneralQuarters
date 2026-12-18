@@ -235,11 +235,11 @@ func TestSymmetricAirGroups(t *testing.T) {
 		air   map[string]int
 	}
 	carriers := map[string]group{
-		"sym-b-cv-01": {"翔鹤", "veteran", map[string]int{"a6m2": 6, "d4y": 6, "b6n": 6}},
-		"sym-b-cv-02": {"瑞鹤", "veteran", map[string]int{"a6m2": 6, "d4y": 6, "b6n": 6}},
-		"sym-b-cv-03": {"隼鹰", "veteran", map[string]int{"a6m2": 6, "d4y": 3, "b6n": 3}},
-		"sym-b-cv-04": {"飞鹰", "veteran", map[string]int{"a6m2": 6, "d4y": 3, "b6n": 3}},
-		"sym-b-cv-05": {"大凤", "regular", map[string]int{"a6m2": 6, "d4y": 7, "b6n": 7}},
+		"sym-b-cv-01": {"翔鹤", "veteran", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 6, "b6n": 6}},
+		"sym-b-cv-02": {"瑞鹤", "veteran", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 6, "b6n": 6}},
+		"sym-b-cv-03": {"隼鹰", "veteran", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 3, "b6n": 3}},
+		"sym-b-cv-04": {"飞鹰", "veteran", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 3, "b6n": 3}},
+		"sym-b-cv-05": {"大凤", "regular", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 7, "b6n": 7}},
 		"sym-b-cv-06": {"赤城", "ace", map[string]int{"a6m2": 6, "d3a1": 6, "b5n2": 6}},
 		"sym-b-cv-07": {"加贺", "ace", map[string]int{"a6m2": 6, "d3a1": 7, "b5n2": 7}},
 		"sym-b-cv-08": {"飞龙", "ace", map[string]int{"a6m2": 5, "d3a1": 5, "b5n2": 5}},

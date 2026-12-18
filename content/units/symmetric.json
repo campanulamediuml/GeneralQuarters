@@ -3501,6 +3501,21 @@
    "bomb_capable": true
   },
   {
+   "id": "a6m5",
+   "faction": "B",
+   "name": "战斗机",
+   "model": "A6M5 零战52",
+   "picture": "misc/image/aircraft/a6m5.png",
+   "picture_mode": "image",
+   "kind": "fighter",
+   "strength": 2,
+   "range": 21,
+   "air_combat": 3,
+   "anti_ship": 0,
+   "anti_ground": 0,
+   "bomb_capable": true
+  },
+  {
    "id": "d4y",
    "faction": "B",
    "name": "俯冲轰炸机",
