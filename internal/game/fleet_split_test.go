@@ -130,7 +130,7 @@ func TestSplitFleetDuringDeploy(t *testing.T) {
 	}
 }
 
-// TestSplitFleetValidation 只拦"没选船"和"选了别家的船"。
+// TestSplitFleetValidation 只拦"没选船"和"选了别家的船"；护航要求见 fleet_composition_test。
 func TestSplitFleetValidation(t *testing.T) {
 	state := submarineFixture()
 	if err := validateSplitFleet(state, "A", Order{Type: "SPLIT_FLEET", UnitID: "a-ca"}); err == nil {

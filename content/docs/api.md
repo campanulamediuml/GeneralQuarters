@@ -298,7 +298,7 @@ Content-Type: application/json
 | `SET_ENGAGEMENT` | `unit_id` | `engagement` | 只改交战策略，不改已有目的地；含航母舰队的限制由服务端校验 |
 | `MERGE_FLEET` | `unit_id, target_unit_id` | — | 将源舰队并入目标舰船所在舰队；两队须同格且分属不同舰队，合并后仍受舰队规模与护航要求约束 |
 | `REORGANIZE_HEX` | `coord, assignments` | — | 重编该 hex 的全部己方舰船；映射不得遗漏或包含其他单位 |
-| `SPLIT_FLEET` | `unit_id, split_ids` | — | 将指定舰船拆成新舰队，留在原格；允许混乱舰队拆分，不附加整编移动锁，也不重置移动冷却或停留计时 |
+| `SPLIT_FLEET` | `unit_id, split_ids` | — | 将指定舰船拆成新舰队，留在原格；允许混乱舰队拆分，不附加整编移动锁，也不重置移动冷却或停留计时；拆出的分队与留下的主队都必须满足护航要求（每艘航母至少 1 艘护航舰、每 2 艘运输船至少 1 艘护航舰），否则 400 并说明缺多少护航舰 |
 | `BEGIN_ENTRY` | — | — | 将本方全部待命舰队及所属舰载机转入单方进场部署；可发生在开局部署或战斗回合 |
 | `CONFIRM_ENTRY` | — | — | 确认本次进场位置，退出单方部署并返回当前阶段；战斗中确认后本回合作业仍锁定，只能 ready |
 | `SURRENDER` | — | — | 立即结束对局，对方获得战略胜利；`outcome.scores` 保留投降瞬间的当前 VP，不提前发放未完成投送目标的阻止分 |

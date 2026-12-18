@@ -29,21 +29,9 @@ func TestFactionRuleTablesAreLocked(t *testing.T) {
 	if jp.CapitalShipRadar != [5]float64{85, 65, 45, 25, 5} {
 		t.Fatalf("日军主力舰雷达表 %v", jp.CapitalShipRadar)
 	}
-	// 弹药曲线：日军 50% 那一档的边界是"兵力比≥1"，美军是">1/2"，照规则书各写各的。
-	if got := us.AmmunitionDepletionChance(1, 2); got != 75 {
-		t.Fatalf("美军 1:2 弹药消耗率 %v", got)
-	}
-	if got := jp.AmmunitionDepletionChance(1, 2); got != 75 {
-		t.Fatalf("日军 1:2 弹药消耗率 %v", got)
-	}
-	if got := jp.AmmunitionDepletionChance(1, 1); got != 50 {
-		t.Fatalf("日军 1:1 弹药消耗率（含边界）%v", got)
-	}
-	if got := us.AmmunitionDepletionChance(6, 1); got != 10 {
-		t.Fatalf("美军 6:1 弹药消耗率 %v", got)
-	}
-	if got := jp.AmmunitionDepletionChance(6, 1); got != 10 {
-		t.Fatalf("日军 6:1 弹药消耗率 %v", got)
+	// 弹药耗尽按场数线性消耗：美军每场 25%、日军 50%，与兵力比无关。
+	if us.AmmunitionDepletionChance() != 25 || jp.AmmunitionDepletionChance() != 50 {
+		t.Fatalf("每场空战弹药耗尽率 us=%v jp=%v", us.AmmunitionDepletionChance(), jp.AmmunitionDepletionChance())
 	}
 	if jp.DeckDestroyChance != 10 || us.DeckDestroyChance != 1 {
 		t.Fatalf("甲板报废概率 us=%v jp=%v", us.DeckDestroyChance, jp.DeckDestroyChance)

@@ -66,7 +66,7 @@ content/
 
 ## 阵营规则（doctrine）
 
-舰船和飞机的差异是数据（`content/units` 里每张卡自带数值），但"这个国家怎么打仗"是单独的规则层：修复率、无线电距离衰减、机场与主力舰的雷达发现表、弹药消耗曲线、开战初期精锐机组、夜战/雷击队先手、1944 年前的雷达火控惩罚、后期重型防空命中率加成（整队求和后按阵营除数折算是共用规则：美军 /2、日军 /4）、日军氧气鱼雷（`FactionRules.OxygenTorpedo`：远距离交战不吃鱼雷减半、夜间突袭补第二轮）与夜间雷击队突袭失败后的 25% 一轮反击（`FactionRules.FailedSurpriseTorpedoChance`）、雷达引导 CAP 的年度成功率（美军 1941 5% → 1945 75%，日军每年 +2% 从 2% 到 10%，在 `FactionRules.RadarCAPChance`）、航母甲板报废概率、攻击队航程不足惩罚、航母并入舰队最高轻防空。这些全部集中在 `internal/game/rules.go` 的 `FactionRules`，由剧本的 `doctrines: {"A":"us","B":"japan"}` 加当前年份、天色解析一次，调用点只读字段。
+舰船和飞机的差异是数据（`content/units` 里每张卡自带数值），但"这个国家怎么打仗"是单独的规则层：修复率、无线电距离衰减、机场与主力舰的雷达发现表、每场空战的固定弹药耗尽率（`FactionRules.AmmunitionDepletion`：美军 25%、日军 50%，与兵力比和开火次数无关）、开战初期精锐机组、夜战/雷击队先手、1944 年前的雷达火控惩罚、后期重型防空命中率加成（整队求和后按阵营除数折算是共用规则：美军 /2、日军 /4）、日军氧气鱼雷（`FactionRules.OxygenTorpedo`：远距离交战不吃鱼雷减半、夜间突袭补第二轮）与夜间雷击队突袭失败后的 25% 一轮反击（`FactionRules.FailedSurpriseTorpedoChance`）、雷达引导 CAP 的年度成功率（美军 1941 5% → 1945 75%，日军每年 +2% 从 2% 到 10%，在 `FactionRules.RadarCAPChance`）、航母甲板报废概率、攻击队航程不足惩罚、航母并入舰队最高轻防空。这些全部集中在 `internal/game/rules.go` 的 `FactionRules`，由剧本的 `doctrines: {"A":"us","B":"japan"}` 加当前年份、天色解析一次，调用点只读字段。
 
 新增第三个国家时只改 `rulesForDoctrine` 和内容数据，不要在业务代码里写 `Faction == "B"` 或 `Doctrines[faction] == "japan"`：这两类判断只允许出现在 `rules.go` 里。`opposingFaction()` 统一处理"敌方阵营"，不要各处手写 `enemy := "B"; if faction == "B" {...}`。
 

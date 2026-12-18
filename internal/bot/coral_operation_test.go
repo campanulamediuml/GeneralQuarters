@@ -31,15 +31,41 @@ func TestCoralJapanOrganizationKeepsReserveTransportsOutOfFirstWave(t *testing.T
 	for i := 0; i < 10; i++ {
 		members = append(members, game.Unit{ID: fmt.Sprintf("6ds-trs-%02d", i), Type: "TRS", FleetID: "6DS", Faction: "B", Coord: "1623", Card: game.ShipCard{Cargo: 6}})
 	}
+	// 预备队要自带护航：5 艘运输船配 3 艘驱逐舰，主队留巡洋舰和 2 艘驱逐舰。
+	for i := 1; i <= 5; i++ {
+		members = append(members, game.Unit{ID: fmt.Sprintf("6ds-dd-%02d", i), Type: "DD", FleetID: "6DS", Faction: "B", Coord: "1623"})
+	}
 	snapshot.Fleets = []game.FleetGroup{{ID: "6ds-cl", FleetID: "6DS", Faction: "B", Coord: "1623", Members: members, MoveCycle: []int{6, 6, 6, 7}}}
 	snapshot.Airfields = []game.Airfield{{ID: "af-a-moresby", Faction: "A", Coord: "1611", Type: game.AirfieldLarge, Runways: 0, Strength: -5}}
 	addCoralEscortCover(snapshot, "1623")
 	orders, splitting := strategy.planCoralJapanOrganization(snapshot, &Memory{Contacts: map[string]ContactMemory{}})
-	if len(orders) != 1 || orders[0].Type != "SPLIT_FLEET" || len(orders[0].SplitIDs) != 5 || !splitting["6DS"] {
-		t.Fatalf("登陆启动时应留下五艘运输船作为预备队，实际 %+v / %+v", orders, splitting)
+	if len(orders) != 1 || orders[0].Type != "SPLIT_FLEET" || len(orders[0].SplitIDs) != 8 || !splitting["6DS"] {
+		t.Fatalf("登陆启动时应拆出五艘运输船加三艘驱逐舰作为预备队，实际 %+v / %+v", orders, splitting)
+	}
+	for _, id := range orders[0].SplitIDs {
+		if id == "6ds-cl" {
+			t.Fatal("巡洋舰应留在第一波主队")
+		}
 	}
 	if assignment := strategy.assignment("6DS-s1"); assignment.Role != "transport_reserve" {
 		t.Fatalf("拆出的运输队应获得预备队职责，实际 %+v", assignment)
+	}
+}
+
+func TestCoralJapanReserveStaysWithMainWhenEscortsInsufficient(t *testing.T) {
+	strategy := coralJapanStrategy(t)
+	snapshot := coralJapanSnapshot()
+	snapshot.Turn = 100
+	members := []game.Unit{{ID: "6ds-cl", Type: "CL", FleetID: "6DS", Faction: "B", Coord: "1623"}}
+	for i := 0; i < 10; i++ {
+		members = append(members, game.Unit{ID: fmt.Sprintf("6ds-trs-%02d", i), Type: "TRS", FleetID: "6DS", Faction: "B", Coord: "1623", Card: game.ShipCard{Cargo: 6}})
+	}
+	snapshot.Fleets = []game.FleetGroup{{ID: "6ds-cl", FleetID: "6DS", Faction: "B", Coord: "1623", Members: members, MoveCycle: []int{6, 6, 6, 7}}}
+	snapshot.Airfields = []game.Airfield{{ID: "af-a-moresby", Faction: "A", Coord: "1611", Type: game.AirfieldLarge, Runways: 0, Strength: -5}}
+	addCoralEscortCover(snapshot, "1623")
+	orders, splitting := strategy.planCoralJapanOrganization(snapshot, &Memory{Contacts: map[string]ContactMemory{}})
+	if len(orders) != 0 || splitting["6DS"] {
+		t.Fatalf("没有驱逐舰给预备队护航时不应拆分，实际 %+v / %+v", orders, splitting)
 	}
 }
 

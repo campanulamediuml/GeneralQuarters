@@ -5,7 +5,7 @@ import "math"
 // —— 阵营规则（doctrine）——
 //
 // 舰船和飞机的差异是**数据**（content/units 里每张卡自带数值），但还有一类差异是
-// "这个国家怎么打仗"：修复率、无线电衰减、机场雷达表、夜战加成、弹药消耗曲线、
+// "这个国家怎么打仗"：修复率、无线电衰减、机场雷达表、夜战加成、每场空战的弹药耗尽率、
 // 雷击火控成熟度……这些不是某艘船或某种飞机的属性，而是国家的。
 //
 // 以前这类规则散在十几个文件里，各写一遍 `Doctrines[faction] == "japan"` 或者干脆
@@ -44,12 +44,9 @@ type FactionRules struct {
 	OtherRadar [5]float64
 	NoRadar    [5]float64
 
-	// AmmunitionBands 是战斗机弹药消耗曲线的三个兵力比拐点：
-	// 超过 high 10%、超过 mid 25%、超过/达到 low 50%，否则 75%。
-	AmmunitionBands [3]float64
-	// AmmunitionLowInclusive 表示 50% 那一档的边界是"≥"还是">"：
-	// 规则书里日军写成"兵力比≥1"，美军写成">1/2"，边界上差一档，这里照抄不合并。
-	AmmunitionLowInclusive bool
+	// AmmunitionDepletion 是每场空战结束后单架战斗机弹药耗尽的概率（%），
+	// 与兵力比和开火次数无关：CAP 和护航都按场数线性消耗，日军打空得更快。
+	AmmunitionDepletion float64
 
 	// ElitePilotBonus：开战初期精锐机组，1942 年及以前日军机组掷 DC 时升一档（不改卡面数值）。
 	ElitePilotBonus int
@@ -140,7 +137,7 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		CapitalShipRadar:          [5]float64{60, 40, 20, 0, 0},
 		OtherRadar:                [5]float64{60, 40, 20, 0, 0},
 		NoRadar:                   [5]float64{30, 0, 0, 0, 0},
-		AmmunitionBands:           [3]float64{4, 2, 0.5},
+		AmmunitionDepletion:       25,
 		DeckDestroyChance:         1,
 		HeavyAADivisor:            2,
 		RadarCAPChance:            100,
@@ -154,8 +151,7 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.RadioPenaltyPerHex = 20
 		rules.AirfieldRadar = [5]float64{80, 60, 40, 20, 0}
 		rules.CapitalShipRadar = [5]float64{85, 65, 45, 25, 5}
-		rules.AmmunitionBands = [3]float64{5, 3, 1}
-		rules.AmmunitionLowInclusive = true
+		rules.AmmunitionDepletion = 50
 		rules.ShortRangeEngagePenalty = 50
 		rules.DeckDestroyChance = 10
 		rules.SurpriseTorpedoBonus = 2
@@ -179,7 +175,6 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.RadioPenaltyPerHex = 10
 		rules.AirfieldRadar = [5]float64{100, 80, 60, 40, 20}
 		rules.CapitalShipRadar = [5]float64{90, 70, 50, 30, 10}
-		rules.AmmunitionBands = [3]float64{4, 2, 0.5}
 		rules.AirRadarReconDetectBonus = 20
 		// 美军侦察基础值 +10%：舰载机、陆基侦察机、水面舰队瞭望三个入口共用这一个字段。
 		rules.ReconBaseBonus = 10
@@ -263,27 +258,10 @@ func radarCAPChanceFor(doctrine string, year int) float64 {
 	}
 }
 
-// AmmunitionDepletionChance 是战斗机弹药耗尽的概率（%）：双方兵力比越悬殊越容易打空。
-func (r FactionRules) AmmunitionDepletionChance(own, opposing int) float64 {
-	if opposing < 1 {
-		opposing = 1
-	}
-	ratio := float64(own) / float64(opposing)
-	high, mid, low := r.AmmunitionBands[0], r.AmmunitionBands[1], r.AmmunitionBands[2]
-	inLow := ratio > low
-	if r.AmmunitionLowInclusive {
-		inLow = ratio >= low
-	}
-	switch {
-	case ratio > high:
-		return 10
-	case ratio > mid:
-		return 25
-	case inLow:
-		return 50
-	default:
-		return 75
-	}
+// AmmunitionDepletionChance 是每场空战结束后单架战斗机弹药耗尽的概率（%）。
+// 不看兵力比也不看开火次数：多波次空袭靠场数把 CAP 和护航一层层耗空。
+func (r FactionRules) AmmunitionDepletionChance() float64 {
+	return r.AmmunitionDepletion
 }
 
 // AirfieldRadarChance 返回机场对空雷达在某个距离上的探测率（%）。

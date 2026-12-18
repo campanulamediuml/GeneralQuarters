@@ -1295,6 +1295,7 @@ func validateReorganization(state State, faction string, order Order) error {
 
 // fleetComposition 是一支编队的舰种构成，用来校验规则书的护航要求：
 // 每艘航母至少配 1 艘护航舰，每 2 艘运输船至少配 1 艘护航舰。
+// 除航母和运输船以外的所有舰种都算护航舰——规则书不列封闭名单，新增舰种自动计入。
 type fleetComposition struct {
 	carriers   int
 	transports int
@@ -1319,16 +1320,21 @@ func (composition fleetComposition) requiredEscorts() int {
 
 // validate 在护航不足时返回可以直接展示给玩家的错误。
 func (composition fleetComposition) validate(fleetID string) error {
+	return composition.validateNamed("舰队" + fleetID)
+}
+
+// validateNamed 用调用方给的称呼（舰队、拆出的分队、拆分后的主队）说明缺多少护航舰。
+func (composition fleetComposition) validateNamed(label string) error {
 	if composition.escorts >= composition.requiredEscorts() {
 		return nil
 	}
 	switch {
 	case composition.carriers > 0 && composition.transports > 0:
-		return fmt.Errorf("舰队%s有%d艘航母和%d艘运输船，至少需要%d艘护航舰，现在只有%d艘", fleetID, composition.carriers, composition.transports, composition.requiredEscorts(), composition.escorts)
+		return fmt.Errorf("%s有%d艘航母和%d艘运输船，至少需要%d艘护航舰，现在只有%d艘", label, composition.carriers, composition.transports, composition.requiredEscorts(), composition.escorts)
 	case composition.carriers > 0:
-		return fmt.Errorf("舰队%s有%d艘航母，每艘航母至少需要1艘护航舰，现在只有%d艘", fleetID, composition.carriers, composition.escorts)
+		return fmt.Errorf("%s有%d艘航母，每艘航母至少需要1艘护航舰，现在只有%d艘", label, composition.carriers, composition.escorts)
 	default:
-		return fmt.Errorf("舰队%s有%d艘运输船，每2艘运输船至少需要1艘护航舰，现在只有%d艘", fleetID, composition.transports, composition.escorts)
+		return fmt.Errorf("%s有%d艘运输船，每2艘运输船至少需要1艘护航舰，现在只有%d艘", label, composition.transports, composition.escorts)
 	}
 }
 

@@ -45,7 +45,40 @@ func validateSplitFleet(state State, faction string, order Order) error {
 			return fmt.Errorf("%s不属于这支舰队", member.Name)
 		}
 	}
-	return nil
+	return validateSplitComposition(state, fleetID, order.SplitIDs)
+}
+
+// validateSplitComposition 让拆分后的分队和主队各自满足护航要求：单拆一艘航母、
+// 或把航母队里唯一的护航舰抽走，都会被拒。只对拆分前本来就合规的舰队检查——
+// 护航舰被打光以后，拆分是玩家重组残部的手段，不能因为残部不合规就连拆都不让拆。
+func validateSplitComposition(state State, fleetID string, splitIDs []string) error {
+	split := make(map[string]bool, len(splitIDs))
+	for _, id := range splitIDs {
+		split[id] = true
+	}
+	before, detached, remaining := fleetComposition{}, fleetComposition{}, fleetComposition{}
+	name := ""
+	for _, member := range fleetMembers(&state, fleetID) {
+		before.add(member.Type)
+		if split[member.ID] {
+			detached.add(member.Type)
+		} else {
+			remaining.add(member.Type)
+		}
+		if name == "" && member.FleetName != "" {
+			name = member.FleetName
+		}
+	}
+	if name == "" {
+		name = fleetID
+	}
+	if before.validate(fleetID) != nil {
+		return nil
+	}
+	if err := detached.validateNamed("拆出的分队"); err != nil {
+		return err
+	}
+	return remaining.validateNamed("拆分后的" + name)
 }
 
 // ApplySplitFleet 把选中的舰船拆成一支新舰队，留在同一格。

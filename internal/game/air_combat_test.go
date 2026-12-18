@@ -151,31 +151,26 @@ func TestAviationQueuePositionsFollowPriority(t *testing.T) {
 	}
 }
 
-func TestAmmunitionDepletionThresholds(t *testing.T) {
-	cases := []struct {
-		faction  string
-		own      int
-		opposing int
-		want     float64
-	}{
-		{"A", 5, 1, 10}, {"A", 3, 1, 25}, {"A", 2, 1, 50}, {"A", 1, 2, 75},
-		{"B", 6, 1, 10}, {"B", 4, 1, 25}, {"B", 2, 1, 50}, {"B", 1, 2, 75},
-	}
-	// 阵营 A 用美军曲线、B 用日军曲线：国家差异全部来自 FactionRules。
+func TestAmmunitionDepletionPerCombat(t *testing.T) {
+	// 阵营 A 用美军 25%、B 用日军 50%：每场空战固定概率，与兵力比无关。
 	doctrine := map[string]string{"A": "us", "B": "japan"}
-	for _, test := range cases {
-		state := State{Doctrines: doctrine}
-		if got := ammunitionDepletionChance(state, test.faction, test.own, test.opposing); got != test.want {
-			t.Fatalf("%s弹药比例%d/%d=%v，期望%v", test.faction, test.own, test.opposing, got, test.want)
+	state := State{Doctrines: doctrine}
+	for faction, want := range map[string]float64{"A": 25, "B": 50, "C": 25} {
+		if got := ammunitionDepletionChance(state, faction); got != want {
+			t.Fatalf("%s每场空战弹药耗尽率=%v，期望%v", faction, got, want)
 		}
 	}
 }
 
-func TestAmmunitionRatioIncludesBombers(t *testing.T) {
+func TestAmmunitionIgnoresRatioAndSkipsBombers(t *testing.T) {
 	for seed := uint64(1); seed <= 1024; seed++ {
 		probe := seed
 		roll := probabilityRoll(&probe)
-		if roll < 50 || roll >= 75 {
+		if roll < 25 || roll >= 50 {
+			continue
+		}
+		// 第二骰给日军 CAP（第一名防守方战斗机）：落在 50% 以内才会耗尽。
+		if capRoll := probabilityRoll(&probe); capRoll >= 50 {
 			continue
 		}
 		fighter := &AirUnit{AircraftState: AircraftState{ID: "fighter", Faction: "A", Kind: "fighter"}}
@@ -193,15 +188,19 @@ func TestAmmunitionRatioIncludesBombers(t *testing.T) {
 			defenders = append(defenders, aircraft)
 		}
 		resolveAmmunition(&state, attackers, defenders, &AirCombatReport{})
+		// 1:3 的劣势不再提高耗尽率：美军固定 25%，没过就是没过。
 		if fighter.Returning {
-			t.Fatalf("骰值 %.2f 位于 50%%–75%%：3:3 不应耗尽，旧战斗机口径 1:3 会错误耗尽", roll)
+			t.Fatalf("骰值 %.2f 位于 25%%–50%%：美军固定 25%% 不应耗尽", roll)
 		}
 		if bomber.Returning || torpedo.Returning {
-			t.Fatal("轰炸机只计入兵力比例，不应进行弹药耗尽判定")
+			t.Fatal("轰炸机不进行弹药耗尽判定")
+		}
+		if !defenders[0].Returning {
+			t.Fatal("日军 50%：同一骰值区间应耗尽，CAP 与护航一样按场数消耗")
 		}
 		return
 	}
-	t.Fatal("找不到位于 50%–75% 的测试骰值")
+	t.Fatal("找不到位于 25%–50% 的测试骰值")
 }
 
 func TestStrikeWeightsAndHitModifiers(t *testing.T) {

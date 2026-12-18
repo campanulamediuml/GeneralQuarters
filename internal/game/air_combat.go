@@ -267,29 +267,27 @@ func performAirAttack(state *State, attacker *AirUnit, targets []*AirUnit, attac
 	return events
 }
 
-// ammunitionDepletionChance 是战斗机弹药耗尽的概率：兵力比越悬殊越容易打空。
-// 各阵营的拐点在 FactionRules.AmmunitionBands 里（日军更早打空）。
-func ammunitionDepletionChance(state State, faction string, own, opposing int) float64 {
-	return rulesFor(state, faction).AmmunitionDepletionChance(own, opposing)
+// ammunitionDepletionChance 是每场空战结束后单架战斗机弹药耗尽的概率，
+// 各阵营写在 FactionRules.AmmunitionDepletion（日军打空得更快）。
+func ammunitionDepletionChance(state State, faction string) float64 {
+	return rulesFor(state, faction).AmmunitionDepletionChance()
 }
 
 func resolveAmmunition(state *State, attackers, defenders []*AirUnit, report *AirCombatReport) []EngineEvent {
 	events := []EngineEvent{}
 	groups := []struct {
-		own      []*AirUnit
-		opposing []*AirUnit
-		ownSide  bool
+		own     []*AirUnit
+		ownSide bool
 	}{
-		{own: attackers, opposing: defenders, ownSide: true},
-		{own: defenders, opposing: attackers, ownSide: false},
+		{own: attackers, ownSide: true},
+		{own: defenders, ownSide: false},
 	}
 	for _, group := range groups {
 		for _, aircraft := range group.own {
 			if aircraft.Kind != "fighter" || !operationalAircraft(state, aircraft) {
 				continue
 			}
-			chance := ammunitionDepletionChance(*state, aircraft.Faction, len(group.own), len(group.opposing))
-			if probabilityRoll(&state.RNGState) >= chance {
+			if probabilityRoll(&state.RNGState) >= ammunitionDepletionChance(*state, aircraft.Faction) {
 				continue
 			}
 			aircraft.Returning = true

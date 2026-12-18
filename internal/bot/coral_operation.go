@@ -462,6 +462,28 @@ func (s *HeuristicStrategy) planCoralJapanOrganization(snapshot *Snapshot, memor
 		}
 		sort.Strings(transports)
 		reserve := append([]string(nil), transports[coralFirstWaveTransports:]...)
+		// 拆出的预备队和留下的第一波都要各自满足护航要求（每 2 艘运输船 1 艘护航舰）：
+		// 给预备队配足自己的驱逐舰，主队留下巡洋舰和其余驱逐舰；护航舰不够就不拆。
+		destroyers := []string{}
+		otherEscorts := 0
+		for _, member := range fleet.Members {
+			if fleetHasDedicatedTransport(game.FleetGroup{Members: []game.Unit{member}}) || game.IsCarrier(&member) {
+				continue
+			}
+			if member.Type == "DD" {
+				destroyers = append(destroyers, member.ID)
+			} else {
+				otherEscorts++
+			}
+		}
+		reserveEscorts := (len(reserve) + 1) / 2
+		mainEscorts := (len(transports) - len(reserve) + 1) / 2
+		if len(destroyers) < reserveEscorts || len(destroyers)-reserveEscorts+otherEscorts < mainEscorts {
+			continue
+		}
+		sort.Strings(destroyers)
+		reserve = append(reserve, destroyers[:reserveEscorts]...)
+		sort.Strings(reserve)
 		return []game.Order{{Type: "SPLIT_FLEET", UnitID: fleet.ID, SplitIDs: reserve}}, map[string]bool{"6DS": true}
 	}
 	return nil, nil
