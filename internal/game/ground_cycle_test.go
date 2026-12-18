@@ -308,3 +308,57 @@ func TestGroundCAPTaskFollowsAircraft(t *testing.T) {
 	}
 	t.Fatal("找不到陆基 CAP 任务")
 }
+
+// 规则书 188 行对岸基同样成立：LAUNCH_* 新编入 CAP／掩护／反潜／侦察时自动进入任务循环，
+// 不需要再补一条 SET_AIR_CYCLE；打击编队不循环。以前只有舰载 beginAirMission 开循环，
+// 机场侦察机落地后就停在机库，表现就是"岸基侦察只飞一轮"。
+func TestGroundLaunchEnablesTaskCycle(t *testing.T) {
+	pick := func(state State, kind string) *AirfieldAirUnit {
+		for _, id := range sortedGroundAirIDsAll(state) {
+			aircraft := state.GroundAir[id]
+			if aircraft != nil && aircraft.Faction == "A" && aircraft.Kind == kind && aircraft.Status == "hangar" && aircraft.TaskID == "" && !aircraft.Damaged && aircraft.Maintenance == 0 {
+				return aircraft
+			}
+		}
+		return nil
+	}
+	cases := []struct {
+		kind      string
+		order     Order
+		wantCycle bool
+	}{
+		{"recon", Order{Type: "LAUNCH_RECON", Heading: "E", SectorWidth: 60}, true},
+		{"fighter", Order{Type: "LAUNCH_CAP"}, true},
+		{"level_bomber", Order{Type: "LAUNCH_ASW"}, true},
+		{"fighter", Order{Type: "LAUNCH_COVER"}, true},
+		{"dive_bomber", Order{Type: "LAUNCH_STRIKE"}, false},
+	}
+	for _, test := range cases {
+		state := coralCombatState(t)
+		state.Timeline = nil
+		aircraft := pick(state, test.kind)
+		if aircraft == nil {
+			t.Fatalf("找不到可用的岸基 %s 算子", test.kind)
+		}
+		order := test.order
+		order.AircraftIDs = []string{aircraft.ID}
+		if err := ValidateGroundAirOrder(state, order); err != nil {
+			t.Fatalf("%s 被拒：%v", order.Type, err)
+		}
+		ApplyGroundAirOrder(&state, order)
+		if aircraft.OnCycle != test.wantCycle || aircraft.CycleOptOut {
+			t.Fatalf("%s 后循环开关应为 %v（OnCycle=%v OptOut=%v）", order.Type, test.wantCycle, aircraft.OnCycle, aircraft.CycleOptOut)
+		}
+		if test.wantCycle {
+			// 玩家点掉之后落地不能自己恢复：SET_AIR_CYCLE false 仍然关得掉。
+			off := Order{Type: "SET_AIR_CYCLE", AircraftIDs: []string{aircraft.ID}, Cycle: false}
+			if err := ValidateGroundAirOrder(state, off); err != nil {
+				t.Fatalf("关闭循环被拒：%v", err)
+			}
+			ApplyGroundAirOrder(&state, off)
+			if aircraft.OnCycle || !aircraft.CycleOptOut {
+				t.Fatalf("SET_AIR_CYCLE false 后应保持关闭：%+v", aircraft)
+			}
+		}
+	}
+}

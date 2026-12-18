@@ -124,6 +124,10 @@ func beginGroundMission(aircraft *AirfieldAirUnit, taskID string, kind MissionKi
 	aircraft.TaskID = taskID
 	aircraft.TaskKind = string(kind)
 	aircraft.Priority = priority
+	// 规则书 188 行对舰载和岸基一视同仁：新编入 CAP／掩护／反潜／侦察的飞机自动进入任务循环。
+	// 以前只有舰载这么写，机场算子必须再单独点一次 SET_AIR_CYCLE 才会循环。
+	aircraft.OnCycle = cyclicTaskKind(string(kind))
+	aircraft.CycleOptOut = false
 	// 新任务从"没在返航"开始：上一轮落地留下的 Returning 不能带进新编队，
 	// 否则它会被当成"已经在回家"的成员，跳过设目标、也永远等不到出发判定。
 	aircraft.Returning = false
