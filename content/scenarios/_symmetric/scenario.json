@@ -1,6 +1,6 @@
 {
  "id": "_symmetric",
- "version": 10,
+ "version": 11,
  "name": "对称海域 · 1943年",
  "map": "_symmetric",
  "units": "symmetric",
@@ -22,7 +22,7 @@
   "launch_start": "05:30",
   "recover_by": "19:40"
  },
- "description": "1943 年架空美日航母决战。40×40 中央对称海域，日军出生在左上（部署区 1111，半径 5），美军出生在右下（部署区 3030，半径 5）；舰队开局在本阵营部署区的合法海格中随机落点，部署阶段可在区内调整。全图以开阔海面为主，另有 6 座岛屿、16 个暗礁和 16 个浅滩，全部按地图中心成对镜像，并避开基地和开局部署区。开局按通用规则铺设 0–3 层云，云层每 3 回合移动一次。没有陆基航空兵和潜艇；地图中央的 2021 中央北岛、2120 中央南岛是两个相邻的投送点，分别只收日军、美军的物资。\n\n日军分两个编队，都是舰队航母带轻航母：机动部队（甲）为翔鹤、瑞鹤、隼鹰（老手机组）带龙凤，配大和、武藏、金刚、3 艘重巡、3 艘驱逐舰；机动部队（乙）为飞鹰、信浓带千岁、千代田（信浓、龙凤、千岁、千代田为普通机组），配榛名、雾岛、比叡、3 艘重巡、3 艘驱逐舰。翔鹤级机队 6＋6＋6、隼鹰级 6＋3＋3，轻航母带零战、D3A 九九舰爆和 B5N 九七舰攻。\n\n美军同样两个编队：第 1 特混大队为企业、埃塞克斯（老手机组，俯冲轰炸机为 SBD-5）带独立，配衣阿华、新泽西、2 艘重巡、2 艘轻巡、3 艘驱逐舰；第 2 特混大队为邦克山、约克城（老手，俯冲轰炸机为 SB2C）带圣哈辛托、贝劳伍德，配北卡罗来纳、华盛顿、2 艘重巡、2 艘轻巡、3 艘驱逐舰。全部美军航母搭载 F6F、俯冲轰炸机和 TBF，舰队航母 11＋9＋4、轻航母 6＋3，机队填满机库。\n\n双方在各自半边各有三座中心对称的水上飞机基地：美军 3636、3727、2737 各 3 架 PBY；日军 0505、0414、1404 各 3 架 H6K。舰船性能、机库容量和机型性能保留美日差异。\n\n双方各有两支运输船队，每队 4 艘驱逐舰护航 4 艘运输船，每艘运输船装 10 点物资：外海运输船队固定出生在己方地图角落（日军 0101、美军 4040），前卫运输船队固定出生在接近中场处（日军 1616、美军 2525）。运输船队在己方投送点停靠满 3 回合后，每 3 回合每艘卸 1 点；基地现存每 1 点物资折算 1 VP，被空袭摧毁即回落。卸空的船队强制撤离。第 361 回合（五天）按双方 VP 比值结算，一方全军覆没时立即判另一方胜利。",
+ "description": "1943 年架空美日航母决战。40×40 中央对称海域，日军出生在左上（部署区 1111，半径 5），美军出生在右下（部署区 3030，半径 5）；舰队开局在本阵营部署区的合法海格中随机落点，部署阶段可在区内调整。全图以开阔海面为主，另有 6 座岛屿、16 个暗礁和 16 个浅滩，全部按地图中心成对镜像，并避开基地和开局部署区。开局按通用规则铺设 0–3 层云，云层每 3 回合移动一次。没有陆基航空兵和潜艇；地图中央的 2021 中央北岛、2120 中央南岛是两个相邻的投送点，分别只收日军、美军的物资。\n\n日军分两个编队，全部是舰队航母：机动部队（甲）为翔鹤、瑞鹤、隼鹰、飞鹰（老手机组）和大凤（普通机组，装甲航母），配大和、武藏、金刚、3 艘重巡、3 艘驱逐舰；机动部队（乙）为赤城、加贺、飞龙、苍龙（精锐机组），配榛名、雾岛、比叡、3 艘重巡、3 艘驱逐舰。赤城、加贺、飞龙、苍龙带零战 21 型、D3A 九九舰爆和 B5N 九七舰攻，其余带零战 21 型、D4Y 彗星和 B6N 天山，机队填满机库。\n\n美军同样两个编队：第 1 特混大队为企业、埃塞克斯（老手机组，俯冲轰炸机为 SBD-5）带独立，配衣阿华、新泽西、2 艘重巡、2 艘轻巡、3 艘驱逐舰；第 2 特混大队为邦克山、约克城（老手，俯冲轰炸机为 SB2C）带圣哈辛托、贝劳伍德，配北卡罗来纳、华盛顿、2 艘重巡、2 艘轻巡、3 艘驱逐舰。全部美军航母搭载 F6F、俯冲轰炸机和 TBF，舰队航母 11＋9＋4、轻航母 6＋3，机队填满机库。\n\n双方在各自半边各有三座中心对称的水上飞机基地：美军 3636、3727、2737 各 3 架 PBY；日军 0505、0414、1404 各 3 架 H6K。舰船性能、机库容量和机型性能保留美日差异。\n\n双方各有两支运输船队，每队 4 艘驱逐舰护航 4 艘运输船，每艘运输船装 10 点物资：外海运输船队固定出生在己方地图角落（日军 0101、美军 4040），前卫运输船队固定出生在接近中场处（日军 1616、美军 2525）。运输船队在己方投送点停靠满 3 回合后，每 3 回合每艘卸 1 点；基地现存每 1 点物资折算 1 VP，被空袭摧毁即回落。卸空的船队强制撤离。第 361 回合（五天）按双方 VP 比值结算，一方全军覆没时立即判另一方胜利。",
  "objectives": [
   {
    "id": "jp-central-supply",
@@ -80,14 +80,6 @@
    "faction": "B",
    "name": "隼鹰",
    "unit": "sym-b-cv-03",
-   "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
-  },
-  {
-   "id": "sym-b-cvl-01",
-   "faction": "B",
-   "name": "龙凤",
-   "unit": "sym-b-cvl-01",
    "fleet_id": "B-CV1",
    "fleet_name": "机动部队（甲）"
   },
@@ -168,30 +160,46 @@
    "faction": "B",
    "name": "飞鹰",
    "unit": "sym-b-cv-04",
-   "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
+   "fleet_id": "B-CV1",
+   "fleet_name": "机动部队（甲）"
   },
   {
    "id": "sym-b-cv-05",
    "faction": "B",
-   "name": "信浓",
+   "name": "大凤",
    "unit": "sym-b-cv-05",
+   "fleet_id": "B-CV1",
+   "fleet_name": "机动部队（甲）"
+  },
+  {
+   "id": "sym-b-cv-06",
+   "faction": "B",
+   "name": "赤城",
+   "unit": "sym-b-cv-06",
    "fleet_id": "B-CV2",
    "fleet_name": "机动部队（乙）"
   },
   {
-   "id": "sym-b-cvl-02",
+   "id": "sym-b-cv-07",
    "faction": "B",
-   "name": "千岁",
-   "unit": "sym-b-cvl-02",
+   "name": "加贺",
+   "unit": "sym-b-cv-07",
    "fleet_id": "B-CV2",
    "fleet_name": "机动部队（乙）"
   },
   {
-   "id": "sym-b-cvl-03",
+   "id": "sym-b-cv-08",
    "faction": "B",
-   "name": "千代田",
-   "unit": "sym-b-cvl-03",
+   "name": "飞龙",
+   "unit": "sym-b-cv-08",
+   "fleet_id": "B-CV2",
+   "fleet_name": "机动部队（乙）"
+  },
+  {
+   "id": "sym-b-cv-09",
+   "faction": "B",
+   "name": "苍龙",
+   "unit": "sym-b-cv-09",
    "fleet_id": "B-CV2",
    "fleet_name": "机动部队（乙）"
   },
@@ -789,582 +797,6 @@
   }
  ],
  "air_deployments": [
-  {
-   "id": "sym-b-cv-01-a6m2-x1",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-a6m2-x2",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-a6m2-x3",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-a6m2-x4",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-a6m2-x5",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-a6m2-x6",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-d4y-x1",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-d4y-x2",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-d4y-x3",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-d4y-x4",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-d4y-x5",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-d4y-x6",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-b6n-x1",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-b6n-x2",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-b6n-x3",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-b6n-x4",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-b6n-x5",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-01-b6n-x6",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-01",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-a6m2-x1",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-a6m2-x2",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-a6m2-x3",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-a6m2-x4",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-a6m2-x5",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-a6m2-x6",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-d4y-x1",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-d4y-x2",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-d4y-x3",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-d4y-x4",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-d4y-x5",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-d4y-x6",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-b6n-x1",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-b6n-x2",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-b6n-x3",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-b6n-x4",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-b6n-x5",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-02-b6n-x6",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-02",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-03-a6m2-x1",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-03-a6m2-x2",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-03-a6m2-x3",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-03-a6m2-x4",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-03-a6m2-x5",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-03-a6m2-x6",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-03-d4y-x1",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-03-d4y-x2",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-03-d4y-x3",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-03-b6n-x1",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-03-b6n-x2",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-03-b6n-x3",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-03",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-04-a6m2-x1",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-04",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-04-a6m2-x2",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-04",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-04-a6m2-x3",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-04",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-04-a6m2-x4",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-04",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-04-a6m2-x5",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-04",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-04-a6m2-x6",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-04",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-04-d4y-x1",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-04",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-04-d4y-x2",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-04",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-04-d4y-x3",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-04",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-04-b6n-x1",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-04",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-04-b6n-x2",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-04",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-04-b6n-x3",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-04",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-05-a6m2-x1",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-a6m2-x2",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-a6m2-x3",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-a6m2-x4",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-a6m2-x5",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-a6m2-x6",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-d4y-x1",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-d4y-x2",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-d4y-x3",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-d4y-x4",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-d4y-x5",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-d4y-x6",
-   "unit": "d4y",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-b6n-x1",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-b6n-x2",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-05-b6n-x3",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-05",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-01-a6m2-x1",
-   "unit": "a6m2",
-   "carrier": "sym-b-cvl-01",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-01-a6m2-x2",
-   "unit": "a6m2",
-   "carrier": "sym-b-cvl-01",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-01-a6m2-x3",
-   "unit": "a6m2",
-   "carrier": "sym-b-cvl-01",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-01-d3a1-x1",
-   "unit": "d3a1",
-   "carrier": "sym-b-cvl-01",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-01-d3a1-x2",
-   "unit": "d3a1",
-   "carrier": "sym-b-cvl-01",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-01-b5n2-x1",
-   "unit": "b5n2",
-   "carrier": "sym-b-cvl-01",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-01-b5n2-x2",
-   "unit": "b5n2",
-   "carrier": "sym-b-cvl-01",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-02-a6m2-x1",
-   "unit": "a6m2",
-   "carrier": "sym-b-cvl-02",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-02-a6m2-x2",
-   "unit": "a6m2",
-   "carrier": "sym-b-cvl-02",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-02-a6m2-x3",
-   "unit": "a6m2",
-   "carrier": "sym-b-cvl-02",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-02-d3a1-x1",
-   "unit": "d3a1",
-   "carrier": "sym-b-cvl-02",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-02-d3a1-x2",
-   "unit": "d3a1",
-   "carrier": "sym-b-cvl-02",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-02-b5n2-x1",
-   "unit": "b5n2",
-   "carrier": "sym-b-cvl-02",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-02-b5n2-x2",
-   "unit": "b5n2",
-   "carrier": "sym-b-cvl-02",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-03-a6m2-x1",
-   "unit": "a6m2",
-   "carrier": "sym-b-cvl-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-03-a6m2-x2",
-   "unit": "a6m2",
-   "carrier": "sym-b-cvl-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-03-a6m2-x3",
-   "unit": "a6m2",
-   "carrier": "sym-b-cvl-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-03-d3a1-x1",
-   "unit": "d3a1",
-   "carrier": "sym-b-cvl-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-03-d3a1-x2",
-   "unit": "d3a1",
-   "carrier": "sym-b-cvl-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-03-b5n2-x1",
-   "unit": "b5n2",
-   "carrier": "sym-b-cvl-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cvl-03-b5n2-x2",
-   "unit": "b5n2",
-   "carrier": "sym-b-cvl-03",
-   "skill": "regular"
-  },
   {
    "id": "sym-a-cv-01-f6f-x1",
    "unit": "f6f",
@@ -2318,6 +1750,894 @@
    "unit": "os2u",
    "carrier": "sym-a-cl-04",
    "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-01-a6m2-x1",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-a6m2-x2",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-a6m2-x3",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-a6m2-x4",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-a6m2-x5",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-a6m2-x6",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-d4y-x1",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-d4y-x2",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-d4y-x3",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-d4y-x4",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-d4y-x5",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-d4y-x6",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-b6n-x1",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-b6n-x2",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-b6n-x3",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-b6n-x4",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-b6n-x5",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-01-b6n-x6",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-01",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-a6m2-x1",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-a6m2-x2",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-a6m2-x3",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-a6m2-x4",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-a6m2-x5",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-a6m2-x6",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-d4y-x1",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-d4y-x2",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-d4y-x3",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-d4y-x4",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-d4y-x5",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-d4y-x6",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-b6n-x1",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-b6n-x2",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-b6n-x3",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-b6n-x4",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-b6n-x5",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-02-b6n-x6",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-02",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-03-a6m2-x1",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-03-a6m2-x2",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-03-a6m2-x3",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-03-a6m2-x4",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-03-a6m2-x5",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-03-a6m2-x6",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-03-d4y-x1",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-03-d4y-x2",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-03-d4y-x3",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-03-b6n-x1",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-03-b6n-x2",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-03-b6n-x3",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-03",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-04-a6m2-x1",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-04-a6m2-x2",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-04-a6m2-x3",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-04-a6m2-x4",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-04-a6m2-x5",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-04-a6m2-x6",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-04-d4y-x1",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-04-d4y-x2",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-04-d4y-x3",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-04-b6n-x1",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-04-b6n-x2",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-04-b6n-x3",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-04",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-05-a6m2-x1",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-a6m2-x2",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-a6m2-x3",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-a6m2-x4",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-a6m2-x5",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-a6m2-x6",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-d4y-x1",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-d4y-x2",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-d4y-x3",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-d4y-x4",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-d4y-x5",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-d4y-x6",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-d4y-x7",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-b6n-x1",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-b6n-x2",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-b6n-x3",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-b6n-x4",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-b6n-x5",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-b6n-x6",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-05-b6n-x7",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-06-a6m2-x1",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-a6m2-x2",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-a6m2-x3",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-a6m2-x4",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-a6m2-x5",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-a6m2-x6",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-d3a1-x1",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-d3a1-x2",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-d3a1-x3",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-d3a1-x4",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-d3a1-x5",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-d3a1-x6",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-b5n2-x1",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-b5n2-x2",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-b5n2-x3",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-b5n2-x4",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-b5n2-x5",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-06-b5n2-x6",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-06",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-a6m2-x1",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-a6m2-x2",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-a6m2-x3",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-a6m2-x4",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-a6m2-x5",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-a6m2-x6",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-d3a1-x1",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-d3a1-x2",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-d3a1-x3",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-d3a1-x4",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-d3a1-x5",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-d3a1-x6",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-d3a1-x7",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-b5n2-x1",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-b5n2-x2",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-b5n2-x3",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-b5n2-x4",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-b5n2-x5",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-b5n2-x6",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-07-b5n2-x7",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-07",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-a6m2-x1",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-a6m2-x2",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-a6m2-x3",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-a6m2-x4",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-a6m2-x5",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-d3a1-x1",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-d3a1-x2",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-d3a1-x3",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-d3a1-x4",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-d3a1-x5",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-b5n2-x1",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-b5n2-x2",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-b5n2-x3",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-b5n2-x4",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-08-b5n2-x5",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-08",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-a6m2-x1",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-a6m2-x2",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-a6m2-x3",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-a6m2-x4",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-a6m2-x5",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-d3a1-x1",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-d3a1-x2",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-d3a1-x3",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-d3a1-x4",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-d3a1-x5",
+   "unit": "d3a1",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-b5n2-x1",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-b5n2-x2",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-b5n2-x3",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-b5n2-x4",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
+  },
+  {
+   "id": "sym-b-cv-09-b5n2-x5",
+   "unit": "b5n2",
+   "carrier": "sym-b-cv-09",
+   "skill": "ace"
   }
  ],
  "airfields": [
