@@ -1,6 +1,6 @@
 {
  "id": "midway",
- "version": 1,
+ "version": 2,
  "units": [
   {
    "id": "enterprise",
@@ -930,16 +930,7 @@
    "id": "fighter",
    "faction": "A",
    "name": "舰载战斗机",
-   "model": "F4F-4 野猫",
-   "picture": "misc/image/aircraft/f4f.png",
-   "picture_mode": "image",
-   "kind": "fighter",
-   "strength": 2,
-   "range": 13,
-   "air_combat": 2,
-   "anti_ship": 0,
-   "anti_ground": 0,
-   "bomb_capable": true
+   "model": "F4F-4 野猫"
   },
   {
    "id": "dive_bomber",
@@ -988,19 +979,7 @@
   },
   {
    "id": "f4f3",
-   "faction": "A",
-   "name": "陆基战斗机",
-   "model": "F4F-3 野猫",
-   "picture": "misc/image/aircraft/f4f.png",
-   "picture_mode": "image",
-   "kind": "fighter",
-   "strength": 2,
-   "range": 13,
-   "air_combat": 2,
-   "anti_ship": 0,
-   "anti_ground": 0,
-   "bomb_capable": true,
-   "airfield_only": true
+   "faction": "A"
   },
   {
    "id": "f2a",

@@ -1,277 +1,197 @@
 {
  "id": "_symmetric",
- "version": 3,
- "name": "对称海域 · 60×60",
- "rows": 60,
- "cols": 60,
+ "version": 4,
+ "name": "对称海域 · 40×40",
+ "rows": 40,
+ "cols": 40,
  "cells": [
   {
-   "coord": "0126",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "0316",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "0957",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "1021",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "1029",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "1121",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "1158",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "1212",
+   "coord": "2012",
    "terrain": "island",
-   "name": "红方基地岛"
+   "name": "中央群岛·北岛"
   },
   {
-   "coord": "1352",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "1604",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "1629",
+   "coord": "2129",
    "terrain": "island",
-   "name": "红方前进岛二"
+   "name": "中央群岛·南岛"
   },
   {
-   "coord": "1736",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "1834",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "1839",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "1842",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "1941",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "2130",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "2159",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "2452",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "2517",
+   "coord": "1220",
    "terrain": "island",
-   "name": "红方前进岛一"
-  },
-  {
-   "coord": "2748",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "2857",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "2917",
-   "terrain": "reef",
-   "name": ""
+   "name": "西北岛"
   },
   {
    "coord": "2921",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "2940",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "3027",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "3044",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "3117",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "3134",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "3221",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "3240",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "3244",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "3304",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "3413",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "3644",
    "terrain": "island",
-   "name": "蓝方前进岛一"
+   "name": "西南岛"
   },
   {
-   "coord": "3709",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "4002",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "4031",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "4220",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "4319",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "4322",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "4327",
-   "terrain": "reef",
-   "name": ""
-  },
-  {
-   "coord": "4425",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "4532",
+   "coord": "2020",
    "terrain": "island",
-   "name": "蓝方前进岛二"
+   "name": "中央岛"
   },
   {
-   "coord": "4557",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "4809",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "4949",
+   "coord": "2121",
    "terrain": "island",
-   "name": "蓝方基地岛"
+   "name": "中央礁"
   },
   {
-   "coord": "5003",
+   "coord": "0526",
    "terrain": "reef",
    "name": ""
   },
   {
-   "coord": "5040",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "5132",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "5140",
+   "coord": "3615",
    "terrain": "reef",
    "name": ""
   },
   {
-   "coord": "5204",
-   "terrain": "shoal",
-   "name": ""
-  },
-  {
-   "coord": "5845",
+   "coord": "1524",
    "terrain": "reef",
    "name": ""
   },
   {
-   "coord": "6035",
+   "coord": "2617",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "1502",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "2639",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "1421",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "2720",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "2314",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "1827",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "2317",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "1824",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "0705",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "3436",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "1028",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "3113",
+   "terrain": "reef",
+   "name": ""
+  },
+  {
+   "coord": "0534",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3607",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "0618",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3523",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "1818",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "2323",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "0218",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3923",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "1104",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3037",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "0204",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3937",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "0235",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "3906",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "1607",
+   "terrain": "shoal",
+   "name": ""
+  },
+  {
+   "coord": "2534",
    "terrain": "shoal",
    "name": ""
   }

@@ -1,6 +1,6 @@
 {
  "id": "sandbox",
- "version": 25,
+ "version": 26,
  "units": [
   {
    "id": "bb",
@@ -498,18 +498,7 @@
  "aircraft": [
   {
    "id": "fighter",
-   "faction": "A",
-   "name": "战斗机",
-   "model": "F4F 野猫",
-   "picture": "misc/image/aircraft/f4f.png",
-   "picture_mode": "image",
-   "kind": "fighter",
-   "strength": 2,
-   "range": 13,
-   "air_combat": 2,
-   "anti_ship": 0,
-   "anti_ground": 0,
-   "bomb_capable": true
+   "faction": "A"
   },
   {
    "id": "dive_bomber",

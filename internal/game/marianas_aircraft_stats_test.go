@@ -12,7 +12,7 @@ func TestMarianasAircraftStats(t *testing.T) {
 		t.Fatalf("加载剧本失败：%v", err)
 	}
 	want := map[string]struct{ strength, baseRange, airCombat, antiShip, antiGround int }{
-		"f6f":  {3, 17, 5, 0, 0},
+		"f6f":  {3, 15, 5, 0, 0},
 		"sb2c": {2, 14, 2, 3, 1},
 		"tbf":  {3, 14, 1, 2, 2},
 		"fm2":  {3, 16, 2, 0, 0},
@@ -40,8 +40,8 @@ func TestMarianasAircraftStats(t *testing.T) {
 		t.Fatalf("只找到 %d 种机型，期望 %d：%v", len(seen), len(want), seen)
 	}
 
-	// 纯副油箱航程：基础 ×1.5，四舍五入。零战 21→32，地狱猫 17→26，二式大艇 49→74，TBF 14→21，OS2U 12→18。
-	for id, wantRange := range map[string]int{"a6m5": 32, "f6f": 26, "h8k": 74, "tbf": 21, "os2u": 18} {
+	// 纯副油箱航程：基础 ×1.5，四舍五入。零战 21→32，地狱猫 15→23，二式大艇 49→74，TBF 14→21，OS2U 12→18。
+	for id, wantRange := range map[string]int{"a6m5": 32, "f6f": 23, "h8k": 74, "tbf": 21, "os2u": 18} {
 		def := catalogAirByID(t, catalog.Air, id)
 		if got := MountedFuel(def.Range, LoadoutForTask(def.Kind, false, def.AntiGround, def.AntiShip, "cap", StrikeTargetShip)).Available(); got != wantRange {
 			t.Fatalf("%s 挂纯副油箱后的航程=%d，期望 %d", id, got, wantRange)

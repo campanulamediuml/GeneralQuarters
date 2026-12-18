@@ -291,10 +291,10 @@ func TestNightSeaplaneActuallyLaunchesForBothFactions(t *testing.T) {
 		id    string
 		ready bool
 	}{
-		{name: "美军 PBY 整备后自动起飞", id: "af-a-pby-3131-pby-1"},
-		{name: "美军 PBY 已就绪直接起飞", id: "af-a-pby-3131-pby-1", ready: true},
-		{name: "日军 H6K 整备后自动起飞", id: "af-b-h6k-3030-h6k-1"},
-		{name: "日军 H6K 已就绪直接起飞", id: "af-b-h6k-3030-h6k-1", ready: true},
+		{name: "美军 PBY 整备后自动起飞", id: "af-a-pby-3636-pby-1"},
+		{name: "美军 PBY 已就绪直接起飞", id: "af-a-pby-3636-pby-1", ready: true},
+		{name: "日军 H6K 整备后自动起飞", id: "af-b-h6k-0505-h6k-1"},
+		{name: "日军 H6K 已就绪直接起飞", id: "af-b-h6k-0505-h6k-1", ready: true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -328,7 +328,7 @@ func TestNightSeaplaneActuallyLaunchesForBothFactions(t *testing.T) {
 
 func TestNightSeaplaneCycleRestarts(t *testing.T) {
 	state := loadNightSymmetric(t)
-	aircraft := state.GroundAir["af-a-pby-3131-pby-1"]
+	aircraft := state.GroundAir["af-a-pby-3636-pby-1"]
 	aircraft.Status = "hangar"
 	aircraft.OnCycle = true
 	aircraft.CycleKind = string(MissionRecon)

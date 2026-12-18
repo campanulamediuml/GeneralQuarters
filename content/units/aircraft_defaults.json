@@ -1,0 +1,52 @@
+{
+ "id": "aircraft_defaults",
+ "version": 1,
+ "aircraft": [
+  {
+   "id": "fighter",
+   "faction": "A",
+   "name": "战斗机",
+   "model": "F4F 野猫",
+   "picture": "misc/image/aircraft/f4f.png",
+   "picture_mode": "image",
+   "kind": "fighter",
+   "strength": 2,
+   "range": 13,
+   "air_combat": 2,
+   "anti_ship": 0,
+   "anti_ground": 0,
+   "bomb_capable": true
+  },
+  {
+   "id": "f4f3",
+   "faction": "A",
+   "name": "陆基战斗机",
+   "model": "F4F-3 野猫",
+   "picture": "misc/image/aircraft/f4f.png",
+   "picture_mode": "image",
+   "kind": "fighter",
+   "strength": 2,
+   "range": 13,
+   "air_combat": 2,
+   "anti_ship": 0,
+   "anti_ground": 0,
+   "bomb_capable": true,
+   "airfield_only": true
+  },
+  {
+   "id": "f6f",
+   "faction": "A",
+   "name": "战斗机",
+   "model": "F6F-5 地狱猫",
+   "picture": "misc/image/aircraft/f6f.png",
+   "picture_mode": "image",
+   "kind": "fighter",
+   "strength": 3,
+   "range": 15,
+   "air_combat": 5,
+   "anti_ship": 0,
+   "anti_ground": 0,
+   "bomb_capable": true
+  }
+ ]
+}

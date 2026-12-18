@@ -1,6 +1,6 @@
 {
  "id": "marianas_historical",
- "version": 3,
+ "version": 4,
  "units": [
   {
    "id": "us-cv-01",
@@ -11533,18 +11533,7 @@
  "aircraft": [
   {
    "id": "f6f",
-   "faction": "A",
-   "name": "战斗机",
-   "model": "F6F-5 地狱猫",
-   "picture": "misc/image/aircraft/f6f.png",
-   "picture_mode": "image",
-   "kind": "fighter",
-   "strength": 3,
-   "range": 17,
-   "air_combat": 5,
-   "anti_ship": 0,
-   "anti_ground": 0,
-   "bomb_capable": true
+   "faction": "A"
   },
   {
    "id": "sb2c",

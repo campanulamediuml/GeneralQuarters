@@ -3,7 +3,7 @@ package game
 import "testing"
 
 func TestCoralAndSymmetricAircraftBaseRanges(t *testing.T) {
-	for _, scenarioID := range []string{"_coral_real", "_symmetric"} {
+	for _, scenarioID := range []string{"_coral_real"} {
 		_, _, catalog, err := LoadScenario("../../content", scenarioID)
 		if err != nil {
 			t.Fatalf("加载%s失败：%v", scenarioID, err)
@@ -36,6 +36,10 @@ func TestCoralAndSymmetricAircraftBaseRanges(t *testing.T) {
 		{"_santa_cruz", "fighter", 13},
 		{"_santa_cruz", "dive_bomber", 14},
 		{"_marianas_historical", "sbd5", 14},
+		{"_symmetric", "f6f", 15},
+		{"_symmetric", "sb2c", 14},
+		{"_symmetric", "sbd5", 14},
+		{"_symmetric", "tbf", 14},
 	} {
 		_, _, catalog, err := LoadScenario("../../content", tc.scenario)
 		if err != nil {

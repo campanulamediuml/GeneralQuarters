@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -32,9 +33,14 @@ func LoadScenario(contentDir, scenarioID string) (ScenarioDefinition, MapDefinit
 	if unitsID == "" {
 		unitsID = "sandbox"
 	}
-	if err := readJSON(filepath.Join(contentDir, "units", unitsID+".json"), &catalog); err != nil {
+	unitsFile, err := readUnitCatalogFile(filepath.Join(contentDir, "units", unitsID+".json"))
+	if err != nil {
 		return scenario, gameMap, catalog, err
 	}
+	if err := applyAircraftDefaults(contentDir, &unitsFile); err != nil {
+		return scenario, gameMap, catalog, err
+	}
+	catalog.ID, catalog.Version, catalog.Units, catalog.Air = unitsFile.ID, unitsFile.Version, unitsFile.Units, unitsFile.Air
 	needsShips := false
 	for _, deployment := range scenario.Deployments {
 		if deployment.Ship != "" {
@@ -574,6 +580,147 @@ func deployAirfields(state *State, scenario ScenarioDefinition, airDefinitions a
 type unitDefinitionIndex struct {
 	byFaction map[string]map[string]UnitDefinition
 	generic   map[string]UnitDefinition
+}
+
+// AircraftDefaultsFile 是机型默认值库（content/units/aircraft_defaults.json）。
+// 每次开新房都从磁盘读一遍：改了它或剧本的 units 文件，新开的局就按新参数走，不用重启服务端。
+const AircraftDefaultsFile = "aircraft_defaults.json"
+
+// unitCatalogFile 是 units/<id>.json 的原始形态：机型条目先保留原始 JSON，
+// 这样剧本条目可以只写要覆盖的几个字段，没写的字段能从默认机型库继承，而不是被零值盖掉。
+type unitCatalogFile struct {
+	ID      string
+	Version int
+	Units   []UnitDefinition
+	// Air 是合并默认值之后的最终机型目录；rawAir 是剧本文件里的原始条目。
+	Air    []AircraftDefinition
+	rawAir []json.RawMessage
+}
+
+func readUnitCatalogFile(path string) (unitCatalogFile, error) {
+	var file unitCatalogFile
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return file, err
+	}
+	var raw struct {
+		ID       string            `json:"id"`
+		Version  int               `json:"version"`
+		Units    []UnitDefinition  `json:"units"`
+		Aircraft []json.RawMessage `json:"aircraft"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return file, fmt.Errorf("解析%s失败：%w", filepath.Base(path), err)
+	}
+	file.ID, file.Version, file.Units, file.rawAir = raw.ID, raw.Version, raw.Units, raw.Aircraft
+	return file, nil
+}
+
+// applyAircraftDefaults 先读默认机型库，再用剧本自带的机型条目按字段覆盖：
+// 剧本条目 {"id":"f6f","faction":"A","range":12} 只改航程，其余沿用默认值；
+// 剧本的 aircraft 列表是它的机型名册：每条至少写 id 与 faction 作为引用，其余字段可选覆盖；
+// 默认库里没有的条目照旧完全由剧本自己定义；默认库里没被剧本引用的机型不会进入目录。
+// 默认库不存在时跳过；存在但写坏了则报错，不让半套参数开局。
+func applyAircraftDefaults(contentDir string, file *unitCatalogFile) error {
+	data, err := os.ReadFile(filepath.Join(contentDir, "units", AircraftDefaultsFile))
+	if errors.Is(err, os.ErrNotExist) {
+		// 没有默认库时剧本条目必须自带完整定义；只写了引用的条目会变成一张空卡，直接报错。
+		for _, entry := range file.rawAir {
+			fields, err := aircraftFields(entry)
+			if err != nil {
+				return fmt.Errorf("剧本机型条目：%w", err)
+			}
+			if isAircraftReference(fields) {
+				return fmt.Errorf("剧本机型 %s/%s 只有引用、没有默认定义，且缺少 %s", fields["id"], fields["faction"], AircraftDefaultsFile)
+			}
+		}
+		return decodeAircraft(file)
+	}
+	if err != nil {
+		return err
+	}
+	var defaults struct {
+		Aircraft []json.RawMessage `json:"aircraft"`
+	}
+	if err := json.Unmarshal(data, &defaults); err != nil {
+		return fmt.Errorf("解析%s失败：%w", AircraftDefaultsFile, err)
+	}
+	byKey := map[string]map[string]any{}
+	for _, entry := range defaults.Aircraft {
+		fields, err := aircraftFields(entry)
+		if err != nil {
+			return fmt.Errorf("%s：%w", AircraftDefaultsFile, err)
+		}
+		id, _ := fields["id"].(string)
+		faction, _ := fields["faction"].(string)
+		if id == "" {
+			return fmt.Errorf("%s：默认机型缺少 id", AircraftDefaultsFile)
+		}
+		key := id + "/" + faction
+		if _, exists := byKey[key]; exists {
+			return fmt.Errorf("%s：默认机型重复：%s", AircraftDefaultsFile, key)
+		}
+		byKey[key] = fields
+	}
+	for index, entry := range file.rawAir {
+		fields, err := aircraftFields(entry)
+		if err != nil {
+			return fmt.Errorf("剧本机型条目：%w", err)
+		}
+		id, _ := fields["id"].(string)
+		faction, _ := fields["faction"].(string)
+		base, ok := byKey[id+"/"+faction]
+		if !ok {
+			if isAircraftReference(fields) {
+				return fmt.Errorf("剧本机型 %s/%s 只有引用，但 %s 里没有它的默认定义", id, faction, AircraftDefaultsFile)
+			}
+			continue
+		}
+		merged := map[string]any{}
+		for key, value := range base {
+			merged[key] = value
+		}
+		for key, value := range fields {
+			merged[key] = value
+		}
+		mergedRaw, err := json.Marshal(merged)
+		if err != nil {
+			return err
+		}
+		file.rawAir[index] = mergedRaw
+	}
+	return decodeAircraft(file)
+}
+
+// isAircraftReference 判断剧本条目是不是只写了 id 与 faction 的引用桩。
+func isAircraftReference(fields map[string]any) bool {
+	for key := range fields {
+		if key != "id" && key != "faction" {
+			return false
+		}
+	}
+	return true
+}
+
+// aircraftFields 把一条机型定义拆成字段表；id 与 faction 是查默认值的键。
+func aircraftFields(entry json.RawMessage) (map[string]any, error) {
+	fields := map[string]any{}
+	if err := json.Unmarshal(entry, &fields); err != nil {
+		return nil, fmt.Errorf("机型条目不是 JSON 对象：%w", err)
+	}
+	return fields, nil
+}
+
+func decodeAircraft(file *unitCatalogFile) error {
+	file.Air = make([]AircraftDefinition, 0, len(file.rawAir))
+	for _, raw := range file.rawAir {
+		var definition AircraftDefinition
+		if err := json.Unmarshal(raw, &definition); err != nil {
+			return fmt.Errorf("解析机型条目失败：%w", err)
+		}
+		file.Air = append(file.Air, definition)
+	}
+	return nil
 }
 
 func indexUnitDefinitions(catalog UnitCatalog) (unitDefinitionIndex, error) {
@@ -1831,6 +1978,12 @@ func cloneUnit(unit Unit) Unit {
 			deck.Elevators[index] = &elevatorCopy
 		}
 		copied.Deck = &deck
+	}
+	if unit.ShellHitsByCaliber != nil {
+		copied.ShellHitsByCaliber = make(map[string]int, len(unit.ShellHitsByCaliber))
+		for key, count := range unit.ShellHitsByCaliber {
+			copied.ShellHitsByCaliber[key] = count
+		}
 	}
 	return copied
 }

@@ -368,7 +368,7 @@ func TestScenarioSupplyBasesWireIntoState(t *testing.T) {
 	if err := json.Unmarshal(raw, &document); err != nil {
 		t.Fatal(err)
 	}
-	document["supply_bases"] = map[string][]string{"A": {"4949"}}
+	document["supply_bases"] = map[string][]string{"A": {"3636"}}
 	encoded, err := json.Marshal(document)
 	if err != nil {
 		t.Fatal(err)
@@ -384,7 +384,7 @@ func TestScenarioSupplyBasesWireIntoState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := supplyBaseAt(state, "A", "4949")
+	base := supplyBaseAt(state, "A", "3636")
 	if base == nil || base.Faction != "A" {
 		t.Fatalf("剧本指定的补给基地应接到对局状态：%+v", state.SupplyBases)
 	}
@@ -397,7 +397,7 @@ func TestScenarioSupplyBasesWireIntoState(t *testing.T) {
 	if err := json.Unmarshal(saved, &restored); err != nil {
 		t.Fatal(err)
 	}
-	if supplyBaseAt(restored, "A", "4949") == nil || supplyBaseAt(restored, "B", "4949") != nil {
+	if supplyBaseAt(restored, "A", "3636") == nil || supplyBaseAt(restored, "B", "3636") != nil {
 		t.Fatalf("存档读回后补给基地表应保持不变：%+v", restored.SupplyBases)
 	}
 }
