@@ -104,11 +104,11 @@ test('进程崩溃后用同一状态目录重启', async t => {
   assert.equal(bridge.stateDir, stateDir)
 })
 
-test('DSH 插件只注册八个受约束的 GQ 工具', async () => {
+test('DSH 插件只注册受约束的 GQ 工具和两个文档工具', async () => {
   const { ctx, tools, dispose } = pluginContext()
   apply(ctx, { cliPath: process.execPath, cliArgs: [fakeCLI] })
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_preview_strike', 'gq_ready', 'gq_state', 'gq_wait',
+    'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_playbook', 'gq_preview_strike', 'gq_readme', 'gq_ready', 'gq_state', 'gq_wait',
   ])
   const preview = tools.find(tool => tool.name === 'gq_preview_strike')
   assert.deepEqual(preview.parameters.required, ['coord'])
@@ -123,9 +123,31 @@ test('DSH 插件只注册八个受约束的 GQ 工具', async () => {
   assert.equal(join.parameters.properties.new_game.type, 'boolean')
   const create = tools.find(tool => tool.name === 'gq_create')
   assert.match(create.parameters.properties.scenario_id.description, /_symmetric/)
-  assert.ok(tools.filter(tool => tool.name !== 'gq_connect').every(tool => tool.parameters.properties.connection_id))
+  const connectionLess = ['gq_connect', 'gq_readme', 'gq_playbook']
+  assert.ok(tools.filter(tool => !connectionLess.includes(tool.name)).every(tool => tool.parameters.properties.connection_id))
   assert.doesNotMatch(tools.find(tool => tool.name === 'gq_state').parameters.properties.section.description, /full/)
   assert.match(tools.find(tool => tool.name === 'gq_connect').parameters.properties.server.description, /nat100\.top/)
+  await dispose()
+})
+
+test('文档工具无需连接即可读取 README 与 PLAYBOOK', async () => {
+  const { ctx, tools, dispose } = pluginContext()
+  apply(ctx, { cliPath: process.execPath, cliArgs: [fakeCLI] })
+  for (const name of ['gq_readme', 'gq_playbook']) {
+    const tool = tools.find(item => item.name === name)
+    assert.deepEqual(tool.parameters.properties, {})
+    // 不传 exec：文档工具不碰工作区、不启动 CLI、不检查服务器。
+    const result = await tool.execute({})
+    assert.equal(result.doc, name === 'gq_readme' ? 'README.md' : 'PLAYBOOK.md')
+    assert.ok(result.content.length > 1000)
+    assert.equal(tool.output.render({}, result)[0].text, result.content)
+  }
+  const readme = await tools.find(item => item.name === 'gq_readme').execute({})
+  assert.match(readme.content, /gq_playbook/)
+  const playbook = await tools.find(item => item.name === 'gq_playbook').execute({})
+  assert.match(playbook.content, /终局 VP 比值/)
+  assert.match(playbook.content, /永远不要投降/)
+  assert.match(playbook.content, /补侦察/)
   await dispose()
 })
 
@@ -143,7 +165,10 @@ test('插件包含 DSH 可读取的中文简介和详情文档', async () => {
   assert.match(detail, /gq_connect/)
   assert.match(detail, /同一工作区可以同时创建多条连接/)
   assert.ok(manifest.files.includes('README.md'))
+  assert.ok(manifest.files.includes('PLAYBOOK.md'))
   assert.ok(manifest.files.includes('locale'))
+  const playbook = await readFile(path.join(directory, '..', 'PLAYBOOK.md'), 'utf8')
+  assert.match(playbook, /终局 VP 比值/)
 })
 
 test('工作区而非 session ID 决定常驻 CLI 和身份目录', async t => {

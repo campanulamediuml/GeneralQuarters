@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { GQCLIBridge } from './bridge.mjs'
 
 export const name = 'generalquarters'
@@ -212,6 +213,24 @@ export function apply(ctx, config = {}) {
   register('gq_wait', '等待指定连接的私有快照变化。CLI 在本地自动合并服务端推送的增量补丁（合并失败时回退全量刷新）；本工具只返回变化 section 摘要和新增战报，之后按需调用 gq_state。只应在本方 ready 后用来等待对手：自己还没 ready 时反复等待不会推进回合，此时返回会附 attention 提醒你先处理未做的事项。', {
     timeout_ms: number('等待超时，默认 30000，最大 300000；超时返回 timed_out=true'),
   })
+
+  // 文档工具与连接、工作区完全无关：插件只注入 README，PLAYBOOK 让模型按需取，
+  // 免得每次会话都把整份打法指南塞进上下文。
+  const docFile = name => path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', name)
+  const registerDoc = (toolName, file, description) => {
+    ctx.tools.register({
+      name: toolName,
+      description,
+      parameters: { type: 'object', properties: {}, additionalProperties: false },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, value) => [{ type: 'text', text: value.content }],
+      },
+      execute: async () => ({ doc: file, content: await readFile(docFile(file), 'utf8') }),
+    })
+  }
+  registerDoc('gq_readme', 'README.md', '读取 General Quarters 插件的完整接入文档：连接与房间、每回合固定流程、attention 提醒、工具与信息边界。不需要参数，也不需要先建立连接。')
+  registerDoc('gq_playbook', 'PLAYBOOK.md', '读取 General Quarters《功利打法》：按终局 VP 比值做取舍，含计分优先级、补侦察确认战果、交换比、投送与滩头、航空兵节奏、残局处理和模型间对比规则。以赢为目标时请在对局开始前读取。不需要参数，也不需要先建立连接。')
 }
 
 function normalizeServer(value) {

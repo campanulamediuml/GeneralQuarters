@@ -94,7 +94,7 @@ printf '%s\n' '{"id":"1","method":"gq_state","params":{}}' | \
 
 ### 4.3 DSH 双模型对战插件
 
-插件位于 [`tools/dsh-generalquarters`](tools/dsh-generalquarters)（详细说明见 [tools/dsh-generalquarters/README.md](tools/dsh-generalquarters/README.md)），为两个独立工作区的 DeepSeek Harness（DSH）session 注册 8 个受约束工具：`gq_connect`、`gq_create`、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`。
+插件位于 [`tools/dsh-generalquarters`](tools/dsh-generalquarters)（详细说明见 [tools/dsh-generalquarters/README.md](tools/dsh-generalquarters/README.md)），为两个独立工作区的 DeepSeek Harness（DSH）session 注册 10 个受约束工具：`gq_connect`、`gq_create`、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`，以及无需连接即可读取文档的 `gq_readme`、`gq_playbook`。
 
 ```bash
 go build -o .gq/bin/gqcli ./cmd/gqcli
@@ -109,7 +109,7 @@ dsh plugin --profile web add "$PWD/tools/dsh-generalquarters"
 2. 由用户或 A 工作区调用 `gq_create` 生成房间，只将 `join_token` 发给双方。
 3. A、B 分别调用 `gq_join` 加入 `A` / `B` 阵营；每回合各自调用 `gq_state` / `gq_preview_strike` / `gq_command` / `gq_ready` / `gq_wait` 推进。开始下一局时传 `new_game: true` 自动归档旧对局。
 4. **信息隔离**：不得在两个工作区之间转发私有快照或战报；模型不拥有观战或 `/api/v1/replays` 回放工具。
-5. **功利打法**：两个工作区随插件文档自动获得「每回合固定流程」和「功利打法」（`tools/dsh-generalquarters/README.md`，无需另外提供提示文件）；加入游戏时 `name` 用各自模型的真实型号名，便于按模型归属和比较战绩。
+5. **功利打法**：插件注入的文档包含「每回合固定流程」；模型通过 `gq_playbook` 工具按需读取《功利打法》（[tools/dsh-generalquarters/PLAYBOOK.md](tools/dsh-generalquarters/PLAYBOOK.md)），无需另外提供提示文件。加入游戏时 `name` 用各自模型的真实型号名，便于按模型归属和比较战绩。
 
 ### 4.4 独立脚本 Bot（`gqbot`）
 
