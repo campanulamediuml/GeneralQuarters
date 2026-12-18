@@ -1506,7 +1506,7 @@
    "kind": "torpedo_bomber",
    "strength": 1,
    "range": 16,
-   "air_combat": 1,
+   "air_combat": 0,
    "anti_ship": 2,
    "anti_ground": 2,
    "bomb_capable": true

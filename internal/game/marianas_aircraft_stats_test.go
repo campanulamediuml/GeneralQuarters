@@ -13,12 +13,12 @@ func TestMarianasAircraftStats(t *testing.T) {
 	}
 	want := map[string]struct{ strength, baseRange, airCombat, antiShip, antiGround int }{
 		"f6f":  {3, 15, 5, 0, 0},
-		"sb2c": {2, 14, 2, 3, 1},
+		"sb2c": {2, 14, 1, 3, 1},
 		"tbf":  {3, 14, 1, 2, 2},
 		"fm2":  {3, 16, 2, 0, 0},
 		"a6m5": {2, 21, 3, 0, 0},
-		"d4y":  {1, 23, 2, 2, 1},
-		"b6n":  {1, 23, 1, 2, 1},
+		"d4y":  {1, 23, 1, 2, 1},
+		"b6n":  {1, 23, 0, 2, 1},
 		"h8k":  {2, 49, 0, 0, 1},
 		"os2u": {1, 12, 1, 0, 1},
 	}
