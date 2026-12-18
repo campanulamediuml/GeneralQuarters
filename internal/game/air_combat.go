@@ -233,6 +233,35 @@ func randomOperationalAircraft(state *State, candidates []*AirUnit) *AirUnit {
 	return active[nextUint64(&state.RNGState)%uint64(len(active))]
 }
 
+// weightedOperationalAircraft 在仍可作战的候选中按权重随机选目标：战斗机权重 fighterWeight，其余 1。
+func weightedOperationalAircraft(state *State, candidates []*AirUnit, fighterWeight int) *AirUnit {
+	active := activeAircraft(state, candidates)
+	if len(active) == 0 {
+		return nil
+	}
+	total := 0
+	for _, aircraft := range active {
+		weight := 1
+		if aircraft.Kind == "fighter" {
+			weight = fighterWeight
+		}
+		total += weight
+	}
+	// xorshift 的低位周期短，按权重取模时用高位，避免相邻种子落在同一目标上。
+	roll := int((nextUint64(&state.RNGState) >> 11) % uint64(total))
+	for _, aircraft := range active {
+		weight := 1
+		if aircraft.Kind == "fighter" {
+			weight = fighterWeight
+		}
+		if roll < weight {
+			return aircraft
+		}
+		roll -= weight
+	}
+	return active[len(active)-1]
+}
+
 // guestCAPPenalty 判断客串 CAP 的空战值惩罚（规则书 804–807 行）：
 // SBD/D4Y 这类俯冲轰炸机可以客串 CAP，此时空战值 -1；但如果对方攻击编队没有护航战斗机，
 // 且本方有真正的战斗机协同 CAP，客串 CAP 不受此惩罚。
@@ -246,11 +275,18 @@ func guestCAPPenalty(state State, interceptor *AirUnit, escorts, ownFighters int
 	return -1
 }
 
+// capFighterTargetWeight 是 CAP 选择目标时护航战斗机的权重，攻击机权重为 1。
+const capFighterTargetWeight = 2
+
 func performAirAttack(state *State, attacker *AirUnit, targets []*AirUnit, attackerBonus int, diceTiers map[string]DiceTier, hitUnits map[string]bool, report *AirCombatReport, attackerSide bool) []EngineEvent {
+	return performAirAttackWeighted(state, attacker, targets, attackerBonus, diceTiers, hitUnits, report, attackerSide, 1)
+}
+
+func performAirAttackWeighted(state *State, attacker *AirUnit, targets []*AirUnit, attackerBonus int, diceTiers map[string]DiceTier, hitUnits map[string]bool, report *AirCombatReport, attackerSide bool, fighterWeight int) []EngineEvent {
 	if !operationalAircraft(state, attacker) {
 		return nil
 	}
-	target := randomOperationalAircraft(state, targets)
+	target := weightedOperationalAircraft(state, targets, fighterWeight)
 	if target == nil {
 		return nil
 	}
@@ -338,7 +374,8 @@ func rollDogfightInitiative(state *State, attackers, defenders []*AirUnit) []dog
 	return rolls
 }
 
-// resolveDogfightPhase 全体以 1d6+对空值决定统一行动顺序，并从对方整个参战编队随机选目标。
+// resolveDogfightPhase 全体以 1d6+对空值决定统一行动顺序，并从对方整个参战编队按权重随机选目标
+// （CAP 对护航战斗机权重 capFighterTargetWeight、攻击机 1）。
 // 遭遇空战中双方均按相同先攻行动两轮，撤离空战只有一轮。
 func resolveDogfightPhase(state *State, attackers, defenders []*AirUnit, report *AirCombatReport, withdrawal bool) []EngineEvent {
 	return resolveDogfightPhaseWithCAPDisadvantage(state, attackers, defenders, report, withdrawal, false)
@@ -391,7 +428,7 @@ func resolveDogfightPhaseWithCAPDisadvantage(state *State, attackers, defenders 
 	rolls := rollDogfightInitiative(state, attackers, defenders)
 	attack := func(roll dogfightInitiative) {
 		if defenderIDs[roll.aircraft.ID] {
-			events = append(events, performAirAttack(state, roll.aircraft, attackers, 0, diceTiers, hitUnits, report, false)...)
+			events = append(events, performAirAttackWeighted(state, roll.aircraft, attackers, 0, diceTiers, hitUnits, report, false, capFighterTargetWeight)...)
 			return
 		}
 		events = append(events, performAirAttack(state, roll.aircraft, defenders, 0, diceTiers, hitUnits, report, true)...)
