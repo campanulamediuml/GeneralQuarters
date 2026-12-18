@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { Unit } from '../types'
 import ShipSilhouette from './ShipSilhouette.vue'
 import { label } from '../display'
-import { shipDamageBadges, shipDamageDetailLabels } from '../shipDamage'
+import { shipDamageBadges, shipDamageDetailLabels, shipHitRecordLabels } from '../shipDamage'
 import { cycleKnots, formatNumber, speedKnots } from '../format'
 
 const props = defineProps<{ unit: Unit }>()
@@ -46,14 +46,8 @@ const speedLabel = computed(() => {
   return name + ' · 约' + speedKnotsValue.value + '节'
 })
 const damageLabels = computed(() => shipDamageDetailLabels(props.unit))
-// 被命中记录只统计真正打到船上的次数：鱼雷、航空炸弹、炮弹（含岸炮）。己方和观战能看到，敌舰由服务端清零。
-const hitRecord = computed(() => {
-  const items: string[] = []
-  if (props.unit.torpedo_hits) items.push(`鱼雷×${props.unit.torpedo_hits}`)
-  if (props.unit.bomb_hits) items.push(`炸弹×${props.unit.bomb_hits}`)
-  if (props.unit.shell_hits) items.push(`炮弹×${props.unit.shell_hits}`)
-  return items
-})
+// 被命中记录：鱼雷、航空炸弹、炮弹（含岸炮，带口径明细）。己方和观战能看到，敌舰由服务端清零。
+const hitRecord = computed(() => shipHitRecordLabels(props.unit))
 const maskedDamageLabel = computed(() => {
   switch (props.unit.observed_damage) {
     case 'crippled':

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -706,6 +707,26 @@ func hitAttacker(state *State, hit Hit) *Unit {
 	return nil
 }
 
+// CaliberUnknownKey 是口径无法追溯（攻击方已不在场上且事件未带口径）时统计表使用的键。
+const CaliberUnknownKey = "unknown"
+
+// CaliberKey 把口径（英寸）格式化成统计表的键：整数不带小数点，其余取最短精确表示（14、5.5）。
+func CaliberKey(caliber float64) string {
+	return strconv.FormatFloat(caliber, 'f', -1, 64)
+}
+
+// recordShellCaliber 把一次炮弹命中记到目标按口径拆分的统计表里；口径取攻击方主炮，岸炮取事件自带的口径。
+func recordShellCaliber(target *Unit, attacker *Unit) {
+	key := CaliberUnknownKey
+	if attacker != nil && attacker.Card.MainGunCaliber > 0 {
+		key = CaliberKey(attacker.Card.MainGunCaliber)
+	}
+	if target.ShellHitsByCaliber == nil {
+		target.ShellHitsByCaliber = map[string]int{}
+	}
+	target.ShellHitsByCaliber[key]++
+}
+
 // applyGunOrBombHit 结算炮弹和炸弹命中：两者共用防空、甲板、机库穿透与 DCT 流程。
 // roundAA 把防空值规整到 2 位小数：支持小数防空结算（仅货物保持整数），同时避免浮点尾数毛刺。
 func roundAA(value float64) float64 {
@@ -730,6 +751,7 @@ func applyGunOrBombHit(state *State, hit Hit) []EngineEvent {
 		target.BombHits++
 	case HitShell:
 		target.ShellHits++
+		recordShellCaliber(target, hitAttacker(state, hit))
 	}
 	events := applyTransportCargoLossWithState(state, target)
 	target.Card.HeavyAA = reduceAA(target.Card.HeavyAA)

@@ -413,6 +413,7 @@ func maskEnemyUnitForFog(state State, unit Unit) Unit {
 	unit.TorpedoHits = 0
 	unit.BombHits = 0
 	unit.ShellHits = 0
+	unit.ShellHitsByCaliber = nil
 	unit.Card.FuelCapacity = 0
 	unit.Card.OilCapacity = 0
 	if unit.Damage != nil {

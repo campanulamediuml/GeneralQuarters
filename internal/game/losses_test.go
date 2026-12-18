@@ -77,16 +77,21 @@ func TestLossesExposedForBothSides(t *testing.T) {
 	}
 }
 
-// TestShipLossCarriesTorpedoAndBombHits 沉船记录带下沉没前累计的中雷 / 中炸弹次数；炮弹命中不计。
+// TestShipLossCarriesTorpedoAndBombHits 沉船记录带下沉没前累计的中雷 / 中炸弹 / 中炮弹次数，炮弹按口径拆分。
 func TestShipLossCarriesTorpedoAndBombHits(t *testing.T) {
 	state := sandboxState(t)
 	unit := state.Units["b-ca-01"]
+	state.Units["a-ca-99"] = &Unit{ID: "a-ca-99", Faction: "A", Type: "CA", Name: "测试重巡", Card: ShipCard{MainGunCaliber: 8}}
 	state.Turn = 7
 	applyHits(&state, []Hit{
 		{AttackerType: "SS", TargetID: unit.ID, Cause: HitTorpedo},
 		{AttackerType: "SS", TargetID: unit.ID, Cause: HitTorpedo},
 		{AttackerType: "DB", TargetID: unit.ID, Cause: HitBomb},
-		{AttackerType: "CA", AttackerCaliber: 8, TargetID: unit.ID, Cause: HitShell},
+		{AttackerID: "a-ca-99", TargetID: unit.ID, Cause: HitShell},
+		{AttackerID: "a-ca-99", TargetID: unit.ID, Cause: HitShell},
+		{AttackerType: "BB", AttackerCaliber: 14, TargetID: unit.ID, Cause: HitShell},
+		{AttackerType: "DD", AttackerCaliber: 5, TargetID: unit.ID, Cause: HitShell},
+		{AttackerType: "DD", AttackerCaliber: 5, TargetID: unit.ID, Cause: HitShell},
 	})
 	damageStrength(&state, unit, 99)
 
@@ -94,8 +99,17 @@ func TestShipLossCarriesTorpedoAndBombHits(t *testing.T) {
 	if len(ships) != 1 {
 		t.Fatalf("己方台账应记录 1 艘沉船，实际 %d", len(ships))
 	}
-	if ships[0].TorpedoHits != 2 || ships[0].BombHits != 1 {
-		t.Fatalf("沉船应记录中雷 2、中炸弹 1（炮弹不计），实际 雷%d 炸%d", ships[0].TorpedoHits, ships[0].BombHits)
+	if ships[0].TorpedoHits != 2 || ships[0].BombHits != 1 || ships[0].ShellHits != 5 {
+		t.Fatalf("沉船应记录中雷 2、中炸弹 1、中炮弹 5，实际 雷%d 炸%d 炮%d", ships[0].TorpedoHits, ships[0].BombHits, ships[0].ShellHits)
+	}
+	want := map[string]int{"8": 2, "14": 1, "5": 2}
+	if len(ships[0].ShellHitsByCaliber) != len(want) {
+		t.Fatalf("炮弹口径统计应为 %v，实际 %v", want, ships[0].ShellHitsByCaliber)
+	}
+	for key, count := range want {
+		if ships[0].ShellHitsByCaliber[key] != count {
+			t.Fatalf("口径 %s 应命中 %d 次，实际 %d（全表 %v）", key, count, ships[0].ShellHitsByCaliber[key], ships[0].ShellHitsByCaliber)
+		}
 	}
 }
 
@@ -112,14 +126,36 @@ func TestUnitHitCountersMaskedForEnemy(t *testing.T) {
 	if unit.TorpedoHits != 1 || unit.BombHits != 1 || unit.ShellHits != 2 {
 		t.Fatalf("己方计数应为 雷1 炸1 炮2，实际 雷%d 炸%d 炮%d", unit.TorpedoHits, unit.BombHits, unit.ShellHits)
 	}
+	if len(unit.ShellHitsByCaliber) != 1 || unit.ShellHitsByCaliber["8"] != 2 {
+		t.Fatalf("己方口径统计应为 8 英寸×2，实际 %v", unit.ShellHitsByCaliber)
+	}
 	for _, view := range VisibleUnits(state, "B") {
-		if view.ID == unit.ID && (view.TorpedoHits != 1 || view.BombHits != 1 || view.ShellHits != 2) {
-			t.Fatalf("己方视图应保留命中计数，实际 雷%d 炸%d 炮%d", view.TorpedoHits, view.BombHits, view.ShellHits)
+		if view.ID == unit.ID && (view.TorpedoHits != 1 || view.BombHits != 1 || view.ShellHits != 2 || view.ShellHitsByCaliber["8"] != 2) {
+			t.Fatalf("己方视图应保留命中计数与口径，实际 雷%d 炸%d 炮%d %v", view.TorpedoHits, view.BombHits, view.ShellHits, view.ShellHitsByCaliber)
 		}
 	}
+	// 克隆必须深拷贝口径表：改副本不能回写到原舰。
+	cloned := cloneUnit(*unit)
+	cloned.ShellHitsByCaliber["8"] = 99
+	if unit.ShellHitsByCaliber["8"] != 2 {
+		t.Fatalf("cloneUnit 不应共享口径统计表，原舰被改成 %d", unit.ShellHitsByCaliber["8"])
+	}
 	masked := maskEnemyUnitForFog(state, cloneUnit(*unit))
-	if masked.TorpedoHits != 0 || masked.BombHits != 0 || masked.ShellHits != 0 {
-		t.Fatalf("敌舰视图不应泄露命中计数，实际 雷%d 炸%d 炮%d", masked.TorpedoHits, masked.BombHits, masked.ShellHits)
+	if masked.TorpedoHits != 0 || masked.BombHits != 0 || masked.ShellHits != 0 || masked.ShellHitsByCaliber != nil {
+		t.Fatalf("敌舰视图不应泄露命中计数，实际 雷%d 炸%d 炮%d %v", masked.TorpedoHits, masked.BombHits, masked.ShellHits, masked.ShellHitsByCaliber)
+	}
+}
+
+// TestShellHitUnknownCaliber 口径追溯不到的炮弹命中记到 unknown 键下，总数照常累计。
+func TestShellHitUnknownCaliber(t *testing.T) {
+	state := sandboxState(t)
+	unit := state.Units["b-ca-01"]
+	applyHits(&state, []Hit{{TargetID: unit.ID, Cause: HitShell}})
+	if unit.ShellHits != 1 || unit.ShellHitsByCaliber[CaliberUnknownKey] != 1 {
+		t.Fatalf("应记录炮弹 1 次、口径未知 1 次，实际 炮%d %v", unit.ShellHits, unit.ShellHitsByCaliber)
+	}
+	if CaliberKey(5.5) != "5.5" || CaliberKey(14) != "14" {
+		t.Fatalf("口径键格式应为 5.5 / 14，实际 %q / %q", CaliberKey(5.5), CaliberKey(14))
 	}
 }
 

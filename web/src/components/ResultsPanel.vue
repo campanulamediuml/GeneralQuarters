@@ -2,8 +2,12 @@
 import { computed } from 'vue'
 import type { GameView } from '../types'
 import ShipCounter from './ShipCounter.vue'
+import { shipHitRecordLabels } from '../shipDamage'
 
 const props = defineProps<{ state: GameView }>()
+
+// 沉船下方的被命中标注：鱼雷 / 炸弹 / 炮弹（带口径明细），和游戏内舰卡同一套文案。
+const hitLabels = (ship: { torpedo_hits?: number; bomb_hits?: number; shell_hits?: number; shell_hits_by_caliber?: Record<string, number> }) => shipHitRecordLabels(ship)
 
 const sides = computed(() => {
   const own = props.state.you.faction
@@ -99,11 +103,7 @@ const verdictTitle = computed(() => {
                 }"
               />
               <span class="lost-turn">T{{ ship.turn }} · 沉没</span>
-              <span v-if="ship.torpedo_hits || ship.bomb_hits" class="lost-hits">
-                <template v-if="ship.torpedo_hits">鱼雷×{{ ship.torpedo_hits }}</template>
-                <template v-if="ship.torpedo_hits && ship.bomb_hits"> · </template>
-                <template v-if="ship.bomb_hits">炸弹×{{ ship.bomb_hits }}</template>
-              </span>
+              <span v-if="hitLabels(ship).length" class="lost-hits">{{ hitLabels(ship).join(' · ') }}</span>
             </div>
           </div>
         </section>

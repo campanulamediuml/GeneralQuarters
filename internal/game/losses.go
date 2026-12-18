@@ -15,9 +15,12 @@ type ShipLoss struct {
 	Name  string `json:"name"`
 	Type  string `json:"type"`
 	Fleet string `json:"fleet"`
-	// TorpedoHits / BombHits 是沉没前累计被鱼雷、航空炸弹命中的次数（战果页面标注用）。
-	TorpedoHits int `json:"torpedo_hits,omitempty"`
-	BombHits    int `json:"bomb_hits,omitempty"`
+	// TorpedoHits / BombHits / ShellHits 是沉没前累计被鱼雷、航空炸弹、炮弹命中的次数（战果页面标注用）；
+	// ShellHitsByCaliber 把炮弹按口径（英寸）拆开。
+	TorpedoHits        int            `json:"torpedo_hits,omitempty"`
+	BombHits           int            `json:"bomb_hits,omitempty"`
+	ShellHits          int            `json:"shell_hits,omitempty"`
+	ShellHitsByCaliber map[string]int `json:"shell_hits_by_caliber,omitempty"`
 	// Card 是沉没那一刻的舰船卡：战果页面要按原样画兵牌，
 	// 不能拿一张全零的占位卡拉倒（会显示成 0 强度、0-0 防空）。
 	Card ShipCard `json:"card"`
@@ -129,6 +132,7 @@ func RecordShipLoss(state *State, unit *Unit) {
 	ledger.Ships = append(ledger.Ships, ShipLoss{
 		Turn: turn, ID: unit.ID, Name: unit.Name, Type: unit.Type, Fleet: unit.FleetName,
 		TorpedoHits: unit.TorpedoHits, BombHits: unit.BombHits, Card: unit.Card,
+		ShellHits: unit.ShellHits, ShellHitsByCaliber: copyShellHitsByCaliber(unit.ShellHitsByCaliber),
 	})
 	ledger.ShipTotal = len(ledger.Ships)
 }
@@ -309,4 +313,16 @@ func SpectatorLosses(state State) map[string]LossLedger {
 		out[side] = copied
 	}
 	return out
+}
+
+// copyShellHitsByCaliber 复制按口径拆分的炮弹命中表；空表保持 nil，台账里不序列化。
+func copyShellHitsByCaliber(source map[string]int) map[string]int {
+	if source == nil {
+		return nil
+	}
+	copied := make(map[string]int, len(source))
+	for key, count := range source {
+		copied[key] = count
+	}
+	return copied
 }

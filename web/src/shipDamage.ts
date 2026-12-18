@@ -117,6 +117,35 @@ export function shipDamageDetailLabels(unit: Unit): string[] {
   return labels
 }
 
+// 炮弹按口径从大到小排成「14″×2 · 5″×5」；口径追溯不到的记为未知口径，排在最后。
+export function shellHitsByCaliberLabel(byCaliber?: Record<string, number>): string {
+  if (!byCaliber) return ''
+  const last = Number.NaN
+  return Object.entries(byCaliber)
+    .map(([caliber, count]) => ({ caliber, count, size: caliber === 'unknown' ? last : Number(caliber) }))
+    .sort((a, b) => (Number.isNaN(a.size) ? 1 : 0) - (Number.isNaN(b.size) ? 1 : 0) || b.size - a.size)
+    .map(({ caliber, count }) => `${caliber === 'unknown' ? '未知口径' : `${caliber}″`}×${count}`)
+    .join(' · ')
+}
+
+// 被命中记录只统计真正打到船上的次数：鱼雷、航空炸弹、炮弹（含岸炮，带口径明细）。
+// 己方和观战能看到，敌舰由服务端清零。
+export function shipHitRecordLabels(unit: {
+  torpedo_hits?: number
+  bomb_hits?: number
+  shell_hits?: number
+  shell_hits_by_caliber?: Record<string, number>
+}): string[] {
+  const items: string[] = []
+  if (unit.torpedo_hits) items.push(`鱼雷×${unit.torpedo_hits}`)
+  if (unit.bomb_hits) items.push(`炸弹×${unit.bomb_hits}`)
+  if (unit.shell_hits) {
+    const detail = shellHitsByCaliberLabel(unit.shell_hits_by_caliber)
+    items.push(detail ? `炮弹×${unit.shell_hits}（${detail}）` : `炮弹×${unit.shell_hits}`)
+  }
+  return items
+}
+
 // 兵牌 CSS 类名：给 counter 加整体底色/边框变化。
 export function counterDamageClass(unit: Unit): Record<string, boolean> {
   const markers = shipDamageMarkers(unit)

@@ -109,6 +109,8 @@ export interface Unit {
   torpedo_hits?: number
   bomb_hits?: number
   shell_hits?: number
+  /** 炮弹按口径（英寸）拆分，键如 "14"、"5.5"，口径不明为 "unknown"。 */
+  shell_hits_by_caliber?: Record<string, number>
   card: ShipCard
   damage?: ShipDamage
   deck?: FlightDeck
@@ -776,9 +778,11 @@ export interface ShipLoss {
   name: string
   type: string
   fleet?: string
-  /** 沉没前累计被鱼雷 / 航空炸弹命中的次数。 */
+  /** 沉没前累计被鱼雷 / 航空炸弹 / 炮弹命中的次数；炮弹另按口径拆分。 */
   torpedo_hits?: number
   bomb_hits?: number
+  shell_hits?: number
+  shell_hits_by_caliber?: Record<string, number>
   card?: ShipCard
 }
 

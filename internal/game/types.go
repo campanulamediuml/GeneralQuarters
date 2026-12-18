@@ -640,11 +640,13 @@ type Unit struct {
 	MaxStrength  int    `json:"max_strength"`
 	// TorpedoHits / BombHits / ShellHits 累计本舰被鱼雷、航空炸弹、炮弹命中的次数，只用于战果与卡片标注，不参与结算；
 	// 敌舰视图由 maskEnemyUnitForFog 清零，不随目视泄露战损。
-	TorpedoHits  int  `json:"torpedo_hits"`
-	BombHits     int  `json:"bomb_hits"`
-	ShellHits    int  `json:"shell_hits"`
-	Moved        bool `json:"moved"`
-	MoveCooldown int  `json:"move_cooldown"`
+	TorpedoHits int `json:"torpedo_hits"`
+	BombHits    int `json:"bomb_hits"`
+	ShellHits   int `json:"shell_hits"`
+	// ShellHitsByCaliber 按口径（英寸）拆分的炮弹命中次数，键如 "14"、"5.5"，口径不明时为 "unknown"。
+	ShellHitsByCaliber map[string]int `json:"shell_hits_by_caliber,omitempty"`
+	Moved              bool           `json:"moved"`
+	MoveCooldown       int            `json:"move_cooldown"`
 	// WindPoints 是移动后获得的在航操作点数（等于移动冷却回合数），到下一个可移动回合归零。
 	// 开局部署后默认为 0（停船状态）；没有操作点数时甲板作业长度按停船扣减。
 	WindPoints int `json:"wind_points"`
