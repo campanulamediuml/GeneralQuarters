@@ -171,6 +171,12 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	if !isSupplyBase(state, "B", "2021") || !isSupplyBase(state, "A", "2120") || isSupplyBase(state, "A", "2021") || isSupplyBase(state, "B", "2120") {
 		t.Fatalf("投送点应只作为己方补给基地：%v", state.SupplyBases)
 	}
+	// 投送点是设防滩头：各 10 门 8 寸岸炮。
+	for _, depot := range []*Airfield{jpDepot, usDepot} {
+		if depot.Coastal != 10 || depot.CoastalCaliber != 8 {
+			t.Errorf("投送点 %s 应有 10 门 8 寸岸炮，实际 %d 门 %.1f 寸", depot.Coord, depot.Coastal, depot.CoastalCaliber)
+		}
+	}
 	if jpDepot.Runways != usDepot.Runways || jpDepot.Radar != usDepot.Radar || jpDepot.HeavyAA != usDepot.HeavyAA || jpDepot.LightAA != usDepot.LightAA || jpDepot.Coastal != usDepot.Coastal {
 		t.Errorf("投送点属性不对称：%+v / %+v", jpDepot, usDepot)
 	}
