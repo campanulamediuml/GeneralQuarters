@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -150,6 +151,7 @@ func TestAirCombatProjectionAndEventAudienceIsolation(t *testing.T) {
 
 	// 1. aircraft_hit 不能再以 Audience="all" 广播。
 	seenA, seenB, seenSpec := false, false, false
+	textA, textB := "", ""
 	for _, ev := range events {
 		if ev.Type == "aircraft_hit" && ev.Audience == "all" {
 			t.Fatalf("aircraft_hit 不得广播给全场（会泄露敌机真实状态）：%+v", ev)
@@ -158,11 +160,13 @@ func TestAirCombatProjectionAndEventAudienceIsolation(t *testing.T) {
 			switch ev.Audience {
 			case "A":
 				seenA = true
+				textA = ev.Text
 				if !strings.Contains(ev.Text, "声称击落") {
 					t.Fatalf("攻击方空战摘要应标注 CAP 为声称击落：%q", ev.Text)
 				}
 			case "B":
 				seenB = true
+				textB = ev.Text
 				if !strings.Contains(ev.Text, "声称击落") {
 					t.Fatalf("防御方空战摘要应标注来袭为声称击落：%q", ev.Text)
 				}
@@ -175,6 +179,18 @@ func TestAirCombatProjectionAndEventAudienceIsolation(t *testing.T) {
 	}
 	if !seenA || !seenB || !seenSpec {
 		t.Fatalf("air_combat_resolved 应同时生成 A/B/spectator 三视角事件：A=%v B=%v spec=%v", seenA, seenB, seenSpec)
+	}
+	// 声称击落的主语是我方：攻击方声称击落 CAP，防守方 CAP 声称击落来袭。
+	// 写反主语会让玩家把"我方声称的战果"读成"对方声称击落我方"。
+	if !strings.Contains(textA, fmt.Sprintf("我方声称击落CAP %d", raw.ClaimedDefenderLosses)) {
+		t.Fatalf("攻击方摘要应写我方声称击落 CAP：%q（ClaimedDefenderLosses=%d）", textA, raw.ClaimedDefenderLosses)
+	}
+	if !strings.Contains(textB, fmt.Sprintf("我方CAP声称击落来袭 %d", raw.ClaimedAttackerLosses)) {
+		t.Fatalf("防守方摘要应写我方 CAP 声称击落来袭：%q（ClaimedAttackerLosses=%d）", textB, raw.ClaimedAttackerLosses)
+	}
+	// 攻击方对舰战果同样是注水宣称（只在有投弹时出现）；防守方投影不得携带该宣称。
+	if raw.BombAttempts > 0 && !strings.Contains(textA, "宣称击沉敌舰") {
+		t.Fatalf("有投弹时攻击方摘要应附宣称击沉/重创：%q", textA)
 	}
 
 	// 2. VisibleAirCombats 阵营投影校验。

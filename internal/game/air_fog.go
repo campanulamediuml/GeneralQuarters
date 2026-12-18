@@ -13,6 +13,20 @@ func claimedAirLossText(claimed int) string {
 	return fmt.Sprintf("声称击落%d（未确认）", claimed)
 }
 
+// 声称击落的主语必须是"我方"：ClaimedDefenderLosses 是攻击方声称击落防守方 CAP，
+// ClaimedAttackerLosses 是防守方（CAP/防空）声称击落来袭攻击机。
+// 之前摘要把它写成"CAP声称击落X"/"攻击方声称击落X"，读起来恰好成了对方的战果。
+func claimedByAttackerText(claimed int) string {
+	return fmt.Sprintf("我方声称击落CAP %d（未确认）", claimed)
+}
+
+func claimedByDefenderText(claimed int, hasCAP bool) string {
+	if hasCAP {
+		return fmt.Sprintf("我方CAP声称击落来袭 %d（未确认）", claimed)
+	}
+	return fmt.Sprintf("我方防空声称击落来袭 %d（未确认）", claimed)
+}
+
 func averageObserverSkillScore(observers []*AirUnit) float64 {
 	if len(observers) == 0 {
 		return 1 // 默认按普通熟练度估算
@@ -127,6 +141,73 @@ func rollClaimedAirLosses(state *State, actualDestroyed, actualDisabled, opposin
 		claimed = maxClaim
 	}
 	return claimed
+}
+
+// rollClaimedShipResults 生成攻击方对舰战果的注水宣称（击沉/重创敌舰）。
+// 与声称击落同向：真实击沉一定上报且可能重复报功，有效损伤和擦伤都可能被飞行员当成击沉。
+// 没有命中就没有宣称——夸大战果也要有东西可吹；宣称不计 VP，需补充侦察核实。
+func rollClaimedShipResults(state *State, actualSunk, effectiveDamage, strikeHits, targetShips int, coord string, observers []*AirUnit) (sunk, crippled int) {
+	if state == nil || targetShips <= 0 || (strikeHits <= 0 && actualSunk <= 0) {
+		return 0, 0
+	}
+	sunkMistake := 25.0
+	crippleMistake := 60.0
+	grazeSunk := 10.0
+	grazeCripple := 25.0
+	skill := averageObserverSkillScore(observers)
+	switch {
+	case skill < 0.5:
+		sunkMistake += 10
+		grazeSunk += 6
+		grazeCripple += 10
+	case skill >= 2.5:
+		sunkMistake -= 10
+		grazeSunk -= 5
+		grazeCripple -= 10
+	case skill >= 1.5:
+		sunkMistake -= 5
+		grazeSunk -= 3
+		grazeCripple -= 5
+	}
+	if weather := weatherAt(state.Map, coord); state.Night || weather == "rain" || weather == "storm" {
+		sunkMistake += 10
+		grazeSunk += 5
+		grazeCripple += 10
+	}
+	for i := 0; i < actualSunk; i++ {
+		sunk++
+		if probabilityRoll(&state.RNGState) < 20 {
+			sunk++ // 同一艘船被两个机组分别报功
+		}
+	}
+	for i := 0; i < effectiveDamage; i++ {
+		if probabilityRoll(&state.RNGState) < sunkMistake {
+			sunk++
+		}
+		if probabilityRoll(&state.RNGState) < crippleMistake {
+			crippled++
+		}
+	}
+	// 命中但没打出有效损伤的，也常被记成"可能击沉/重创"。
+	for i := 0; i < strikeHits-effectiveDamage; i++ {
+		if probabilityRoll(&state.RNGState) < grazeSunk {
+			sunk++
+		}
+		if probabilityRoll(&state.RNGState) < grazeCripple {
+			crippled++
+		}
+	}
+	if sunk > targetShips+1 {
+		sunk = targetShips + 1
+	}
+	if crippled > targetShips {
+		crippled = targetShips
+	}
+	return sunk, crippled
+}
+
+func claimedShipResultText(sunk, crippled int) string {
+	return fmt.Sprintf("宣称击沉敌舰%d艘、重创%d艘（未确认，需补充侦察核实）", sunk, crippled)
 }
 
 // rollClaimedGroundLosses 生成对地空袭时攻击方声称炸毁/扫毁敌方地面停机的算子数。

@@ -1098,8 +1098,8 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		capAtkText := ""
 		capDefText := ""
 		if r.DefenderCount > 0 {
-			capAtkText = fmt.Sprintf("、CAP%s", claimedAirLossText(r.ClaimedDefenderLosses))
-			capDefText = fmt.Sprintf("、CAP%s", airLossText(r, false))
+			capAtkText = fmt.Sprintf("、%s", claimedByAttackerText(r.ClaimedDefenderLosses))
+			capDefText = fmt.Sprintf("、%s", airLossText(r, false))
 		}
 		var atkText string
 		if r.LostContact {
@@ -1113,10 +1113,10 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 				formatStrength(r.AirfieldBefore), formatStrength(r.AirfieldAfter),
 				RunwaysAvailable(airfield.Strength, airfield.Runways), airLossText(r, true), capAtkText)
 		}
-		defText := fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s%s、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），攻击方%s%s",
+		defText := fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s%s、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），%s%s",
 			coord, airfield.Name, r.AAHits, r.BombAttempts, r.StrikeHits, r.AirfieldRunwayHits, r.AirfieldCoastal, coastalBlockedText, aaLossText, supplyText, groundKills, strafeHits, r.GroundDamaged,
 			formatStrength(r.AirfieldBefore), formatStrength(r.AirfieldAfter),
-			RunwaysAvailable(airfield.Strength, airfield.Runways), claimedAirLossText(r.ClaimedAttackerLosses), capDefText)
+			RunwaysAvailable(airfield.Strength, airfield.Runways), claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0), capDefText)
 		return atkText, defText
 	})
 	state.AirCombats = append(state.AirCombats, report)
@@ -3571,8 +3571,8 @@ func forwardIntercept(state *State, faction, coord string, attackers []*AirUnit,
 	report.Summary = fmt.Sprintf("%s雷达截获来袭编队，CAP 前出拦截：攻击方%s，CAP%s", coord, airLossText(&report, true), airLossText(&report, false))
 	report.Turn = state.Turn
 	finalizeAirCombatFog(state, &report, attackers, defenders, true, func(r *AirCombatReport) (string, string) {
-		atkText := fmt.Sprintf("%s遭遇敌方 CAP 前出拦截：攻击方%s，CAP%s", coord, airLossText(r, true), claimedAirLossText(r.ClaimedDefenderLosses))
-		defText := fmt.Sprintf("%s雷达截获来袭编队，CAP 前出拦截：攻击方%s，CAP%s", coord, claimedAirLossText(r.ClaimedAttackerLosses), airLossText(r, false))
+		atkText := fmt.Sprintf("%s遭遇敌方 CAP 前出拦截：攻击方%s，%s", coord, airLossText(r, true), claimedByAttackerText(r.ClaimedDefenderLosses))
+		defText := fmt.Sprintf("%s雷达截获来袭编队，CAP 前出拦截：%s，CAP%s", coord, claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0), airLossText(r, false))
 		return atkText, defText
 	})
 	state.AirCombats = append(state.AirCombats, report)
