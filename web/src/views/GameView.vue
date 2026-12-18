@@ -8,7 +8,7 @@ import { contactCapitalsLabel, contactIntelLabel, contactSizeLabel, groupFleets,
 import HexPanel from '../components/HexPanel.vue'
 import { airfieldContactStatus, coastalGunHint, formatCoastalGuns } from '../airfields'
 import { applyDisplay, label } from '../display'
-import { shipDamageBadges, shipDamageDetailLabels } from '../shipDamage'
+import { shipDamageBadges, shipDamageDetailLabels, shipHitRecordLabels } from '../shipDamage'
 import { contentImageURL } from '../silhouette-masks'
 import { airTaskTargetLabel } from '../strikeTargets'
 import { airFormationTitle, groupAirFormationAircraft, isAirFormation } from '../airFormation'
@@ -166,12 +166,27 @@ const inspectedFleet = computed(() => fleets.value.find((fleet) => fleet.faction
 // 敌军面板的"查看损伤"开关：只有 4 级情报有意义（编成和舰况都已知）。
 const enemyDamageOpen = ref(false)
 watch(() => inspectedFleet.value?.fleet_id, () => { enemyDamageOpen.value = false })
-const enemyDamageRows = computed(() => (inspectedFleet.value?.members || []).map((member) => ({
-  member,
-  badges: shipDamageBadges(member),
-  details: shipDamageDetailLabels(member),
-  health: Math.max(0, Math.min(100, (member.strength / Math.max(1, member.max_strength)) * 100)),
-})))
+// 己方面板的"查看损伤"开关：己方舰船不脱敏，直接列出真实生命、损伤明细和被命中记录。
+const ownDamageOpen = ref(false)
+watch(() => selectedFleet.value?.fleet_id, () => { ownDamageOpen.value = false })
+function damageRows(members: Unit[]) {
+  return members.map((member) => ({
+    member,
+    badges: shipDamageBadges(member),
+    details: shipDamageDetailLabels(member),
+    hits: shipHitRecordLabels(member),
+    health: Math.max(0, Math.min(100, (member.strength / Math.max(1, member.max_strength)) * 100)),
+  }))
+}
+const enemyDamageRows = computed(() => damageRows(inspectedFleet.value?.members || []))
+const ownDamageRows = computed(() => damageRows(selectedFleet.value?.members || []))
+function openOwnDamageCard(unit: Unit) {
+  selectedAirTaskID.value = ''
+  inspectedAirfieldID.value = ''
+  selectedID.value = unit.id
+  // 损伤清单里点航母也开角色卡，而不是像兵牌那样跳去航空作业：玩家点进来就是看战损的。
+  shipDetailOpen.value = true
+}
 const canOpenAviation = computed(() => Boolean(selectedFleet.value?.members.some((unit) => unit.card.hangar_capacity > 0)) || Boolean(selectedAirfield.value))
 // 地图上可见的机场（己方全部 + 已侦察发现的敌方机场）
 const airfields = computed(() => state.value?.airfields || [])
@@ -1542,14 +1557,26 @@ const aircraftScoreRule = computed(() => {
                     <span class="nav-engagement">
                       <button v-for="(label, value) in engagementLabels" :key="value" :class="{ active: selectedEngagement === value }" :disabled="actionBusy || locked || deploying" :title="locked ? '本回合已就绪，操作已锁定' : ''" @click.stop="setEngagement(value as 'aggressive' | 'advantage' | 'avoid')">{{ label }}</button>
                     </span>
-                  </div></div><div class="fleet-workbench-actions"><button @click="counterSide = counterSide === 'front' ? 'back' : 'front'">{{ counterSide === 'front' ? '查看兵牌背面' : '查看兵牌正面' }}</button><button :disabled="locked" :title="locked ? '本回合已就绪，操作已锁定' : ''" @click="openManager(selectedFleet.coord)">舰队整编</button><button :disabled="locked" title="选出要拆出去的舰船组成新舰队（不锁移动、不改冷却）" @click="openSplit()">舰队拆分</button><button v-if="selectedFleet.members.some((unit) => ['CV', 'CVL', 'CVE'].includes(unit.type))" :disabled="deploying" :title="deploying ? '部署阶段先摆船，开战后再安排航空作业' : ''" @click="openAviation(selectedFleet.fleet_id)">航空作业</button><button class="fleet-toggle-cards" :aria-pressed="fleetCardsCollapsed" @click="fleetCardsCollapsed = !fleetCardsCollapsed">{{ fleetCardsCollapsed ? '展开兵牌' : '收起兵牌' }}</button><button aria-label="关闭舰队详情" @click="selectedID = ''">×</button></div></header>
-                <div v-show="!fleetCardsCollapsed" class="fleet-counter-grid"><button v-for="member in selectedFleet.members" :key="member.id" class="fleet-counter-button" :class="{ active: selectedUnit?.id === member.id }" :data-ship-id="member.id" @click="selectFleetMember(member)"><ShipCounter :unit="member" :side="counterSide" /></button></div>
+                  </div></div><div class="fleet-workbench-actions"><button class="enemy-damage-toggle" :aria-pressed="ownDamageOpen" @click="ownDamageOpen = !ownDamageOpen">{{ ownDamageOpen ? '查看编成' : '查看损伤' }}</button><button @click="counterSide = counterSide === 'front' ? 'back' : 'front'">{{ counterSide === 'front' ? '查看兵牌背面' : '查看兵牌正面' }}</button><button :disabled="locked" :title="locked ? '本回合已就_READY' : ''" @click="openManager(selectedFleet.coord)">舰队整编</button><button :disabled="locked" title="选出要拆出去的舰船组成新舰队（不锁移动、不改冷却）" @click="openSplit()">舰队拆分</button><button v-if="selectedFleet.members.some((unit) => ['CV', 'CVL', 'CVE'].includes(unit.type))" :disabled="deploying" :title="deploying ? '部署阶段先摆船，开战后再安排航空作业' : ''" @click="openAviation(selectedFleet.fleet_id)">航空作业</button><button class="fleet-toggle-cards" :aria-pressed="fleetCardsCollapsed" @click="fleetCardsCollapsed = !fleetCardsCollapsed">{{ fleetCardsCollapsed ? '展开兵牌' : '收起兵牌' }}</button><button aria-label="关闭舰队详情" @click="selectedID = ''">×</button></div></header>
+                <div v-if="ownDamageOpen" class="enemy-damage-list">
+                  <button v-for="row in ownDamageRows" :key="row.member.id" class="enemy-damage-row" :class="{ active: selectedUnit?.id === row.member.id, wrecked: row.member.strength <= 0 }" :data-ship-id="row.member.id" :title="[...row.details, ...row.hits].join('、') || '完好，未被命中'" @click="openOwnDamageCard(row.member)">
+                    <span class="enemy-damage-name"><b>{{ row.member.name }}</b><code>{{ row.member.type }}</code></span>
+                    <span class="enemy-damage-hp" :class="{ critical: row.health <= 34 }"><i :style="{ width: row.health + '%' }"></i></span>
+                    <strong class="enemy-damage-value">{{ row.member.strength }}<small>/{{ row.member.max_strength }}</small></strong>
+                    <span class="enemy-damage-badges">
+                      <span v-for="badge in row.badges" :key="badge.label" class="damage-badge" :class="badge.kind">{{ badge.label }}</span>
+                      <span v-for="item in row.hits" :key="item" class="damage-badge hit-record">{{ item }}</span>
+                      <span v-if="!row.badges.length && !row.hits.length" class="damage-badge intact">完好</span>
+                    </span>
+                  </button>
+                </div>
+                <div v-show="!fleetCardsCollapsed" v-else class="fleet-counter-grid"><button v-for="member in selectedFleet.members" :key="member.id" class="fleet-counter-button" :class="{ active: selectedUnit?.id === member.id }" :data-ship-id="member.id" @click="selectFleetMember(member)"><ShipCounter :unit="member" :side="counterSide" /></button></div>
               </section>
               <section v-if="inspectedFleet" class="fleet-workbench enemy-fleet-workbench" :data-fleet-id="inspectedFleet.fleet_id">
                 <header><div><span class="section-kicker">ENEMY CONTACT · {{ inspectedFleet.coord }}</span><h2>{{ contactIntelLabel(inspectedFleet) }}</h2><small>情报{{ inspectedFleet.contact_level || 0 }}级{{ (inspectedFleet.contact_level || 0) >= 4 ? (enemyDamageOpen ? ' · 外部目视战损 · 点击一行查看角色卡' : ' · 编成已判明 · 点击舰船查看角色卡') : (inspectedFleet.contact_confirmed ? ' · 已复核' : ' · 初报待核实') }}<template v-if="inspectedFleet.contact_bda_pending"> · 战损待补充侦察核实（BDA）</template><template v-if="inspectedFleet.contact_observed_turn"> · 上次观测 T{{ inspectedFleet.contact_observed_turn }}</template><template v-if="inspectedFleet.move_knots"> · 估计航速 约{{ inspectedFleet.move_knots }}节</template></small></div><div class="fleet-workbench-actions"><button v-if="(inspectedFleet.contact_level || 0) >= 4" class="enemy-damage-toggle" :aria-pressed="enemyDamageOpen" @click="enemyDamageOpen = !enemyDamageOpen">{{ enemyDamageOpen ? '查看编成' : '查看损伤' }}</button><button v-if="(inspectedFleet.contact_level || 0) >= 4 && !enemyDamageOpen" @click="counterSide = counterSide === 'front' ? 'back' : 'front'">{{ counterSide === 'front' ? '查看兵牌背面' : '查看兵牌正面' }}</button><button aria-label="关闭" @click="selectedID = ''">×</button></div></header>
                 <div v-if="(inspectedFleet.contact_level || 0) >= 4 && !enemyDamageOpen" class="fleet-counter-grid"><button v-for="member in inspectedFleet.members" :key="member.id" class="fleet-counter-button" :class="{ active: selectedUnit?.id === member.id }" :data-ship-id="member.id" @click="selectFleetMember(member)"><ShipCounter :unit="member" :side="counterSide" /></button></div>
                 <div v-else-if="(inspectedFleet.contact_level || 0) >= 4" class="enemy-damage-list">
-                  <button v-for="row in enemyDamageRows" :key="row.member.id" class="enemy-damage-row" :class="{ active: selectedUnit?.id === row.member.id, wrecked: !row.member.damage_masked && row.member.strength <= 0 }" :data-ship-id="row.member.id" :title="row.details.length ? row.details.join('、') : '外部目视无明显损伤'" @click="selectFleetMember(row.member)">
+                  <button v-for="row in enemyDamageRows" :key="row.member.id" class="enemy-damage-row" :class="{ active: selectedUnit?.id === row.member.id, wrecked: !row.member.damage_masked && row.member.strength <= 0 }" :data-ship-id="row.member.id" :title="[...row.details, ...row.hits].join('、') || '外部目视无明显损伤'" @click="selectFleetMember(row.member)">
                     <span class="enemy-damage-name"><b>{{ row.member.name }}</b><code>{{ row.member.type }}</code></span>
                     <template v-if="row.member.damage_masked">
                       <strong class="enemy-damage-value">{{ observedDamageText(row.member.observed_damage) }}</strong>
@@ -1560,7 +1587,8 @@ const aircraftScoreRule = computed(() => {
                     </template>
                     <span class="enemy-damage-badges">
                       <span v-for="badge in row.badges" :key="badge.label" class="damage-badge" :class="badge.kind">{{ badge.label }}</span>
-                      <span v-if="!row.badges.length" class="damage-badge intact">{{ row.member.damage_masked ? observedDamageText(row.member.observed_damage) : '完好' }}</span>
+                      <span v-for="item in row.hits" :key="item" class="damage-badge hit-record">{{ item }}</span>
+                      <span v-if="!row.badges.length && !row.hits.length" class="damage-badge intact">{{ row.member.damage_masked ? observedDamageText(row.member.observed_damage) : '完好' }}</span>
                     </span>
                   </button>
                 </div>
