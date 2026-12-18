@@ -1049,6 +1049,9 @@ type AirCombatReport struct {
 	// 不计 VP，真实击沉仍走残骸与 4 级复查的确认链路。防守方与观战视角清零。
 	ClaimedSunk           int            `json:"claimed_sunk,omitempty"`
 	ClaimedCrippled       int            `json:"claimed_crippled,omitempty"`
+	// ClaimedSunkTypes / ClaimedCrippledTypes 是宣称里按舰种的明细（CV/CVL/CVE 分别计），只出现在攻击方视角。
+	ClaimedSunkTypes      map[string]int `json:"claimed_sunk_types,omitempty"`
+	ClaimedCrippledTypes  map[string]int `json:"claimed_crippled_types,omitempty"`
 	EnemyLossesEstimated  bool           `json:"enemy_losses_estimated,omitempty"`
 	BDAPending            bool           `json:"bda_pending,omitempty"`
 	LostContact           bool           `json:"lost_contact,omitempty"`

@@ -92,6 +92,13 @@ type FactionRules struct {
 	SurpriseYearBonus    int
 	// FailedSurpriseTorpedoChance：夜间日军雷击队突袭失败后仍抢先齐射一轮鱼雷的概率（%）。
 	FailedSurpriseTorpedoChance float64
+	// 对舰战果宣称的夸大程度（战果迷雾）：
+	// ClaimZeroHitChance 是一发都没命中时仍然报功的概率（%）；
+	// ClaimOverrun 是宣称总数允许超过目标舰船实际数量的幅度（也是"被命中"的航母可以多出几艘）；
+	// ClaimCarrierHype 越高，宣称里越爱点名航母。
+	ClaimZeroHitChance float64
+	ClaimOverrun       int
+	ClaimCarrierHype   float64
 }
 
 // opposingFaction 返回对手阵营。规则里"敌方雷达/敌方 CAP"都得靠它，
@@ -137,6 +144,8 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		DeckDestroyChance:         1,
 		HeavyAADivisor:            2,
 		RadarCAPChance:            100,
+		ClaimOverrun:              1,
+		ClaimCarrierHype:          25,
 	}
 	switch doctrine {
 	case DoctrineJapan:
@@ -153,6 +162,10 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.FailedSurpriseTorpedoChance = 25
 		rules.HeavyAADivisor = 4
 		rules.OxygenTorpedo = true
+		// 日军飞行队的战果宣称夸大得更严重：没命中也可能报"命中敌航母数艘"，宣称可以超过目标实际舰船数。
+		rules.ClaimZeroHitChance = 50
+		rules.ClaimOverrun = 3
+		rules.ClaimCarrierHype = 70
 		if night {
 			rules.SurpriseNightBonus = 1
 		}

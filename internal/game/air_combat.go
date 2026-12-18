@@ -1312,7 +1312,7 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 				sunkShips++
 			}
 		}
-		report.ClaimedSunk, report.ClaimedCrippled = rollClaimedShipResults(state, sunkShips, report.DamageHits, report.StrikeHits, len(ships), coord, attackers)
+		applyClaimedShipResults(state, &report, sunkShips, ships, coord, attackers)
 	}
 	lostContact := bdaFogEnabled(*state) && survivingAttackers(state, attackers) == 0 && !reconTrackingFleetAtTarget(*state, faction, fleetID)
 	report.LostContact = lostContact
@@ -1332,7 +1332,7 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 		var atkText, defText string
 		shipClaim := ""
 		if bdaFogEnabled(*state) && r.Target != string(StrikeTargetAir) && !r.SupplyStrike && (r.BombAttempts > 0 || r.ClaimedSunk > 0 || r.ClaimedCrippled > 0) {
-			shipClaim = "，" + claimedShipResultText(r.ClaimedSunk, r.ClaimedCrippled)
+			shipClaim = "，" + claimedShipResultText(ShipClaim{Sunk: r.ClaimedSunk, Crippled: r.ClaimedCrippled, SunkTypes: r.ClaimedSunkTypes, CrippledTypes: r.ClaimedCrippledTypes})
 		}
 		if r.LostContact {
 			atkText = fmt.Sprintf("%s空袭%s：攻击编队全部失联，未能传回空袭战果报告（攻击方%s）", coord, r.TargetName, airLossText(r, true))
@@ -1543,7 +1543,7 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 				sunkShips++
 			}
 		}
-		report.ClaimedSunk, report.ClaimedCrippled = rollClaimedShipResults(state, sunkShips, report.DamageHits, report.StrikeHits, len(ships), coord, attackers)
+		applyClaimedShipResults(state, &report, sunkShips, ships, coord, attackers)
 	}
 	report.LostContact = bdaFogEnabled(*state) && survivingAttackers(state, attackers) == 0 && !reconTrackingFleetAtTarget(*state, aircraft.Faction, fleetID)
 	if bdaFogEnabled(*state) && report.BombAttempts > 0 {
@@ -1561,7 +1561,7 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 		var atkText, defText string
 		shipClaim := ""
 		if bdaFogEnabled(*state) && r.Target != string(StrikeTargetAir) && !r.SupplyStrike && (r.BombAttempts > 0 || r.ClaimedSunk > 0 || r.ClaimedCrippled > 0) {
-			shipClaim = "，" + claimedShipResultText(r.ClaimedSunk, r.ClaimedCrippled)
+			shipClaim = "，" + claimedShipResultText(ShipClaim{Sunk: r.ClaimedSunk, Crippled: r.ClaimedCrippled, SunkTypes: r.ClaimedSunkTypes, CrippledTypes: r.ClaimedCrippledTypes})
 		}
 		if r.LostContact {
 			atkText = fmt.Sprintf("%s带弹侦察突袭%s：侦察机失联，未能传回战果报告（攻击方%s）", coord, r.TargetName, airLossText(r, true))
@@ -1976,6 +1976,8 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 			report.ClaimedGroundLosses = 0
 			report.ClaimedSunk = 0
 			report.ClaimedCrippled = 0
+			report.ClaimedSunkTypes = nil
+			report.ClaimedCrippledTypes = nil
 			if report.DefenderSummary != "" {
 				report.Summary = report.DefenderSummary
 			}
@@ -1985,4 +1987,22 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 		return report
 	}
 	return report
+}
+
+// applyClaimedShipResults 给对舰空袭报告填入攻击方的注水宣称：击沉/重创数与按舰种的明细；
+// 一发都没命中却仍然报功时，目击命中估测至少要撑得起宣称的舰船数。
+func applyClaimedShipResults(state *State, report *AirCombatReport, sunkShips int, ships []Unit, coord string, attackers []*AirUnit) {
+	targetTypes := make([]string, 0, len(ships))
+	for _, ship := range ships {
+		targetTypes = append(targetTypes, ship.Type)
+	}
+	claim := rollClaimedShipResults(state, report.AttackerFaction, sunkShips, report.DamageHits, report.StrikeHits, report.BombAttempts, len(ships), targetTypes, coord, attackers)
+	if claim.Sunk+claim.Crippled <= 0 {
+		return
+	}
+	report.ClaimedSunk, report.ClaimedCrippled = claim.Sunk, claim.Crippled
+	report.ClaimedSunkTypes, report.ClaimedCrippledTypes = claim.SunkTypes, claim.CrippledTypes
+	if report.StrikeHits == 0 && report.ClaimedStrikeHits < claim.Sunk+claim.Crippled {
+		report.ClaimedStrikeHits = min(claim.Sunk+claim.Crippled, max(report.BombAttempts, 1))
+	}
 }
