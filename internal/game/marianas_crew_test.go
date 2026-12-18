@@ -66,7 +66,7 @@ func TestMarianasCarrierCrewTiers(t *testing.T) {
 }
 
 // TestMarianasReferenceShipCards 把参考兵牌上的数字钉住：中途岛四艘航母的
-// 生命/损管/防空、以及扶桑级两艘的重/轻防空。改数据时别把参考值撞掉。
+// 生命/损管/防空、以及扶桑级两艘（老式战列舰 6 生命）的兵牌。改数据时别把参考值撞掉。
 func TestMarianasReferenceShipCards(t *testing.T) {
 	scenario, gameMap, catalog, err := LoadScenario("../../content", "_marianas")
 	if err != nil {
@@ -86,8 +86,8 @@ func TestMarianasReferenceShipCards(t *testing.T) {
 		"赤城": {4, 2, 3, 7},
 		"苍龙": {2, 2, 6, 7},
 		"飞龙": {2, 2, 6, 7},
-		"山城": {5, 5, 4, 21},
-		"扶桑": {5, 5, 4, 21},
+		"山城": {6, 5, 4, 21},
+		"扶桑": {6, 5, 4, 21},
 	}
 	found := map[string]bool{}
 	for _, unit := range state.Units {

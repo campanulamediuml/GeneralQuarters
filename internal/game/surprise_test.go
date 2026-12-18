@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -384,6 +385,67 @@ func TestNoSurpriseWithoutTorpedoes(t *testing.T) {
 	}
 	if !surprised {
 		t.Fatal("带着鱼雷的同样局面应该能突袭")
+	}
+}
+
+// 舰队里每有一艘航母，突袭点数 -1：带航母的编队仍能突袭（护航舰放雷），
+// 但比同样编成、没有航母的舰队更难；两艘就是 -2。
+func TestCarriersPenalizeSurprise(t *testing.T) {
+	enemy := []Unit{{ID: "b1", Faction: "B", Type: "DD"}}
+	fleet := func(types ...string) []Unit {
+		members := []Unit{}
+		for i, typ := range types {
+			members = append(members, Unit{ID: fmt.Sprintf("a%d", i), Faction: "A", Type: typ, Card: ShipCard{TorpedoSalvos: 2}})
+		}
+		return members
+	}
+	state := State{RNGState: 7, Doctrines: map[string]string{"A": "us", "B": "japan"}, Year: 1944}
+	plain, plainMods := surpriseScore(&state, "A", fleet("CA"), enemy, false)
+	state.RNGState = 7
+	one, oneMods := surpriseScore(&state, "A", fleet("CA", "CV"), enemy, false)
+	state.RNGState = 7
+	two, twoMods := surpriseScore(&state, "A", fleet("CA", "CVL", "CVE"), enemy, false)
+	if one != plain-1 || two != plain-2 {
+		t.Fatalf("每艘航母应使突袭点数 -1：无航母 %d（%v），1 艘 %d（%v），2 艘 %d（%v）", plain, plainMods, one, oneMods, two, twoMods)
+	}
+	if strings.Contains(strings.Join(plainMods, ","), "航母") || !strings.Contains(strings.Join(oneMods, ","), "航母-1") || !strings.Contains(strings.Join(twoMods, ","), "航母-2") {
+		t.Fatalf("战报修正项应标出航母扣分：%v / %v / %v", plainMods, oneMods, twoMods)
+	}
+
+	build := func(seed uint64, withCarrier bool) *State {
+		state := surpriseState(seed, true)
+		state.Night, state.Year = false, 1944
+		// 美军重巡编队：对海雷达 + 年份（+2），日军改为带混乱的无鱼雷舰（-1），不让日军反向突袭。
+		leader := state.Units["a1"]
+		leader.Type, leader.Name = "CA", "美军重巡"
+		leader.Card.SurfaceRadar, leader.Card.TorpedoSalvos, leader.Moved = true, 3, true
+		enemy := state.Units["b1"]
+		enemy.Type, enemy.Moved, enemy.Confusion = "BB", false, 2
+		enemy.Card.TorpedoSalvos = 0
+		if withCarrier {
+			state.Units["a2"] = &Unit{ID: "a2", FleetID: "af", FleetName: "美军分队", Name: "美军航母", Type: "CV", Faction: "A", Coord: "0101",
+				Strength: 6, MaxStrength: 6, Moved: true,
+				Card: ShipCard{Gunnery: 0, DamageControl: 6, SpeedClass: "normal", MoveCycle: []int{3}}}
+		}
+		return state
+	}
+	count := func(withCarrier bool) int {
+		n := 0
+		for seed := uint64(1); seed <= 400; seed++ {
+			for _, event := range eventsOfType(resolveContacts(build(seed, withCarrier)), "surprise") {
+				if strings.HasPrefix(event.Text, "美军分队取得突袭优势") {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	plainWins, carrierWins := count(false), count(true)
+	if plainWins == 0 || carrierWins == 0 {
+		t.Fatalf("400 个种子里双方都该出现过突袭：无航母 %d，带航母 %d", plainWins, carrierWins)
+	}
+	if carrierWins >= plainWins {
+		t.Fatalf("带航母的编队突袭次数应更少：无航母 %d，带航母 %d", plainWins, carrierWins)
 	}
 }
 

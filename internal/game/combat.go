@@ -221,6 +221,18 @@ func isTorpedoSquadron(members []Unit) bool {
 	return true
 }
 
+// carrierCount 返回舰队里的航母数量（CV/CVL/CVE），突袭判定每艘 -1。
+func carrierCount(members []Unit) int {
+	count := 0
+	for _, unit := range members {
+		switch unit.Type {
+		case "CV", "CVE", "CVL":
+			count++
+		}
+	}
+	return count
+}
+
 func surpriseScore(state *State, faction string, members, enemies []Unit, prior bool) (int, []string) {
 	score := d6(state)
 	modifiers := []string{}
@@ -242,6 +254,10 @@ func surpriseScore(state *State, faction string, members, enemies []Unit, prior 
 	if rules.SurpriseRadarBonus > 0 && hasSurfaceRadar(members) {
 		score += rules.SurpriseRadarBonus
 		modifiers = append(modifiers, "对海雷达+1")
+	}
+	if carriers := carrierCount(members); carriers > 0 {
+		score -= carriers
+		modifiers = append(modifiers, fmt.Sprintf("航母-%d", carriers))
 	}
 	if rules.SurpriseYearBonus > 0 {
 		score += rules.SurpriseYearBonus

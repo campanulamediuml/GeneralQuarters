@@ -93,7 +93,7 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 		"B-CV1": {faction: "B", name: "机动部队（甲）", cv: 3, cvl: 1, bb: 3, ca: 3, dd: 3},
 		"B-CV2": {faction: "B", name: "机动部队（乙）", cv: 2, cvl: 2, bb: 3, ca: 3, dd: 3},
 		"A-CV1": {faction: "A", name: "第1特混大队", cv: 2, cvl: 1, bb: 2, ca: 2, cl: 2, dd: 3},
-		"A-CV2": {faction: "A", name: "第2特混大队", cv: 2, cvl: 2, bb: 1, ca: 2, cl: 2, dd: 3},
+		"A-CV2": {faction: "A", name: "第2特混大队", cv: 2, cvl: 2, bb: 2, ca: 2, cl: 2, dd: 3},
 	}
 	fleetCoord := map[string]string{}
 	counts := map[string]map[string]int{}
@@ -112,8 +112,8 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 			t.Errorf("%s 的阵营为 %s，期望 %s", unit.Name, unit.Faction, fleets[unit.FleetID].faction)
 		}
 	}
-	if len(counts) != len(fleets) || len(state.Units) != 50 {
-		t.Fatalf("应为双方各 2 支编队、共 50 艘舰船，实际 %d 支 %d 艘", len(counts), len(state.Units))
+	if len(counts) != len(fleets) || len(state.Units) != 51 {
+		t.Fatalf("应为双方各 2 支编队、共 51 艘舰船，实际 %d 支 %d 艘", len(counts), len(state.Units))
 	}
 	for fleetID, expected := range fleets {
 		got := counts[fleetID]
@@ -231,14 +231,14 @@ func TestSymmetricAirGroups(t *testing.T) {
 			t.Errorf("舰载水侦机型不符：%s", aircraft.Model)
 		}
 	}
-	if len(state.Aircraft) != 254 {
-		t.Fatalf("舰载机与舰载水侦总数为 %d，期望 254", len(state.Aircraft))
+	if len(state.Aircraft) != 255 {
+		t.Fatalf("舰载机与舰载水侦总数为 %d，期望 255", len(state.Aircraft))
 	}
-	if scouts["A"] != 11 || scouts["B"] != 24 {
-		t.Errorf("舰载水侦应为美军 11、日军 24，实际 %v", scouts)
+	if scouts["A"] != 12 || scouts["B"] != 24 {
+		t.Errorf("舰载水侦应为美军 12、日军 24，实际 %v", scouts)
 	}
 	names := map[string]bool{}
-	for _, name := range strings.Fields("翔鹤 瑞鹤 隼鹰 飞鹰 信浓 龙凤 千岁 千代田 金刚 榛名 雾岛 比叡 大和 武藏 高雄 爱宕 妙高 羽黑 摩耶 鸟海 朝云 矶风 秋月 初月 浦风 若月 企业 埃塞克斯 邦克山 约克城 独立 圣哈辛托 贝劳伍德 衣阿华 新泽西 北卡罗来纳 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 圣胡安 奥克兰 圣菲 莫比尔 贝尔 博伊德 布拉德福德 布朗 伯恩斯 沙雷特") {
+	for _, name := range strings.Fields("翔鹤 瑞鹤 隼鹰 飞鹰 信浓 龙凤 千岁 千代田 金刚 榛名 雾岛 比叡 大和 武藏 高雄 爱宕 妙高 羽黑 摩耶 鸟海 朝云 矶风 秋月 初月 浦风 若月 企业 埃塞克斯 邦克山 约克城 独立 圣哈辛托 贝劳伍德 衣阿华 新泽西 北卡罗来纳 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 圣胡安 奥克兰 圣菲 莫比尔 贝尔 博伊德 布拉德福德 布朗 伯恩斯 沙雷特") {
 		names[name] = true
 	}
 	seenNames := map[string]bool{}
@@ -251,7 +251,7 @@ func TestSymmetricAirGroups(t *testing.T) {
 	for ship, want := range map[string]struct {
 		shipType string
 		elev     int
-	}{"翔鹤": {"CV", 3}, "信浓": {"CV", 2}, "龙凤": {"CVL", 2}, "千岁": {"CVL", 2}, "企业": {"CV", 3}, "独立": {"CVL", 2}, "贝劳伍德": {"CVL", 2}, "衣阿华": {"BB", 0}, "北卡罗来纳": {"BB", 0}, "金刚": {"BC", 0}, "比叡": {"BC", 0}, "大和": {"BB", 0}, "高雄": {"CA", 0}, "圣胡安": {"CL", 0}, "贝尔": {"DD", 0}} {
+	}{"翔鹤": {"CV", 3}, "信浓": {"CV", 2}, "龙凤": {"CVL", 2}, "千岁": {"CVL", 2}, "企业": {"CV", 3}, "独立": {"CVL", 2}, "贝劳伍德": {"CVL", 2}, "衣阿华": {"BB", 0}, "北卡罗来纳": {"BB", 0}, "华盛顿": {"BB", 0}, "金刚": {"BC", 0}, "比叡": {"BC", 0}, "大和": {"BB", 0}, "高雄": {"CA", 0}, "圣胡安": {"CL", 0}, "贝尔": {"DD", 0}} {
 		unit := unitByName(state, ship)
 		if unit == nil || unit.Type != want.shipType {
 			t.Errorf("缺少 %s 或舰种应为 %s", ship, want.shipType)

@@ -3282,7 +3282,7 @@
    "faction": "A",
    "type": "BB",
    "name": "北卡罗来纳",
-   "strength": 6,
+   "strength": 7,
    "picture": "misc/image/ship/library/USA_BB7-1_ship.png",
    "card": {
     "class": "北卡罗来纳级",
@@ -3320,7 +3320,7 @@
    "faction": "A",
    "type": "BB",
    "name": "华盛顿",
-   "strength": 6,
+   "strength": 7,
    "picture": "misc/image/ship/library/USA_BB7-1_ship.png",
    "card": {
     "class": "北卡罗来纳级",
@@ -3436,7 +3436,7 @@
    "faction": "A",
    "type": "BB",
    "name": "印第安纳",
-   "strength": 6,
+   "strength": 7,
    "picture": "misc/image/ship/library/USA_BB7-2_ship.png",
    "card": {
     "class": "南达科他级",
@@ -3478,7 +3478,7 @@
    "faction": "A",
    "type": "BB",
    "name": "南达科他",
-   "strength": 6,
+   "strength": 7,
    "picture": "misc/image/ship/library/USA_BB7-2_ship.png",
    "card": {
     "class": "南达科他级",
@@ -3520,7 +3520,7 @@
    "faction": "A",
    "type": "BB",
    "name": "阿拉巴马",
-   "strength": 6,
+   "strength": 7,
    "picture": "misc/image/ship/library/USA_BB7-2_ship.png",
    "card": {
     "class": "南达科他级",
@@ -4189,7 +4189,7 @@
    "faction": "A",
    "type": "BB",
    "name": "田纳西",
-   "strength": 5,
+   "strength": 6,
    "picture": "misc/image/ship/library/USA_BB5_ship.png",
    "card": {
     "class": "田纳西级",
@@ -4231,8 +4231,8 @@
    "faction": "A",
    "type": "BB",
    "name": "加利福尼亚",
-   "strength": 5,
-   "picture": "misc/image/ship/library/USA_BB3_ship.png",
+   "strength": 6,
+   "picture": "misc/image/ship/library/USA_BB5_ship.png",
    "card": {
     "class": "田纳西级",
     "picture": "",
@@ -4273,7 +4273,7 @@
    "faction": "A",
    "type": "BB",
    "name": "马里兰",
-   "strength": 5,
+   "strength": 6,
    "picture": "misc/image/ship/library/USA_BB6_ship.png",
    "card": {
     "class": "科罗拉多级",
@@ -4315,7 +4315,7 @@
    "faction": "A",
    "type": "BB",
    "name": "科罗拉多",
-   "strength": 5,
+   "strength": 6,
    "picture": "misc/image/ship/library/USA_BB6_ship.png",
    "card": {
     "class": "科罗拉多级",
@@ -4357,7 +4357,7 @@
    "faction": "A",
    "type": "BB",
    "name": "新墨西哥",
-   "strength": 5,
+   "strength": 6,
    "picture": "misc/image/ship/library/USA_BB4_ship.png",
    "card": {
     "class": "新墨西哥级",
@@ -4397,7 +4397,7 @@
    "faction": "A",
    "type": "BB",
    "name": "爱达荷",
-   "strength": 5,
+   "strength": 6,
    "picture": "misc/image/ship/library/USA_BB4_ship.png",
    "card": {
     "class": "新墨西哥级",
@@ -4437,7 +4437,7 @@
    "faction": "A",
    "type": "BB",
    "name": "宾夕法尼亚",
-   "strength": 5,
+   "strength": 6,
    "picture": "misc/image/ship/library/USA_BB3_ship.png",
    "card": {
     "class": "宾夕法尼亚级",
@@ -10249,7 +10249,7 @@
    "faction": "B",
    "type": "BB",
    "name": "长门",
-   "strength": 6,
+   "strength": 7,
    "picture": "misc/image/ship/library/JAP_BB4_ship.png",
    "card": {
     "class": "长门级",
@@ -10918,7 +10918,7 @@
    "faction": "B",
    "type": "BB",
    "name": "大和",
-   "strength": 8,
+   "strength": 9,
    "picture": "misc/image/ship/library/JAP_BB5_ship.png",
    "card": {
     "class": "大和级",
@@ -10960,7 +10960,7 @@
    "faction": "B",
    "type": "BB",
    "name": "武藏",
-   "strength": 8,
+   "strength": 9,
    "picture": "misc/image/ship/library/JAP_BB5_ship.png",
    "card": {
     "class": "大和级",
