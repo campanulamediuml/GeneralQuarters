@@ -2469,8 +2469,10 @@ func advanceSingleCarrierAircraft(state *State, aircraft *AirUnit, processedAtta
 		}
 		aircraft.Spend(1)
 	case "attack":
-		if aircraft.Returning || state.Units[aircraft.CarrierID] == nil {
-			aircraft.Returning = true
+		// 母舰沉没不召回已经在路上的打击编队（规则书 7.9）：按原任务打完，返航时再走备降流程。
+		// 以前这里一并检查母舰是否存在，于是同一回合先结算的一方打沉对方航母，
+		// 对方排在后面、还没结算的整波空袭就被掐掉，一架弹都投不出。
+		if aircraft.Returning {
 			events = append(events, advanceAircraftReturn(state, aircraft)...)
 		} else if !processedAttacks[aircraft.TaskID] {
 			events = append(events, advanceAttack(state, aircraft)...)

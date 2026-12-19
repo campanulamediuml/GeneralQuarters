@@ -427,7 +427,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `aviation` | 舰载航空：`carriers` 为母舰设施与算子，`tasks` 为任务编队，`landing_queues` 为按 `fleet_id` 分组的共享等待降落队列 |
 | `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子。机场上的 `coastal` / `coastal_caliber` 为岸炮门数与口径（英寸，按口径映射舰炮档次与射速，30% 基础命中），`coastal_fortified=true` 表示永备掩体岸炮（被岸轰/空袭命中仅 50% 概率摧毁 1 门，界面以橙色标出）；`supplies` 是机场所属方的物资（补给基地存货），`enemy_supplies` 是对方卸在这格上的滩头物资。`max_runways=0` 是没有跑道的空机场：不能起降，`picture` 为空 |
 | `ground_aircraft, ground_tasks` | 机场算子的通用航空投影、机场任务编队 |
-| `enemy_air` | 本回合实时探测到的敌方空中编队接触：未与我方 CAP 接敌前仅给出 `size_band`（`small` 小编队 / `large` 大编队，`identified=false`），隐藏精确 `count`、`models`、`pictures`、`kind` 与 `target_coord`；当回合 CAP 接敌后才判明 `identified=true`、迎战数量与机型。已脱离返航或飞出探测范围的编队不再可见 |
+| `enemy_air` | 本回合实时探测到的敌方空中编队接触：始终只给规模档位 `size_band`（`small` 1–4 / `medium` 5–8 / `large` 9+），精确 `count` 在迷雾下恒为 0；未与我方 CAP 接敌前 `identified=false`，隐藏 `models`、`pictures`、`kind` 与 `target_coord`；当回合 CAP 接敌后 `identified=true` 并判明机型（`models`/`pictures`），数量仍只到档位。已脱离返航或飞出探测范围的编队不再可见 |
 | `air_combats, sub_battles` | 当前阵营投影后的空战报告与潜艇战报。对局中敌方飞机损失替换为战果宣称（`enemy_losses_estimated=true`，声称击落 =（真实击落 + 退出的一半）× 阵营系数，美军 1–2、日军 1–5，每次交战各摇一次），攻击方对敌舰/敌机场的命中替换为乘过系数的目击估测（不设上限，`bda_pending=true`），对舰报告另有 `claimed_sunk`、`claimed_sunk_types` 与本次新追加的虚构战果条目 `claimed_tag_counts`（`small_fire`/`burning`/`ammo_explosion`/`tilt`），全灭无跟踪机时标注 `lost_contact=true`；清滩报告 `supply_strike=true`。对地报告的 `airfield_runway_hits`、`airfield_coastal`、`airfield_heavy_aa`、`airfield_light_aa` 分别记录跑道、岸炮、重防空和轻防空损失，攻击方 BDA 未确认时隐藏这些精确落点。观战视图保留客观真值 |
 | `submarines, wreckages` | `submarines` 为部署阶段本方可部署潜艇或开战后正在追踪的敌方潜艇；`wreckages` 为本方沉船残骸与已被己方侦察确认的敌方海面残骸（含沉没格、舰名与舰种） |
 | `fleet_stays, fleet_sessions` | 己方舰队上一回合位置、连续停留计时 |
@@ -435,7 +435,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `base_supplies, enemy_base_supplies, supply_bases` | 己方补给基地存货、敌方补给基地存货（对局中按侦察快照冻结）；`supply_bases` 是剧本给各阵营指定的补给基地坐标 |
 | `radio_used, radio_tasks` | 本方已通信任务 ID、当前可通信空中编队及状态 |
 | `weather_cells, wind, night, clock` | 天气格、风场与舰队迎风关系、夜间标记、剧本时间线 |
-| `losses, scores, score_breakdown, scores_final` | 按迷雾裁剪的损失台账与声称制战果分（对局中敌方沉船 = 已确认击沉 ∪ 飞行员报沉的舰，敌机按我方声称击落 `claimed_aircraft` 计分，核实不实才回退；明细不标「未核实」）；终局后敌方台账公开 `aircraft_by_cause`（`air` 空战与防空击落 / `ground` 地面被毁 / `sunk` 随舰损失 / `other` 缺油与事故）、100% 真实 VP 与明细；`ships` 按 CV→CVL→CVE→BB→BC→CA→CL→DD→TRS 排列，同舰种按沉没回合先后，每条带 `turn` 与沉没前累计被命中的 `torpedo_hits` / `bomb_hits` / `shell_hits` 及按口径拆分的 `shell_hits_by_caliber`；`scores_final=true` 表示终局已 100% 确认并揭晓全部真实敌损 |
+| `losses, scores, score_breakdown, scores_final, scores_note` | 按迷雾裁剪的损失台账与声称制战果分（对局中敌方沉船 = 已确认击沉 ∪ 飞行员报沉的舰，敌机按我方声称击落 `claimed_aircraft` 计分，核实不实才回退；明细不标「未核实」）；终局后敌方台账公开 `aircraft_by_cause`（`air` 空战与防空击落 / `ground` 地面被毁 / `sunk` 随舰损失 / `other` 缺油与事故）、100% 真实 VP 与明细；`ships` 按 CV→CVL→CVE→BB→BC→CA→CL→DD→TRS 排列，同舰种按沉没回合先后，每条带 `turn` 与沉没前累计被命中的 `torpedo_hits` / `bomb_hits` / `shell_hits` 及按口径拆分的 `shell_hits_by_caliber`；`scores_final=true` 表示终局已 100% 确认并揭晓全部真实敌损；对局中 `scores_note` 为「未确认 VP，仅供参考」提示（终局后为空） |
 | `display` | 状态枚举和错误的展示文案字典 |
 
 客户端不得假设未返回的敌舰、敌机或潜艇不存在，也不得用其他接口绕过战争迷雾。

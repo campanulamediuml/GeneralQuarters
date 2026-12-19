@@ -1416,7 +1416,7 @@ const aircraftScoreRule = computed(() => {
         <small>{{ clockWindowLabel }}</small>
       </div>
       <div v-if="hasScoreObjective" class="rail-vp">
-        <span>{{ state?.scores_final ? '最终 VP' : '战果 VP' }}</span><strong>{{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}</strong><small>我方 : 敌方</small>
+        <span>{{ state?.scores_final ? '最终 VP' : '未确认 VP' }}</span><strong>{{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}</strong><small>我方 : 敌方 · {{ state?.scores_final ? '已结算' : '仅供参考' }}</small>
         <button class="rail-vp-detail" title="看看这些分是怎么来的" @click="scoreDetailOpen = true">得分明细</button>
       </div>
       <div v-else class="rail-vp"><span>当前 VP</span><strong>0 : 0</strong><small>本剧本不计分</small></div>
@@ -1742,9 +1742,9 @@ const aircraftScoreRule = computed(() => {
          对方从我们身上拿了多少，每条都写清是哪一方的损失折算的。 -->
     <div v-if="scoreDetailOpen" class="fleet-dialog score-dialog" @click.self="scoreDetailOpen = false">
       <section class="fleet-modal score-modal" role="dialog" aria-modal="true" aria-label="战果分明细">
-        <header><div><span class="section-kicker">{{ state?.scores_final ? 'VICTORY POINTS · FINAL' : 'VICTORY POINTS · REPORTED' }}</span><h2>{{ state?.scores_final ? '最终得分明细' : '战果得分明细' }}</h2></div><button aria-label="关闭" @click="scoreDetailOpen = false">×</button></header>
+        <header><div><span class="section-kicker">{{ state?.scores_final ? 'VICTORY POINTS · FINAL' : 'VICTORY POINTS · UNCONFIRMED' }}</span><h2>{{ state?.scores_final ? '最终得分明细' : '未确认得分明细' }}</h2></div><button aria-label="关闭" @click="scoreDetailOpen = false">×</button></header>
         <p class="score-intro" v-if="state?.scores_final">最终确认比分 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}（已计入全部真实敌机损失与投送目标结算）。</p>
-        <p class="score-intro" v-else>当前比分 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}。战果按己方战报计入；终局结算时按真实损失算清最终 VP。</p>
+        <p class="score-intro" v-else>当前比分 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }} —— {{ state?.scores_note || '未确认 VP，仅供参考' }}。</p>
         <div class="score-columns">
           <article class="score-column">
             <header><span>我方得分</span><strong>{{ formatVP(scoreBoard.mine) }}</strong></header>

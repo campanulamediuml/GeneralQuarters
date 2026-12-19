@@ -26,7 +26,7 @@ var allowedSections = map[string]bool{
 	"base_supplies": true, "enemy_base_supplies": true, "supply_bases": true,
 	"radio_used": true, "radio_tasks": true, "weather_cells": true,
 	"wind": true, "night": true, "clock": true, "losses": true,
-	"scores": true, "score_breakdown": true, "scores_final": true, "display": true, "deploy_zone": true, "entry": true,
+	"scores": true, "score_breakdown": true, "scores_final": true, "scores_note": true, "display": true, "deploy_zone": true, "entry": true,
 }
 
 func (c *Client) replaceSnapshot(data json.RawMessage, resync bool) error {
@@ -296,7 +296,7 @@ func (c *Client) summaryLocked() (map[string]any, error) {
 		"connected": c.connected,
 		"synced":    c.synced,
 	}
-	for _, key := range []string{"room_id", "status", "turn", "phase", "solo", "scenario", "you", "players", "objectives", "outcome", "orders", "clock", "night", "scores", "scores_final", "radio_used", "entry", "supply_bases", "base_supplies", "shore_supplies"} {
+	for _, key := range []string{"room_id", "status", "turn", "phase", "solo", "scenario", "you", "players", "objectives", "outcome", "orders", "clock", "night", "scores", "scores_final", "scores_note", "radio_used", "entry", "supply_bases", "base_supplies", "shore_supplies"} {
 		if raw, ok := c.snapshot[key]; ok {
 			result[key] = raw
 		}

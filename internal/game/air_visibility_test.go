@@ -75,8 +75,8 @@ func TestRadarRevealsLargeFormationAndDropsAfterLeavingRadar(t *testing.T) {
 		t.Fatal("岸基大编队没有进入雷达判定")
 	}
 	contact := VisibleEnemyAir(state, "A")[0]
-	if contact.SizeBand != AirSizeLarge || contact.Identified || contact.Count != 0 || len(contact.Pictures) != 0 {
-		t.Fatalf("5+ 算子未接敌应只报大编队且隐藏机型/数量：%+v", contact)
+	if contact.SizeBand != AirSizeMedium || contact.Identified || contact.Count != 0 || len(contact.Pictures) != 0 {
+		t.Fatalf("5–8 算子未接敌应只报中编队且隐藏机型/数量：%+v", contact)
 	}
 
 	// 飞离雷达范围后下一回合不再追踪。
@@ -133,8 +133,9 @@ func TestCAPEngagementIdentifiesFormationAndHidesDisengagedReturners(t *testing.
 		t.Fatalf("CAP 接敌且仍有未脱离编队时应可见 1 条接触，实际 %d", len(visible))
 	}
 	c := visible[0]
-	if !c.Identified || c.DetectedBy != "cap" || c.Count != 6 || c.SizeBand != AirSizeLarge {
-		t.Fatalf("CAP 接敌当回合应判明精确迎战规模：%+v", c)
+	// 接敌判明机型，但数量只给档位（6 个算子 → 中编队 5–8），不给精确数。
+	if !c.Identified || c.DetectedBy != "cap" || c.Count != 0 || c.SizeBand != AirSizeMedium {
+		t.Fatalf("CAP 接敌当回合应判明机型并只给规模档位：%+v", c)
 	}
 	if len(c.Models) != 1 || c.Models[0] != "D3A1" || len(c.Pictures) != 1 || c.Pictures[0] != "misc/image/aircraft/d3a1.png" {
 		t.Fatalf("CAP 接敌当回合应判明机型与素材：%+v", c)

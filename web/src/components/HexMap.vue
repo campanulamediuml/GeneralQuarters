@@ -317,21 +317,27 @@ function enemyAirPicture(contact: EnemyAirContact) {
   if (!contact.identified) return ''
   return aircraftPictureURL(contact.pictures?.[0])
 }
-function enemyAirSizeLabel(contact: EnemyAirContact) {
-  const band = contact.size_band || ((contact.count || 0) >= 5 ? 'large' : 'small')
-  return label('air_size_band', band) || (band === 'large' ? '大编队' : '小编队')
+const AIR_BAND_NAMES: Record<string, string> = { small: '小编队', medium: '中编队', large: '大编队' }
+function enemyAirSizeBand(contact: EnemyAirContact) {
+  const count = contact.count || 0
+  return contact.size_band || (count >= 9 ? 'large' : count >= 5 ? 'medium' : 'small')
 }
+function enemyAirSizeLabel(contact: EnemyAirContact) {
+  const band = enemyAirSizeBand(contact)
+  return label('air_size_band', band) || AIR_BAND_NAMES[band] || '编队'
+}
+// 敌方编队的数量永远只显示档位：接敌判明的是机型，精确算子数到终局都不知道。
 function enemyAirLabel(contact: EnemyAirContact) {
-  if (contact.identified && (contact.count || 0) > 0) return String(contact.count)
   return enemyAirSizeLabel(contact)
 }
 function enemyAirTitle(contact: EnemyAirContact) {
   const via = label('detected_by', contact.detected_by)
+  const band = AIR_BAND_NAMES[enemyAirSizeBand(contact)] || '编队'
   if (contact.identified) {
     const models = contact.models?.length ? `${contact.models.join('/')} · ` : ''
-    return `敌方编队 · ${models}${contact.count || 0} 个算子 · ${contact.coord} · 由${via}判明`
+    return `敌方编队 · ${models}${band} · ${contact.coord} · 由${via}判明机型（数量只到档位）`
   }
-  return `敌方${enemyAirSizeLabel(contact)} · ${contact.coord} · 由${via}发现（未与 CAP 接敌，机型与数量未明）`
+  return `敌方${band} · ${contact.coord} · 由${via}发现（未与 CAP 接敌，机型未明，数量只到档位）`
 }
 
 // 距离一律按 hex 数算，而且整张图都算：服务端下发的 distance_reference 只覆盖
@@ -1373,6 +1379,9 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
         <g v-else class="enemy-air-blip" aria-hidden="true">
           <template v-if="contact.size_band === 'large'">
             <path d="M-6 2 L-3 -3 L0 2 Z M0 -1 L3 -5 L6 -1 Z M-2 4 L2 4 L0 0 Z" />
+          </template>
+          <template v-else-if="contact.size_band === 'medium'">
+            <path d="M-5 2 L-2 -3 L1 2 Z M1 0 L4 -4 L7 0 Z" />
           </template>
           <template v-else>
             <path d="M-4 3 L0 -4 L4 3 L0 1 Z" />

@@ -764,6 +764,8 @@ export interface GameView {
   score_breakdown?: Record<string, ScoreLine[]>
   /** true 表示对局已结束、scores 已 100% 确认（含真实敌机损失与阻止分） */
   scores_final?: boolean
+  /** 对局中为「未确认 VP，仅供参考」提示；终局后为空 */
+  scores_note?: string
   /** 对局结果：存在即表示已经结束。level 是 VP 比值给出的等级。 */
   outcome?: { winner?: string; level?: 'draw' | 'tactical' | 'strategic'; reason: string; scores: Record<string, number>; turn: number; turn_cap?: boolean }
   objectives?: { id: string; text?: string; kind: string; coord?: string; faction?: string; value?: number; points?: number; contested_vp?: boolean; bonus_vp?: boolean; penalty_vp?: number; decisive?: boolean }[]
@@ -832,8 +834,8 @@ export interface EnemyAirContact {
   /** 机型素材（content 相对路径）：仅在 CAP 接敌判明后下发。 */
   pictures?: string[]
   count?: number
-  /** 未与 CAP 接敌时仅给出规模档位：small（小编队）/ large（大编队）。 */
-  size_band?: 'small' | 'large'
+  /** 规模档位：small（1–4）/ medium（5–8）/ large（9+）。接敌判明机型后也只给档位，不给精确算子数。 */
+  size_band?: 'small' | 'medium' | 'large'
   /** true 表示本回合已与我方 CAP 接敌，判明机型与数量。 */
   identified?: boolean
   coord: string

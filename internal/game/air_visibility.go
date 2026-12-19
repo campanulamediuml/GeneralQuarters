@@ -10,18 +10,22 @@ import (
 //
 // 默认规则（真实迷雾，除非后台 Fog.DisableAirCombatFog=true）：
 //   - 未与我方 CAP 接敌的探测（雷达、侦察机搜索扇面、非战斗目视）只报告规模档位：
-//     「小编队」（1–4 算子）或「大编队」（5+ 算子），不暴露精确数量、机型、任务类型、
+//     「小编队」（1–4 算子）「中编队」（5–8 算子）或「大编队」（9+ 算子），不暴露精确数量、机型、任务类型、
 //     预定目标格或返航状态；
 //   - 只有当回合发生 CAP 接敌（前出拦截、空袭头顶 CAP 交战、CAP 驱离侦察机）时，
-//     我方才判明迎战那批编队的精确算子数与机型；
+//     我方才判明迎战那批编队的机型；数量始终只给档位（1–4 / 5–8 / 9+），不给精确算子数；
 //   - 已经脱离返航（Returning=true）的敌方编队或被打散脱离的成员不再可见、不再追踪；
 //   - 不再“一经发现永久跟踪”：每回合按当前实时雷达/侦察/目视/当回合 CAP 接敌重算，
 //     敌方编队离开探测范围或脱离后下一回合即从视野消失。
 
+// 规模档位只分三档，接敌判明后也只给档位不给精确数：
+// 否则同一支常驻 CAP 每回合被接敌一次，两次判明数一减就是真实损失，声称击落就穿帮。
 const (
-	AirSizeSmall     = "small"
-	AirSizeLarge     = "large"
-	airLargeMinCount = 5
+	AirSizeSmall      = "small"
+	AirSizeMedium     = "medium"
+	AirSizeLarge      = "large"
+	airMediumMinCount = 5
+	airLargeMinCount  = 9
 )
 
 // AirContact 是"我看到的一支敌方飞行编队"。
@@ -60,12 +64,18 @@ func airSizeBand(count int) string {
 	if count >= airLargeMinCount {
 		return AirSizeLarge
 	}
+	if count >= airMediumMinCount {
+		return AirSizeMedium
+	}
 	return AirSizeSmall
 }
 
 func airSizeBandLabel(band string) string {
-	if band == AirSizeLarge {
+	switch band {
+	case AirSizeLarge:
 		return "大编队"
+	case AirSizeMedium:
+		return "中编队"
 	}
 	return "小编队"
 }
@@ -252,18 +262,18 @@ func revealAirTask(state *State, observer string, source Aircraft, how string) {
 		return
 	}
 
-	// 真实迷雾：只有 CAP 接敌（how == "cap" 或当回合已有 CAP 接敌记录）才判明机型与精确数量。
+	// 真实迷雾：只有 CAP 接敌（how == "cap" 或当回合已有 CAP 接敌记录）才判明机型；
+	// 数量始终只给档位（1–4 / 5–8 / 9+），不给精确算子数。
 	eng := state.AirCAPEngagements[observer][aircraft.TaskID]
 	if how == "cap" || (eng != nil && eng.Turn == state.Turn) {
 		contact.Identified = true
 		contact.DetectedBy = "cap"
+		contact.Count = 0
 		if eng != nil && eng.Turn == state.Turn && eng.Count > 0 {
-			contact.Count = eng.Count
 			contact.SizeBand = airSizeBand(eng.Count)
 			contact.Models = cloneStrings(eng.Models)
 			contact.Pictures = cloneStrings(eng.Pictures)
 		} else {
-			contact.Count = count
 			contact.SizeBand = airSizeBand(count)
 			contact.Models = names
 			contact.Pictures = picturePaths

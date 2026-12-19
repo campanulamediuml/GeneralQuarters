@@ -345,6 +345,14 @@ func ReportedScoreBreakdown(state State, observer string) map[string][]ScoreLine
 	return out
 }
 
+// ReportedScoreNote 是对局中随比分下发的提示；终局后为空字符串。
+func ReportedScoreNote(state State) string {
+	if state.Outcome != nil || state.Fog.DisableConfirmedVP {
+		return ""
+	}
+	return "未确认 VP，仅供参考：按己方战报计入，终局按真实损失结算"
+}
+
 // ReportedVictoryPoints 是 ReportedScoreBreakdown 的逐项求和，供对局中玩家侧显示。
 func ReportedVictoryPoints(state State, observer string) map[string]float64 {
 	scores := map[string]float64{"A": 0, "B": 0}

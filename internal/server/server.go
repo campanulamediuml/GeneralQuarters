@@ -1339,6 +1339,8 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 		"scores":          game.ReportedVictoryPoints(room.State, player.Faction),
 		"score_breakdown": game.ReportedScoreBreakdown(room.State, player.Faction),
 		"scores_final":    room.State.Outcome != nil,
+		// scores_note：对局中提醒玩家/机器玩家这个比分含未确认战果，终局才按真实损失结算。
+		"scores_note":     game.ReportedScoreNote(room.State),
 		"outcome":         room.State.Outcome,
 		"objectives":      room.State.Objectives,
 		// supply_bases：各阵营接收运输投送并提供燃料补给的带锚基地；没配补给基地的剧本是空表。

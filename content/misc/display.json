@@ -145,8 +145,9 @@
       "cap": "CAP 接敌"
     },
     "air_size_band": {
-      "small": "小编队",
-      "large": "大编队"
+      "small": "小编队 1–4",
+      "medium": "中编队 5–8",
+      "large": "大编队 9+"
     }
   },
   "errors": {
