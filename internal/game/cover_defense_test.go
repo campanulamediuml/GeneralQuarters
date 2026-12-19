@@ -1,6 +1,10 @@
 package game
 
-import "testing"
+import (
+	"fmt"
+	"math"
+	"testing"
+)
 
 func coverDefenseState(t *testing.T) (State, *Unit, *Unit, *AirUnit) {
 	state := sandboxState(t)
@@ -168,5 +172,165 @@ func TestCoverOrderRejectsEmptyHexAndEnemyFleet(t *testing.T) {
 	ApplyAirOrder(&state, order)
 	if plane.CoverFleetID != FleetKey(sibling) || plane.TargetCoord != sibling.Coord {
 		t.Fatalf("应绑定己方舰队并落到它现在的位置：fleet=%s target=%s", plane.CoverFleetID, plane.TargetCoord)
+	}
+}
+
+// 空中掩护和 CAP 一样可以召回：算子上的 RECOVER_AIR 立即生效，掩护机从掩护点逐格飞回母舰，
+// 不能像母舰头上的 CAP 那样直接传回舰队降落队列；无线电 RTB 同样接受，改任务／改目标仍被拒绝。
+func TestCoverCanBeRecalled(t *testing.T) {
+	state := sandboxState(t)
+	state.Turn = 5
+	state.Timeline = nil
+	state.Night = false
+	carrier := state.Units["b-cv-01"]
+	guarded := state.Units["b-cv-02"]
+	carrier.Coord = "0501"
+	guarded.Coord = "0508"
+	carrier.FleetID = "TG-HOME"
+	guarded.FleetID = "TG-GUARDED"
+	for id := range state.Units {
+		if id != carrier.ID && id != guarded.ID {
+			delete(state.Units, id)
+		}
+	}
+	state.Units["b-dd-home"] = &Unit{ID: "b-dd-home", Faction: "B", Type: "DD", Coord: carrier.Coord, FleetID: "TG-HOME"}
+	state.Units["b-dd-guard"] = &Unit{ID: "b-dd-guard", Faction: "B", Type: "DD", Coord: guarded.Coord, FleetID: "TG-GUARDED"}
+	cover := &AirUnit{AircraftState: AircraftState{
+		ID: "cover-recall", Faction: "B", Kind: "fighter", Model: "A6M2", Status: "cover", Strength: 1, AirCombat: 4,
+		Coord: guarded.Coord, TargetCoord: guarded.Coord, CoverFleetID: "TG-GUARDED", CoverUnitID: guarded.ID,
+		TaskID: "cover-recall", TaskKind: "cover", OnCycle: true, CycleKind: "cover", CycleTaskID: "cover-recall", CycleTarget: guarded.Coord,
+		OriginCoord: carrier.Coord, RemainingRange: 20, MaxRange: 20,
+	}, CarrierID: carrier.ID}
+	state.Aircraft = map[string]*AirUnit{cover.ID: cover}
+
+	if err := validateRadioOrder(state, "B", Order{Type: "RECALL_AIR", TaskID: cover.TaskID}); err != nil {
+		t.Fatalf("无线电 RTB 应接受空中掩护编队：%v", err)
+	}
+	if err := validateRadioOrder(state, "B", Order{Type: "RETASK_AIR", TaskID: cover.TaskID, TaskKind: "attack"}); err == nil {
+		t.Fatal("空中掩护编队不应能改任务")
+	}
+
+	recall := Order{Type: "RECOVER_AIR", AircraftIDs: []string{cover.ID}}
+	if err := ValidateAirOrder(state, "B", recall); err != nil {
+		t.Fatalf("RECOVER_AIR 应接受空中掩护算子：%v", err)
+	}
+	ApplyAirOrder(&state, recall)
+	if !cover.Returning || cover.OnCycle {
+		t.Fatalf("召回后应处于返航并关闭循环：returning=%v cycle=%v", cover.Returning, cover.OnCycle)
+	}
+	if cover.Coord != guarded.Coord {
+		t.Fatalf("掩护机在远处，召回不能瞬移回母舰：coord=%s", cover.Coord)
+	}
+
+	landed := false
+	for turn := 0; turn < 10; turn++ {
+		ResolveOrders(&state, nil)
+		state.Turn++
+		if cover.Coord == carrier.Coord && !airborne(cover) {
+			landed = true
+			break
+		}
+	}
+	if !landed {
+		t.Fatalf("召回的掩护机应飞回母舰着舰：status=%s coord=%s returning=%v", cover.Status, cover.Coord, cover.Returning)
+	}
+}
+
+// 被掩护舰队移动时掩护机要跟上去：舰队每回合走 1 格，飞机在下一回合把掩护点更新到舰队新位置并追上；
+// 追赶途中仍处在舰队 1 格内，敌机来袭照常参战。
+func TestCoverFollowsMovingFleet(t *testing.T) {
+	state := sandboxState(t)
+	state.Turn = 5
+	state.Timeline = nil
+	state.Night = false
+	carrier := state.Units["b-cv-01"]
+	guarded := state.Units["b-cv-02"]
+	carrier.Coord = "0101"
+	guarded.Coord = "0108"
+	carrier.FleetID = "TG-HOME"
+	guarded.FleetID = "TG-GUARDED"
+	for id := range state.Units {
+		if id != carrier.ID && id != guarded.ID {
+			delete(state.Units, id)
+		}
+	}
+	state.Units["b-dd-home"] = &Unit{ID: "b-dd-home", Faction: "B", Type: "DD", Coord: carrier.Coord, FleetID: "TG-HOME"}
+	state.Units["b-dd-guard"] = &Unit{ID: "b-dd-guard", Faction: "B", Type: "DD", Coord: guarded.Coord, FleetID: "TG-GUARDED"}
+	cover := &AirUnit{AircraftState: AircraftState{
+		ID: "cover-move", Faction: "B", Kind: "fighter", Model: "A6M2", Status: "cover", Strength: 1, AirCombat: 4,
+		Coord: guarded.Coord, TargetCoord: guarded.Coord, CoverFleetID: "TG-GUARDED", CoverUnitID: guarded.ID,
+		TaskID: "cover-move", TaskKind: "cover", OriginCoord: carrier.Coord, RemainingRange: 40, MaxRange: 40,
+	}, CarrierID: carrier.ID}
+	state.Aircraft = map[string]*AirUnit{cover.ID: cover}
+
+	// 舰队沿第 1 行朝母舰方向走 4 格：0108 → 0104（受移动冷却限制，能走就走）。
+	moves := 0
+	for turn := 0; turn < 40 && moves < 4; turn++ {
+		next := fmt.Sprintf("01%02d", 7-moves)
+		var orders []Order
+		order := Order{Type: "SET_MOVE", UnitID: guarded.ID, Coord: next}
+		if ValidateOrder(state, "B", order) == nil {
+			// 冷却结束、舰队又要走之前，掩护机必须已经追上舰队。
+			if cover.Coord != guarded.Coord || cover.TargetCoord != guarded.Coord {
+				t.Fatalf("第 %d 步前掩护机应已追上舰队：cover@%s target=%s fleet@%s", moves+1, cover.Coord, cover.TargetCoord, guarded.Coord)
+			}
+			orders = append(orders, order)
+		}
+		ResolveOrders(&state, orders)
+		state.Turn++
+		if len(orders) > 0 && guarded.Coord != next {
+			t.Fatalf("第 %d 步舰队应走到 %s：%s", moves+1, next, guarded.Coord)
+		}
+		if len(orders) > 0 {
+			moves++
+			// 舰队刚走、飞机还没追上的这一回合，掩护机仍在舰队 1 格内，照样参战。
+			if got := len(strikeCAPGroups(state, "B", guarded.Coord)); got != 1 {
+				t.Fatalf("第 %d 步：舰队移动当回合掩护机应仍能参战（cover@%s fleet@%s）", moves, cover.Coord, guarded.Coord)
+			}
+		}
+	}
+	if moves < 4 {
+		t.Fatalf("舰队应完成 4 格移动：%d", moves)
+	}
+	if cover.Returning {
+		t.Fatalf("跟舰期间不应触发返航：range=%d", cover.Range())
+	}
+}
+
+// 到位的掩护机和 CAP 一样拦截头顶已被发现的跟踪侦察机：同数量下拦截率相同，离开掩护点就不算。
+func TestCoverInterceptsTrackingRecon(t *testing.T) {
+	state, _, guarded, cover := coverDefenseState(t)
+	recon := &AirUnit{AircraftState: AircraftState{
+		ID: "recon-over", Faction: "A", Kind: "recon", Model: "SBD", Status: "recon", Strength: 1,
+		Coord: guarded.Coord, TrackingFleetID: guarded.FleetID, TaskID: "recon-over", TaskKind: "recon",
+		RemainingRange: 20, MaxRange: 20,
+	}, CarrierID: "a-cv"}
+	state.Aircraft[recon.ID] = recon
+
+	if !reconInEnemyCAPRange(state, guarded.Coord, "B") {
+		t.Fatal("掩护机头上应算作处于敌方 CAP 范围")
+	}
+	coverChance := reconCAPAttackChance(state, recon)
+	if coverChance <= 0 {
+		t.Fatal("掩护机应能参与拦截跟踪侦察机")
+	}
+	// 换成一架巡逻点在同一格的普通 CAP（CAP 的位置跟母舰走，这里不给它母舰、只给巡逻点）：
+	// 数量相同，拦截率必须一致。
+	delete(state.Aircraft, cover.ID)
+	state.Aircraft["cap-ref"] = &AirUnit{AircraftState: AircraftState{
+		ID: "cap-ref", Faction: "B", Kind: "fighter", Model: "A6M2", Status: "cap", Strength: 1, AirCombat: 4,
+		PatrolCoord: guarded.Coord, TaskID: "cap-ref", TaskKind: "cap", RemainingRange: 20, MaxRange: 20,
+	}}
+	capChance := reconCAPAttackChance(state, recon)
+	if math.Abs(coverChance-capChance) > 0.01 {
+		t.Fatalf("同数量下掩护与 CAP 的拦截率应一致：cover=%.2f cap=%.2f", coverChance, capChance)
+	}
+	delete(state.Aircraft, "cap-ref")
+	state.Aircraft[cover.ID] = cover
+	cover.Status = "cover"
+	cover.Coord = "1010"
+	cover.Returning = false
+	if reconInEnemyCAPRange(state, guarded.Coord, "B") || reconCAPAttackChance(state, recon) != 0 {
+		t.Fatal("掩护机不在舰队 1 格内时不应参与拦截")
 	}
 }

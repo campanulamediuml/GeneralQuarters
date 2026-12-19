@@ -172,9 +172,9 @@ func validateRadioOrder(state State, faction string, order Order) error {
 	//   只有打击编队和转场编队才可以用无线电改目标或直接召回。
 	formationKind := radioFormationKind(state, order.TaskID, carrierMembers, groundMembers)
 	switch formationKind {
-	case "cap":
+	case "cap", "cover":
 		if kind != RadioRecall {
-			return fmt.Errorf("CAP编队只能通过无线电返航（RTB），不能改任务或改目标")
+			return fmt.Errorf("CAP／空中掩护编队只能通过无线电返航（RTB），不能改任务或改目标")
 		}
 	case "recon":
 		// 侦察组以前完全不能通信：飞机不飞完不落地，侦察组名额就一直被占着，
@@ -276,22 +276,22 @@ func validateRadioTransferTarget(state State, faction string, order Order, carri
 	return nil
 }
 
-// radioFormationKind 返回编队当前的任务类型（cap / recon / attack / transfer），用于限定可用的无线电操作。
+// radioFormationKind 返回编队当前的任务类型（cap / cover / recon / attack / transfer），用于限定可用的无线电操作。
 func radioFormationKind(state State, taskID string, carrierMembers []*AirUnit, groundMembers []*AirfieldAirUnit) string {
 	for _, aircraft := range carrierMembers {
 		if aircraft.TaskKind != "" {
 			return aircraft.TaskKind
 		}
-		if aircraft.Status == "cap" {
-			return "cap"
+		if aircraft.Status == "cap" || aircraft.Status == "cover" {
+			return aircraft.Status
 		}
 	}
 	for _, aircraft := range groundMembers {
 		if aircraft.TaskKind != "" {
 			return aircraft.TaskKind
 		}
-		if aircraft.Status == "cap" {
-			return "cap"
+		if aircraft.Status == "cap" || aircraft.Status == "cover" {
+			return aircraft.Status
 		}
 	}
 	return ""

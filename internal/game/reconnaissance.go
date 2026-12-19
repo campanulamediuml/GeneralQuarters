@@ -1164,12 +1164,12 @@ func contactSizeClass(count int) string {
 
 // —— 侦察机的暴露与 CAP 反制（规则书 551–559 行）——
 
-// reconInEnemyCAPRange 判断某坐标是否处于指定阵营 CAP 的掩护范围内（巡逻点/前出点及 1 hex）。
+// reconInEnemyCAPRange 判断某坐标是否处于指定阵营 CAP（含到位的空中掩护）的掩护范围内（巡逻点/前出点及 1 hex）。
 func reconInEnemyCAPRange(state State, coord string, capFaction string) bool {
 	found := false
 	forEachAircraft(&state, func(aircraft Aircraft) {
 		core := aircraft.Core()
-		if core.Faction == capFaction && core.Status == "cap" && !core.Returning && Distance(capCoord(state, aircraft), coord) <= 1 {
+		if core.Faction == capFaction && isCAPStatus(core.Status) && !core.Returning && Distance(capCoord(state, aircraft), coord) <= 1 {
 			found = true
 		}
 	})
@@ -1287,14 +1287,14 @@ func handoffReconTracking(state *State, recon Aircraft, fleetID string) []Engine
 	return events
 }
 
-// reconCAPAttackChance 是 CAP 拦截头顶已被发现的跟踪机的成功率：1 格内的可作战 CAP 只做一次判定，
+// reconCAPAttackChance 是 CAP（含到位的空中掩护）拦截头顶已被发现的跟踪机的成功率：1 格内的可作战 CAP 只做一次判定，
 // 第一架 25%，之后每架吃掉剩余差距的 3%（渐近 100%），再乘侦察机所在格的目视天气系数。
 func reconCAPAttackChance(state State, recon Aircraft) float64 {
 	core := recon.Core()
 	count := 0
 	forEachAircraft(&state, func(cap Aircraft) {
 		capCore := cap.Core()
-		if capCore.Faction == opposingFaction(core.Faction) && capCore.Status == "cap" && !capCore.Returning && Distance(capCoord(state, cap), core.Coord) <= 1 {
+		if capCore.Faction == opposingFaction(core.Faction) && isCAPStatus(capCore.Status) && !capCore.Returning && Distance(capCoord(state, cap), core.Coord) <= 1 {
 			count++
 		}
 	})

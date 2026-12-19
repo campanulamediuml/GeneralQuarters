@@ -640,7 +640,7 @@ func airfieldOpsCount(state State, airfieldID string) int {
 func airfieldCAPGroups(state State, defender, coord string) [][]*AirUnit {
 	groups := map[string][]*AirUnit{}
 	for _, aircraft := range state.Aircraft {
-		if aircraft.Faction != defender || (aircraft.Status != "cap" && aircraft.Status != "cover") || aircraft.Returning || aircraft.TaskID == "" {
+		if aircraft.Faction != defender || !isCAPStatus(aircraft.Status) || aircraft.Returning || aircraft.TaskID == "" {
 			continue
 		}
 		if Distance(capCoord(state, aircraft), coord) <= 1 {
@@ -1596,15 +1596,15 @@ func ValidateGroundAirOrder(state State, order Order) error {
 		return nil
 	case "RETURN_TO_HANGAR":
 		for _, aircraft := range list {
-			if aircraft.Status == "cap" || aircraft.Status == "recon" || aircraft.Status == "attack" || aircraft.Status == "attack_holding" {
+			if isCAPStatus(aircraft.Status) || aircraft.Status == "recon" || aircraft.Status == "attack" || aircraft.Status == "attack_holding" {
 				return fmt.Errorf("空中的算子请使用 RECOVER_AIR 或等待返航")
 			}
 		}
 		return nil
 	case "RECOVER_AIR":
 		for _, aircraft := range list {
-			if aircraft.Status != "cap" {
-				return fmt.Errorf("只有空中的CAP算子可以主动回收")
+			if !isCAPStatus(aircraft.Status) {
+				return fmt.Errorf("只有空中的CAP／空中掩护算子可以主动回收")
 			}
 		}
 		return nil
@@ -1957,7 +1957,11 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 		events := []EngineEvent{{Type: "air_returned_to_hangar", Audience: airfield.Faction, Text: "机场算子已取消任务并回到机库"}}
 		return append(events, departReadyGroundAttacks(state)...)
 	case "RECOVER_AIR":
+		label := "CAP"
 		for _, aircraft := range list {
+			if aircraft.TaskKind == "cover" {
+				label = "空中掩护"
+			}
 			aircraft.Status = "recovery"
 			aircraft.Returning = true
 			// 规则书 190 行：主动回收的飞机会取消循环任务。
@@ -1966,7 +1970,7 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 			aircraft.TaskKind = ""
 			aircraft.TaskLane = 0
 		}
-		return []EngineEvent{{Type: "air_recovered", Audience: airfield.Faction, Text: "机场CAP算子开始返航"}}
+		return []EngineEvent{{Type: "air_recovered", Audience: airfield.Faction, Text: "机场" + label + "算子开始返航"}}
 	case "SET_AIR_CYCLE":
 		// 规则书 191 行：点算子开关自动任务循环，机场算子和舰载机同一套语义。
 		toggled := 0
@@ -4211,7 +4215,7 @@ func radarReachable(state State, defender, coord string) bool {
 func capGroupsWithin(state State, defender, coord string, distance int) [][]*AirUnit {
 	groups := map[string][]*AirUnit{}
 	for _, aircraft := range state.Aircraft {
-		if aircraft.Faction != defender || (aircraft.Status != "cap" && aircraft.Status != "cover") || aircraft.Returning || aircraft.TaskID == "" {
+		if aircraft.Faction != defender || !isCAPStatus(aircraft.Status) || aircraft.Returning || aircraft.TaskID == "" {
 			continue
 		}
 		if Distance(capCoord(state, aircraft), coord) <= distance {

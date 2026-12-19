@@ -462,6 +462,12 @@ func resolveDogfightPhaseWithCAPDisadvantage(state *State, attackers, defenders 
 	return events
 }
 
+// isCAPStatus 空中掩护到位后就是远程 CAP：所有"CAP 能做什么"的判定（防空参战、雷达前出、
+// 拦截跟踪侦察机、主动回收）都同时认 cap 和 cover，别再各处手写两个状态漏掉一个。
+func isCAPStatus(status string) bool {
+	return status == "cap" || status == "cover"
+}
+
 // capCoord 是 CAP 当前实际所在空域：前出中优先用前出点，其次是巡逻点，最后回落到母舰。
 func capCoord(state State, aircraft Aircraft) string {
 	core := aircraft.Core()
@@ -491,7 +497,7 @@ func capCoord(state State, aircraft Aircraft) string {
 func capUnavailableReason(state State, defender, coord string) string {
 	inAir, returning, far := 0, 0, 0
 	for _, aircraft := range state.Aircraft {
-		if aircraft.Faction != defender || (aircraft.Status != "cap" && aircraft.Status != "cover") {
+		if aircraft.Faction != defender || !isCAPStatus(aircraft.Status) {
 			continue
 		}
 		inAir++
@@ -520,7 +526,7 @@ func strikeCAPGroups(state State, defender, coord string) [][]*AirUnit {
 		// 空中掩护（cover）到位后等同于该 hex 的 CAP，一起参与防守。
 		// CAP 会一直守在目标上空打，直到被击中或弹药耗尽才退出——不按"本回合已经
 		// 前出拦截过"排除，否则同一队战斗机一回合只肯打一次，第二波来了就干看着。
-		if aircraft.Faction == defender && (aircraft.Status == "cap" || aircraft.Status == "cover") && !aircraft.Returning && aircraft.TaskID != "" && Distance(capCoord(state, aircraft), coord) <= 1 {
+		if aircraft.Faction == defender && isCAPStatus(aircraft.Status) && !aircraft.Returning && aircraft.TaskID != "" && Distance(capCoord(state, aircraft), coord) <= 1 {
 			groups[aircraft.TaskID] = append(groups[aircraft.TaskID], aircraft)
 		}
 	}

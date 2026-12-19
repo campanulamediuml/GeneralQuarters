@@ -707,8 +707,8 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 		return nil
 	case "RECOVER_AIR":
 		for _, aircraft := range aircraftList {
-			if aircraft.Status != "cap" {
-				return fmt.Errorf("只有空中的CAP算子可以主动回收，侦察和攻击算子需要完成任务后返航")
+			if !isCAPStatus(aircraft.Status) {
+				return fmt.Errorf("只有空中的CAP／空中掩护算子可以主动回收，侦察和攻击算子需要完成任务后返航")
 			}
 		}
 		return nil
@@ -1682,7 +1682,15 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 		events := []EngineEvent{{Type: "strike_dispersion_set", Audience: carrier.Faction, Text: "攻击任务改为" + mode}}
 		return append(events, updateAttackFormation(state, taskID)...)
 	case "RECOVER_AIR":
+		coverCount := 0
 		for _, aircraft := range aircraftList {
+			if aircraft.Status == "cover" {
+				// 空中掩护在远离母舰的掩护点上空，不能像母舰头上的 CAP 那样直接进降落队列；
+				// 它走和无线电召回一样的逐格返航，飞回舰队后再排队着舰。
+				recallCarrierAircraft(aircraft)
+				coverCount++
+				continue
+			}
 			mother := state.Units[aircraft.CarrierID]
 			coord := aircraft.Coord
 			// 主动回收只取消任务并进入舰队共享队列；实际接收舰和甲板容量在回合结算时确定。
@@ -1694,7 +1702,11 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 			}
 			aircraft.Launched = false
 		}
-		return []EngineEvent{{Type: "air_recovery_queued", Audience: carrier.Faction, Text: fmt.Sprintf("%d个CAP算子已进入舰队等待降落队列", len(aircraftList))}}
+		label := "CAP"
+		if coverCount > 0 {
+			label = "空中掩护"
+		}
+		return []EngineEvent{{Type: "air_recovery_queued", Audience: carrier.Faction, Text: fmt.Sprintf("%d个%s算子已召回，返航等待降落", len(aircraftList), label)}}
 	case "SET_AIR_CYCLE":
 		// 规则书 191 行：开关自动任务循环。开启时立刻保留当前任务参数，
 		// 这样即使在空中的算子也可以"这一轮落回来之后继续"。

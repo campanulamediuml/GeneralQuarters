@@ -273,3 +273,32 @@ func TestCombatReportJSONHasPictures(t *testing.T) {
 		t.Fatalf("战报里没有图片字段：%s", raw)
 	}
 }
+
+// 机场掩护机同样可以 RECOVER_AIR：立即转入返航，飞回机场着陆。
+func TestGroundCoverCanBeRecovered(t *testing.T) {
+	state := coralCombatState(t)
+	state.Turn = 17
+	UpdateDayNight(&state)
+	state.Units["a-dd-cover"] = &Unit{ID: "a-dd-cover", Faction: "A", Type: "DD", Coord: "1511", FleetID: "TG-COVER"}
+	ApplyGroundAirOrder(&state, Order{Type: "LAUNCH_COVER", AircraftIDs: []string{"af-a-moresby-p40-1"}, Coord: "1511"})
+	plane := state.GroundAir["af-a-moresby-p40-1"]
+	for turn := 0; turn < 30 && !(plane.Status == "cover" && plane.Coord == "1511"); turn++ {
+		ResolveOrders(&state, nil)
+		state.Turn++
+	}
+	if plane.Status != "cover" || plane.Coord != "1511" {
+		t.Fatalf("掩护机没有就位：%s@%s", plane.Status, plane.Coord)
+	}
+	// 空中的掩护机不能走 RETURN_TO_HANGAR 直接传回机库，只能回收返航。
+	if err := ValidateGroundAirOrder(state, Order{Type: "RETURN_TO_HANGAR", AircraftIDs: []string{plane.ID}}); err == nil {
+		t.Fatal("空中的机场掩护机不应能直接撤回机库")
+	}
+	order := Order{Type: "RECOVER_AIR", AircraftIDs: []string{plane.ID}}
+	if err := ValidateGroundAirOrder(state, order); err != nil {
+		t.Fatalf("机场掩护机应可回收：%v", err)
+	}
+	ApplyGroundAirOrder(&state, order)
+	if !plane.Returning || plane.Status != "recovery" {
+		t.Fatalf("回收后应转入返航：%s returning=%v", plane.Status, plane.Returning)
+	}
+}

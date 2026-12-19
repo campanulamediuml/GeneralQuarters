@@ -29,12 +29,12 @@ type RadioStatus = { used: boolean; chance: number; distance: number }
 function radioStatus(taskID: string): RadioStatus | undefined {
   return props.radioTasks?.find((item) => item.task_id === taskID)
 }
-// 每种编队能用的无线电操作：CAP 只能 RTB；打击/转场可以改目标或召回。
+// 每种编队能用的无线电操作：CAP／空中掩护只能 RTB；打击/转场可以改目标或召回。
 function radioActions(task: AirTask) {
   const actions = { rtb: false, retarget: false, retask: '' }
   if (!task.airborne_count) return actions
   if (task.kind === 'attack' && task.aircraft.some((aircraft) => !airborneStatus.has(aircraft.status))) return actions
-  if (task.kind === 'cap') actions.rtb = true
+  if (task.kind === 'cap' || task.kind === 'cover') actions.rtb = true
   if (task.kind === 'attack' || task.kind === 'transfer') {
     actions.rtb = true
     actions.retarget = true
@@ -653,6 +653,7 @@ function counterHint(aircraft: AirUnit) {
   if (airborne && aircraft.returning) return `返航中 · 剩余航程 ${aircraft.remaining_range}${loadout}`
   if (aircraft.status === 'attack_holding') return `出击中 · 等待编队 · 剩余航程 ${aircraft.remaining_range}${loadout}`
   if (aircraft.status === 'cap') return `CAP巡逻中 · 可拖回等待降落 · 剩余航程 ${aircraft.remaining_range}${loadout}`
+  if (aircraft.status === 'cover') return `空中掩护中 · 可召回返航 · 剩余航程 ${aircraft.remaining_range}${loadout}`
   if (airborne) return `出击中 · 剩余航程 ${aircraft.remaining_range}${loadout}`
   return '拖至任务栏开始整备'
 }
@@ -756,7 +757,7 @@ function operationName(carrier: CarrierAirStatus) {
                   @click.stop
                   @update:model-value="(loadout) => emit('command', 'SET_LOADOUT' as AirCommandType, stack.ids, { loadout })"
                 />
-                <button v-if="stack.aircraft.status === 'cap'" :disabled="busy" @click.stop="recover(stack.ids)">{{ airfieldMode ? '着陆并回收' : '加入舰队回收队列' }}</button>
+                <button v-if="stack.aircraft.status === 'cap' || stack.aircraft.status === 'cover'" :disabled="busy" :aria-label="`召回${stack.aircraft.model}`" @click.stop="recover(stack.ids)">{{ stack.aircraft.status === 'cover' ? '召回返航' : airfieldMode ? '着陆并回收' : '加入舰队回收队列' }}</button>
               </div>
             </div>
             <aside class="air-task-content">

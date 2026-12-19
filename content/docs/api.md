@@ -227,7 +227,7 @@ Content-Type: application/json
 | 给飞机换挂载或卸弹 | `SET_LOADOUT` | `aircraft_ids` | `loadout`（空或省略＝卸弹） |
 | 机库飞机提上甲板；机场飞机滑行上跑道 | `LIFT_TO_DECK` | `aircraft_ids` | — |
 | 取消未升空飞机的任务并送回机库 | `RETURN_TO_HANGAR` | `aircraft_ids` | — |
-| 回收空中 CAP | `RECOVER_AIR` | `aircraft_ids` | — |
+| 召回空中 CAP／空中掩护 | `RECOVER_AIR` | `aircraft_ids` | — |
 | 战斗机在本舰队／本机场上空巡逻 | `LAUNCH_CAP` | `aircraft_ids` | — |
 | 战斗机去掩护己方舰队／机场 | `LAUNCH_COVER` | `aircraft_ids` | `coord, target_fleet_id`（空＝机场编队掩护本机场） |
 | 新建扇面侦察 | `LAUNCH_RECON` | `aircraft_ids, heading, sector_width` | `lane` |
@@ -332,7 +332,7 @@ Content-Type: application/json
 | `SET_LOADOUT` | `aircraft_ids` | `loadout` | 设置挂载；可用 ID 读取算子的 `loadout_options`，空串或省略卸弹。已升空、升降机上或排队下降的算子不能换弹；CAP／掩护／反潜中的算子不能挂武器 |
 | `LIFT_TO_DECK` | `aircraft_ids` | — | 舰载算子排队上甲板；机场算子表示滑行到跑道。升降机不可用或算子带伤时被拒绝 |
 | `RETURN_TO_HANGAR` | `aircraft_ids` | — | 取消未升空算子的任务或上甲板请求，并安排返回机库；空中算子不能直接撤回 |
-| `RECOVER_AIR` | `aircraft_ids` | — | 只接受空中 CAP：取消任务并加入所属舰队共享的等待降落队列，下一回合结算时才分配可用航母并实际着舰，成功后才改绑接收舰。侦察与攻击算子等任务完成或无线电召回 |
+| `RECOVER_AIR` | `aircraft_ids` | — | 只接受空中 CAP／空中掩护算子（立即生效，不走无线电判定）：CAP 取消任务并加入所属舰队共享的等待降落队列，下一回合结算时才分配可用航母并实际着舰，成功后才改绑接收舰；空中掩护在远离母舰的掩护点上空，取消任务后按航速逐格飞回母舰舰队再排队着舰，并关闭自动循环。侦察与攻击算子等任务完成或无线电召回 |
 | `LAUNCH_CAP` | `aircraft_ids` | — | 战斗机执行 CAP；机场 CAP 只守本机场，远程掩护使用 `LAUNCH_COVER`。舰载 CAP 的母舰须属于同一舰队，同型算子 |
 | `LAUNCH_COVER` | `aircraft_ids` | `coord, target_fleet_id` | 战斗机掩护指定己方舰队或己方机场，到位后等同于远程 CAP：参与该处舰队／机场防空与雷达引导前出拦截。掩护舰队时跟着舰队移动（`coord` 只作备用，服务端以 `target_fleet_id` 指向的舰队当前位置为准；省略 `target_fleet_id` 时绑定 `coord` 上 ID 最小的己方舰队，算子 `cover_fleet_id` 记录绑定），舰队全灭才停在原位待命；自动循环重新放飞时继续掩护同一支舰队。**空 hex 或敌方目标会被拒绝**。`coord` 留空时舰载编队先整备等选目标，机场编队默认掩护本机场 |
 | `LAUNCH_RECON` | 新建：`aircraft_ids, heading, sector_width`；加入：`aircraft_ids, task_id` | `lane` | 新建扇面侦察；允许同舰队多母舰混编；加入已有组时继承其参数。单座飞机不能搜索；每舰队最多同时两个侦察组 |
@@ -370,7 +370,7 @@ Content-Type: application/json
 
 | 命令 | 必填 | 可选 | 说明 |
 |---|---|---|---|
-| `RECALL_AIR` | `task_id` | — | CAP、侦察、打击或转场编队返航，并取消自动循环 |
+| `RECALL_AIR` | `task_id` | — | CAP、空中掩护、侦察、打击或转场编队返航，并取消自动循环；CAP／空中掩护只能召回，不能改任务或改目标 |
 | `RETASK_AIR` | `task_id, task_kind, coord` | `target_fleet_id` | 打击与转场之间改令并使用新目标；`task_kind` 只能是 `attack` 或 `transfer` |
 | `RETARGET_AIR` | `task_id, coord` | `target_fleet_id` | 打击或转场编队改目标，保留任务类型 |
 | `CLEAR_MOVE` | `task_id` | — | 在结算前撤销该任务已登记的无线电规划 |
