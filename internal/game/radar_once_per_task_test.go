@@ -6,8 +6,8 @@ import (
 )
 
 // 回归：雷达按"每个编队每回合一次"判定，不是按机逐架判定。
-// 一支 12 机的编队在 2 hex 处（日军其他雷达舰 40%）如果按机判定，
-// 实际 discovery 率会被放大到约 99.8%；按编队判定应该仍然接近 40%。
+// 一支 12 机的编队在 2 hex 处（日军其他雷达舰表值 40%，12 机规模系数 0.423 → 16.9%）
+// 如果按机判定，实际发现率会被放大到约 89%；按编队判定应该仍然接近 17%。
 func TestRadarRollsOncePerFormation(t *testing.T) {
 	const trials = 400
 	hits := 0
@@ -36,7 +36,7 @@ func TestRadarRollsOncePerFormation(t *testing.T) {
 		}
 	}
 	rate := float64(hits) / float64(trials)
-	if rate < 0.25 || rate > 0.55 {
-		t.Fatalf("雷达应按编队判定一次（2 hex 处约 40%%），实际 %.0f%%", rate*100)
+	if rate < 0.10 || rate > 0.26 {
+		t.Fatalf("雷达应按编队判定一次（2 hex 处 12 机约 17%%），实际 %.0f%%", rate*100)
 	}
 }

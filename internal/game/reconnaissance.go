@@ -1243,31 +1243,22 @@ func handoffReconTracking(state *State, recon Aircraft, fleetID string) []Engine
 	return events
 }
 
+// reconCAPAttackChance 是 CAP 拦截头顶已被发现的跟踪机的成功率：1 格内的可作战 CAP 只做一次判定，
+// 第一架 25%，之后每架吃掉剩余差距的 3%（渐近 100%），再乘侦察机所在格的目视天气系数。
 func reconCAPAttackChance(state State, recon Aircraft) float64 {
 	core := recon.Core()
-	enemy := opposingFaction(core.Faction)
-	chance := 50.0
-	switch weatherAt(state.Map, core.Coord) {
-	case "cloud":
-		chance -= 10
-	case "rain":
-		chance -= 15
-	case "storm":
-		chance -= 20
-	}
 	count := 0
 	forEachAircraft(&state, func(cap Aircraft) {
 		capCore := cap.Core()
-		if capCore.Faction == enemy && capCore.Status == "cap" && !capCore.Returning && Distance(capCoord(state, cap), core.Coord) <= 1 {
+		if capCore.Faction == opposingFaction(core.Faction) && capCore.Status == "cap" && !capCore.Returning && Distance(capCoord(state, cap), core.Coord) <= 1 {
 			count++
 		}
 	})
-	bonus := 5.0
-	for i := 0; i < count; i++ {
-		chance += bonus
-		bonus *= 0.8
+	if count == 0 {
+		return 0
 	}
-	return min(100, max(0, chance))
+	chance := 100 - 75*math.Pow(0.97, float64(count-1))
+	return min(100, max(0, applyWeatherToDetection(chance, weatherAt(state.Map, core.Coord))))
 }
 
 // resolveReconExposure 回合末处理跟踪中的舰载与岸基侦察机：暴露判定 + 敌方 CAP 尝试攻击。
@@ -1296,6 +1287,10 @@ func resolveReconExposure(state *State) []EngineEvent {
 			events = append(events, EngineEvent{Type: "recon_spotted", Audience: enemy, Text: "侦察机位置被发现：" + core.Coord})
 		}
 		if !reconInEnemyCAPRange(*state, core.Coord, enemy) {
+			continue
+		}
+		// 只拦截已经被发现的跟踪机：雷达、目视或侦察扇面没照到的小编队，CAP 不知道去哪找。
+		if !visibleAirTaskFaction(*state, enemy, recon) {
 			continue
 		}
 		chance := reconCAPAttackChance(*state, recon)

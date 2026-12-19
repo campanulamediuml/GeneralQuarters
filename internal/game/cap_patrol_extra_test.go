@@ -28,8 +28,9 @@ func TestReconInterceptedByCAP(t *testing.T) {
 		state := sandboxState(t)
 		target := fleetMembers(&state, "TG-B")[0].Coord
 		recon := &AirUnit{AircraftState: AircraftState{ID: "r", Faction: "A", Kind: "recon", Model: "F6F-5P", Status: "recon", Strength: 1,
-			Coord: target, OriginCoord: "0602", TrackingFleetID: "TG-B", RemainingRange: 10, MaxRange: 16}, CarrierID: "a2-cv-01",
+			TaskID: "r-task", Coord: target, OriginCoord: "0602", TrackingFleetID: "TG-B", RemainingRange: 10, MaxRange: 16}, CarrierID: "a2-cv-01",
 		}
+		state.AirContacts = map[string]map[string]*AirContact{"B": {"r-task": {TaskID: "r-task", Faction: "A", Coord: target, Count: 1, SizeBand: AirSizeSmall}}}
 		state.Aircraft = map[string]*AirUnit{
 			"r":     recon,
 			"cap-b": {AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Status: "cap", TaskID: "cap-b", PatrolCoord: target}, CarrierID: "b-cv-01"},
@@ -59,6 +60,7 @@ func TestGroundReconInterceptedByCAP(t *testing.T) {
 		cap := &AirfieldAirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Status: "cap", TaskID: "cap-b", PatrolCoord: target, Coord: target}, AirfieldID: "af-b-sentry"}
 		state.Aircraft = map[string]*AirUnit{}
 		state.GroundAir = map[string]*AirfieldAirUnit{recon.ID: recon, relief.ID: relief, cap.ID: cap}
+		state.AirContacts = map[string]map[string]*AirContact{"B": {recon.TaskID: {TaskID: recon.TaskID, Faction: "A", Coord: target, Count: 1, SizeBand: AirSizeSmall}}}
 		state.RNGState = seed
 		events := resolveReconExposure(&state)
 		intercepted = recon.Returning || recon.Damaged || state.GroundAir[recon.ID] == nil
@@ -100,17 +102,18 @@ func TestReconCAPAttackHasNoRadarDirectionBonus(t *testing.T) {
 		}
 		state.Units[carrierID].Coord = target
 		state.Aircraft = map[string]*AirUnit{"cap": {AircraftState: AircraftState{ID: "cap", Faction: capFaction, Status: "cap", TaskID: "cap", PatrolCoord: target}, CarrierID: carrierID}}
-		if got := reconCAPAttackChance(state, recon); got != 55 {
-			t.Fatalf("%s 的 CAP 攻击跟踪机应为基础 50%% + 单算子 5%%，不含雷达引导，实际 %.0f%%", capFaction, got)
+		if got := reconCAPAttackChance(state, recon); got != 25 {
+			t.Fatalf("%s 的单架 CAP 拦截跟踪机应为 25%%，不含雷达引导，实际 %.0f%%", capFaction, got)
 		}
 	}
 }
 
-func TestReconCAPAttackHasDiminishingReturns(t *testing.T) {
+// CAP 群只做一次拦截判定：第一架 25%，之后每架吃掉剩余差距的 3%（渐近 100%），不再封顶。
+func TestReconCAPAttackScalesWithGroupSize(t *testing.T) {
 	for _, test := range []struct {
 		count int
 		want  float64
-	}{{1, 55}, {2, 59}, {3, 62.2}, {4, 64.76}, {10, 72.31564544}, {100, 75}} {
+	}{{1, 25}, {2, 27.25}, {4, 100 - 75*math.Pow(0.97, 3)}, {12, 100 - 75*math.Pow(0.97, 11)}, {48, 100 - 75*math.Pow(0.97, 47)}, {200, 100 - 75*math.Pow(0.97, 199)}} {
 		state := sandboxState(t)
 		target := fleetMembers(&state, "TG-B")[0].Coord
 		recon := &AirUnit{AircraftState: AircraftState{ID: "recon", Faction: "B", Status: "recon", Coord: target}}
@@ -136,5 +139,43 @@ func TestDCTModifierWhenWarned(t *testing.T) {
 	}
 	if dctValue(&state, ship, true) != 6 {
 		t.Fatal("被提前发现时 DCT 应 +1")
+	}
+}
+
+// 拦截判定乘侦察机所在格的目视天气系数：多云 ×0.5、降雨 ×0.25、风暴 ×0.1。
+func TestReconCAPAttackWeather(t *testing.T) {
+	state := sandboxState(t)
+	target := fleetMembers(&state, "TG-B")[0].Coord
+	recon := &AirUnit{AircraftState: AircraftState{ID: "recon", Faction: "B", Status: "recon", Coord: target}}
+	state.Units["a2-cv-01"].Coord = target
+	state.Aircraft = map[string]*AirUnit{"cap": {AircraftState: AircraftState{ID: "cap", Faction: "A", Status: "cap", TaskID: "cap", PatrolCoord: target}, CarrierID: "a2-cv-01"}}
+	for weather, want := range map[string]float64{"": 25, "cloud": 12.5, "rain": 6.25, "storm": 2.5} {
+		state.Map.Cells = nil
+		if weather != "" {
+			state.Map.Cells = []MapCell{{Coord: target, Weather: weather}}
+		}
+		if got := reconCAPAttackChance(state, recon); math.Abs(got-want) > 1e-9 {
+			t.Fatalf("%s 天气下单架 CAP 拦截率应为 %.2f%%，实际 %.2f%%", weather, want, got)
+		}
+	}
+}
+
+// 没被雷达/目视/扇面发现的跟踪机，CAP 不会去拦截。
+func TestUndiscoveredReconNotInterceptedByCAP(t *testing.T) {
+	for seed := uint64(1); seed <= 200; seed++ {
+		state := sandboxState(t)
+		target := fleetMembers(&state, "TG-B")[0].Coord
+		recon := &AirUnit{AircraftState: AircraftState{ID: "r", Faction: "A", Kind: "recon", Status: "recon", Strength: 1, TaskID: "r-task",
+			Coord: target, OriginCoord: "0602", TrackingFleetID: "TG-B", RemainingRange: 10, MaxRange: 16}, CarrierID: "a2-cv-01"}
+		state.Aircraft = map[string]*AirUnit{
+			"r":     recon,
+			"cap-b": {AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Status: "cap", TaskID: "cap-b", PatrolCoord: target}, CarrierID: "b-cv-01"},
+		}
+		state.Units["b-cv-01"].Coord = target
+		state.RNGState = seed
+		resolveReconExposure(&state)
+		if recon.Returning || recon.Damaged || state.Aircraft["r"] == nil {
+			t.Fatalf("未发现的侦察机不应被 CAP 拦截（种子 %d）", seed)
+		}
 	}
 }

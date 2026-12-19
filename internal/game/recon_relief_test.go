@@ -119,6 +119,7 @@ func TestCAPInterceptHandsOffWithoutRemoteRefresh(t *testing.T) {
 		original.Maintenance = 0
 		original.TrackingFleetID = fleetID
 		state.Aircraft = map[string]*AirUnit{original.ID: original, relief.ID: relief, cap.ID: cap}
+		state.AirContacts = map[string]map[string]*AirContact{"B": {"task-a": {TaskID: "task-a", Faction: "A", Coord: target, Count: 1, SizeBand: AirSizeSmall}}}
 		relief.TrackingFleetID = ""
 		state.RNGState = seed
 		resolveReconExposure(&state)

@@ -52,8 +52,8 @@ func farWaterCoord(t *testing.T, state State, near, defender string, within int)
 func TestGroundStrikeInterceptedByRadar(t *testing.T) {
 	state := sandboxState(t)
 	state.Year = 1944 // 1944 年美军引导成功率 60%；夹具剧本是 1942 年，只有 10%
-	// 美军航母停在 0606：机载雷达 1 格内 90%，再加一座 1 格内 100% 的机场雷达兜底，
-	// 这条用例要的是"必定截获"，不靠运气。
+	// 美军航母停在 0606：机载雷达 1 格内表值 90%，再加一座 1 格内表值 100% 的机场雷达兜底。
+	// 单机编队只吃表值的 10%（9% + 10%），1944 年引导 60%，下面按种子重掷到截获 + 引导成功为止。
 	state.Units["a2-cv-01"].Coord = "0606"
 	state.Airfields["tst-radar"] = &Airfield{ID: "tst-radar", Faction: "A", Name: "测试雷达站", Type: AirfieldMedium,
 		Coord: "0606", Radar: true, Strength: 20, MaxStrength: 20, Runways: 2}
@@ -67,7 +67,15 @@ func TestGroundStrikeInterceptedByRadar(t *testing.T) {
 		TargetCoord: "0602", RemainingRange: 30, MaxRange: 30, Loadout: LoadoutBombTank}, AirfieldID: "tst-airfield"}
 	state.GroundAir = map[string]*AirfieldAirUnit{bomber.ID: bomber}
 
-	events := advanceGroundAttack(&state, bomber)
+	events := []EngineEvent{}
+	for seed := uint64(1); seed <= 2000; seed++ {
+		state.RNGState = seed
+		bomber.WarnedIntercept = false
+		events = advanceGroundAttack(&state, bomber)
+		if hasEventType(events, "radar_contact") && hasEventType(events, "cap_intercepted") {
+			break
+		}
+	}
 	if !hasEventType(events, "radar_contact") || !hasEventType(events, "cap_intercepted") {
 		t.Fatalf("陆基打击编队应触发雷达截获和 CAP 前出：%v", events)
 	}

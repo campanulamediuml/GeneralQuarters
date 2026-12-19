@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"sort"
 )
 
@@ -303,8 +304,9 @@ func visibleAirTaskFaction(state State, observer string, source Aircraft) bool {
 	return false
 }
 
-// rollRadarDetectionAt 让 observer 的舰船与机场雷达对 coord 处的敌方编队做一次探测判定。
-func rollRadarDetectionAt(state *State, observer, coord string) (bool, string) {
+// rollRadarDetectionAt 让 observer 的舰船与机场雷达对 coord 处、共 count 架未脱离的敌方编队
+// 做一次探测判定：每部雷达各自按 detectionChance 掷一次，任一成功即发现。
+func rollRadarDetectionAt(state *State, observer, coord string, count int) (bool, string) {
 	if state == nil || observer == "" || coord == "" {
 		return false, ""
 	}
@@ -313,12 +315,10 @@ func rollRadarDetectionAt(state *State, observer, coord string) (bool, string) {
 		if ship.Faction != observer {
 			continue
 		}
-		chance := radarDetectionChance(*state, ship, Distance(ship.Coord, coord))
+		hasRadar := ship.Card.AirRadar && !EnsureDamage(ship).AirRadarDisabled
+		chance := detectionChance(*state, radarDetectionChance(*state, ship, Distance(ship.Coord, coord)), hasRadar, count, coord)
 		if chance <= 0 {
 			continue
-		}
-		if !ship.Card.AirRadar || EnsureDamage(ship).AirRadarDisabled {
-			chance = applyWeatherToDetection(chance, weatherAt(state.Map, coord))
 		}
 		if probabilityRoll(&state.RNGState) <= chance {
 			return true, ship.Name
@@ -337,10 +337,11 @@ func rollRadarDetectionAt(state *State, observer, coord string) (bool, string) {
 		// 机场用自己的雷达表（美军 100/80/60/40/20，日军 80/60/40/20/0），
 		// 没装雷达就只走"1 hex 内 30%"那一行，并且吃天气惩罚。
 		distance := Distance(airfield.Coord, coord)
-		chance := airfieldRadarChance(*state, airfield.Faction, distance)
+		base := airfieldRadarChance(*state, airfield.Faction, distance)
 		if !airfield.Radar {
-			chance = applyWeatherToDetection(noRadarChance(distance), weatherAt(state.Map, coord))
+			base = noRadarChance(distance)
 		}
+		chance := detectionChance(*state, base, airfield.Radar, count, coord)
 		if chance <= 0 {
 			continue
 		}
@@ -365,7 +366,13 @@ func detectAirTaskByRadar(state *State, observer string, source Aircraft) []Engi
 	if coord == "" {
 		return nil
 	}
-	detected, detectorName := rollRadarDetectionAt(state, observer, coord)
+	count := 0
+	forEachTaskAircraft(state, aircraft.TaskID, func(member Aircraft) {
+		if airborne(member) && !member.Core().Returning {
+			count++
+		}
+	})
+	detected, detectorName := rollRadarDetectionAt(state, observer, coord, count)
 	if !detected {
 		return nil
 	}
@@ -382,15 +389,45 @@ func detectAirTaskByRadar(state *State, observer string, source Aircraft) []Engi
 	return nil
 }
 
-// applyWeatherToDetection 给未装备雷达的观察者套天气惩罚（规则书 717–722 行）。
+// airVisibilityFactor 是来袭编队规模对雷达发现率的系数（规则书 9.3）：
+// 单机只有表值的 10%，每多一架吃掉剩余差距的 5%，渐近表值的 85%。
+func airVisibilityFactor(count int) float64 {
+	if count < 1 {
+		count = 1
+	}
+	return 0.1 + 0.75*(1-math.Pow(0.95, float64(count-1)))
+}
+
+// detectionChance 把探测表值乘上来袭编队规模和敌机所在格的天气。
+// 有雷达的单位：晴 1、多云 0.5、降雨 0.25、风暴 0.25；没有雷达的：晴 1、多云 0.5、降雨 0.25、风暴 0.1。
+func detectionChance(state State, base float64, hasRadar bool, count int, coord string) float64 {
+	chance := base * airVisibilityFactor(count)
+	if hasRadar {
+		return applyRadarWeatherToDetection(chance, weatherAt(state.Map, coord))
+	}
+	return applyWeatherToDetection(chance, weatherAt(state.Map, coord))
+}
+
+// applyWeatherToDetection 给未装备雷达的观察者套天气惩罚。
 func applyWeatherToDetection(chance float64, weather string) float64 {
 	switch weather {
 	case "cloud":
 		return chance * 0.5
 	case "rain":
-		return chance * 0.35
+		return chance * 0.25
 	case "storm":
-		return chance * 0.2
+		return chance * 0.1
+	}
+	return chance
+}
+
+// applyRadarWeatherToDetection 给装备雷达的观察者套天气惩罚：雷达受降雨影响，风暴不再额外减弱。
+func applyRadarWeatherToDetection(chance float64, weather string) float64 {
+	switch weather {
+	case "cloud":
+		return chance * 0.5
+	case "rain", "storm":
+		return chance * 0.25
 	}
 	return chance
 }
@@ -514,7 +551,7 @@ func resolveAirVisibility(state *State) []EngineEvent {
 			}
 
 			// 2) 本回合雷达实时探测（每个编队每回合判定一次）。
-			if detected, detectorName := rollRadarDetectionAt(state, observer, coord); detected {
+			if detected, detectorName := rollRadarDetectionAt(state, observer, coord, len(entry.members)); detected {
 				revealAirTask(state, observer, leader, "radar")
 				if !wasVisible {
 					if contact := state.AirContacts[observer][taskID]; contact != nil {

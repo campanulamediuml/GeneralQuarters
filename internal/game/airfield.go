@@ -3498,7 +3498,7 @@ func interceptIncoming(state *State, faction, coord string, attackers []*AirUnit
 	if !radarReachable(*state, defender, coord) {
 		return events
 	}
-	if !radarDetects(*state, defender, coord) {
+	if !radarDetects(*state, defender, coord, len(attackers)) {
 		events = append(events, EngineEvent{Type: "radar_missed", Audience: defender, Text: "雷达未能截获来袭编队，CAP 未能前出"})
 		return events
 	}
@@ -4097,7 +4097,10 @@ func resolvePortSupply(state *State) []EngineEvent {
 // radarDetectionChance 按单位类型和距离给出"每回合发现来袭编队"的概率。
 // 距离表来自 FactionRules：主力舰对空雷达美日不同（90/70/50/30/10 对 85/65/45/25/5），
 // 其余带雷达舰船和没雷达的单位用同一张表。
+// 同格（距离 0）按 1 hex 那一档算：停在舰队头顶的侦察机吃的就是最近一档。
+// 这里只返回表值；来袭编队规模和天气在 detectionChance 里统一乘。
 func radarDetectionChance(state State, unit *Unit, distance int) float64 {
+	distance = detectionDistance(distance)
 	if unit == nil || distance < 1 || distance > 5 {
 		return 0
 	}
@@ -4121,32 +4124,31 @@ func airfieldRadarChance(state State, faction string, distance int) float64 {
 
 // noRadarChance 是没装雷达的单位在 1 hex 内的发现概率（规则书 742 行）。
 func noRadarChance(distance int) float64 {
-	if distance != 1 {
+	if detectionDistance(distance) != 1 {
 		return 0
 	}
 	return 30
 }
 
-// radarDetects 判定防守方雷达是否发现位于 coord 的来袭编队。
-func radarDetects(state State, defender, coord string) bool {
+// detectionDistance 把"同格"归到 1 hex 一档，其余距离原样返回。
+func detectionDistance(distance int) int {
+	if distance < 1 {
+		return 1
+	}
+	return distance
+}
+
+// radarDetects 判定防守方雷达是否发现位于 coord、共 count 架的来袭编队。
+func radarDetects(state State, defender, coord string, count int) bool {
 	for _, id := range sortedUnitIDs(state.Units) {
 		ship := state.Units[id]
 		if ship.Faction != defender {
 			continue
 		}
-		chance := radarDetectionChance(state, ship, Distance(ship.Coord, coord))
+		hasRadar := ship.Card.AirRadar && !EnsureDamage(ship).AirRadarDisabled
+		chance := detectionChance(state, radarDetectionChance(state, ship, Distance(ship.Coord, coord)), hasRadar, count, coord)
 		if chance <= 0 {
 			continue
-		}
-		if !ship.Card.AirRadar || EnsureDamage(ship).AirRadarDisabled {
-			switch weatherAt(state.Map, coord) {
-			case "cloud":
-				chance *= 0.5
-			case "rain":
-				chance *= 0.35
-			case "storm":
-				chance *= 0.2
-			}
 		}
 		if probabilityRoll(&state.RNGState) <= chance {
 			return true
@@ -4159,10 +4161,11 @@ func radarDetects(state State, defender, coord string) bool {
 			continue
 		}
 		distance := Distance(airfield.Coord, coord)
-		chance := airfieldRadarChance(state, airfield.Faction, distance)
+		base := airfieldRadarChance(state, airfield.Faction, distance)
 		if !airfield.Radar {
-			chance = applyWeatherToDetection(noRadarChance(distance), weatherAt(state.Map, coord))
+			base = noRadarChance(distance)
 		}
+		chance := detectionChance(state, base, airfield.Radar, count, coord)
 		if chance <= 0 {
 			continue
 		}
@@ -4187,7 +4190,7 @@ func radarReachable(state State, defender, coord string) bool {
 		if airfield == nil || airfield.Faction != defender {
 			continue
 		}
-		distance := Distance(airfield.Coord, coord)
+		distance := detectionDistance(Distance(airfield.Coord, coord))
 		if airfield.Radar {
 			if airfieldRadarChance(state, airfield.Faction, distance) > 0 {
 				return true
