@@ -959,7 +959,7 @@
    "range": 9,
    "air_combat": 1,
    "anti_ship": 1,
-   "anti_ground": 2,
+   "anti_ground": 1,
    "bomb_capable": true
   },
   {
@@ -1041,7 +1041,7 @@
    "range": 40,
    "air_combat": 0,
    "anti_ship": 0,
-   "anti_ground": 1,
+   "anti_ground": 0,
    "seaplane": true,
    "airfield_only": true
   },
@@ -1074,7 +1074,7 @@
    "strength": 3,
    "range": 37,
    "air_combat": 3,
-   "anti_ship": 1,
+   "anti_ship": 2,
    "anti_ground": 2,
    "bomb_capable": true,
    "airfield_only": true

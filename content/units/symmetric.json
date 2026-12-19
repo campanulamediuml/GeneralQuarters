@@ -3420,7 +3420,7 @@
    "range": 14,
    "air_combat": 1,
    "anti_ship": 3,
-   "anti_ground": 1,
+   "anti_ground": 3,
    "bomb_capable": true
   },
   {
@@ -3466,7 +3466,7 @@
    "range": 12,
    "air_combat": 1,
    "anti_ship": 0,
-   "anti_ground": 1,
+   "anti_ground": 0,
    "seaplane": true
   },
   {
@@ -3481,7 +3481,7 @@
    "range": 40,
    "air_combat": 0,
    "anti_ship": 0,
-   "anti_ground": 1,
+   "anti_ground": 0,
    "seaplane": true,
    "airfield_only": true
   },
@@ -3527,7 +3527,7 @@
    "range": 23,
    "air_combat": 1,
    "anti_ship": 2,
-   "anti_ground": 1,
+   "anti_ground": 2,
    "bomb_capable": true
   },
   {
@@ -3542,7 +3542,7 @@
    "range": 23,
    "air_combat": 0,
    "anti_ship": 2,
-   "anti_ground": 1,
+   "anti_ground": 2,
    "bomb_capable": true,
    "torpedo_capable": true
   },
@@ -3573,7 +3573,7 @@
    "range": 15,
    "air_combat": 0,
    "anti_ship": 2,
-   "anti_ground": 1,
+   "anti_ground": 2,
    "bomb_capable": true,
    "torpedo_capable": true
   },
@@ -3604,7 +3604,7 @@
    "range": 48,
    "air_combat": 0,
    "anti_ship": 0,
-   "anti_ground": 1,
+   "anti_ground": 0,
    "seaplane": true,
    "airfield_only": true
   }

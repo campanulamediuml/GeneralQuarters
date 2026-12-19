@@ -102,7 +102,7 @@ func TestCoralRealLandBasedAirGroups(t *testing.T) {
 		t.Fatalf("P-39 数据不对：%+v", p39)
 	}
 	b25 := state.GroundAir["af-a-moresby-b25-1"]
-	if b25 == nil || b25.Strength != 3 || b25.AirCombat != 2 || b25.AntiShip != 1 || b25.AntiGround != 2 || !b25.AirfieldOnly {
+	if b25 == nil || b25.Strength != 3 || b25.AirCombat != 2 || b25.AntiShip != 2 || b25.AntiGround != 2 || !b25.AirfieldOnly {
 		t.Fatalf("B-25 数据不对：%+v", b25)
 	}
 	// 舰载机（SBD / A6M）不能被标记成陆基。

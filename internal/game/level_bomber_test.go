@@ -202,7 +202,7 @@ func TestCoralRealVilaAndCairns(t *testing.T) {
 	}
 	b17 := state.GroundAir["af-a-townsville-b17-1"]
 	if b17 == nil || b17.Kind != "strategic_bomber" || b17.Strength != 3 || b17.AirCombat != 3 ||
-		b17.AntiShip != 1 || b17.AntiGround != 2 || b17.BaseRange != 37 {
+		b17.AntiShip != 2 || b17.AntiGround != 2 || b17.BaseRange != 37 {
 		t.Fatalf("B-17 数据不对：%+v", b17)
 	}
 	pby := state.GroundAir["af-a-vila-pby-1"]
