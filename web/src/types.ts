@@ -193,6 +193,8 @@ export interface AirUnit {
   tracking_fleet_id?: string
   confusion?: boolean
   damaged?: boolean
+  /** 战斗机本次出动已打空弹药：仍在场但开火无效，本场空战后脱离返航，落地整备后清除。 */
+  ammo_out?: boolean
   maintenance?: number
   /** 整备进度：0=还没整备完，1=整备回合已走完。 */
   service_turns?: number

@@ -44,8 +44,8 @@ type FactionRules struct {
 	OtherRadar [5]float64
 	NoRadar    [5]float64
 
-	// AmmunitionDepletion 是每场空战结束后单架战斗机弹药耗尽的概率（%），
-	// 与兵力比和开火次数无关：CAP 和护航都按场数线性消耗，日军打空得更快。
+	// AmmunitionDepletion 是战斗机每次开火后打空弹药的概率（%），
+	// 每架每次开火独立判定：一场空战两轮就是两次，多波次来袭一场一场累积，日军打空得更快。
 	AmmunitionDepletion float64
 
 	// ElitePilotBonus：开战初期精锐机组，1942 年及以前日军机组掷 DC 时升一档（不改卡面数值）。
@@ -137,7 +137,7 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		CapitalShipRadar:          [5]float64{60, 40, 20, 0, 0},
 		OtherRadar:                [5]float64{60, 40, 20, 0, 0},
 		NoRadar:                   [5]float64{30, 0, 0, 0, 0},
-		AmmunitionDepletion:       25,
+		AmmunitionDepletion:       10,
 		DeckDestroyChance:         1,
 		HeavyAADivisor:            2,
 		RadarCAPChance:            100,
@@ -151,7 +151,7 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.RadioPenaltyPerHex = 20
 		rules.AirfieldRadar = [5]float64{80, 60, 40, 20, 0}
 		rules.CapitalShipRadar = [5]float64{85, 65, 45, 25, 5}
-		rules.AmmunitionDepletion = 50
+		rules.AmmunitionDepletion = 20
 		rules.ShortRangeEngagePenalty = 50
 		rules.DeckDestroyChance = 10
 		rules.SurpriseTorpedoBonus = 2
@@ -258,8 +258,8 @@ func radarCAPChanceFor(doctrine string, year int) float64 {
 	}
 }
 
-// AmmunitionDepletionChance 是每场空战结束后单架战斗机弹药耗尽的概率（%）。
-// 不看兵力比也不看开火次数：多波次空袭靠场数把 CAP 和护航一层层耗空。
+// AmmunitionDepletionChance 是战斗机每次开火后打空弹药的概率（%）。
+// 不看兵力比：一场两轮的空战每架最多判两次，多波次空袭靠开火次数把 CAP 和护航一层层耗空。
 func (r FactionRules) AmmunitionDepletionChance() float64 {
 	return r.AmmunitionDepletion
 }

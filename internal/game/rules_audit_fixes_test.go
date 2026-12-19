@@ -342,11 +342,11 @@ func TestRadarDamageTableSplitsFireControlAndSurfaceRadar(t *testing.T) {
 	}
 }
 
-// 9.4 每场空战按阵营固定概率判弹药耗尽；9.5/9.6 投弹概率边界 0–100%（仅高空 5% 保底）；1.3/6.2 鱼雷沉没中止后续 DCT。
+// 9.4 战斗机每次开火按阵营固定概率判弹药耗尽；9.5/9.6 投弹概率边界 0–100%（仅高空 5% 保底）；1.3/6.2 鱼雷沉没中止后续 DCT。
 func TestAmmoRatioHitBoundsAndTorpedoSinkStop(t *testing.T) {
 	state := State{Doctrines: map[string]string{"A": "us"}}
-	if got := ammunitionDepletionChance(state, "A"); got != 25 {
-		t.Fatalf("美军每场空战弹药耗尽率应为 25%%，实际 %.0f%%", got)
+	if got := ammunitionDepletionChance(state, "A"); got != 10 {
+		t.Fatalf("美军每次开火弹药耗尽率应为 10%%，实际 %.0f%%", got)
 	}
 
 	// 普通轰炸机在极高轻防空+恶劣条件下降至 0%（不再被硬保底 5%）。

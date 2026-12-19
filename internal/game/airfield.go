@@ -1370,6 +1370,9 @@ func ValidateGroundAirOrder(state State, order Order) error {
 		if aircraft.Damaged || aircraft.Maintenance > 0 {
 			return fmt.Errorf("损伤或检修中的算子必须完成修复后才能分配任务")
 		}
+		if aircraft.AmmoOut {
+			return fmt.Errorf("%s已打空弹药，必须落地整备后才能再次出动", aircraft.Model)
+		}
 		list = append(list, aircraft)
 	}
 	if airfield == nil {
@@ -2568,6 +2571,7 @@ func projectGroundTaskIntoAircraft(state *State, taskID string) func() {
 				continue
 			}
 			original.Damaged = original.Damaged || unit.Damaged
+			original.AmmoOut = original.AmmoOut || unit.AmmoOut
 			original.Returning = unit.Returning
 			original.OpportunityAttack = unit.OpportunityAttack
 			original.Strength = unit.Strength
@@ -2611,6 +2615,7 @@ func projectGroundAircraftIntoAircraft(state *State, aircraft *AirfieldAirUnit) 
 			return
 		}
 		original.Damaged = original.Damaged || copied.Damaged
+		original.AmmoOut = original.AmmoOut || copied.AmmoOut
 		original.Returning = copied.Returning || snapReturning
 		original.OpportunityAttack = copied.OpportunityAttack
 		original.Strength = copied.Strength
@@ -2693,6 +2698,7 @@ func landGroundAircraft(state *State, aircraft *AirfieldAirUnit, airfield *Airfi
 		return events
 	}
 	aircraft.Status = "recovery"
+	aircraft.AmmoOut = false
 	// 落地就不再是"返航中"了。以前这里留 Returning=true，整备到 ready 之后还挂着：
 	// 编队卡把地面上的飞机和空中的返航队混在一起，设目标时又因为"返航中不能改目标"
 	// 被跳过——表现就是同一波出击里有的已经回来整备、有的还在返航，剩下的永远打不出去。

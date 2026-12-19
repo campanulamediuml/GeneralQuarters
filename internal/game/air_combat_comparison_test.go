@@ -81,7 +81,7 @@ func resolveLegacyDogfightPhaseForComparison(state *State, attackers, defenders 
 			aircraft.Confusion = true
 		}
 	}
-	resolveAmmunition(state, attackers, defenders, report)
+	withdrawEmptyFighters(attackers, defenders)
 }
 
 func resolveLegacyDogfightForComparison(state *State, attackers, defenders []*AirUnit, report *AirCombatReport) {
@@ -497,7 +497,7 @@ func resolveDogfightWithoutEscortModifiersForComparison(state *State, attackers,
 			aircraft.Confusion = true
 		}
 	}
-	resolveAmmunition(state, attackers, defenders, report)
+	withdrawEmptyFighters(attackers, defenders)
 }
 
 func runLargeStrikeWithoutEscortModifiers(tbfCount, sb2cCount, f6fCount, zeroStrength int, seed uint64) (float64, float64, float64) {

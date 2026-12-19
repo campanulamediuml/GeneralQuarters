@@ -29,9 +29,9 @@ func TestFactionRuleTablesAreLocked(t *testing.T) {
 	if jp.CapitalShipRadar != [5]float64{85, 65, 45, 25, 5} {
 		t.Fatalf("日军主力舰雷达表 %v", jp.CapitalShipRadar)
 	}
-	// 弹药耗尽按场数线性消耗：美军每场 25%、日军 50%，与兵力比无关。
-	if us.AmmunitionDepletionChance() != 25 || jp.AmmunitionDepletionChance() != 50 {
-		t.Fatalf("每场空战弹药耗尽率 us=%v jp=%v", us.AmmunitionDepletionChance(), jp.AmmunitionDepletionChance())
+	// 弹药耗尽按开火次数消耗：美军每次开火 10%、日军 20%，与兵力比无关。
+	if us.AmmunitionDepletionChance() != 10 || jp.AmmunitionDepletionChance() != 20 {
+		t.Fatalf("每次开火弹药耗尽率 us=%v jp=%v", us.AmmunitionDepletionChance(), jp.AmmunitionDepletionChance())
 	}
 	if jp.DeckDestroyChance != 10 || us.DeckDestroyChance != 1 {
 		t.Fatalf("甲板报废概率 us=%v jp=%v", us.DeckDestroyChance, jp.DeckDestroyChance)

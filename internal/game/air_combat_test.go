@@ -1,6 +1,9 @@
 package game
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestAirCombatChanceTable(t *testing.T) {
 	cases := []struct {
@@ -63,15 +66,18 @@ func TestStrikeAllowsEscortFighters(t *testing.T) {
 
 func TestAirStrikeResolvesCAPAndReturns(t *testing.T) {
 	state := sandboxState(t)
-	state.Aircraft = map[string]*AirUnit{
-		"strike-a": {AircraftState: AircraftState{ID: "strike-a", Faction: "A", Model: "SB2C", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12}, CarrierID: "a2-cv-01"},
-		"strike-b": {AircraftState: AircraftState{ID: "strike-b", Faction: "A", Model: "SB2C", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12}, CarrierID: "a2-cv-01"},
-		"escort-a": {AircraftState: AircraftState{ID: "escort-a", Faction: "A", Model: "F6F", Kind: "fighter", Status: "attack", Strength: 2, AirCombat: 5, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 13, MaxRange: 13}, CarrierID: "a2-cv-01"},
-		"cap-b":    {AircraftState: AircraftState{ID: "cap-b", Faction: "B", Model: "A6M", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", Coord: "0608", RemainingRange: 13, MaxRange: 13}, CarrierID: "b-cv-01"},
-	}
 	// 目标舰队必须和 CAP 母舰同格，否则 CAP 不会进入拦截范围
 	state.Units["b-cv-01"].Coord = "0608"
-	disablePilotTrigger(t) // 这条回归依赖固定随机序列，先关掉 DC 掷骰
+	strikeAircraft := func() map[string]*AirUnit {
+		return map[string]*AirUnit{
+			"strike-a": {AircraftState: AircraftState{ID: "strike-a", Faction: "A", Model: "SB2C", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12}, CarrierID: "a2-cv-01"},
+			"strike-b": {AircraftState: AircraftState{ID: "strike-b", Faction: "A", Model: "SB2C", Kind: "dive_bomber", Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12}, CarrierID: "a2-cv-01"},
+			"escort-a": {AircraftState: AircraftState{ID: "escort-a", Faction: "A", Model: "F6F", Kind: "fighter", Status: "attack", Strength: 2, AirCombat: 5, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 13, MaxRange: 13}, CarrierID: "a2-cv-01"},
+			"cap-b":    {AircraftState: AircraftState{ID: "cap-b", Faction: "B", Model: "A6M", Kind: "fighter", Status: "cap", Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", Coord: "0608", RemainingRange: 13, MaxRange: 13}, CarrierID: "b-cv-01"},
+		}
+	}
+	disablePilotTrigger(t) // 这条回归依赖随机序列，先关掉 DC 掷骰
+	state.Aircraft = strikeAircraft()
 	state.RNGState = 1
 	events := resolveAirStrike(&state, "strike-a", "0608")
 	if len(state.AirCombats) != 1 {
@@ -81,14 +87,28 @@ func TestAirStrikeResolvesCAPAndReturns(t *testing.T) {
 	if report.AttackerCount != 3 || report.DefenderCount != 1 || report.AttackerFaction != "A" || report.DefenderFaction != "B" {
 		t.Fatalf("空战报告双方错误：%+v", report)
 	}
-	switch report.Winner {
-	case "A", "draw":
-	case "B":
-		t.Fatalf("仍有攻击机/护航机存活且 CAP 被打退时不应判 CAP 获胜：%+v", report)
+	// 回归点：CAP 被打退（被击落或打空弹药返航）且攻击方还有算子在战斗里时，
+	// 获胜方不能因为攻击机"标记返航"就判成全灭。空战里的随机判定很多（命中、弹药），
+	// 单个种子不一定落在这个分支，所以扫一段种子找符合前提的局面。
+	checked := 0
+	for seed := uint64(1); seed <= 400 && checked < 30; seed++ {
+		state.Aircraft = strikeAircraft()
+		state.AirCombats = nil
+		state.RNGState = seed
+		resolveAirStrike(&state, "strike-a", "0608")
+		outcome := state.AirCombats[0]
+		cap := state.Aircraft["cap-b"]
+		// CAP 被打退（击落或打空返航），且攻击方还有算子在战斗里（没被全数击落/打退）。
+		if cap != nil && !cap.Returning || outcome.AttackerLosses+outcome.AttackerDisabled >= 3 {
+			continue
+		}
+		checked++
+		if outcome.Winner != "A" && outcome.Winner != "draw" {
+			t.Fatalf("种子 %d：仍有攻击机存活且 CAP 被打退，却判 %s 获胜：%+v", seed, outcome.Winner, outcome)
+		}
 	}
-	// 回归点：获胜方不能因为攻击机"标记返航"就判成全灭
-	if alive := len(activeAircraft(&state, []*AirUnit{state.Aircraft["escort-a"], state.Aircraft["strike-b"]})); alive > 0 && report.Winner != "A" && report.Winner != "draw" {
-		t.Fatalf("幸存攻击机被返航状态误判为全灭：%+v", report)
+	if checked == 0 {
+		t.Fatal("400 个种子里没有出现 CAP 被打退且攻击机存活的局面")
 	}
 	if contact := state.Contacts["A"]["TG-B"]; contact == nil || contact.Level != 4 {
 		t.Fatalf("空袭接敌后情报没有提升到4：%+v", contact)
@@ -151,56 +171,136 @@ func TestAviationQueuePositionsFollowPriority(t *testing.T) {
 	}
 }
 
-func TestAmmunitionDepletionPerCombat(t *testing.T) {
-	// 阵营 A 用美军 25%、B 用日军 50%：每场空战固定概率，与兵力比无关。
+func TestAmmunitionDepletionPerShot(t *testing.T) {
+	// 阵营 A 用美军每次开火 10%、B 用日军 20%；没配 doctrine 的第三方走中立表 10%。
 	doctrine := map[string]string{"A": "us", "B": "japan"}
 	state := State{Doctrines: doctrine}
-	for faction, want := range map[string]float64{"A": 25, "B": 50, "C": 25} {
+	for faction, want := range map[string]float64{"A": 10, "B": 20, "C": 10} {
 		if got := ammunitionDepletionChance(state, faction); got != want {
-			t.Fatalf("%s每场空战弹药耗尽率=%v，期望%v", faction, got, want)
+			t.Fatalf("%s每次开火弹药耗尽率=%v，期望%v", faction, got, want)
 		}
 	}
 }
 
+// 每次开火独立判一次：单次攻击的耗尽率 ≈ 10%/20%，两轮的遭遇空战 ≈ 1-(1-p)^2。
+func TestAmmunitionRollsOncePerShot(t *testing.T) {
+	countDepleted := func(faction string, rounds int) int {
+		depleted := 0
+		for seed := uint64(1); seed <= 4000; seed++ {
+			state := State{RNGState: seed, Doctrines: map[string]string{"A": "us", "B": "japan"}, Aircraft: map[string]*AirUnit{}}
+			// 一个打两个弱靶：靶机对空 0 很难打中它，两个靶也够它两轮都有目标可开火。
+			attacker := &AirUnit{AircraftState: AircraftState{ID: "f", Faction: faction, Kind: "fighter", AirCombat: 5, Strength: 4}}
+			state.Aircraft[attacker.ID] = attacker
+			var targets []*AirUnit
+			for index := 0; index < 2; index++ {
+				target := &AirUnit{AircraftState: AircraftState{ID: "t" + itoa(index), Faction: "B", Kind: "fighter", AirCombat: 0, Strength: 4}}
+				state.Aircraft[target.ID] = target
+				targets = append(targets, target)
+			}
+			report := &AirCombatReport{}
+			if rounds == 1 {
+				resolveWithdrawalDogfight(&state, []*AirUnit{attacker}, targets, report)
+			} else {
+				resolveDogfight(&state, []*AirUnit{attacker}, targets, report)
+			}
+			if attacker.AmmoOut {
+				depleted++
+			}
+			// 打空的飞机本场结束一定脱离返航。
+			if attacker.AmmoOut && !attacker.Returning {
+				t.Fatal("打空的战斗机本场空战结束后应返航")
+			}
+		}
+		return depleted
+	}
+	// 单轮就是一次判定；两轮接近两次判定，只是靶机偶尔会先把它打退或自己打光。
+	for _, tc := range []struct {
+		faction string
+		rounds  int
+		low, up float64
+	}{
+		{"A", 1, 8, 12}, {"B", 1, 17.5, 22.5}, {"A", 2, 15.5, 22}, {"B", 2, 31, 41},
+	} {
+		got := float64(countDepleted(tc.faction, tc.rounds)) / 40
+		if got < tc.low || got > tc.up {
+			t.Errorf("%s %d 轮：耗尽率 %.1f%%，期望 %.1f%%–%.1f%%", tc.faction, tc.rounds, got, tc.low, tc.up)
+		}
+	}
+}
+
+// 轰炸机不判弹药；劣势兵力比不改变耗尽率（美军 1 打 3 仍是每次开火 10%）。
 func TestAmmunitionIgnoresRatioAndSkipsBombers(t *testing.T) {
-	for seed := uint64(1); seed <= 1024; seed++ {
-		probe := seed
-		roll := probabilityRoll(&probe)
-		if roll < 25 || roll >= 50 {
-			continue
-		}
-		// 第二骰给日军 CAP（第一名防守方战斗机）：落在 50% 以内才会耗尽。
-		if capRoll := probabilityRoll(&probe); capRoll >= 50 {
-			continue
-		}
-		fighter := &AirUnit{AircraftState: AircraftState{ID: "fighter", Faction: "A", Kind: "fighter"}}
-		bomber := &AirUnit{AircraftState: AircraftState{ID: "bomber", Faction: "A", Kind: "dive_bomber"}}
-		torpedo := &AirUnit{AircraftState: AircraftState{ID: "torpedo", Faction: "A", Kind: "torpedo_bomber"}}
-		attackers := []*AirUnit{fighter, bomber, torpedo}
-		defenders := []*AirUnit{}
+	depleted, shots := 0, 0
+	for seed := uint64(1); seed <= 3000; seed++ {
 		state := State{RNGState: seed, Doctrines: map[string]string{"A": "us", "B": "japan"}, Aircraft: map[string]*AirUnit{}}
-		for _, aircraft := range attackers {
-			state.Aircraft[aircraft.ID] = aircraft
-		}
+		fighter := &AirUnit{AircraftState: AircraftState{ID: "fighter", Faction: "A", Kind: "fighter", AirCombat: 9}}
+		bomber := &AirUnit{AircraftState: AircraftState{ID: "bomber", Faction: "A", Kind: "dive_bomber", AirCombat: 9}}
+		torpedo := &AirUnit{AircraftState: AircraftState{ID: "torpedo", Faction: "A", Kind: "torpedo_bomber", AirCombat: 9}}
+		state.Aircraft[fighter.ID], state.Aircraft[bomber.ID], state.Aircraft[torpedo.ID] = fighter, bomber, torpedo
+		var defenders []*AirUnit
 		for _, id := range []string{"cap-a", "cap-b", "cap-c"} {
-			aircraft := &AirUnit{AircraftState: AircraftState{ID: id, Faction: "B", Kind: "fighter"}}
+			aircraft := &AirUnit{AircraftState: AircraftState{ID: id, Faction: "B", Kind: "fighter", AirCombat: 0, Strength: 4}}
 			state.Aircraft[id] = aircraft
 			defenders = append(defenders, aircraft)
 		}
-		resolveAmmunition(&state, attackers, defenders, &AirCombatReport{})
-		// 1:3 的劣势不再提高耗尽率：美军固定 25%，没过就是没过。
-		if fighter.Returning {
-			t.Fatalf("骰值 %.2f 位于 25%%–50%%：美军固定 25%% 不应耗尽", roll)
+		for _, attacker := range []*AirUnit{fighter, bomber, torpedo} {
+			performAirAttack(&state, attacker, defenders, 0, nil, map[string]bool{}, &AirCombatReport{}, true)
+			shots++
 		}
-		if bomber.Returning || torpedo.Returning {
+		if bomber.AmmoOut || torpedo.AmmoOut {
 			t.Fatal("轰炸机不进行弹药耗尽判定")
 		}
-		if !defenders[0].Returning {
-			t.Fatal("日军 50%：同一骰值区间应耗尽，CAP 与护航一样按场数消耗")
+		if fighter.AmmoOut {
+			depleted++
 		}
-		return
 	}
-	t.Fatal("找不到位于 25%–50% 的测试骰值")
+	if got := float64(depleted) / 30; got < 8 || got > 12 {
+		t.Fatalf("美军 1 打 3 时每次开火耗尽率 %.1f%%，应仍为 10%% 左右", got)
+	}
+	if shots != 9000 {
+		t.Fatal("统计口径错误")
+	}
+}
+
+// 打空的战斗机仍在场：先攻表里照样有它、仍是敌方目标，但两轮都打不出任何命中。
+func TestEmptyFighterStaysInFightButCannotHit(t *testing.T) {
+	run := func(ammoOut bool) (hits int) {
+		for seed := uint64(1); seed <= 400; seed++ {
+			state := State{RNGState: seed, Doctrines: map[string]string{"A": "us", "B": "japan"}, Aircraft: map[string]*AirUnit{}}
+			attacker := &AirUnit{AircraftState: AircraftState{ID: "f", Faction: "A", Kind: "fighter", AirCombat: 9, AmmoOut: ammoOut, Strength: 4}}
+			target := &AirUnit{AircraftState: AircraftState{ID: "t", Faction: "B", Kind: "fighter", AirCombat: 0, Strength: 4}}
+			state.Aircraft[attacker.ID], state.Aircraft[target.ID] = attacker, target
+			report := &AirCombatReport{}
+			resolveDogfight(&state, []*AirUnit{attacker}, []*AirUnit{target}, report)
+			// 靶机自己也会打空弹药返航，命中只看被打退的三种结果：撤退（进检修）、损伤、摧毁。
+			if state.Aircraft[target.ID] == nil || target.Maintenance > 0 || target.Damaged {
+				hits++
+			}
+		}
+		return hits
+	}
+	if hits := run(true); hits != 0 {
+		t.Fatalf("打空的战斗机不应造成命中，实际 %d 次", hits)
+	}
+	if hits := run(false); hits == 0 {
+		t.Fatal("对照组应有命中，否则测试本身无效")
+	}
+}
+
+func TestEmptyFighterCannotLaunchUntilRearmed(t *testing.T) {
+	state := sandboxState(t)
+	aircraft := state.Aircraft["b-cv-01-fighter-x1"]
+	aircraft.AmmoOut = true
+	err := ValidateAirOrder(state, "B", Order{Type: "LAUNCH_CAP", AircraftIDs: []string{aircraft.ID}})
+	if err == nil || !strings.Contains(err.Error(), "打空弹药") {
+		t.Fatalf("打空弹药的算子不应能再次出动，实际 %v", err)
+	}
+	// 落地即整备：回到甲板/机库时清掉标记。
+	aircraft.Status = "cap"
+	LandAircraft(&state, aircraft, state.Units[aircraft.CarrierID])
+	if aircraft.AmmoOut {
+		t.Fatal("落地后应清除弹药耗尽标记")
+	}
 }
 
 func TestStrikeWeightsAndHitModifiers(t *testing.T) {

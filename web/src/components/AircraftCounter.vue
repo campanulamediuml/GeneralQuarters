@@ -99,6 +99,11 @@ const modelTitle = computed(() => skillBadge.value ? `${props.aircraft.model} ·
       class="aircraft-damaged"
       :title="aircraft.damaged ? '机体损伤：必须修复后才能再次出动' : `检修中：还需 ${aircraft.maintenance} 回合`"
     >损</span>
+    <span
+      v-else-if="aircraft.ammo_out"
+      class="aircraft-damaged aircraft-ammo"
+      title="弹药耗尽：本场空战后脱离返航，落地整备后恢复"
+    >弹</span>
     <button
       v-if="canCycle"
       type="button"

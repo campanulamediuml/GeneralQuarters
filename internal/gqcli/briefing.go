@@ -114,6 +114,17 @@ func buildAttention(in briefingInput) []attentionItem {
 		if task.Kind == "attack" && task.Staged && task.TargetCoord == "" {
 			add("info", "staged_strike", fmt.Sprintf("打击编队 %s 仍处于准备打击（staged），没有目标就不会起飞；要出击先 gq_preview_strike 再 SET_STRIKE_TARGET", task.ID))
 		}
+		if task.Kind == "cap" || task.Kind == "cover" {
+			empty := 0
+			for _, aircraft := range task.Aircraft {
+				if aircraft.AmmoOut {
+					empty++
+				}
+			}
+			if empty > 0 {
+				add("info", "cap_ammo_empty", fmt.Sprintf("编队 %s（%s）有 %d 个战斗机算子已打空弹药、本场空战后脱离返航，落地整备后按自动循环再升空；期间 CAP 变薄，若有新空袭考虑补飞", task.ID, task.Name, empty))
+			}
+		}
 		for _, aircraft := range task.Aircraft {
 			if aircraft.CannotLand {
 				add("high", "cannot_land", fmt.Sprintf("算子 %s 到点降不下去（机库/甲板已满），仍在空中消耗航程，需要改转场目标或腾出降落容量", aircraft.ID))

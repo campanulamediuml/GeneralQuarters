@@ -53,19 +53,22 @@ type AircraftState struct {
 	SearchTurns        int     `json:"search_turns"`
 	WarnedIntercept    bool    `json:"warned_intercept"`
 	OpportunityAttack  bool    `json:"opportunity_attack"`
-	TrackingFleetID    string  `json:"tracking_fleet_id"`
-	Damaged            bool    `json:"damaged"`
-	Maintenance        int     `json:"maintenance"`
-	OnCycle            bool    `json:"on_cycle"`
-	CycleKind          string  `json:"cycle_kind"`
-	CycleTaskID        string  `json:"cycle_task_id"`
-	CycleHeading       string  `json:"cycle_heading"`
-	CycleSector        int     `json:"cycle_sector"`
-	CycleTarget        string  `json:"cycle_target"`
-	CycleLoadout       Loadout `json:"cycle_loadout"`
-	CycleOptOut        bool    `json:"cycle_opt_out"`
-	DeckCycle          bool    `json:"deck_cycle"`
-	NightWarned        bool    `json:"night_warned"`
+	// AmmoOut 表示这架战斗机本次出动已经打空弹药：仍随队飞行、仍是敌方目标，
+	// 但开火不再造成命中；本场空战结束就脱离返航，落地整备后才清掉。
+	AmmoOut         bool    `json:"ammo_out,omitempty"`
+	TrackingFleetID string  `json:"tracking_fleet_id"`
+	Damaged         bool    `json:"damaged"`
+	Maintenance     int     `json:"maintenance"`
+	OnCycle         bool    `json:"on_cycle"`
+	CycleKind       string  `json:"cycle_kind"`
+	CycleTaskID     string  `json:"cycle_task_id"`
+	CycleHeading    string  `json:"cycle_heading"`
+	CycleSector     int     `json:"cycle_sector"`
+	CycleTarget     string  `json:"cycle_target"`
+	CycleLoadout    Loadout `json:"cycle_loadout"`
+	CycleOptOut     bool    `json:"cycle_opt_out"`
+	DeckCycle       bool    `json:"deck_cycle"`
+	NightWarned     bool    `json:"night_warned"`
 	// Disperse 只控制攻击任务是否分批升空，不影响投弹目标权重。
 	Disperse bool `json:"disperse"`
 }

@@ -290,50 +290,53 @@ func performAirAttackWeighted(state *State, attacker *AirUnit, targets []*AirUni
 	if target == nil {
 		return nil
 	}
+	// 开火之后判弹药：打空的这一次本身有效，从下一次开火起才无效。
+	events := expendAmmunition(state, attacker, report, attackerSide)
 	chance := airCombatChance(attacker.AirCombat+attackerBonus, target.AirCombat)
 	chance, _ = rollPilotAttackChance(state, attacker.Skill, chance)
 	if hit, _ := rollDiceTier(state, chance, diceTiers[attacker.ID]); !hit {
-		return nil
+		return events
 	}
 	hitUnits[target.ID] = true
-	outcome, events := applyAircraftHit(state, target)
+	outcome, hitEvents := applyAircraftHit(state, target)
 	// 只有"被摧毁"才算损失；撤退/损伤是退出战斗、不是被击落。
 	// 统一走 recordAircraftLoss，这样同一架飞机的多次命中不会被重复计数。
 	recordAircraftLoss(report, target, outcome, !attackerSide)
-	return events
+	return append(events, hitEvents...)
 }
 
-// ammunitionDepletionChance 是每场空战结束后单架战斗机弹药耗尽的概率，
+// ammunitionDepletionChance 是战斗机每次开火后打空弹药的概率，
 // 各阵营写在 FactionRules.AmmunitionDepletion（日军打空得更快）。
 func ammunitionDepletionChance(state State, faction string) float64 {
 	return rulesFor(state, faction).AmmunitionDepletionChance()
 }
 
-func resolveAmmunition(state *State, attackers, defenders []*AirUnit, report *AirCombatReport) []EngineEvent {
-	events := []EngineEvent{}
-	groups := []struct {
-		own     []*AirUnit
-		ownSide bool
-	}{
-		{own: attackers, ownSide: true},
-		{own: defenders, ownSide: false},
+// expendAmmunition 在一架战斗机真的开火之后判它是否打空：每架每次开火独立判定，
+// 轰炸机不判。打空的飞机标记 AmmoOut，本场空战结束后由 withdrawEmptyFighters 送回。
+func expendAmmunition(state *State, attacker *AirUnit, report *AirCombatReport, attackerSide bool) []EngineEvent {
+	if attacker.Kind != "fighter" || attacker.AmmoOut || !operationalAircraft(state, attacker) {
+		return nil
 	}
-	for _, group := range groups {
-		for _, aircraft := range group.own {
-			if aircraft.Kind != "fighter" || !operationalAircraft(state, aircraft) {
-				continue
+	if probabilityRoll(&state.RNGState) >= ammunitionDepletionChance(*state, attacker.Faction) {
+		return nil
+	}
+	attacker.AmmoOut = true
+	// 弹药耗尽返航不是战损：单独计数、按机去重，不进 Losses。
+	recordAircraftLoss(report, attacker, "弹药耗尽", attackerSide)
+	return []EngineEvent{{Type: "air_ammunition_empty", Audience: attacker.Faction, Text: attacker.Model + "弹药耗尽，本场空战后脱离返航"}}
+}
+
+// withdrawEmptyFighters 在一场空战结束后让打空的战斗机脱离返航：
+// 第一轮就打空的飞机第二轮仍在场（仍是敌方目标，只是开火无效），打完才走。
+func withdrawEmptyFighters(attackers, defenders []*AirUnit) {
+	for _, group := range [][]*AirUnit{attackers, defenders} {
+		for _, aircraft := range group {
+			if aircraft != nil && aircraft.AmmoOut && !aircraft.Returning {
+				aircraft.Returning = true
+				aircraft.OpportunityAttack = false
 			}
-			if probabilityRoll(&state.RNGState) >= ammunitionDepletionChance(*state, aircraft.Faction) {
-				continue
-			}
-			aircraft.Returning = true
-			aircraft.OpportunityAttack = false
-			// 弹药耗尽返航不是战损：单独计数、按机去重，不进 Losses。
-			recordAircraftLoss(report, aircraft, "弹药耗尽", group.ownSide)
-			events = append(events, EngineEvent{Type: "air_ammunition_empty", Audience: aircraft.Faction, Text: aircraft.Model + "弹药耗尽，退出空战返航"})
 		}
 	}
-	return events
 }
 
 func resolveDogfight(state *State, attackers, defenders []*AirUnit, report *AirCombatReport) []EngineEvent {
@@ -427,6 +430,10 @@ func resolveDogfightPhaseWithCAPDisadvantage(state *State, attackers, defenders 
 	}
 	rolls := rollDogfightInitiative(state, attackers, defenders)
 	attack := func(roll dogfightInitiative) {
+		// 已经打空的飞机仍按先攻顺序"出手"占一个行动位、仍在敌方目标池里，只是打不出命中。
+		if roll.aircraft.AmmoOut {
+			return
+		}
 		if defenderIDs[roll.aircraft.ID] {
 			events = append(events, performAirAttackWeighted(state, roll.aircraft, attackers, 0, diceTiers, hitUnits, report, false, capFighterTargetWeight)...)
 			return
@@ -450,7 +457,8 @@ func resolveDogfightPhaseWithCAPDisadvantage(state *State, attackers, defenders 
 			events = append(events, EngineEvent{Type: "air_confusion", Audience: aircraft.Faction, Text: aircraft.Model + "在空战中被打散编队"})
 		}
 	}
-	return append(events, resolveAmmunition(state, attackers, defenders, report)...)
+	withdrawEmptyFighters(attackers, defenders)
+	return events
 }
 
 // capCoord 是 CAP 当前实际所在空域：前出中优先用前出点，其次是巡逻点，最后回落到母舰。

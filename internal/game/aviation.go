@@ -433,6 +433,9 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 			if aircraft.Damaged || aircraft.Maintenance > 0 {
 				return fmt.Errorf("损伤或检修中的算子必须完成修复后才能分配任务")
 			}
+			if aircraft.AmmoOut {
+				return fmt.Errorf("%s已打空弹药，必须落地整备后才能再次出动", aircraft.Model)
+			}
 			if aircraft.TaskID != "" {
 				return fmt.Errorf("算子已经属于其他任务，请先取消原任务")
 			}
@@ -2669,6 +2672,7 @@ func LandAircraft(state *State, aircraft *AirUnit, carrier *Unit) {
 	}
 	aircraft.OriginFleetID = FleetKey(carrier)
 	aircraft.Status = "recovery"
+	aircraft.AmmoOut = false
 	aircraft.Launched = false
 	aircraft.LandingWait = false
 	aircraft.DeckArrived = false
