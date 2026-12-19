@@ -84,6 +84,12 @@ func groundCycleTarget(state State, aircraft *AirfieldAirUnit) string {
 		home = airfield.Coord
 	}
 	want := aircraft.CycleTarget
+	if aircraft.CycleKind == string(MissionCover) {
+		// 掩护舰队还在：跟着它现在的位置走，而不是守着它上次待过的 hex。
+		if coord := friendlyFleetKeyCoord(state, aircraft.Faction, aircraft.CoverFleetID); coord != "" {
+			return coord
+		}
+	}
 	if want == "" || want == home {
 		return home
 	}
@@ -214,6 +220,7 @@ func restartCycledGroundTaskAt(state *State, aircraft *AirfieldAirUnit, onRunway
 		assignGroundCapMission(aircraft, groundCycleTarget(*state, aircraft))
 	case MissionCover:
 		aircraft.TargetCoord = groundCycleTarget(*state, aircraft)
+		bindCoverTarget(*state, &aircraft.AircraftState, aircraft.TargetCoord, aircraft.CoverFleetID)
 	case MissionASW:
 		aircraft.TargetCoord = airfield.Coord
 	case MissionRecon:

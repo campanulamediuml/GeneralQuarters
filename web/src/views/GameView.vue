@@ -463,7 +463,7 @@ const scoreDetail = computed(() => {
 // 条目前面那个小标签：损失的归属方 + 类型，一眼能看出分是从哪一侧漏出去的。
 // 栏头已经写了"我方得分/对方得分"，所以标签只留"我方/敌方 + 怎么丢的"，短一截好排。
 function scoreLineTag(line: { kind: string; faction: string }): string {
-  if (line.kind === 'supply') return '投送完成'
+  if (line.kind === 'supply') return state.value?.scores_final ? '投送' : '投送 · 实时'
   const from = line.faction === scoreDetail.value.faction ? '我方' : '敌方'
   if (line.kind === 'crippled') return from + '·瘫痪'
   if (line.kind === 'aircraft') return from + '·航空'
@@ -708,7 +708,7 @@ const strikeTargetLabel = computed(() => {
   return task?.name || id
 })
 
-// 正在选目标的编队是什么类型，决定提示语：转场选的是己方机场，打击选的是敌舰/机场，掩护选的是空域。
+// 正在选目标的编队是什么类型，决定提示语：转场选的是己方机场，打击选的是敌舰/机场，掩护选的是己方舰队/机场。
 // 以前一律写"选择打击目标"，转场玩家点自己的机场时才完全看不出这一下该落在哪儿。
 const strikeTargetSelection = computed(() => {
   const id = strikeTargetTaskID.value
@@ -722,7 +722,7 @@ const strikeTargetSelection = computed(() => {
     const limit = ranges.length ? Math.min(...ranges) : 0
     return { kind: 'transfer', verb: '选择转场目的地', hint: limit ? `点击可降落的机场或舰队 · 本队转场航程 ${limit} hex` : '点击可降落的机场或舰队' }
   }
-  if (targetKind === 'cover') return { kind: 'cover', verb: '选择掩护空域', hint: '点击要掩护的 hex' }
+  if (targetKind === 'cover') return { kind: 'cover', verb: '选择掩护对象', hint: '点击要掩护的己方舰队或机场' }
   return { kind: 'attack', verb: '选择打击目标', hint: '点击敌舰或机场；己方机场有敌方物资时可清滩' }
 })
 
@@ -840,9 +840,10 @@ function selectHex(coord: string) {
     return
   }
   if (strikeTargetTaskID.value) {
-    // 先列出这一格里能打谁，再落目标：同格既有舰队又有机场时，随手点一下就打错对象了。
+    // 先列出这一格里能选谁，再落目标：同格既有舰队又有机场时，随手点一下就选错对象了。
+    // 掩护同理——格里有己方舰队/机场就列出来点名（舰队带 target_fleet_id）；空 hex 由服务端拒绝并弹窗。
     const candidates = strikeCandidatesAt(coord)
-    if (strikeTargetSelection.value.kind !== 'cover' && (candidates.fleets.length || candidates.airfields.length)) {
+    if (candidates.fleets.length || candidates.airfields.length) {
       selectedID.value = ''
       menuCoord.value = ''
       hexPanelMode.value = 'target'
@@ -893,7 +894,7 @@ const hexPanelMode = ref<'inspect' | 'target'>('inspect')
 // 选目标时的候选：打击挑敌方舰队/机场及可清滩的己方机场，转场挑自家机场/舰队。
 function strikeCandidatesAt(coord: string) {
   const me = state.value?.you.faction
-  const friendly = strikeTargetSelection.value.kind === 'transfer'
+  const friendly = strikeTargetSelection.value.kind === 'transfer' || strikeTargetSelection.value.kind === 'cover'
   const matchFleet = (faction: string) => (friendly ? faction === me : faction !== me)
   const matchAirfield = (faction: string, supplies: number) => (friendly ? faction === me : faction !== me || supplies > 0)
   return {
@@ -915,6 +916,9 @@ const hexPanelTasks = computed(() => (hexPanelMode.value === 'target' ? [] : hex
 const hexPanelHint = computed(() => {
   if (hexPanelMode.value !== 'target') return ''
   if (strikeRetaskKind.value) return strikeTargetSelection.value.verb + ' · 点一项提交无线电改令'
+  if (strikeTargetSelection.value.kind === 'cover' || strikeTargetSelection.value.kind === 'transfer') {
+    return strikeTargetSelection.value.verb + ' · 点一项直接生效'
+  }
   return strikeTargetSelection.value.verb + ' · 点一项先看预计时间，确认后才生效'
 })
 
@@ -1416,7 +1420,7 @@ const aircraftScoreRule = computed(() => {
         <small>{{ clockWindowLabel }}</small>
       </div>
       <div v-if="hasScoreObjective" class="rail-vp">
-        <span>{{ state?.scores_final ? '最终 VP' : '未确认 VP' }}</span><strong>{{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}</strong><small>我方 : 敌方 · {{ state?.scores_final ? '已结算' : '仅供参考' }}</small>
+        <span>{{ state?.scores_final ? '最终 VP' : 'VP' }}</span><strong>{{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}</strong><small>我方 : 敌方 · {{ state?.scores_final ? '已结算' : '战果未确认 · 投送实时' }}</small>
         <button class="rail-vp-detail" title="看看这些分是怎么来的" @click="scoreDetailOpen = true">得分明细</button>
       </div>
       <div v-else class="rail-vp"><span>当前 VP</span><strong>0 : 0</strong><small>本剧本不计分</small></div>
@@ -1742,9 +1746,9 @@ const aircraftScoreRule = computed(() => {
          对方从我们身上拿了多少，每条都写清是哪一方的损失折算的。 -->
     <div v-if="scoreDetailOpen" class="fleet-dialog score-dialog" @click.self="scoreDetailOpen = false">
       <section class="fleet-modal score-modal" role="dialog" aria-modal="true" aria-label="战果分明细">
-        <header><div><span class="section-kicker">{{ state?.scores_final ? 'VICTORY POINTS · FINAL' : 'VICTORY POINTS · UNCONFIRMED' }}</span><h2>{{ state?.scores_final ? '最终得分明细' : '未确认得分明细' }}</h2></div><button aria-label="关闭" @click="scoreDetailOpen = false">×</button></header>
+        <header><div><span class="section-kicker">{{ state?.scores_final ? 'VICTORY POINTS · FINAL' : 'VICTORY POINTS' }}</span><h2>{{ state?.scores_final ? '最终得分明细' : '得分明细' }}</h2></div><button aria-label="关闭" @click="scoreDetailOpen = false">×</button></header>
         <p class="score-intro" v-if="state?.scores_final">最终确认比分 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}（已计入全部真实敌机损失与投送目标结算）。</p>
-        <p class="score-intro" v-else>当前比分 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }} —— {{ state?.scores_note || '未确认 VP，仅供参考' }}。</p>
+        <p class="score-intro" v-else>当前比分 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }} —— 击沉与击落按己方战报计入（未确认，终局按真实损失结算）；投送分为实时真实值。</p>
         <div class="score-columns">
           <article class="score-column">
             <header><span>我方得分</span><strong>{{ formatVP(scoreBoard.mine) }}</strong></header>

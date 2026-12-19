@@ -472,6 +472,11 @@ func capCoord(state State, aircraft Aircraft) string {
 		if unit.ForwardCoord != "" {
 			return unit.ForwardCoord
 		}
+		// 空中掩护是真实逐格飞到掩护点的远程 CAP：它在哪就在哪参战，不跟母舰走。
+		// 以前也回落到母舰坐标，掩护别支舰队时它永远够不着目标，母舰被炸时反而隔空参战。
+		if unit.Status == "cover" {
+			return unit.Coord
+		}
 		if carrier := state.Units[unit.CarrierID]; carrier != nil {
 			return carrier.Coord
 		}
@@ -486,7 +491,7 @@ func capCoord(state State, aircraft Aircraft) string {
 func capUnavailableReason(state State, defender, coord string) string {
 	inAir, returning, far := 0, 0, 0
 	for _, aircraft := range state.Aircraft {
-		if aircraft.Faction != defender || aircraft.Status != "cap" {
+		if aircraft.Faction != defender || (aircraft.Status != "cap" && aircraft.Status != "cover") {
 			continue
 		}
 		inAir++
@@ -654,7 +659,15 @@ func resolveHeavyAA(state *State, attackers []*AirUnit, defenders []Unit, coord 
 		}
 	}
 	if heavy > 0 {
-		events = append(events, EngineEvent{Type: "heavy_aa", Audience: "all", Text: fmt.Sprintf("舰队重型防空命中率%.1f%%，命中%d次", chance, hits)})
+		text := fmt.Sprintf("舰队重型防空命中率%.1f%%，命中%d次", chance, hits)
+		if state.Fog.DisableAirCombatFog || len(attackers) == 0 {
+			events = append(events, EngineEvent{Type: "heavy_aa", Audience: "all", Text: text})
+		} else {
+			// 真实命中数只给攻击方（那是他们自己的损失）和观战者；防守方只拿声称击落，否则「防空命中 3、声称击落 15」当场穿帮。
+			events = append(events,
+				EngineEvent{Type: "heavy_aa", Audience: attackers[0].Faction, Text: text},
+				EngineEvent{Type: "heavy_aa", Audience: "spectator", Text: text})
+		}
 	}
 	return events
 }
@@ -1388,11 +1401,11 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 		}
 
 		if r.DefenderCount > 0 {
-			defText = fmt.Sprintf("%s空战：攻击方%s，%s；防空命中%d，投弹命中%d", coord, claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0), airLossText(r, false), r.AAHits, r.StrikeHits)
+			defText = fmt.Sprintf("%s空战：攻击方%s，%s；投弹命中%d", coord, claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0), airLossText(r, false), r.StrikeHits)
 		} else if r.BombAttempts == 0 {
-			defText = fmt.Sprintf("%s空袭%s：防空命中%d，攻击机全部被压制未投弹，%s", coord, r.TargetName, r.AAHits, claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0))
+			defText = fmt.Sprintf("%s空袭%s：攻击机全部被压制未投弹，%s", coord, r.TargetName, claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0))
 		} else {
-			defText = fmt.Sprintf("%s空袭%s：防空命中%d，投弹%d次命中%d次、其中有效损伤%d次（%d艘舰掉强度），%s", coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, r.DamageHits, fleetHits, claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0))
+			defText = fmt.Sprintf("%s空袭%s：投弹%d次命中%d次、其中有效损伤%d次（%d艘舰掉强度），%s", coord, r.TargetName, r.BombAttempts, r.StrikeHits, r.DamageHits, fleetHits, claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0))
 		}
 		return atkText, defText
 	})
@@ -1407,15 +1420,27 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 			aircraft.OpportunityAttack = false
 		}
 	}
+	defMsg := fmt.Sprintf("%s空袭结算完成：投弹命中%d，幸存攻击机开始返航", coord, report.StrikeHits)
+	if state.Fog.DisableAirCombatFog {
+		defMsg = fmt.Sprintf("%s空袭结算完成：防空命中%d，投弹命中%d，幸存攻击机开始返航", coord, report.AAHits, report.StrikeHits)
+	}
 	if bdaFogEnabled(*state) {
 		atkMsg := fmt.Sprintf("%s空袭结算完成：防空命中%d，目击投弹命中约%d次（战损待侦察核实），幸存攻击机开始返航", coord, report.AAHits, report.ClaimedStrikeHits)
 		if report.LostContact {
 			atkMsg = fmt.Sprintf("%s空袭编队全部失联，未能传回战果报告", coord)
 		}
 		events = append(events, EngineEvent{Type: "air_strike_resolved", Audience: faction, Text: atkMsg})
-		events = append(events, victimAndSpectatorEvents(*state, "air_strike_resolved", report.DefenderFaction, fmt.Sprintf("%s空袭结算完成：防空命中%d，投弹命中%d，幸存攻击机开始返航", coord, report.AAHits, report.StrikeHits))...)
+		events = append(events, victimAndSpectatorEvents(*state, "air_strike_resolved", report.DefenderFaction, defMsg)...)
 	} else {
-		events = append(events, EngineEvent{Type: "air_strike_resolved", Audience: "all", Text: fmt.Sprintf("%s空袭结算完成：防空命中%d，投弹命中%d，幸存攻击机开始返航", coord, report.AAHits, report.StrikeHits)})
+		realMsg := fmt.Sprintf("%s空袭结算完成：防空命中%d，投弹命中%d，幸存攻击机开始返航", coord, report.AAHits, report.StrikeHits)
+		if state.Fog.DisableAirCombatFog {
+			events = append(events, EngineEvent{Type: "air_strike_resolved", Audience: "all", Text: realMsg})
+		} else {
+			events = append(events,
+				EngineEvent{Type: "air_strike_resolved", Audience: faction, Text: realMsg},
+				EngineEvent{Type: "air_strike_resolved", Audience: report.DefenderFaction, Text: defMsg},
+				EngineEvent{Type: "air_strike_resolved", Audience: "spectator", Text: realMsg})
+		}
 	}
 	return events
 }
@@ -1611,11 +1636,11 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 				coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, fleetHits, airLossText(r, true))
 		}
 		if r.DefenderCount > 0 {
-			defText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），撤离遭单机CAP劣势截击（攻击方%s，%s）",
-				coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, fleetHits, claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0), airLossText(r, false))
+			defText = fmt.Sprintf("%s带弹侦察突袭%s：投弹%d次命中%d次（%d艘舰掉强度），撤离遭单机CAP劣势截击（攻击方%s，%s）",
+				coord, r.TargetName, r.BombAttempts, r.StrikeHits, fleetHits, claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0), airLossText(r, false))
 		} else {
-			defText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），攻击方%s",
-				coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, fleetHits, claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0))
+			defText = fmt.Sprintf("%s带弹侦察突袭%s：投弹%d次命中%d次（%d艘舰掉强度），攻击方%s",
+				coord, r.TargetName, r.BombAttempts, r.StrikeHits, fleetHits, claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0))
 		}
 		return atkText, defText
 	})
@@ -2005,6 +2030,10 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 			if !report.SupplyStrike {
 				report.AttackerLosses = report.ClaimedAttackerLosses
 				report.AttackerDisabled = 0
+				// 防守方不看真实防空命中与重/轻防空击落明细，只拿声称击落；否则拿命中数一对照就穿帮。
+				report.AAHits = 0
+				report.AirfieldHeavyAA = 0
+				report.AirfieldLightAA = 0
 				report.EnemyLossesEstimated = report.AttackerCount > 0
 			}
 			report.ClaimedDefenderLosses = 0

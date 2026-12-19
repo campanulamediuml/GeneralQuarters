@@ -345,12 +345,12 @@ func ReportedScoreBreakdown(state State, observer string) map[string][]ScoreLine
 	return out
 }
 
-// ReportedScoreNote 是对局中随比分下发的提示；终局后为空字符串。
+// ReportedScoreNote 是对局中随比分下发的提示：战果分是声称制，投送分是实时真实值；终局后为空字符串。
 func ReportedScoreNote(state State) string {
 	if state.Outcome != nil || state.Fog.DisableConfirmedVP {
 		return ""
 	}
-	return "未确认 VP，仅供参考：按己方战报计入，终局按真实损失结算"
+	return "击沉与击落按己方战报计入（未确认，终局按真实损失结算）；投送分为实时真实值"
 }
 
 // ReportedVictoryPoints 是 ReportedScoreBreakdown 的逐项求和，供对局中玩家侧显示。

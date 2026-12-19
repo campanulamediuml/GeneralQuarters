@@ -405,7 +405,7 @@ func claimedDamageSummary(fleet game.FleetGroup) []string {
 	for _, member := range fleet.Members {
 		parts := make([]string, 0, len(member.ClaimedTags)+1)
 		if member.ClaimedHits > 0 {
-			parts = append(parts, fmt.Sprintf("声称命中×%d", member.ClaimedHits))
+			parts = append(parts, fmt.Sprintf("命中×%d（战报）", member.ClaimedHits))
 		}
 		for _, tag := range member.ClaimedTags {
 			parts = append(parts, names[tag])

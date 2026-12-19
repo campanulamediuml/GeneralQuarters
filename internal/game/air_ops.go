@@ -21,20 +21,103 @@ func friendlyUnitIDAt(state State, faction, coord string) string {
 	return ""
 }
 
+// bindCoverTarget 记住掩护对象：优先玩家指定的舰队，其次是掩护点上的一支友军舰队；
+// 两者都没有（掩护机场或空 hex）就是固定掩护点，不跟随。
+func bindCoverTarget(state State, core *AircraftState, coord, fleetID string) {
+	core.CoverFleetID, core.CoverUnitID = "", ""
+	if fleetID == "" || friendlyFleetKeyCoord(state, core.Faction, fleetID) == "" {
+		fleetID = ""
+		if unitID := friendlyUnitIDAt(state, core.Faction, coord); unitID != "" {
+			fleetID = FleetKey(state.Units[unitID])
+		}
+	}
+	for _, member := range fleetMembers(&state, fleetID) {
+		if member.Faction == core.Faction {
+			core.CoverFleetID, core.CoverUnitID = fleetID, member.ID
+			return
+		}
+	}
+}
+
+// followCoverTarget 把掩护点更新到掩护舰队当前位置；舰队已不在时解除绑定并返回空。
+func followCoverTarget(state *State, core *AircraftState) string {
+	// 老存档只记了单舰：按它所属舰队补上绑定。
+	if core.CoverFleetID == "" && core.CoverUnitID != "" {
+		if guarded := state.Units[core.CoverUnitID]; guarded != nil && guarded.Faction == core.Faction {
+			core.CoverFleetID = FleetKey(guarded)
+		}
+	}
+	if core.CoverFleetID == "" {
+		return ""
+	}
+	for _, member := range fleetMembers(state, core.CoverFleetID) {
+		if member.Faction == core.Faction {
+			core.CoverUnitID = member.ID
+			return member.Coord
+		}
+	}
+	core.CoverFleetID, core.CoverUnitID = "", ""
+	return ""
+}
+
+// friendlyFleetKeyCoord 返回舰队 key 当前位置（舰队里排序第一的己方舰）；没有这样的舰队返回空。
+func friendlyFleetKeyCoord(state State, faction, fleetID string) string {
+	for _, member := range fleetMembers(&state, fleetID) {
+		if member.Faction == faction {
+			return member.Coord
+		}
+	}
+	return ""
+}
+
+// ValidateCoverTarget 空中掩护只能指向己方舰队（target_fleet_id 点名，或 hex 上的己方舰队）或己方机场；
+// 空 hex 不行——掩护点没有可跟随、可保护的对象，飞机飞过去只是守一片空海。
+func ValidateCoverTarget(state State, faction, coord, fleetID string) error {
+	if fleetID != "" {
+		if friendlyFleetKeyCoord(state, faction, fleetID) == "" {
+			return fmt.Errorf("掩护目标必须是己方舰队")
+		}
+		return nil
+	}
+	if coord == "" || !inBounds(state.Map, coord) {
+		return fmt.Errorf("目标 hex 无效")
+	}
+	if friendlyUnitIDAt(state, faction, coord) != "" {
+		return nil
+	}
+	for _, airfield := range state.Airfields {
+		if airfield != nil && airfield.Faction == faction && airfield.Coord == coord {
+			return nil
+		}
+	}
+	return fmt.Errorf("空中掩护只能指向己方舰队或己方机场")
+}
+
+// coverOrderCoord 把掩护命令落成实际掩护点：点名了舰队就用它现在的位置（客户端坐标可能过期），否则用 hex。
+func coverOrderCoord(state State, faction, coord, fleetID string) string {
+	if fleetID != "" {
+		if current := friendlyFleetKeyCoord(state, faction, fleetID); current != "" {
+			return current
+		}
+	}
+	return coord
+}
+
 func advanceCover(state *State, aircraft *AirUnit) []EngineEvent {
 	carrier := state.Units[aircraft.CarrierID]
 	if carrier == nil {
 		aircraft.Returning = true
 		return advanceAircraftReturn(state, aircraft)
 	}
-	// 空中掩护跟着被掩护的舰队走：目标 hex 里有己方舰队时，认领其中一艘，
-	// 每回合把 TargetCoord 更新到它当前位置，而不是钉在起飞时的旧 hex。
-	if aircraft.CoverUnitID != "" {
-		if guarded := state.Units[aircraft.CoverUnitID]; guarded != nil && guarded.Faction == aircraft.Faction {
-			aircraft.TargetCoord = guarded.Coord
-		} else {
-			aircraft.CoverUnitID = ""
-		}
+	// 空中掩护跟着被掩护的舰队走：舰队移动后把掩护点更新到它当前位置。
+	if coord := followCoverTarget(state, &aircraft.AircraftState); coord != "" {
+		aircraft.TargetCoord = coord
+	}
+	// 雷达引导前出拦截后回到掩护点：去程那段油在拦截时已经扣过，
+	// 这里只把飞机挪到前出点，回程照常逐格飞、逐格扣油。
+	if aircraft.ForwardCoord != "" {
+		aircraft.Coord = aircraft.ForwardCoord
+		aircraft.ForwardCoord = ""
 	}
 	home := carrier.Coord
 	if aircraft.Range() <= Distance(aircraft.Coord, home)+1 {

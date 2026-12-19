@@ -489,6 +489,11 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 		if order.Coord != "" && !inBounds(state.Map, order.Coord) {
 			return fmt.Errorf("目标 hex 不在地图内")
 		}
+		if order.Type == "LAUNCH_COVER" && (order.Coord != "" || order.TargetFleetID != "") {
+			if err := ValidateCoverTarget(state, faction, order.Coord, order.TargetFleetID); err != nil {
+				return err
+			}
+		}
 		if order.Type == "LAUNCH_RECON" {
 			// 加入已有侦察组时航向/扇面/半径全部继承原组（API.md 的约定），
 			// 客户端只提交 task_id 即可，不必重复抄一遍参数。
@@ -628,21 +633,20 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 			}
 			// 改目标不自动换挂载：挂鱼雷去打机场就是对地值 0，投不出弹。要换弹走 SET_LOADOUT。
 			return nil
-		case "cover", "transfer":
-			// 空中掩护改掩护 hex、转场改降落目标：只要求是地图内合法 hex。
+		case "cover":
+			return ValidateCoverTarget(state, faction, order.Coord, order.TargetFleetID)
+		case "transfer":
+			// 转场改降落目标：只要求是地图内合法 hex。
 			// 降不下去时玩家就是靠这条命令把编队改到另一支舰队。
 			if order.Coord == "" || !inBounds(state.Map, order.Coord) {
 				return fmt.Errorf("目标 hex 无效")
 			}
-			if aircraftList[0].TaskKind == "transfer" {
-				// 还没起飞时按母舰位置查一次航程；已经在天上的不再复检。
-				task := taskAircraft(state, aircraftList[0].TaskID)
-				if err := validateCarrierTransferDestination(state, task, carrier, order.Coord, order.TargetFleetID); err != nil {
-					return err
-				}
-				return validateCarrierTransferRange(state, task, carrier, order.Coord)
+			// 还没起飞时按母舰位置查一次航程；已经在天上的不再复检。
+			task := taskAircraft(state, aircraftList[0].TaskID)
+			if err := validateCarrierTransferDestination(state, task, carrier, order.Coord, order.TargetFleetID); err != nil {
+				return err
 			}
-			return nil
+			return validateCarrierTransferRange(state, task, carrier, order.Coord)
 		default:
 			return fmt.Errorf("只有攻击编队、空中掩护或转场可以设置目标")
 		}
@@ -1163,8 +1167,9 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 				}
 			}
 		case MissionCover:
-			assignCoverMission(aircraft, order.Coord)
-			aircraft.CoverUnitID = friendlyUnitIDAt(*state, aircraft.Faction, order.Coord)
+			coord := coverOrderCoord(*state, aircraft.Faction, order.Coord, order.TargetFleetID)
+			assignCoverMission(aircraft, coord)
+			bindCoverTarget(*state, &aircraft.AircraftState, coord, order.TargetFleetID)
 		case MissionASW:
 			assignAswMission(aircraft, order.Coord)
 			aircraft.CoverUnitID = friendlyUnitIDAt(*state, aircraft.Faction, order.Coord)
@@ -1641,7 +1646,9 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 			aircraft.TargetFleetID = ""
 			switch kind {
 			case "cover":
-				aircraft.CoverUnitID = friendlyUnitIDAt(*state, carrier.Faction, order.Coord)
+				order.Coord = coverOrderCoord(*state, aircraft.Faction, order.Coord, order.TargetFleetID)
+				aircraft.TargetCoord = order.Coord
+				bindCoverTarget(*state, &aircraft.AircraftState, order.Coord, order.TargetFleetID)
 			case "transfer":
 				// 转场到舰队时记住舰队 ID：只认 hex 的话，舰队开出去一格，
 				// 编队就停在空海面上刷"机库已满"，一路烧油到航程 -5 被销毁。

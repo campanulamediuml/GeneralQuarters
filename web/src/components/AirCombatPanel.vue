@@ -216,12 +216,12 @@ function bomberLane(index: number) {
       <div class="combat-scan" aria-hidden="true"></div>
 
       <div v-if="showLosses" class="combat-loss-pops">
-        <span class="loss attacker-loss">{{ enemyAttackerEstimated ? `来袭声称 -${report.attacker_losses}（未确认）` : `攻击方 -${report.attacker_losses}` }}</span>
+        <span class="loss attacker-loss">{{ enemyAttackerEstimated ? `来袭 -${report.attacker_losses}（未确认）` : `攻击方 -${report.attacker_losses}` }}</span>
         <span v-if="report.aa_hits" class="loss aa-loss">防空命中 {{ report.aa_hits }}</span>
         <span v-if="report.strike_hits" class="loss strike-loss">投弹命中 {{ report.strike_hits }}</span>
         <span v-else-if="report.bomb_attempts === 0" class="loss aa-loss">未投弹</span>
         <span v-else-if="report.bomb_attempts" class="loss strike-loss">投弹 {{ report.bomb_attempts }} 发 · 0 命中</span>
-        <span v-if="hasCAP" class="loss defender-loss">{{ enemyDefenderEstimated ? `CAP 声称 -${report.defender_losses}（未确认）` : `CAP -${report.defender_losses}` }}</span>
+        <span v-if="hasCAP" class="loss defender-loss">{{ enemyDefenderEstimated ? `CAP -${report.defender_losses}（未确认）` : `CAP -${report.defender_losses}` }}</span>
       </div>
     </div>
 
@@ -234,13 +234,13 @@ function bomberLane(index: number) {
     </div>
 
     <section v-else class="combat-result">
-      <span class="section-kicker">{{ (enemyAttackerEstimated || enemyDefenderEstimated) ? 'COMBAT REPORT · 敌机损失为声称值（未确认）' : 'AUTHORITATIVE RESULT' }}</span>
+      <span class="section-kicker">{{ (enemyAttackerEstimated || enemyDefenderEstimated) ? 'COMBAT REPORT · 敌机损失未确认' : 'AUTHORITATIVE RESULT' }}</span>
       <h2>{{ winnerText }}</h2>
       <p>{{ report.summary }}</p>
       <div class="combat-result-grid">
-        <div><span>{{ enemyAttackerEstimated ? '声称击落来袭（未确认）' : '攻击方损失' }}</span><strong>{{ report.attacker_losses }}</strong></div>
-        <div v-if="hasCAP"><span>{{ enemyDefenderEstimated ? '声称击落 CAP（未确认）' : 'CAP 损失' }}</span><strong>{{ report.defender_losses }}</strong></div>
-        <div><span>防空命中</span><strong>{{ report.aa_hits }}</strong></div>
+        <div><span>{{ enemyAttackerEstimated ? '击落来袭（未确认）' : '攻击方损失' }}</span><strong>{{ report.attacker_losses }}</strong></div>
+        <div v-if="hasCAP"><span>{{ enemyDefenderEstimated ? '击落 CAP（未确认）' : 'CAP 损失' }}</span><strong>{{ report.defender_losses }}</strong></div>
+        <div v-if="report.aa_hits"><span>防空命中</span><strong>{{ report.aa_hits }}</strong></div>
         <div v-if="!attackerLostContact"><span>{{ attackerBDAPending ? '目击投弹命中（约）' : '投弹命中' }}</span><strong>{{ report.strike_hits }}</strong></div>
         <div v-if="attackerBDAPending || attackerLostContact"><span>战损评估</span><strong>{{ attackerLostContact ? '编队失联' : '待侦察核实（BDA）' }}</strong></div>
         <div v-if="!hasCAP && !isGround && !attackerBDAPending && !attackerLostContact"><span>受损舰船</span><strong>{{ report.ships_hit ?? 0 }}</strong></div>
@@ -259,7 +259,7 @@ function bomberLane(index: number) {
             <i v-for="n in (report.airfield_runways_before || 0)" :key="n" :class="{ lost: n > (report.airfield_runways_after || 0) }"></i>
           </div>
         </div>
-        <div v-if="isGround && !isSupplyStrike && !attackerLostContact && report.ground_losses"><span>{{ enemyDefenderEstimated ? '声称毁地面机（未确认）' : '地面飞机损失' }}</span><strong>{{ report.ground_losses }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerLostContact && report.ground_losses"><span>{{ enemyDefenderEstimated ? '毁地面机（未确认）' : '地面飞机损失' }}</span><strong>{{ report.ground_losses }}</strong></div>
       </div>
       <!-- 播完停在结算结果，不自动关：玩家自己决定什么时候回地图。
            后面还排着战报时按钮改成"下一份"，点一下接着播，最后一份才真正回地图。 -->

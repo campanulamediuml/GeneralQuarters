@@ -70,8 +70,8 @@ func TestClaimedAirLossesFollowFactionMultiplier(t *testing.T) {
 func TestClaimedShipResultsTextIsAttackerFavorable(t *testing.T) {
 	text := claimedShipResultText(&AirCombatReport{ClaimedSunk: 1, ClaimedSunkTypes: map[string]int{"CV": 1},
 		ClaimedTagCounts: map[string]int{"burning": 2, "tilt": 1, "ammo_explosion": 1, "small_fire": 1}})
-	if !strings.Contains(text, "宣称击沉敌舰1艘（航母1）") || !strings.Contains(text, "另称小型火灾1艘") ||
-		!strings.Contains(text, "另称起火燃烧2艘") || !strings.Contains(text, "另称弹药库爆炸1艘") || !strings.Contains(text, "另称进水倾斜1艘") {
+	if !strings.Contains(text, "击沉敌舰1艘（航母1）") || !strings.Contains(text, "另有小型火灾1艘") ||
+		!strings.Contains(text, "另有起火燃烧2艘") || !strings.Contains(text, "另有弹药库爆炸1艘") || !strings.Contains(text, "另有进水倾斜1艘") {
 		t.Fatalf("宣称文案不对：%q", text)
 	}
 	if !strings.HasSuffix(text, "（未确认，需补充侦察核实）") {
@@ -173,7 +173,7 @@ func TestStrikeClaimsAttachToObserverIntel(t *testing.T) {
 			}
 			if event.Audience == "B" {
 				attackerText = event.Text
-			} else if strings.Contains(event.Text, "宣称击沉敌舰") || strings.Contains(event.Text, "另称") {
+			} else if strings.Contains(event.Text, "击沉敌舰") || strings.Contains(event.Text, "另有") {
 				t.Fatalf("日军的一面之词泄露给了 %s：%s", event.Audience, event.Text)
 			}
 		}

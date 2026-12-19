@@ -18,21 +18,21 @@ import (
 // 被侦察机或水面目视连续观测时逐回合核实（见 verifyShipClaims）。
 
 func claimedAirLossText(claimed int) string {
-	return fmt.Sprintf("声称击落%d（未确认）", claimed)
+	return fmt.Sprintf("击落%d（未确认）", claimed)
 }
 
 // 声称击落的主语必须是"我方"：ClaimedDefenderLosses 是攻击方声称击落防守方 CAP，
 // ClaimedAttackerLosses 是防守方（CAP/防空）声称击落来袭攻击机。
 // 之前摘要把它写成"CAP声称击落X"/"攻击方声称击落X"，读起来恰好成了对方的战果。
 func claimedByAttackerText(claimed int) string {
-	return fmt.Sprintf("我方声称击落CAP %d（未确认）", claimed)
+	return fmt.Sprintf("我方击落CAP %d（未确认）", claimed)
 }
 
 func claimedByDefenderText(claimed int, hasCAP bool) string {
 	if hasCAP {
-		return fmt.Sprintf("我方CAP声称击落来袭 %d（未确认）", claimed)
+		return fmt.Sprintf("我方CAP击落来袭 %d（未确认）", claimed)
 	}
-	return fmt.Sprintf("我方防空声称击落来袭 %d（未确认）", claimed)
+	return fmt.Sprintf("我方防空击落来袭 %d（未确认）", claimed)
 }
 
 // claimMultiplier 为一次交战摇出战果宣称系数：均匀取 [ClaimKillMin, ClaimKillMax]，保留两位小数。
@@ -526,14 +526,14 @@ func claimedShipResultText(report *AirCombatReport) string {
 	}
 	parts := []string{}
 	if report.ClaimedSunk > 0 {
-		parts = append(parts, fmt.Sprintf("宣称击沉敌舰%d艘", report.ClaimedSunk))
+		parts = append(parts, fmt.Sprintf("击沉敌舰%d艘", report.ClaimedSunk))
 		if breakdown := claimTypeBreakdown(report.ClaimedSunkTypes); breakdown != "" {
 			parts = append(parts, fmt.Sprintf("（%s）", breakdown))
 		}
 	}
 	for _, tag := range shipClaimTagPool {
 		if report.ClaimedTagCounts[tag] > 0 {
-			parts = append(parts, fmt.Sprintf("另称%s%d艘", shipClaimTagNames[tag], report.ClaimedTagCounts[tag]))
+			parts = append(parts, fmt.Sprintf("另有%s%d艘", shipClaimTagNames[tag], report.ClaimedTagCounts[tag]))
 		}
 	}
 	return strings.Join(parts, "") + "（未确认，需补充侦察核实）"
@@ -619,8 +619,13 @@ func finalizeAirCombatFog(state *State, report *AirCombatReport, attackers, defe
 // airCombatResolvedEvents 按三视角分流空战战报：
 // 双方玩家各收到自己视角的「己方真实损失 + 敌方声称击落」摘要，观战者收到客观真实摘要。
 func airCombatResolvedEvents(state State, report AirCombatReport) []EngineEvent {
+	return airCombatViewEvents(state, "air_combat_resolved", report)
+}
+
+// airCombatViewEvents 用同一份报告按三视角生成指定类型的事件（如 CAP 前出拦截的 cap_intercepted）。
+func airCombatViewEvents(state State, eventType string, report AirCombatReport) []EngineEvent {
 	if state.Fog.DisableAirCombatFog {
-		return []EngineEvent{{Type: "air_combat_resolved", Audience: "all", Text: report.Summary}}
+		return []EngineEvent{{Type: eventType, Audience: "all", Text: report.Summary}}
 	}
 	events := []EngineEvent{}
 	if report.AttackerFaction != "" {
@@ -628,16 +633,16 @@ func airCombatResolvedEvents(state State, report AirCombatReport) []EngineEvent 
 		if text == "" {
 			text = report.Summary
 		}
-		events = append(events, EngineEvent{Type: "air_combat_resolved", Audience: report.AttackerFaction, Text: text})
+		events = append(events, EngineEvent{Type: eventType, Audience: report.AttackerFaction, Text: text})
 	}
 	if report.DefenderFaction != "" && report.DefenderFaction != report.AttackerFaction {
 		text := report.DefenderSummary
 		if text == "" {
 			text = report.Summary
 		}
-		events = append(events, EngineEvent{Type: "air_combat_resolved", Audience: report.DefenderFaction, Text: text})
+		events = append(events, EngineEvent{Type: eventType, Audience: report.DefenderFaction, Text: text})
 	}
-	events = append(events, EngineEvent{Type: "air_combat_resolved", Audience: "spectator", Text: report.Summary})
+	events = append(events, EngineEvent{Type: eventType, Audience: "spectator", Text: report.Summary})
 	return events
 }
 

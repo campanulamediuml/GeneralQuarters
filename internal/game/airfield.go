@@ -636,11 +636,11 @@ func airfieldOpsCount(state State, airfieldID string) int {
 	return count
 }
 
-// airfieldCAPGroups 找出保护该机场的友军 CAP（机场所在 hex 与其母舰在 1 hex 内）。
+// airfieldCAPGroups 找出保护该机场的友军 CAP 与空中掩护（机场所在 hex 与其所在位置 1 hex 内）。
 func airfieldCAPGroups(state State, defender, coord string) [][]*AirUnit {
 	groups := map[string][]*AirUnit{}
 	for _, aircraft := range state.Aircraft {
-		if aircraft.Faction != defender || aircraft.Status != "cap" || aircraft.Returning || aircraft.TaskID == "" {
+		if aircraft.Faction != defender || (aircraft.Status != "cap" && aircraft.Status != "cover") || aircraft.Returning || aircraft.TaskID == "" {
 			continue
 		}
 		if Distance(capCoord(state, aircraft), coord) <= 1 {
@@ -1105,16 +1105,16 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		if r.LostContact {
 			atkText = fmt.Sprintf("%s对机场%s空袭：攻击编队全部失联，未能传回战果报告（攻击方%s）", coord, airfield.Name, airLossText(r, true))
 		} else if bdaFogEnabled(*state) {
-			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，目击投弹命中约%d次、声称毁地面机%d（具体设施与物资毁伤待补充侦察核实），攻击方%s%s",
+			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，目击投弹命中约%d次、毁地面机%d（具体设施与物资毁伤待补充侦察核实），攻击方%s%s",
 				coord, airfield.Name, r.AAHits, r.ClaimedStrikeHits, r.ClaimedGroundLosses, airLossText(r, true), capAtkText)
 		} else {
-			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s%s、声称毁地面机%d），机场生命值%s→%s（跑道%d条），攻击方%s%s",
+			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s%s、毁地面机%d），机场生命值%s→%s（跑道%d条），攻击方%s%s",
 				coord, airfield.Name, r.AAHits, r.BombAttempts, r.StrikeHits, r.AirfieldRunwayHits, r.AirfieldCoastal, coastalBlockedText, aaLossText, supplyText, r.ClaimedGroundLosses,
 				formatStrength(r.AirfieldBefore), formatStrength(r.AirfieldAfter),
 				RunwaysAvailable(airfield.Strength, airfield.Runways), airLossText(r, true), capAtkText)
 		}
-		defText := fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s%s、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），%s%s",
-			coord, airfield.Name, r.AAHits, r.BombAttempts, r.StrikeHits, r.AirfieldRunwayHits, r.AirfieldCoastal, coastalBlockedText, aaLossText, supplyText, groundKills, strafeHits, r.GroundDamaged,
+		defText := fmt.Sprintf("%s对机场%s空袭：投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s、驻机%d，扫射命中%d次、扫射损伤%d），机场生命值%s→%s（跑道%d条），%s%s",
+			coord, airfield.Name, r.BombAttempts, r.StrikeHits, r.AirfieldRunwayHits, r.AirfieldCoastal, coastalBlockedText, supplyText, groundKills, strafeHits, r.GroundDamaged,
 			formatStrength(r.AirfieldBefore), formatStrength(r.AirfieldAfter),
 			RunwaysAvailable(airfield.Strength, airfield.Runways), claimedByDefenderText(r.ClaimedAttackerLosses, r.DefenderCount > 0), capDefText)
 		return atkText, defText
@@ -1425,8 +1425,11 @@ func ValidateGroundAirOrder(state State, order Order) error {
 				if aircraft.Kind != "fighter" {
 					return fmt.Errorf("空中掩护只能由战斗机执行")
 				}
-				if order.Coord != "" && !inBounds(state.Map, order.Coord) {
-					return fmt.Errorf("掩护目标 hex 无效")
+				if order.Coord != "" || order.TargetFleetID != "" {
+					// 留空表示掩护本机场；填了就必须是己方舰队或己方机场，空 hex 不收。
+					if err := ValidateCoverTarget(state, airfield.Faction, order.Coord, order.TargetFleetID); err != nil {
+						return err
+					}
 				}
 			}
 			if order.Type == "LAUNCH_ASW" && aircraft.Kind == "fighter" {
@@ -1539,11 +1542,8 @@ func ValidateGroundAirOrder(state State, order Order) error {
 			// 改目标不自动换挂载：岸基算子同理，挂鱼雷就是炸不动跑道。
 			return nil
 		case "cover":
-			// 掩护改目标：舰队所在格或机场格都行，只要求是地图内合法 hex。
-			if order.Coord == "" || !inBounds(state.Map, order.Coord) {
-				return fmt.Errorf("掩护目标 hex 无效")
-			}
-			return nil
+			// 掩护改目标：只能指向己方舰队或己方机场。
+			return ValidateCoverTarget(state, airfield.Faction, order.Coord, order.TargetFleetID)
 		case "transfer":
 			// 转场改目的地：己方机场，或者有空余机库的己方航母（舰载型飞机）。
 			dest := friendlyAirfieldAtCoord(state, airfield.Faction, order.Coord)
@@ -1773,12 +1773,14 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 					}
 				}
 			case MissionCover:
-				// 留空 = 掩护本机场上空；给了 hex 就守那个 hex（例如护着前出的舰队）。
-				aircraft.TargetCoord = order.Coord
-				if aircraft.TargetCoord == "" {
-					aircraft.TargetCoord = airfield.Coord
+				// 留空 = 掩护本机场上空；点了己方舰队就跟着它走，点了己方机场就守那个机场。
+				coord := coverOrderCoord(*state, aircraft.Faction, order.Coord, order.TargetFleetID)
+				if order.Coord == "" && order.TargetFleetID == "" {
+					coord = airfield.Coord
+				} else {
+					bindCoverTarget(*state, &aircraft.AircraftState, coord, order.TargetFleetID)
 				}
-				aircraft.CoverUnitID = friendlyUnitIDAt(*state, aircraft.Faction, order.Coord)
+				aircraft.TargetCoord = coord
 				aircraft.Returning = false
 			case MissionASW:
 				// 反潜巡逻守本机场上空：机场不会动，巡逻点固定在基地。
@@ -1891,7 +1893,9 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 			aircraft.TargetFleetID = ""
 			switch kind {
 			case "cover":
-				aircraft.CoverUnitID = friendlyUnitIDAt(*state, airfield.Faction, order.Coord)
+				coord := coverOrderCoord(*state, aircraft.Faction, order.Coord, order.TargetFleetID)
+				aircraft.TargetCoord = coord
+				bindCoverTarget(*state, &aircraft.AircraftState, coord, order.TargetFleetID)
 			case "transfer":
 				// 转场到舰队时必须记住舰队 ID：hex 只是玩家点选那一刻舰队所在的位置。
 				// 以前只认 hex，舰队开出去一格，下一回合就判成"目的地不再是我方机场或航母"，
@@ -2752,13 +2756,10 @@ func advanceGroundPatrol(state *State, aircraft *AirfieldAirUnit, kind string) [
 		if member.Returning {
 			continue
 		}
-		// 空中掩护跟着被掩护的舰队走：认领目标 hex 上的一艘友军，
-		// 舰队移动后把掩护点更新到它当前位置。
-		if kind == "cover" && member.CoverUnitID != "" {
-			if guarded := state.Units[member.CoverUnitID]; guarded != nil && guarded.Faction == member.Faction {
-				member.TargetCoord = guarded.Coord
-			} else {
-				member.CoverUnitID = ""
+		// 空中掩护跟着被掩护的舰队走：舰队移动后把掩护点更新到它当前位置。
+		if kind == "cover" {
+			if coord := followCoverTarget(state, &member.AircraftState); coord != "" {
+				member.TargetCoord = coord
 			}
 		}
 		// 回家只剩一格油时就撤：盘旋每回合都要烧 1 点。
@@ -3609,7 +3610,7 @@ func forwardIntercept(state *State, faction, coord string, attackers []*AirUnit,
 			}
 		}
 	}
-	events = append(events, EngineEvent{Type: "cap_intercepted", Audience: "all", Text: report.Summary})
+	events = append(events, airCombatViewEvents(*state, "cap_intercepted", report)...)
 	return events
 }
 
@@ -4210,7 +4211,7 @@ func radarReachable(state State, defender, coord string) bool {
 func capGroupsWithin(state State, defender, coord string, distance int) [][]*AirUnit {
 	groups := map[string][]*AirUnit{}
 	for _, aircraft := range state.Aircraft {
-		if aircraft.Faction != defender || aircraft.Status != "cap" || aircraft.Returning || aircraft.TaskID == "" {
+		if aircraft.Faction != defender || (aircraft.Status != "cap" && aircraft.Status != "cover") || aircraft.Returning || aircraft.TaskID == "" {
 			continue
 		}
 		if Distance(capCoord(state, aircraft), coord) <= distance {

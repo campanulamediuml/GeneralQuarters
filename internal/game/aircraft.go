@@ -53,6 +53,8 @@ type AircraftState struct {
 	SearchTurns        int     `json:"search_turns"`
 	WarnedIntercept    bool    `json:"warned_intercept"`
 	OpportunityAttack  bool    `json:"opportunity_attack"`
+	// CoverFleetID 是掩护对象舰队（FleetKey）：舰队里某艘沉了仍跟随舰队其他舰，舰队全灭才解除。
+	CoverFleetID string `json:"cover_fleet_id,omitempty"`
 	// AmmoOut 表示这架战斗机本次出动已经打空弹药：仍随队飞行、仍是敌方目标，
 	// 但开火不再造成命中；本场空战结束就脱离返航，落地整备后才清掉。
 	AmmoOut bool `json:"ammo_out,omitempty"`

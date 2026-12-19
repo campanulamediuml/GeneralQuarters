@@ -123,8 +123,15 @@ func TestGroundCoverMission(t *testing.T) {
 	}
 
 	order := Order{Type: "LAUNCH_COVER", AircraftIDs: []string{"af-a-moresby-p40-1", "af-a-moresby-p39-1"}, Coord: "1511"}
+	if err := ValidateGroundAirOrder(state, order); err == nil {
+		t.Fatal("空 hex 没有可掩护的对象，应当被拒绝")
+	}
+	// 掩护对象必须是己方舰队或己方机场：在机场旁边放一支己方舰队。
+	state.Units["a-dd-cover"] = &Unit{ID: "a-dd-cover", Faction: "A", Type: "DD", Coord: "1511", FleetID: "TG-COVER"}
+	guarded := "1511"
+	order.Coord = guarded
 	if err := ValidateGroundAirOrder(state, order); err != nil {
-		t.Fatalf("战斗机应当能执行空中掩护：%v", err)
+		t.Fatalf("战斗机应当能掩护己方舰队：%v", err)
 	}
 	ApplyGroundAirOrder(&state, order)
 
@@ -138,14 +145,17 @@ func TestGroundCoverMission(t *testing.T) {
 		if plane.Status == "cover" {
 			airborne = true
 		}
-		if plane.Status == "cover" && plane.Coord == "1511" {
+		if plane.Status == "cover" && plane.Coord == guarded {
 			if plane.Loadout != LoadoutTank {
 				t.Fatalf("掩护任务应当使用通用副油箱，实际 %s", plane.Loadout)
+			}
+			if plane.CoverFleetID == "" {
+				t.Fatalf("掩护己方舰队应绑定该舰队：%+v", plane.AircraftState)
 			}
 			return
 		}
 	}
-	t.Fatalf("30 回合内没有在掩护 hex 上空就位（airborne=%v）", airborne)
+	t.Fatalf("30 回合内没有在掩护对象上空就位（airborne=%v）", airborne)
 }
 
 // 机场算子被打成"摧毁"后必须真的消失，而不是投影一撤就复活。

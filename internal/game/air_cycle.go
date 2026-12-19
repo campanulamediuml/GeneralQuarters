@@ -196,6 +196,7 @@ func restartCycledTask(state *State, aircraft *AirUnit) []EngineEvent {
 	case MissionCover:
 		assignCoverMission(aircraft, coverCycleTarget(*state, aircraft))
 		aircraft.CycleTarget = aircraft.TargetCoord
+		bindCoverTarget(*state, &aircraft.AircraftState, aircraft.TargetCoord, aircraft.CoverFleetID)
 	case MissionASW:
 		assignAswMission(aircraft, carrier.Coord)
 	}
@@ -335,6 +336,7 @@ func restartCycledTaskOnDeck(state *State, aircraft *AirUnit) []EngineEvent {
 	case MissionCover:
 		assignCoverMission(aircraft, coverCycleTarget(*state, aircraft))
 		aircraft.CycleTarget = aircraft.TargetCoord
+		bindCoverTarget(*state, &aircraft.AircraftState, aircraft.TargetCoord, aircraft.CoverFleetID)
 	case MissionRecon:
 		assignReconMission(aircraft, aircraft.CycleHeading, aircraft.CycleSector)
 		aircraft.ReconDistance = 0
@@ -354,10 +356,13 @@ func restartCycledTaskOnDeck(state *State, aircraft *AirUnit) []EngineEvent {
 	return []EngineEvent{{Type: "air_cycle_restart", Audience: aircraft.Faction, Text: fmt.Sprintf("%s留在甲板热加油整备，准备再次执行%s任务", aircraft.Model, cycleKindName(kind))}}
 }
 
-// coverCycleTarget 决定空中掩护编队下一轮飞到哪：优先继续掩护原掩护点上最近的友军舰队，
-// 原掩护点已经没有友军时改为掩护离得最近的一支友军舰队（含自己的舰队）。
+// coverCycleTarget 决定空中掩护编队下一轮飞到哪：原掩护舰队还在就继续掩护它（用它现在的位置）；
+// 否则退回"离原掩护点最近的友军舰队"，自己舰队排最后；实在没有就守原掩护点。
 // 掩护点是一个固定 hex，但舰队会动；直接复用旧 hex 会出现"飞机去掩护一片空海"。
 func coverCycleTarget(state State, aircraft *AirUnit) string {
+	if coord := friendlyFleetKeyCoord(state, aircraft.Faction, aircraft.CoverFleetID); coord != "" {
+		return coord
+	}
 	own := FleetKey(state.Units[aircraft.CarrierID])
 	best := ""
 	bestDistance := 0

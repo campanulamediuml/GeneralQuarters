@@ -88,7 +88,7 @@ const claimedTagLabels: Record<string, string> = { small_fire: '小型火灾', b
 export function shipDamageBadges(unit: Unit): DamageBadge[] {
   const markers = shipDamageMarkers(unit)
   const badges: DamageBadge[] = []
-  if (unit.claimed_tags?.includes('ammo_explosion')) badges.push({ label: '弹药库爆炸（声称）', kind: 'fire' })
+  if (unit.claimed_tags?.includes('ammo_explosion')) badges.push({ label: '弹药库爆炸（待核实）', kind: 'fire' })
   if (markers.sunk) badges.push({ label: '沉没', kind: 'deny' })
   if (markers.fire) badges.push({ label: markers.fireLabel, kind: 'fire' })
   if (markers.deck) badges.push({ label: markers.deckDestroyed ? '飞行甲板摧毁' : '飞行甲板损伤', kind: 'deny' })
@@ -103,7 +103,7 @@ export function shipDamageBadges(unit: Unit): DamageBadge[] {
 export function shipDamageDetailLabels(unit: Unit): string[] {
   const damage: ShipDamage = unit.damage || {}
   const labels: string[] = []
-  for (const tag of unit.claimed_tags || []) labels.push(`${claimedTagLabels[tag] || tag}（飞行员声称，待侦察核实）`)
+  for (const tag of unit.claimed_tags || []) labels.push(`${claimedTagLabels[tag] || tag}（飞行员战报，待侦察核实）`)
   if (damage.fire === 'small') labels.push('小型火灾')
   if (damage.fire === 'burning') labels.push('起火燃烧')
   if (damage.flooding?.length) labels.push(`进水 ${damage.flooding.length} 层`)
@@ -142,7 +142,7 @@ export function shipHitRecordLabels(unit: {
   claimed_hits?: number
 }): string[] {
   const items: string[] = []
-  if (unit.claimed_hits) items.push(`声称命中×${unit.claimed_hits}`)
+  if (unit.claimed_hits) items.push(`命中×${unit.claimed_hits}`)
   if (unit.torpedo_hits) items.push(`鱼雷×${unit.torpedo_hits}`)
   if (unit.bomb_hits) items.push(`炸弹×${unit.bomb_hits}`)
   if (unit.shell_hits) {

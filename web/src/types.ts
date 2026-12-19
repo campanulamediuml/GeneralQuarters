@@ -764,7 +764,7 @@ export interface GameView {
   score_breakdown?: Record<string, ScoreLine[]>
   /** true 表示对局已结束、scores 已 100% 确认（含真实敌机损失与阻止分） */
   scores_final?: boolean
-  /** 对局中为「未确认 VP，仅供参考」提示；终局后为空 */
+  /** 对局中提示「击沉与击落按己方战报计入（未确认）；投送分为实时真实值」；终局后为空 */
   scores_note?: string
   /** 对局结果：存在即表示已经结束。level 是 VP 比值给出的等级。 */
   outcome?: { winner?: string; level?: 'draw' | 'tactical' | 'strategic'; reason: string; scores: Record<string, number>; turn: number; turn_cap?: boolean }

@@ -555,12 +555,34 @@ func (s *HeuristicStrategy) planCoralJapanBeachCover(snapshot *Snapshot, memory 
 	}
 	current := 0
 	for _, task := range snapshot.Aviation.Tasks {
-		if task.Kind == "cover" && !task.Retired && task.TargetCoord == coralMoresbyCoord {
+		if task.Kind == "cover" && !task.Retired && game.Distance(task.TargetCoord, coralMoresbyCoord) <= 1 {
 			current += len(task.Aircraft)
 		}
 	}
 	missing := desired - current
 	if missing <= 0 {
+		return nil
+	}
+	// 掩护只能指向己方舰队或己方机场：认滩头上（或紧邻）的己方登陆编队；
+	// 滩头机场已被我方占领时也可以直接掩护机场。两者都没有就不派。
+	targetFleet := ""
+	for _, fleet := range snapshot.OwnFleets() {
+		if fleet.FleetID != "MO" && game.Distance(fleet.Coord, coralMoresbyCoord) <= 1 {
+			targetFleet = fleet.FleetID
+			if targetFleet == "" {
+				targetFleet = fleet.ID
+			}
+			break
+		}
+	}
+	ownAirfield := false
+	for _, airfield := range snapshot.Airfields {
+		if airfield.Coord == coralMoresbyCoord && airfield.Faction == snapshot.Faction() {
+			ownAirfield = true
+			break
+		}
+	}
+	if targetFleet == "" && !ownAirfield {
 		return nil
 	}
 	fleetByCarrier := carrierFleets(snapshot)
@@ -607,7 +629,7 @@ func (s *HeuristicStrategy) planCoralJapanBeachCover(snapshot *Snapshot, memory 
 		}
 		missing -= len(ids)
 		return []game.Order{
-			{Type: "LAUNCH_COVER", AircraftIDs: ids, Coord: coralMoresbyCoord},
+			{Type: "LAUNCH_COVER", AircraftIDs: ids, Coord: coralMoresbyCoord, TargetFleetID: targetFleet},
 			{Type: "SET_AIR_CYCLE", AircraftIDs: ids, Cycle: true},
 		}
 	}

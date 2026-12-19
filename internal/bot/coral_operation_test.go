@@ -178,10 +178,18 @@ func TestCoralJapanMainCarrierCoversBeachDuringLanding(t *testing.T) {
 	snapshot := coralJapanSnapshot()
 	addCoralCarrierFleet(snapshot, "MO", "2118", 0, 0, 6)
 	snapshot.ShoreSupplies = map[string]int{coralMoresbyCoord: 24}
+	landing := game.Unit{ID: "6ds-tr", Type: "TRS", FleetID: "6DS", Faction: "B", Coord: coralMoresbyCoord}
+	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{ID: landing.ID, FleetID: "6DS", Faction: "B", Coord: coralMoresbyCoord, Members: []game.Unit{landing}})
 	orders := strategy.planCoralJapanBeachCover(snapshot, &Memory{}, map[string]bool{})
 	covers := ordersOfType(orders, "LAUNCH_COVER")
-	if len(covers) != 1 || covers[0].Coord != coralMoresbyCoord || len(covers[0].AircraftIDs) != 2 {
-		t.Fatalf("登陆期间 MO 应派两个战斗机算子掩护滩头，实际 %+v", orders)
+	if len(covers) != 1 || covers[0].Coord != coralMoresbyCoord || covers[0].TargetFleetID != "6DS" || len(covers[0].AircraftIDs) != 2 {
+		t.Fatalf("登陆期间 MO 应派两个战斗机算子掩护滩头上的登陆编队，实际 %+v", orders)
+	}
+
+	// 滩头上既没有己方舰队也没占领机场：没有可掩护的对象，不派。
+	snapshot.Fleets = snapshot.Fleets[:len(snapshot.Fleets)-1]
+	if orders := strategy.planCoralJapanBeachCover(snapshot, &Memory{}, map[string]bool{}); len(ordersOfType(orders, "LAUNCH_COVER")) != 0 {
+		t.Fatalf("没有己方舰队/机场时不应派空中掩护，实际 %+v", orders)
 	}
 }
 

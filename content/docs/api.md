@@ -229,7 +229,7 @@ Content-Type: application/json
 | 取消未升空飞机的任务并送回机库 | `RETURN_TO_HANGAR` | `aircraft_ids` | — |
 | 回收空中 CAP | `RECOVER_AIR` | `aircraft_ids` | — |
 | 战斗机在本舰队／本机场上空巡逻 | `LAUNCH_CAP` | `aircraft_ids` | — |
-| 战斗机去指定 hex 掩护 | `LAUNCH_COVER` | `aircraft_ids` | `coord`（空＝本机场／母舰上空） |
+| 战斗机去掩护己方舰队／机场 | `LAUNCH_COVER` | `aircraft_ids` | `coord, target_fleet_id`（空＝机场编队掩护本机场） |
 | 新建扇面侦察 | `LAUNCH_RECON` | `aircraft_ids, heading, sector_width` | `lane` |
 | 飞机加入已有侦察组 | `LAUNCH_RECON` | `aircraft_ids, task_id` | — |
 | 新建打击编队出击 | `LAUNCH_STRIKE` | `aircraft_ids, coord` | `target_fleet_id, lane` |
@@ -265,7 +265,7 @@ Content-Type: application/json
 | `aircraft_ids` | string[] | 批量航空命令、`SET_LOADOUT`、`SET_AIR_CYCLE` | 1–20 个航空算子 ID，不能重复。取 `aviation.carriers[].aircraft[].id`、`aviation.tasks[].aircraft[].id`、`ground_aircraft[].id` 或 `ground_tasks[].aircraft[].id` |
 | `task_id` | string | 加入任务（`LAUNCH_RECON`、`LAUNCH_STRIKE`）；任务级命令；全部无线电命令 | 任务 ID。取 `aviation.tasks[].id`、`ground_tasks[].id`；机场任务以 `af-` 开头，舰载任务以 `air-` 开头。加入已有编队时只接受未离场的侦察组／打击编队 |
 | `task_kind` | string | `RETASK_AIR` | 改令目标：`attack` 或 `transfer` |
-| `target_fleet_id` | string | `LAUNCH_STRIKE`、`SET_STRIKE_TARGET`、`LAUNCH_TRANSFER`、`RETASK_AIR`、`RETARGET_AIR`、`strike_preview` | 目标 hex 上同时有机场和舰队时点名要打／要降的 `fleet_id`（敌方取 `fleets[].fleet_id`，己方取己方舰队）；省略时按机场处理，不会自动改认同格舰队 |
+| `target_fleet_id` | string | `LAUNCH_STRIKE`、`SET_STRIKE_TARGET`、`LAUNCH_TRANSFER`、`RETASK_AIR`、`RETARGET_AIR`、`LAUNCH_COVER`、`strike_preview` | 目标 hex 上同时有机场和舰队时点名要打／要降／要掩护的 `fleet_id`（敌方取 `fleets[].fleet_id`，己方取己方舰队）；省略时按机场处理，不会自动改认同格舰队（`LAUNCH_COVER` 省略且格上有己方舰队时绑定 ID 最小的那支） |
 | `sector_width` | integer | `LAUNCH_RECON` | `60` 或 `120`；只在新建侦察组时需要，加入已有组时继承原组参数 |
 | `lane` | integer | `LAUNCH_RECON`、`LAUNCH_STRIKE` | 新建编队的面板栏位偏好，从 1 起；被占用时服务端挑最小空位，只是偏好不是约束 |
 | `loadout` | string | `SET_LOADOUT` | 挂载 ID，只能取算子的 `loadout_options`；空串或省略＝卸弹。不要自行拼写旧挂载 ID |
@@ -334,7 +334,7 @@ Content-Type: application/json
 | `RETURN_TO_HANGAR` | `aircraft_ids` | — | 取消未升空算子的任务或上甲板请求，并安排返回机库；空中算子不能直接撤回 |
 | `RECOVER_AIR` | `aircraft_ids` | — | 只接受空中 CAP：取消任务并加入所属舰队共享的等待降落队列，下一回合结算时才分配可用航母并实际着舰，成功后才改绑接收舰。侦察与攻击算子等任务完成或无线电召回 |
 | `LAUNCH_CAP` | `aircraft_ids` | — | 战斗机执行 CAP；机场 CAP 只守本机场，远程掩护使用 `LAUNCH_COVER`。舰载 CAP 的母舰须属于同一舰队，同型算子 |
-| `LAUNCH_COVER` | `aircraft_ids` | `coord` | 战斗机掩护指定 hex；留空时为本机场／母舰上空 |
+| `LAUNCH_COVER` | `aircraft_ids` | `coord, target_fleet_id` | 战斗机掩护指定己方舰队或己方机场，到位后等同于远程 CAP：参与该处舰队／机场防空与雷达引导前出拦截。掩护舰队时跟着舰队移动（`coord` 只作备用，服务端以 `target_fleet_id` 指向的舰队当前位置为准；省略 `target_fleet_id` 时绑定 `coord` 上 ID 最小的己方舰队，算子 `cover_fleet_id` 记录绑定），舰队全灭才停在原位待命；自动循环重新放飞时继续掩护同一支舰队。**空 hex 或敌方目标会被拒绝**。`coord` 留空时舰载编队先整备等选目标，机场编队默认掩护本机场 |
 | `LAUNCH_RECON` | 新建：`aircraft_ids, heading, sector_width`；加入：`aircraft_ids, task_id` | `lane` | 新建扇面侦察；允许同舰队多母舰混编；加入已有组时继承其参数。单座飞机不能搜索；每舰队最多同时两个侦察组 |
 | `LAUNCH_STRIKE` | `aircraft_ids` | `coord, target_fleet_id, task_id, lane` | 新建或加入打击编队；不带目标时建立准备打击（见下）。只能由舰载轰炸机与护航战斗机组成，母舰须同舰队 |
 | `LAUNCH_ASW` | `aircraft_ids` | — | 非战斗机执行反潜巡逻 |
@@ -428,14 +428,14 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子。机场上的 `coastal` / `coastal_caliber` 为岸炮门数与口径（英寸，按口径映射舰炮档次与射速，30% 基础命中），`coastal_fortified=true` 表示永备掩体岸炮（被岸轰/空袭命中仅 50% 概率摧毁 1 门，界面以橙色标出）；`supplies` 是机场所属方的物资（补给基地存货），`enemy_supplies` 是对方卸在这格上的滩头物资。`max_runways=0` 是没有跑道的空机场：不能起降，`picture` 为空 |
 | `ground_aircraft, ground_tasks` | 机场算子的通用航空投影、机场任务编队 |
 | `enemy_air` | 本回合实时探测到的敌方空中编队接触：始终只给规模档位 `size_band`（`small` 1–4 / `medium` 5–8 / `large` 9+），精确 `count` 在迷雾下恒为 0；未与我方 CAP 接敌前 `identified=false`，隐藏 `models`、`pictures`、`kind` 与 `target_coord`；当回合 CAP 接敌后 `identified=true` 并判明机型（`models`/`pictures`），数量仍只到档位。已脱离返航或飞出探测范围的编队不再可见 |
-| `air_combats, sub_battles` | 当前阵营投影后的空战报告与潜艇战报。对局中敌方飞机损失替换为战果宣称（`enemy_losses_estimated=true`，声称击落 =（真实击落 + 退出的一半）× 阵营系数，美军 1–2、日军 1–5，每次交战各摇一次），攻击方对敌舰/敌机场的命中替换为乘过系数的目击估测（不设上限，`bda_pending=true`），对舰报告另有 `claimed_sunk`、`claimed_sunk_types` 与本次新追加的虚构战果条目 `claimed_tag_counts`（`small_fire`/`burning`/`ammo_explosion`/`tilt`），全灭无跟踪机时标注 `lost_contact=true`；清滩报告 `supply_strike=true`。对地报告的 `airfield_runway_hits`、`airfield_coastal`、`airfield_heavy_aa`、`airfield_light_aa` 分别记录跑道、岸炮、重防空和轻防空损失，攻击方 BDA 未确认时隐藏这些精确落点。观战视图保留客观真值 |
+| `air_combats, sub_battles` | 当前阵营投影后的空战报告与潜艇战报。对局中敌方飞机损失替换为战果宣称（`enemy_losses_estimated=true`，声称击落 =（真实击落 + 退出的一半）× 阵营系数，美军 1–2、日军 1–5，每次交战各摇一次），攻击方对敌舰/敌机场的命中替换为乘过系数的目击估测（不设上限，`bda_pending=true`），对舰报告另有 `claimed_sunk`、`claimed_sunk_types` 与本次新追加的虚构战果条目 `claimed_tag_counts`（`small_fire`/`burning`/`ammo_explosion`/`tilt`），全灭无跟踪机时标注 `lost_contact=true`；清滩报告 `supply_strike=true`。对地报告的 `airfield_runway_hits`、`airfield_coastal`、`airfield_heavy_aa`、`airfield_light_aa` 分别记录跑道、岸炮、重防空和轻防空损失，攻击方 BDA 未确认时隐藏这些精确落点；防守方视角不返回真实防空数据（`aa_hits`、`airfield_heavy_aa`、`airfield_light_aa` 置 0），只给 `attacker_losses` 的声称击落。观战视图保留客观真值 |
 | `submarines, wreckages` | `submarines` 为部署阶段本方可部署潜艇或开战后正在追踪的敌方潜艇；`wreckages` 为本方沉船残骸与已被己方侦察确认的敌方海面残骸（含沉没格、舰名与舰种） |
 | `fleet_stays, fleet_sessions` | 己方舰队上一回合位置、连续停留计时 |
 | `shore_supplies, enemy_shore_supplies` | 己方投送到敌方机场的滩头物资、敌方卸在己方机场上的滩头物资（坐标 → 数量） |
 | `base_supplies, enemy_base_supplies, supply_bases` | 己方补给基地存货、敌方补给基地存货（对局中按侦察快照冻结）；`supply_bases` 是剧本给各阵营指定的补给基地坐标 |
 | `radio_used, radio_tasks` | 本方已通信任务 ID、当前可通信空中编队及状态 |
 | `weather_cells, wind, night, clock` | 天气格、风场与舰队迎风关系、夜间标记、剧本时间线 |
-| `losses, scores, score_breakdown, scores_final, scores_note` | 按迷雾裁剪的损失台账与声称制战果分（对局中敌方沉船 = 已确认击沉 ∪ 飞行员报沉的舰，敌机按我方声称击落 `claimed_aircraft` 计分，核实不实才回退；明细不标「未核实」）；终局后敌方台账公开 `aircraft_by_cause`（`air` 空战与防空击落 / `ground` 地面被毁 / `sunk` 随舰损失 / `other` 缺油与事故）、100% 真实 VP 与明细；`ships` 按 CV→CVL→CVE→BB→BC→CA→CL→DD→TRS 排列，同舰种按沉没回合先后，每条带 `turn` 与沉没前累计被命中的 `torpedo_hits` / `bomb_hits` / `shell_hits` 及按口径拆分的 `shell_hits_by_caliber`；`scores_final=true` 表示终局已 100% 确认并揭晓全部真实敌损；对局中 `scores_note` 为「未确认 VP，仅供参考」提示（终局后为空） |
+| `losses, scores, score_breakdown, scores_final, scores_note` | 按迷雾裁剪的损失台账与声称制战果分（对局中敌方沉船 = 已确认击沉 ∪ 飞行员报沉的舰，敌机按我方声称击落 `claimed_aircraft` 计分，核实不实才回退；明细不标「未核实」）；终局后敌方台账公开 `aircraft_by_cause`（`air` 空战与防空击落 / `ground` 地面被毁 / `sunk` 随舰损失 / `other` 缺油与事故）、100% 真实 VP 与明细；`ships` 按 CV→CVL→CVE→BB→BC→CA→CL→DD→TRS 排列，同舰种按沉没回合先后，每条带 `turn` 与沉没前累计被命中的 `torpedo_hits` / `bomb_hits` / `shell_hits` 及按口径拆分的 `shell_hits_by_caliber`；`scores_final=true` 表示终局已 100% 确认并揭晓全部真实敌损；**投送分（`kind="supply"`，按单位计分的投送目标）对局中就是实时真实值**，不走声称制；对局中 `scores_note` 提示「击沉与击落按己方战报计入（未确认，终局按真实损失结算）；投送分为实时真实值」（终局后为空） |
 | `display` | 状态枚举和错误的展示文案字典 |
 
 客户端不得假设未返回的敌舰、敌机或潜艇不存在，也不得用其他接口绕过战争迷雾。
