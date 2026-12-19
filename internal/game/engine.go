@@ -49,9 +49,11 @@ func LoadScenario(contentDir, scenarioID string) (ScenarioDefinition, MapDefinit
 		}
 	}
 	if needsShips {
-		if ships, err := loadShipCards(filepath.Join(contentDir, "units", "ships")); err == nil {
-			catalog.Units = append(catalog.Units, ships...)
+		ships, err := loadShipCards(filepath.Join(contentDir, "units", "ships"))
+		if err != nil {
+			return scenario, gameMap, catalog, err
 		}
+		catalog.Units = append(catalog.Units, ships...)
 	}
 	if gameMap.Rows < 1 || gameMap.Rows > 99 || gameMap.Cols < 1 || gameMap.Cols > 99 {
 		return scenario, gameMap, catalog, fmt.Errorf("地图行列必须在1到99之间")
@@ -110,14 +112,15 @@ func BackfillCardPictures(state *State, catalog UnitCatalog) bool {
 }
 
 // loadShipCards 读取 units/ships/*.json：每艘舰一份完整卡，id 是舰名标识（lexington、shokaku…）。
+// 以 "." 开头的文件跳过：macOS 拷贝过来的目录会带 ._xxx.json 资源分叉文件，它们不是舰卡。
 func loadShipCards(dir string) ([]UnitDefinition, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("读取舰卡目录失败：%w", err)
 	}
 	ships := []UnitDefinition{}
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".json") || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
 		var ship UnitDefinition

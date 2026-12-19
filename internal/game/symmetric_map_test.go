@@ -43,7 +43,7 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	if terrainCounts["island"] != 6 || terrainCounts["reef"] != 0 || terrainCounts["shoal"] != 16 {
 		t.Errorf("地形数量应为 6 岛屿＋16 浅滩（暗礁不是格子），实际 %v", terrainCounts)
 	}
-	// 16 个孤立暗礁格各自变成 6 条红线围成的圈，仍然中心对称。
+	// 16 处暗礁各是以原暗礁格为中心、沿北边界画的三格锯齿线（6 条边），仍然中心对称。
 	edges := map[string]bool{}
 	for _, edge := range gameMap.ReefEdges {
 		edges[edge] = true
@@ -51,22 +51,24 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	if len(edges) != 96 {
 		t.Errorf("暗礁边应有 96 条，实际 %d", len(edges))
 	}
-	enclosed := 0
+	// 暗礁是线不是圈：没有任何格子被围死。
 	for row := 1; row <= gameMap.Rows; row++ {
 		for col := 1; col <= gameMap.Cols; col++ {
-			coord := Coord(row, col)
-			if !gameMap.ReefEnclosed(coord) {
-				continue
-			}
-			enclosed++
-			mirror := symmetricMirrorCoord(t, coord)
-			if !gameMap.ReefEnclosed(mirror) {
-				t.Errorf("暗礁围死的 %s 没有同样围死的中心对称格 %s", coord, mirror)
+			if gameMap.ReefEnclosed(Coord(row, col)) {
+				t.Errorf("%s 不该被暗礁围死，暗礁线不该锁住整格", Coord(row, col))
 			}
 		}
 	}
-	if enclosed != 16 {
-		t.Errorf("被暗礁围死的格子应为 16，实际 %d", enclosed)
+	// 每条暗礁边都有中心对称的那条。
+	for edge := range edges {
+		parts := strings.Split(edge, "-")
+		if len(parts) != 2 {
+			t.Fatalf("暗礁边格式错误：%s", edge)
+		}
+		mirror := normalizedReefEdge(mustParseHex(t, symmetricMirrorCoord(t, parts[0])), mustParseHex(t, symmetricMirrorCoord(t, parts[1]))).String()
+		if !edges[mirror] {
+			t.Errorf("暗礁边 %s 没有中心对称的 %s", edge, mirror)
+		}
 	}
 	if len(scenario.DeployZones) != 2 {
 		t.Fatalf("部署区应为每方一个，实际 %+v", scenario.DeployZones)
@@ -470,4 +472,13 @@ func TestSymmetricTransportsCannotDeliverToEnemyBeach(t *testing.T) {
 	if depot.Strength != depot.MaxStrength {
 		t.Fatalf("对方运输船停靠不应损坏日军投送点：%d/%d", depot.Strength, depot.MaxStrength)
 	}
+}
+
+func mustParseHex(t *testing.T, coord string) Hex {
+	t.Helper()
+	hex, err := ParseHex(coord)
+	if err != nil {
+		t.Fatalf("无效坐标 %s：%v", coord, err)
+	}
+	return hex
 }
