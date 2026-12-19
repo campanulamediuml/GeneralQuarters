@@ -145,7 +145,7 @@ func restartCycledTask(state *State, aircraft *AirUnit) []EngineEvent {
 	if !state.ServiceWindowOpen() {
 		return nil
 	}
-	if carrierSmallFire(*state, aircraft) {
+	if carrierOnFire(*state, aircraft) {
 		return nil
 	}
 	// 从本回合整备开始，依次预留提升、甲板待命后放飞、至少一回合执勤与返航、
@@ -254,7 +254,7 @@ func deckCycleViable(state State, aircraft *AirUnit, serviceIn int) bool {
 	if !deckCycleKind(aircraft.CycleKind) || !rulesFor(state, aircraft.Faction).DeckCycle {
 		return false
 	}
-	if !state.ServiceWindowOpen() || carrierSmallFire(state, aircraft) {
+	if !state.ServiceWindowOpen() || carrierOnFire(state, aircraft) {
 		return false
 	}
 	if ok, _ := canRestartCycle(state, aircraft); !ok {

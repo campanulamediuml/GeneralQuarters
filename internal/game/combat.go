@@ -476,6 +476,11 @@ func shipHasMainGuns(unit *Unit) bool {
 	return unit != nil && (unit.Card.MainGunCount > 0 || unit.Card.Gunnery > 0)
 }
 
+// shipBurning 起火燃烧的舰船主炮和鱼雷都无法开火；小型火灾不影响水面开火。
+func shipBurning(unit *Unit) bool {
+	return unit != nil && EnsureDamage(unit).Fire == "burning"
+}
+
 // shipExpectedShots 计算舰船本轮的期望开火次数（主炮门数 × 射速补偿，阵位被压住时减半）。
 func shipExpectedShots(unit *Unit, halfGuns bool) float64 {
 	if unit == nil {
@@ -537,6 +542,10 @@ func gunneryVolleyAtRange(state *State, attackers, enemies []Unit, halfGuns, lon
 	for _, attacker := range attackers {
 		weapon := state.Units[attacker.ID]
 		if !shipHasMainGuns(weapon) {
+			continue
+		}
+		if shipBurning(weapon) {
+			events = append(events, EngineEvent{Type: "guns_silenced_by_fire", Audience: weapon.Faction, Text: weapon.Name + "起火燃烧，主炮无法开火"})
 			continue
 		}
 		count := rollFractionalCount(state, shipExpectedShots(weapon, halfGuns))
@@ -658,6 +667,10 @@ func torpedoVolleyAtRange(state *State, attackers, enemies []Unit, longRange boo
 		}
 		weapon := state.Units[attacker.ID]
 		if weapon == nil || weapon.Card.TorpedoSalvos <= 0 || EnsureDamage(weapon).TorpedoDisabled {
+			continue
+		}
+		if shipBurning(weapon) {
+			events = append(events, EngineEvent{Type: "torpedo_silenced_by_fire", Audience: weapon.Faction, Text: weapon.Name + "起火燃烧，无法发射鱼雷"})
 			continue
 		}
 		target := enemies[nextUint64(&state.RNGState)%uint64(len(enemies))]
@@ -835,7 +848,7 @@ func battleFleetsOf(state *State, faction string, units []Unit) []*battleFleet {
 func torpedoReady(state *State, members []Unit) bool {
 	for _, member := range members {
 		unit := state.Units[member.ID]
-		if unit != nil && unit.Card.TorpedoSalvos > 0 && !EnsureDamage(unit).TorpedoDisabled {
+		if unit != nil && unit.Card.TorpedoSalvos > 0 && !EnsureDamage(unit).TorpedoDisabled && !shipBurning(unit) {
 			return true
 		}
 	}

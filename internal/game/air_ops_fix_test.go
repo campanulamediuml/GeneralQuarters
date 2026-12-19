@@ -5,14 +5,20 @@ import (
 	"testing"
 )
 
-// TestBurningBlocksLaunchButNotHangarWork 起火燃烧只禁起降，不禁整备：
-// 规则书 219 行禁止的是"在起火燃烧的航母上起降"，机库加油和升降机调度照常。
-func TestBurningBlocksLaunchButNotHangarWork(t *testing.T) {
+// TestBurningStopsAllAirOperations 起火燃烧和小型火灾一样停止全部航空作业：
+// 起降、机库整备和升降机调度都停，灭火后恢复。
+func TestBurningStopsAllAirOperations(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["b-cv-01"]
 	EnsureDamage(carrier).Fire = "burning"
-	if !AviationAvailable(carrier) {
-		t.Fatal("起火燃烧的航母仍应能整备和调度升降机")
+	if AviationAvailable(carrier) {
+		t.Fatal("起火燃烧的航母不应进行航空作业（含整备）")
+	}
+	if elevatorOperationsAvailable(carrier) {
+		t.Fatal("起火燃烧应停止升降机调度")
+	}
+	if reason := elevatorBlockReason(state, carrier); !strings.Contains(reason, "起火") {
+		t.Fatalf("升降机阻塞原因应指出起火，实际：%q", reason)
 	}
 	if reason := launchBlockReason(state, carrier); !strings.Contains(reason, "起火") {
 		t.Fatalf("起飞阻塞原因应明确指出起火，实际：%q", reason)
@@ -24,15 +30,21 @@ func TestBurningBlocksLaunchButNotHangarWork(t *testing.T) {
 	if got := launchCapacityFor(state, carrier.ID); got != 0 {
 		t.Fatalf("起火的航母本回合放行容量应为 0，实际 %d", got)
 	}
+	aircraft := state.Aircraft["b-cv-01-fighter-x1"]
+	aircraft.Status = "service"
+	aircraft.ServiceTurns = 0
+	advanceAircraftService(&state)
+	if aircraft.ServiceTurns != 0 {
+		t.Fatal("起火燃烧期间机库整备不应推进")
+	}
 	// 灭火后应恢复可用。
 	EnsureDamage(carrier).Fire = ""
-	if reason := launchBlockReason(state, carrier); reason != "" {
-		t.Fatalf("灭火后不应再阻塞起飞：%q", reason)
+	if !AviationAvailable(carrier) || launchBlockReason(state, carrier) != "" {
+		t.Fatal("灭火后应恢复航空作业")
 	}
 }
 
-// TestSmallFireStopsAllAirOperations 小型火灾期间整备也要停；
-// 这和"起火燃烧只禁起降"是两条不同的规则。
+// TestSmallFireStopsAllAirOperations 小型火灾期间整备也要停。
 func TestSmallFireStopsAllAirOperations(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["b-cv-01"]

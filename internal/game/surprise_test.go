@@ -324,8 +324,8 @@ func TestEachFleetOnlyFiresAtItsChosenEnemyFleet(t *testing.T) {
 				Strength: 99, MaxStrength: 99, Card: ShipCard{Gunnery: 4, DamageControl: 6, SpeedClass: "normal", MoveCycle: []int{3}}}
 		}
 		events := resolveContacts(state)
-		// 有船被打沉的那一局，沉船后续的齐射被取消，不用来核对。
-		if hasEvent(events, "unit_destroyed") {
+		// 有船被打沉或被打到起火燃烧的那一局，该船后续的齐射被取消，不用来核对。
+		if hasEvent(events, "unit_destroyed") || hasEvent(events, "guns_silenced_by_fire") {
 			continue
 		}
 		complete++

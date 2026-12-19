@@ -495,14 +495,18 @@ func TestRemainingAuditFixes(t *testing.T) {
 		t.Fatal("近距目视接触应立即将初报转为已复核")
 	}
 
-	// 7.5/7.6 倾斜与起火燃烧不阻止升降机，小型火灾仍阻止。
+	// 7.5/7.6 倾斜不阻止升降机，小型火灾与起火燃烧都阻止。
 	cv := &Unit{
 		ID: "cv-el", Type: "CV", Faction: "A",
 		Deck:   &FlightDeck{Length: 8, Elevators: []*AircraftElevator{{ID: "e1", Status: "idle"}}},
-		Damage: &ShipDamage{Tilt: true, Fire: "burning"},
+		Damage: &ShipDamage{Tilt: true},
 	}
 	if reason := elevatorBlockReason(State{}, cv); reason != "" {
-		t.Fatalf("倾斜和起火燃烧不应阻止升降机作业：%s", reason)
+		t.Fatalf("倾斜不应阻止升降机作业：%s", reason)
+	}
+	cv.Damage = &ShipDamage{Fire: "burning"}
+	if reason := elevatorBlockReason(State{}, cv); reason == "" {
+		t.Fatal("起火燃烧应阻止升降机作业")
 	}
 	cv.Damage = &ShipDamage{Fire: "small"}
 	if reason := elevatorBlockReason(State{}, cv); reason == "" {

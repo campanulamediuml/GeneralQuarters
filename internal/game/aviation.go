@@ -131,8 +131,8 @@ func AviationAvailable(unit *Unit) bool {
 	}
 	damage := EnsureDamage(unit)
 	// 甲板损伤停止升降机和起降，但机库整备继续；起降另由 launchBlockReason / landingBlockReason 判定。
-	// 小型火灾连整备和升降机一起停止；起火燃烧与倾斜只禁止起降，整备和升降机调度照常（规则书 7.5、7.6）。
-	if damage.Disabled || damage.DeckDestroyed || damage.Fire == "small" {
+	// 小型火灾和起火燃烧连整备和升降机一起停止；倾斜只禁止起降，整备和升降机调度照常（规则书 7.5、7.6）。
+	if damage.Disabled || damage.DeckDestroyed || damage.Fire != "" {
 		return false
 	}
 	available := 0
@@ -148,12 +148,12 @@ func elevatorOperationsAvailable(unit *Unit) bool {
 	return AviationAvailable(unit) && !EnsureDamage(unit).DeckDamaged
 }
 
-func carrierSmallFire(state State, aircraft *AirUnit) bool {
+func carrierOnFire(state State, aircraft *AirUnit) bool {
 	if aircraft == nil {
 		return false
 	}
 	carrier := state.Units[aircraft.CarrierID]
-	return carrier != nil && EnsureDamage(carrier).Fire == "small"
+	return carrier != nil && EnsureDamage(carrier).Fire != ""
 }
 
 func airOrderIDs(order Order) []string {
@@ -1903,7 +1903,7 @@ func advanceAircraftService(state *State) []EngineEvent {
 	// 有没有任务都不影响这件事——整备是"这架飞机"的状态，不是任务的一个阶段。
 	for _, id := range sortedAirUnitIDs(*state) {
 		aircraft := state.Aircraft[id]
-		if aircraft == nil || aircraft.Status != "service" || aircraft.ServiceTurns >= 1 || carrierSmallFire(*state, aircraft) {
+		if aircraft == nil || aircraft.Status != "service" || aircraft.ServiceTurns >= 1 || carrierOnFire(*state, aircraft) {
 			continue
 		}
 		// 整备只要 1 回合（规则书 240–256 行：整备、提升、起飞各 1 回合）。
@@ -2332,7 +2332,7 @@ func advanceSingleCarrierAircraft(state *State, aircraft *AirUnit, processedAtta
 		}
 		// 甲板上换弹/挂弹：整备走完就地转成"甲板待发"，这一步必须赶在本次放飞之前，
 		// 否则甲板整备会比机库整备多拖一个回合。
-		if aircraft.Status == "service" && aircraft.DeckService && serviceComplete(aircraft) && !carrierSmallFire(*state, aircraft) {
+		if aircraft.Status == "service" && aircraft.DeckService && serviceComplete(aircraft) && !carrierOnFire(*state, aircraft) {
 			aircraft.Status = "deck"
 			if aircraft.Seaplane {
 				aircraft.Status = "ready"
@@ -2557,8 +2557,8 @@ func elevatorBlockReason(state State, unit *Unit) string {
 		return "飞行甲板已被摧毁，无法作业"
 	case damage.DeckDamaged:
 		return "飞行甲板受损，暂停升降机和起降作业"
-	case damage.Fire == "small":
-		return "舰上发生小型火灾，暂停整备与升降机作业"
+	case damage.Fire != "":
+		return "舰上起火，暂停整备与升降机作业"
 	}
 	if !AviationAvailable(unit) {
 		return "没有可用升降机"
