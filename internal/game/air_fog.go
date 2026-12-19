@@ -128,6 +128,12 @@ func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string
 	if state == nil || report == nil || len(ships) == 0 || report.AttackerFaction == "" {
 		return
 	}
+	// 一个弹都没投（整队被 CAP 打光／打退、还没到舰队上空）就没有战果可报：
+	// 以前照样按"未命中也可能被报命中"给每艘舰摇声称，凭空多出击沉与参考分。
+	if report.BombAttempts <= 0 {
+		report.ClaimedStrikeHits = 0
+		return
+	}
 	rules := rulesFor(*state, report.AttackerFaction)
 	multiplier := claimMultiplier(state, rules)
 	if state.Contacts == nil {

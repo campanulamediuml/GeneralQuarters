@@ -189,6 +189,31 @@ func TestStrikeClaimsAttachToObserverIntel(t *testing.T) {
 	}
 }
 
+// 整队被 CAP 打光、一个弹都没投：不能凭空多出"目击命中"和击沉声称，参考分也不动。
+func TestStrikeWithoutBombsMakesNoClaims(t *testing.T) {
+	state := sandboxState(t)
+	state.Doctrines = map[string]string{"A": "us", "B": "japan"}
+	fleetID, ships := strikeFleet(&state, t)
+	before := ReportedVictoryPoints(state, "B")["B"]
+	for seed := uint64(1); seed <= 50; seed++ {
+		state.RNGState = seed
+		report := AirCombatReport{AttackerFaction: "B", DefenderFaction: "A", Target: "group", BombAttempts: 0, StrikeHits: 0}
+		applyStrikeShipClaims(&state, &report, fleetID, ships)
+		if report.ClaimedStrikeHits != 0 || report.ClaimedSunk != 0 || len(report.ClaimedTagCounts) != 0 {
+			t.Fatalf("没投弹的空袭不该有战果声称：%+v", report)
+		}
+		if contact := state.Contacts["B"][fleetID]; contact != nil && len(contact.ShipClaims) != 0 {
+			t.Fatalf("没投弹的空袭不该往情报上挂声称：%+v", contact.ShipClaims)
+		}
+		if len(state.ClaimedSinks["B"]) != 0 {
+			t.Fatalf("没投弹的空袭不该记击沉档案：%+v", state.ClaimedSinks)
+		}
+		if got := ReportedVictoryPoints(state, "B")["B"]; got != before {
+			t.Fatalf("没投弹的空袭不该改参考分：%v → %v", before, got)
+		}
+	}
+}
+
 // 同一支舰队短时间内挨两次空袭：第二波不会把已经报沉的舰再报一次，虚报不叠虚报；
 // 真实结算照常——第一波被"报沉"的舰第二波仍然会被瞄准、命中、计入真实战果。
 func TestSecondStrikeDoesNotDoubleClaimSunkShips(t *testing.T) {
