@@ -11,7 +11,7 @@ import { applyDisplay, label } from '../display'
 import { shipDamageBadges, shipDamageDetailLabels, shipHitRecordLabels } from '../shipDamage'
 import { contentImageURL } from '../silhouette-masks'
 import { airTaskTargetLabel } from '../strikeTargets'
-import { airFormationTitle, groupAirFormationAircraft, isAirFormation } from '../airFormation'
+import { airFormationTitle, airTaskSpeedLabel, groupAirFormationAircraft, isAirFormation } from '../airFormation'
 import HexMap from '../components/HexMap.vue'
 import AirfieldCounter from '../components/AirfieldCounter.vue'
 import ShipCard from '../components/ShipCard.vue'
@@ -1526,7 +1526,7 @@ const aircraftScoreRule = computed(() => {
                   <div>
                     <span class="section-kicker">AIR FORMATION · {{ mapAirTask.current_coord }}</span>
                     <h2>{{ mapAirTaskTitle }}</h2>
-                    <small>{{ mapAirTask.airborne_count }} / {{ mapAirTask.aircraft_ids.length }} 在空中{{ mapAirTask.returning ? ' · 返航中' : '' }}</small>
+                    <small>{{ mapAirTask.airborne_count }} / {{ mapAirTask.aircraft_ids.length }} 在空中{{ mapAirTask.returning ? ' · 返航中' : '' }}{{ airTaskSpeedLabel(mapAirTask) ? ' · ' + airTaskSpeedLabel(mapAirTask) : '' }}</small>
                   </div>
                   <div class="fleet-workbench-actions"><button aria-label="关闭编队详情" @click="mapAirTaskID = ''">×</button></div>
                 </header>

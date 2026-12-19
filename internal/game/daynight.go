@@ -300,29 +300,31 @@ func TurnsToLanded(state State, aircraft *AirUnit) int {
 	if aircraft.Coord == "" || home == "" {
 		return 1
 	}
-	kts := aircraftCruiseKts(&aircraft.AircraftState)
-	perHex := ktsPerHex(state)
-	distance := Distance(aircraft.Coord, home)
+	kts, perHex := aircraftCruiseKts(&aircraft.AircraftState), ktsPerHex(state)
+	turns := flightTurnsWind(state, Distance(aircraft.Coord, home), kts, perHex, aircraft.Coord, home)
 	switch aircraft.Status {
 	case "recon":
 		// 侦察机不需要提前规划整趟任务：它每回合都按"从当前位置回不回得去"判断，
 		// 回不去就立刻掉头。所以这里只算当前位置到母舰的直线。
-		distance = Distance(aircraft.Coord, home)
 	case "attack", "attack_holding":
+		// 打击编队还要飞到目标再回来；两段分别吃风，去程顶风、回程顺风要分开算。
 		target := aircraft.TargetCoord
 		if target == "" {
 			target = home
 		}
-		distance = Distance(aircraft.Coord, target) + Distance(target, home)
+		turns = flightTurnsWind(state, Distance(aircraft.Coord, target), kts, perHex, aircraft.Coord, target) + flightTurnsWind(state, Distance(target, home), kts, perHex, target, home)
+		if turns > 0 {
+			turns--
+		}
 	}
-	if distance == 0 {
+	if turns == 0 {
 		if aircraft.Status == "recovery" {
 			return 1
 		}
 		// 抵达舰队上空和实际着舰各占一回合：本回合入队，下一回合才落舰。
 		return 2
 	}
-	return flightTurns(distance, kts, perHex) + 1
+	return turns + 1
 }
 
 // groundTurnsToLanded 估算机场编队"走完任务再落回机场"还要几回合。
@@ -337,18 +339,21 @@ func groundTurnsToLanded(state State, aircraft *AirfieldAirUnit) int {
 	// 以前把攻击编队按 1 hex/回合估算，19 hex 外的目标被算成"往返 38 回合"，
 	// 中午起飞也判定赶不上天黑，直接把编队遣返回场。
 	kts, perHex := groundCruiseKts(state, aircraft), ktsPerHex(state)
-	distance := Distance(aircraft.Coord, home)
+	turns := flightTurnsWind(state, Distance(aircraft.Coord, home), kts, perHex, aircraft.Coord, home)
 	switch aircraft.Status {
 	case "attack", "attack_holding":
 		target := aircraft.TargetCoord
 		if target == "" {
 			target = home
 		}
-		distance = Distance(aircraft.Coord, target) + Distance(target, home)
+		turns = flightTurnsWind(state, Distance(aircraft.Coord, target), kts, perHex, aircraft.Coord, target) + flightTurnsWind(state, Distance(target, home), kts, perHex, target, home)
+		if turns > 0 {
+			turns--
+		}
 	case "recon":
-		distance = Distance(aircraft.Coord, home)
+		turns = flightTurnsWind(state, Distance(aircraft.Coord, home), kts, perHex, aircraft.Coord, home)
 	}
-	return flightTurns(distance, kts, perHex) + 1
+	return turns + 1
 }
 
 // groundAirborneUnits 返回所有在空中的机场算子（按 ID 排序，保证结算顺序稳定）。

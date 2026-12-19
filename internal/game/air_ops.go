@@ -188,8 +188,8 @@ func advanceTransfer(state *State, aircraft *AirUnit) []EngineEvent {
 			aircraft.Returning = true
 			return []EngineEvent{{Type: "transfer_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d够不到%s，放弃转场返航母舰", aircraft.Model, aircraft.AvailableRange(), aircraft.TargetCoord)}}
 		}
-		// 规则书 209 行：直接转场的飞机每回合只移动 1 hex。
-		for steps := 0; steps < 1 && aircraft.Coord != aircraft.TargetCoord; steps++ {
+		// 转场和其他飞行一样按编队巡航速度走（最慢成员）。
+		for steps := 0; steps < taskStepsThisTurn(*state, aircraft) && aircraft.Coord != aircraft.TargetCoord; steps++ {
 			next := nextFlightCoord(*state, aircraft, aircraft.TargetCoord)
 			if next == "" {
 				break

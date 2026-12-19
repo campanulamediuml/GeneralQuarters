@@ -3526,6 +3526,8 @@ func VisibleAviation(state State, faction string) AviationView {
 		if len(aircraftList) > 1 {
 			task.Name += fmt.Sprintf(" ×%d", len(aircraftList))
 		}
+		task.WindKts, task.GroundKts = taskWindAndGround(state, aircraftList)
+		task.WindLabel = windLabel(state, task.WindKts)
 		if task.AirborneCount > 0 && task.CurrentCoord != "" {
 			task.DistanceReference = BuildDistanceReference(state.Map, task.CurrentCoord, 8)
 		}

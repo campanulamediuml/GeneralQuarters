@@ -234,7 +234,14 @@ func carrierCount(members []Unit) int {
 }
 
 func surpriseScore(state *State, faction string, members, enemies []Unit, prior bool) (int, []string) {
-	score := d6(state)
+	score, _, mods := surpriseRoll(state, faction, members, enemies, prior)
+	return score, mods
+}
+
+// surpriseRoll 投突袭骰并返回（合计, 骰面, 修正）；骰面单独给战报用，让玩家能看出是骰差还是修正少。
+func surpriseRoll(state *State, faction string, members, enemies []Unit, prior bool) (int, int, []string) {
+	die := d6(state)
+	score := die
 	modifiers := []string{}
 	rules := rulesFor(*state, faction)
 	if rules.SurpriseEliteBonus > 0 {
@@ -271,12 +278,19 @@ func surpriseScore(state *State, faction string, members, enemies []Unit, prior 
 		score--
 		modifiers = append(modifiers, "混乱-1")
 	}
-	return score, modifiers
+	return score, die, modifiers
 }
 
 // gunneryInitiativeScore 计算炮战先后手骰：1d6 + 日军夜间(+1) + 对海搜索雷达(+1) + 火控雷达(+1) + 混乱(-1)。
 func gunneryInitiativeScore(state *State, faction string, members []Unit) (int, []string) {
-	score := d6(state)
+	score, _, mods := gunneryInitiativeRoll(state, faction, members)
+	return score, mods
+}
+
+// gunneryInitiativeRoll 投炮战先手骰并返回（合计, 骰面, 修正）。
+func gunneryInitiativeRoll(state *State, faction string, members []Unit) (int, int, []string) {
+	die := d6(state)
+	score := die
 	modifiers := []string{}
 	if doctrineOf(*state, faction) == DoctrineJapan && state.Night {
 		score++
@@ -294,7 +308,7 @@ func gunneryInitiativeScore(state *State, faction string, members []Unit) (int, 
 		score--
 		modifiers = append(modifiers, "混乱-1")
 	}
-	return score, modifiers
+	return score, die, modifiers
 }
 
 func targetRow(unitType string) int {
@@ -875,6 +889,23 @@ func lowestSurpriseEnemy(state *State, fleet *battleFleet, ordered []*battleFlee
 	return low
 }
 
+// battleFleetLabels 给战报用的舰队名：名字唯一就用原名；同一格里有同名舰队时附上首舰名区分。
+func battleFleetLabels(fleets []*battleFleet) map[string]string {
+	counts := map[string]int{}
+	for _, fleet := range fleets {
+		counts[fleet.name]++
+	}
+	labels := make(map[string]string, len(fleets))
+	for _, fleet := range fleets {
+		label := fleet.name
+		if counts[fleet.name] > 1 && len(fleet.members) > 0 && fleet.members[0].Name != "" {
+			label = fleet.name + "·" + fleet.members[0].Name
+		}
+		labels[fleet.key] = label
+	}
+	return labels
+}
+
 // resolveSurfaceBattle 结算一个 hex 里的一轮水面混战。
 //
 // 流程拆成独立的两段：
@@ -925,11 +956,14 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 	surprised := (*battleFleet)(nil)
 	surpriseAttacker := (*battleFleet)(nil)
 	if canSurprise && len(fleets) > 0 {
+		// 同一格里有两支同名舰队时，战报用首舰名区分，免得两条「机动部队（甲）分队=…」分不清谁是谁。
+		labels := battleFleetLabels(fleets)
 		surpriseRolls := make([]string, 0, len(fleets))
 		for _, fleet := range fleets {
+			var die int
 			var mods []string
-			fleet.surprise, mods = surpriseScore(state, fleet.faction, fleet.members, enemyShips(fleet.faction), prior[fleet.faction])
-			surpriseRolls = append(surpriseRolls, fmt.Sprintf("%s=%d（%v）", fleet.name, fleet.surprise, mods))
+			fleet.surprise, die, mods = surpriseRoll(state, fleet.faction, fleet.members, enemyShips(fleet.faction), prior[fleet.faction])
+			surpriseRolls = append(surpriseRolls, fmt.Sprintf("%s=%d（骰%d %v）", labels[fleet.key], fleet.surprise, die, mods))
 		}
 		events = append(events, EngineEvent{Type: "surprise_rolls", Audience: "all", Text: fmt.Sprintf("%s突袭判定：%s", coord, strings.Join(surpriseRolls, "，"))})
 		surpriseOrder := append([]*battleFleet{}, fleets...)
@@ -969,7 +1003,12 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 					continue
 				}
 				low := lowestSurpriseEnemy(state, fleet, surpriseOrder)
-				if low == nil || probabilityRoll(&state.RNGState) >= chance {
+				if low == nil {
+					continue
+				}
+				if probabilityRoll(&state.RNGState) >= chance {
+					// 失败也记一笔：否则「日军雷击队夜里明明没拿到突袭、又没放雷」只能靠猜。
+					events = append(events, EngineEvent{Type: "surprise_failed_torpedo_miss", Audience: "all", Text: fmt.Sprintf("%s夜袭抢放判定未过（%.0f%%），未能抢先放雷", fleet.name, chance*100)})
 					continue
 				}
 				events = append(events, EngineEvent{Type: "surprise_failed_torpedo", Audience: "all", Text: fmt.Sprintf("%s未能取得突袭优势，仍抢先向%s齐射一轮鱼雷", fleet.name, low.name)})
@@ -993,13 +1032,15 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 	}
 	if len(survivingFactions) == 2 {
 		rolls := make([]string, 0, len(gunneryOrder))
+		labels := battleFleetLabels(gunneryOrder)
 		for _, fleet := range gunneryOrder {
 			aliveMembers := fleet.aliveMembers(state)
 			fleet.line = fleetCanFormLine(aliveMembers)
 			fleet.knots = fleetPositionKnots(*state, aliveMembers)
+			var die int
 			var mods []string
-			fleet.score, mods = gunneryInitiativeScore(state, fleet.faction, aliveMembers)
-			rolls = append(rolls, fmt.Sprintf("%s=%d（%v）", fleet.name, fleet.score, mods))
+			fleet.score, die, mods = gunneryInitiativeRoll(state, fleet.faction, aliveMembers)
+			rolls = append(rolls, fmt.Sprintf("%s=%d（骰%d %v）", labels[fleet.key], fleet.score, die, mods))
 		}
 		events = append(events, EngineEvent{Type: "initiative_rolls", Audience: "all", Text: fmt.Sprintf("%s炮战先手判定：%s", coord, strings.Join(rolls, "，"))})
 		sortBattleFleetsRandomTies(state, gunneryOrder, func(f *battleFleet) int { return f.score })

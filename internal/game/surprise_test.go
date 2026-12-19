@@ -564,3 +564,45 @@ func TestGunneryInitiativeRulesAndRandomTies(t *testing.T) {
 		t.Fatalf("炮战先手同分时应随机决定先后：美先=%d，日先=%d", aFirst, bFirst)
 	}
 }
+
+// 战报要能看懂骰子：突袭/先手判定写出骰面和修正；日军雷击队夜里的 25% 抢放没过时也记一笔；
+// 同一格有两支同名舰队时用首舰名区分。
+func TestSurfaceRollLogsAreReadable(t *testing.T) {
+	surpriseLogs, initiativeLogs, diceShown, misses := 0, 0, 0, 0
+	for seed := uint64(1); seed <= 80; seed++ {
+		state := surpriseState(seed, false)
+		for _, event := range resolveContacts(state) {
+			switch event.Type {
+			case "surprise_rolls":
+				surpriseLogs++
+			case "initiative_rolls":
+				initiativeLogs++
+			case "surprise_failed_torpedo_miss":
+				misses++
+			}
+			if (event.Type == "surprise_rolls" || event.Type == "initiative_rolls") && strings.Contains(event.Text, "骰") && strings.Contains(event.Text, "=") {
+				diceShown++
+			}
+		}
+	}
+	if surpriseLogs == 0 || initiativeLogs == 0 || diceShown != surpriseLogs+initiativeLogs {
+		t.Fatalf("突袭/先手判定都应写出骰面：surprise=%d initiative=%d shown=%d", surpriseLogs, initiativeLogs, diceShown)
+	}
+	if misses == 0 {
+		t.Fatal("25% 抢放未过时应有 surprise_failed_torpedo_miss 战报")
+	}
+
+	state := surpriseState(7, false)
+	state.Units["b2"] = &Unit{ID: "b2", FleetID: "bf2", FleetName: "日军雷击队", Name: "日军驱逐二号", Type: "DD", Faction: "B", Coord: "0101",
+		Strength: 2, MaxStrength: 2, Card: ShipCard{Gunnery: 3, DamageControl: 3, SpeedClass: "fast", MoveCycle: []int{2}, TorpedoSalvos: 3}}
+	events := resolveContacts(state)
+	text := ""
+	for _, event := range events {
+		if event.Type == "surprise_rolls" {
+			text = event.Text
+		}
+	}
+	if !strings.Contains(text, "日军雷击队·日军驱逐=") || !strings.Contains(text, "日军雷击队·日军驱逐二号=") {
+		t.Fatalf("同名舰队应按首舰名区分：%s", text)
+	}
+}

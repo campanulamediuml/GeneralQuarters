@@ -102,3 +102,114 @@ func TestFormationSpeedIsSlowestMember(t *testing.T) {
 		t.Fatalf("返航中的成员按自己的速度走（180 节 → 2 格），实际 %d", got)
 	}
 }
+
+// 风对地速：顺风 +W、斜后 +W/3、斜前 −W/3、顶风 −W（默认 15 节，剧本 wind_knots 可配）；
+// 没有风向的剧本不受影响；ETA 估算同样吃风。
+func TestWindChangesGroundSpeed(t *testing.T) {
+	nowind := sandboxState(t)
+	if got := windAlong(nowind, "0301", "0309"); got != 0 {
+		t.Fatalf("没有风向的剧本不应有风修正：%d", got)
+	}
+	state := nowind
+	state.Wind = "E"
+	state.WindField = &WindField{Version: windFieldVersion, BaseDeg: 90} // 风从东来
+
+	from := "0305"
+	headingOf := map[string]string{}
+	for _, n := range Neighbors(from) {
+		headingOf[headingBetween(from, n)] = n
+	}
+	for heading, want := range map[string]int{"E": -15, "W": 15, "NE": -5, "SE": -5, "NW": 5, "SW": 5} {
+		to, ok := headingOf[heading]
+		if !ok {
+			t.Fatalf("夹具缺方向 %s：%v", heading, headingOf)
+		}
+		if got := windAlong(state, from, to); got != want {
+			t.Fatalf("航向 %s 应得 %+d，实际 %+d", heading, want, got)
+		}
+	}
+	state.WindKnots = 30
+	if got := windAlong(state, from, headingOf["E"]); got != -30 || windAlong(state, from, headingOf["NE"]) != -10 {
+		t.Fatalf("风速 30 节应等比放大：%d/%d", got, windAlong(state, from, headingOf["NE"]))
+	}
+	state.WindKnots = 0
+
+	fly := func(game *State, start, target string) int {
+		plane := &AirUnit{AircraftState: AircraftState{ID: "tbf-" + start + target, CruiseKts: 145, Coord: start, TargetCoord: target}}
+		total := 0
+		for turn := 0; turn < 4; turn++ {
+			game.Turn++
+			total += aircraftStepsThisTurn(*game, &plane.AircraftState)
+			plane.Coord = start // 只看步数节律，不让它到达终点
+		}
+		return total
+	}
+	if east, plain, west := fly(&state, "0301", "0309"), fly(&nowind, "0301", "0309"), fly(&state, "0309", "0301"); !(east < plain) || !(plain < west) {
+		t.Fatalf("顶风 %d 格 < 无风 %d 格 < 顺风 %d 格 应成立", east, plain, west)
+	}
+	if got := flightTurnsWind(state, 8, 145, 75, "0301", "0309"); got != 5 {
+		t.Fatalf("顶风 8 格 ETA 应为 5 回合：%d", got)
+	}
+	if got := flightTurnsWind(state, 8, 145, 75, "0309", "0301"); got != 4 {
+		t.Fatalf("顺风 8 格 ETA 应为 4 回合：%d", got)
+	}
+}
+
+// 编队卡上的"顺风 +15 · 地速 160 节"必须和实际推进用的风分量、地速是同一套口径。
+func TestAviationViewExposesWindOnFormationCard(t *testing.T) {
+	state := sandboxState(t)
+	state.Wind = "E"
+	state.WindField = &WindField{Version: windFieldVersion, BaseDeg: 90} // 风从东来
+	from := "0305"
+	west := ""
+	for _, n := range Neighbors(from) {
+		if headingBetween(from, n) == "W" {
+			west = n
+		}
+	}
+	if west == "" {
+		t.Fatal("夹具缺正西邻格")
+	}
+	carrier := state.Units["b-cv-04"]
+	carrier.Coord = from
+	strike := func(id string, core AircraftState) *AirUnit {
+		plane := &AirUnit{AircraftState: core, CarrierID: carrier.ID}
+		plane.CruiseKts = 145
+		plane.SetRange(20)
+		return plane
+	}
+	core := func(id, status string) AircraftState {
+		return AircraftState{ID: id, Faction: "B", Kind: "torpedo_bomber", Model: "TBF", Status: status, Strength: 1,
+			TaskID: "air-strike", TaskKind: "attack", OriginCoord: from}
+	}
+	outbound := strike("out", core("out", "attack"))
+	outbound.Coord, outbound.TargetCoord = from, west
+	homebound := strike("back", core("back", "recovery"))
+	homebound.Coord, homebound.Returning = west, true
+	aboard := strike("home", core("home", "hangar"))
+	aboard.Coord = from
+
+	check := func(wantWind int, wantLabel string, wantGround int) {
+		t.Helper()
+		view := VisibleAviation(state, "B")
+		for _, task := range view.Tasks {
+			if task.ID != "air-strike" {
+				continue
+			}
+			if task.WindKts != wantWind || task.WindLabel != wantLabel || task.GroundKts != wantGround {
+				t.Fatalf("风 %+d/%q 地速 %d，应为 %+d/%q/%d", task.WindKts, task.WindLabel, task.GroundKts, wantWind, wantLabel, wantGround)
+			}
+			return
+		}
+		t.Fatal("视图里没有打击任务")
+	}
+	state.Aircraft = map[string]*AirUnit{"out": outbound, "back": homebound, "home": aboard}
+	check(15, "顺风", 160) // 甲板上的不算，去程的打头，返航的更慢不拖累显示
+	state.Aircraft = map[string]*AirUnit{"back": homebound}
+	check(-15, "逆风", 130)
+	state.Aircraft = map[string]*AirUnit{"home": aboard}
+	check(0, "", 0)
+	state.Wind, state.WindField = "", nil
+	state.Aircraft = map[string]*AirUnit{"out": outbound}
+	check(0, "", 145)
+}

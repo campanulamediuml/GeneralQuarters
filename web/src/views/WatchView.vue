@@ -7,7 +7,7 @@ import { contactSizeLabel } from '../fleet'
 import { applyDisplay, label } from '../display'
 import { cycleKnots, speedKnots } from '../format'
 import { coastalGunHint, formatCoastalGuns } from '../airfields'
-import { airFormationTitle, groupAirFormationAircraft, isAirFormation } from '../airFormation'
+import { airFormationTitle, airTaskSpeedLabel, groupAirFormationAircraft, isAirFormation } from '../airFormation'
 import type { AirTask, AirfieldContact, GameEvent, SpectatorView, Unit } from '../types'
 import HexMap from '../components/HexMap.vue'
 import ShipCard from '../components/ShipCard.vue'
@@ -469,6 +469,7 @@ onUnmounted(() => {
               <div><dt>位置</dt><dd>{{ selectedAirTask.current_coord || selectedAirTask.origin_coord || '—' }}</dd></div>
               <div><dt>目标</dt><dd>{{ selectedAirTask.target_coord || '未设置' }}</dd></div>
               <div><dt>兵力</dt><dd>{{ selectedAirTask.airborne_count }} / {{ selectedAirTask.aircraft_ids.length }} 升空</dd></div>
+              <div v-if="selectedAirTask.ground_kts"><dt>风</dt><dd>{{ airTaskSpeedLabel(selectedAirTask) }}</dd></div>
             </dl>
             <div class="watch-air-strip">
               <div v-for="group in selectedAirTaskGroups" :key="group.key" class="watch-air-group">

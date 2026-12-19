@@ -4,6 +4,7 @@ import type { AirTask, DistanceReference, EnemyAirContact, GameMap, Order, Recon
 import { contactCapitalsLabel, contactSizeLabel, fleetOrder, type FleetGroup } from '../fleet'
 import { aircraftPictureURL, shipMaskURL } from '../silhouette-masks'
 import { airfieldContactStatus } from '../airfields'
+import { airTaskSpeedLabel } from '../airFormation'
 import { label } from '../display'
 import AircraftCounter from './AircraftCounter.vue'
 import AirfieldCounter from './AirfieldCounter.vue'
@@ -1310,7 +1311,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
         <image v-if="taskPicture(task)" class="flight-task-picture" :href="taskPicture(task)" x="-20" y="-13" width="40" height="26" preserveAspectRatio="xMidYMid meet" :data-aircraft-picture="taskPictureFile(task)" />
         <text class="flight-task-count" x="21" y="13">{{ task.airborne_count }}/{{ task.aircraft_ids.length }}</text>
         <text class="flight-task-caption" y="23">{{ flightLabel(task) }} · {{ task.current_coord }}{{ task.cannot_land ? ' ⚠' : '' }}</text>
-        <title>{{ flightModels(task) }} · {{ flightLabel(task) }} · {{ task.airborne_count }}/{{ task.aircraft_ids.length }} 已升空 · 当前 {{ task.current_coord }} · 目标 {{ task.target_coord || '未设置' }} · 剩余航程 {{ flightRange(task) }}</title>
+        <title>{{ flightModels(task) }} · {{ flightLabel(task) }} · {{ task.airborne_count }}/{{ task.aircraft_ids.length }} 已升空 · 当前 {{ task.current_coord }} · 目标 {{ task.target_coord || '未设置' }} · 剩余航程 {{ flightRange(task) }}{{ airTaskSpeedLabel(task) ? ' · ' + airTaskSpeedLabel(task) : '' }}</title>
       </g>
     </g>
     <g v-for="badge in capBadgeList" :key="`cap-${badge.key}`">
@@ -1342,7 +1343,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
         <image v-if="taskPicture(task)" class="flight-task-picture" :href="taskPicture(task)" x="-19" y="-11" width="38" height="22" preserveAspectRatio="xMidYMid meet" :data-aircraft-picture="taskPictureFile(task)" />
         <text class="ground-task-count" x="20" y="11">{{ task.airborne_count }}</text>
         <text class="ground-task-caption" y="21">{{ flightLabel(task) }} · {{ task.current_coord }}</text>
-        <title>{{ flightModels(task) }} · {{ flightLabel(task) }} · 来自机场 · {{ task.current_coord }}{{ task.target_coord ? ' → ' + task.target_coord : '' }}</title>
+        <title>{{ flightModels(task) }} · {{ flightLabel(task) }} · 来自机场 · {{ task.current_coord }}{{ task.target_coord ? ' → ' + task.target_coord : '' }}{{ airTaskSpeedLabel(task) ? ' · ' + airTaskSpeedLabel(task) : '' }}</title>
       </g>
       <g
         v-for="(task, index) in groundPatrolAt(coord)"
@@ -1354,7 +1355,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
       >
         <rect x="-19" y="-8" width="38" height="16" rx="3" />
         <text x="0" y="3">{{ task.kind === 'cover' ? 'COV' : 'CAP' }} ×{{ task.airborne_count }}</text>
-        <title>{{ flightModels(task) }} · 来自机场 · {{ task.current_coord }}{{ task.target_coord ? ' → ' + task.target_coord : '' }}</title>
+        <title>{{ flightModels(task) }} · 来自机场 · {{ task.current_coord }}{{ task.target_coord ? ' → ' + task.target_coord : '' }}{{ airTaskSpeedLabel(task) ? ' · ' + airTaskSpeedLabel(task) : '' }}</title>
       </g>
     </g>
     <g v-for="coord in enemyAirCoords" :key="`enemy-air-${coord}`">

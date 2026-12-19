@@ -15,6 +15,16 @@ export function airFormationTitle(task: AirTask) {
   return task.kind === 'attack' ? '打击编队' : '转场编队'
 }
 
+type AirTaskSpeed = Pick<AirTask, 'wind_kts' | 'wind_label' | 'ground_kts'>
+
+/** 编队此刻的"顺风 +15 · 地速 160 节"；compact 省掉"节"字，给任务栏的摘要行用。没有飞机在空中返回空串。 */
+export function airTaskSpeedLabel(task?: AirTaskSpeed, compact = false) {
+  if (!task?.ground_kts) return ''
+  const wind = task.wind_kts || 0
+  const windText = wind && task.wind_label ? `${task.wind_label} ${wind > 0 ? '+' : '−'}${Math.abs(wind)}` : ''
+  return [windText, compact ? `地速 ${task.ground_kts}` : `地速 ${task.ground_kts} 节`].filter(Boolean).join(' · ')
+}
+
 export function groupAirFormationAircraft(task?: AirTask): AirFormationGroup[] {
   if (!task) return []
   const groups = new Map<string, AirFormationGroup>()

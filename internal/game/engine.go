@@ -146,7 +146,7 @@ func readJSON(path string, target any) error {
 func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCatalog, seed uint64) (State, error) {
 	state := State{
 		ScenarioID: scenario.ID, ScenarioName: scenario.Name, Description: scenario.Description,
-		Year: scenario.Year, Night: scenario.Night, Wind: scenario.Wind, Doctrines: scenario.Doctrines,
+		Year: scenario.Year, Night: scenario.Night, Wind: scenario.Wind, WindKnots: scenario.WindKnots, Doctrines: scenario.Doctrines,
 		// 每 hex 风向场：用剧本盛行风做基准，种子只错开三层相位（不消耗 RNGState）。
 		WindField:    newWindField(scenario.Wind, seed),
 		WindNextTurn: 1 + 6 + int(seed%7), // 每 6–12 回合缓慢变化一次

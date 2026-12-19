@@ -2880,7 +2880,7 @@ func advanceGroundTransfer(state *State, aircraft *AirfieldAirUnit) []EngineEven
 			events = append(events, EngineEvent{Type: "transfer_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s剩余航程%d够不到%s，放弃转场返航", member.Model, member.Range(), destName)})
 			continue
 		}
-		for steps := 0; steps < 1 && member.Coord != destCoord; steps++ {
+		for steps := 0; steps < groundTaskStepsThisTurn(state, aircraft) && member.Coord != destCoord; steps++ {
 			next := nextGroundFlightCoord(*state, member, member.Coord, destCoord)
 			if next == "" {
 				break
@@ -3399,6 +3399,8 @@ func GroundAviationView(state State, faction string) AviationView {
 		if len(members) > 1 {
 			task.Name += fmt.Sprintf(" ×%d", len(members))
 		}
+		task.WindKts, task.GroundKts = groundTaskWindAndGround(state, members)
+		task.WindLabel = windLabel(state, task.WindKts)
 		view.Tasks = append(view.Tasks, task)
 	}
 	sortTasksByUnitQueue(view.Tasks, func(task AirTask) string { return task.CarrierID })

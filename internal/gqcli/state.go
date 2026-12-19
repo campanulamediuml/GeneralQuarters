@@ -433,6 +433,7 @@ func taskSummaries(tasks []game.AirTask) []map[string]any {
 			"return_turns": task.ReturnTurns, "turns_to_dark": task.TurnsToDark,
 			"night_margin": task.NightMargin, "turns_to_target": task.TurnsToTarget,
 			"turns_to_landed": task.TurnsToLanded, "lands_at_night": task.LandsAtNight,
+			"wind_kts": task.WindKts, "wind_label": task.WindLabel, "ground_kts": task.GroundKts,
 		})
 	}
 	return result

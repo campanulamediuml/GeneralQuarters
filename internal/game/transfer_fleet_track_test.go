@@ -23,7 +23,9 @@ func transferFleetFixture() State {
 	for _, id := range []string{"p1", "p2"} {
 		state.GroundAir[id] = &AirfieldAirUnit{AircraftState: AircraftState{ID: id, DefinitionID: "fighter", Faction: "A",
 			Model: "F4F 野猫", Kind: "fighter", Status: "transfer", TaskID: "t1", TaskKind: "transfer",
-			Coord: "0101", OriginCoord: "0101", TargetCoord: "0103", TargetFleetID: "TF1",
+			// 这个用例只关心"目标跟着移动的舰队走"，用 75 节让编队每回合飞 1 格，方便逐回合摆舰队位置。
+			CruiseKts: 75,
+			Coord:     "0101", OriginCoord: "0101", TargetCoord: "0103", TargetFleetID: "TF1",
 			BaseRange: 20, MaxRange: 20, RemainingRange: 20}, AirfieldID: "home",
 		}
 	}
@@ -140,7 +142,8 @@ func carrierTransferFixture() (State, *AirUnit) {
 		Card: ShipCard{HangarCapacity: 24, Aircraft: 10}, Deck: &FlightDeck{Length: 8}}
 	plane := &AirUnit{AircraftState: AircraftState{ID: "p", Faction: "A", Model: "F4F 野猫", Kind: "fighter",
 		Status: "transfer", TaskID: "t1", TaskKind: "transfer",
-		Coord: "0102", TargetCoord: "0105", TargetFleetID: "TF17",
+		CruiseKts: 75,
+		Coord:     "0102", TargetCoord: "0105", TargetFleetID: "TF17",
 		Fuel: Fuel{Internal: 20}, RemainingRange: 20}, CarrierID: "cv1",
 	}
 	state.Aircraft["p"] = plane

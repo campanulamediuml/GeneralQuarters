@@ -40,6 +40,11 @@ func ktsPerHex(state State) int {
 	return hexNauticalMiles * 60 / minutes
 }
 
+// flightTurnsWind 是吃风的 ETA：地速 = 编队巡航 + 该航向上的风。
+func flightTurnsWind(state State, distance, kts, perHex int, from, to string) int {
+	return flightTurns(distance, kts+windAlong(state, from, to), perHex)
+}
+
 // flightTurns 估算飞完一段距离要几个回合：按平均速度取上整。
 func flightTurns(distance, kts, perHex int) int {
 	if distance <= 0 {
@@ -49,6 +54,153 @@ func flightTurns(distance, kts, perHex int) int {
 		kts = 1
 	}
 	return (distance*perHex + kts - 1) / kts
+}
+
+// defaultWindKnots 是剧本没配风速时的取值（太平洋信风 10–20 节的中间值）。
+const defaultWindKnots = 15
+
+// windKnots 返回剧本风速。
+func windKnots(state State) int {
+	if state.WindKnots > 0 {
+		return state.WindKnots
+	}
+	return defaultWindKnots
+}
+
+// windAlong 返回风在航向上的地速分量（节）：顺风 +W、斜后 +W/3、斜前 −W/3、顶风 −W。
+// 风按起点 hex 的六方位来向算（和地图上的风向箭头一致）；没有风向数据或航向无效时为 0。
+func windAlong(state State, from, to string) int {
+	if state.Wind == "" && state.WindField == nil {
+		return 0
+	}
+	heading, ok := compassDegrees(headingBetween(from, to))
+	if !ok || from == to {
+		return 0
+	}
+	wind, ok := state.WindDirectionAt(from)
+	if !ok {
+		return 0
+	}
+	windDeg, ok := compassDegrees(wind)
+	if !ok {
+		return 0
+	}
+	w := windKnots(state)
+	diff := normalizeDegrees(heading - windDeg)
+	if diff > 180 {
+		diff = 360 - diff
+	}
+	switch {
+	case diff == 0:
+		return -w
+	case diff < 90:
+		return -w / 3
+	case diff < 180:
+		return w / 3
+	}
+	return w
+}
+
+// aircraftLegTo 是算子此刻的航段终点：去程是目标格，返航是起飞点（母舰/机场所在格）；
+// 已到目标上空悬停、或没有可用的终点时为空。
+func aircraftLegTo(core *AircraftState) string {
+	to := core.TargetCoord
+	if to == core.Coord {
+		to = ""
+	}
+	if core.Returning {
+		to = core.OriginCoord
+	}
+	return to
+}
+
+// aircraftGroundKts 是算子此刻的空速加风：航向取当前位置到航段终点的方向。
+func aircraftGroundKts(state State, core *AircraftState) int {
+	to := aircraftLegTo(core)
+	if to == "" {
+		return aircraftCruiseKts(core)
+	}
+	return aircraftCruiseKts(core) + windAlong(state, core.Coord, to)
+}
+
+// windLabel 把航向风分量说成人话：满风速是顺风/逆风，三分之一是侧顺风/侧逆风，无风为空。
+func windLabel(state State, wind int) string {
+	switch {
+	case wind >= windKnots(state):
+		return "顺风"
+	case wind > 0:
+		return "侧顺风"
+	case -wind >= windKnots(state):
+		return "逆风"
+	case wind < 0:
+		return "侧逆风"
+	}
+	return ""
+}
+
+// formationGroundKts 把编队最慢成员的巡航和风分量合成地速（下限 1 节，和 aircraftStepsThisTurn 一致）。
+func formationGroundKts(cruise, wind int) int {
+	if cruise <= 0 {
+		return 0
+	}
+	if ground := cruise + wind; ground > 0 {
+		return ground
+	}
+	return 1
+}
+
+// legWindOf 是编队卡上显示的风分量：去程成员的航段优先（编队的"航向"是它正在执行的去向），
+// 全员返航才看返航航段；悬停在目标上空、没有航段终点的成员不给风。
+func legWindOf(state State, coords []coordLeg) int {
+	for _, returning := range []bool{false, true} {
+		for _, leg := range coords {
+			if leg.to == "" || leg.returning != returning {
+				continue
+			}
+			return windAlong(state, leg.from, leg.to)
+		}
+	}
+	return 0
+}
+
+type coordLeg struct {
+	from      string
+	to        string
+	returning bool
+}
+
+// taskWindAndGround 是舰载编队此刻的风分量与地速，口径与 taskStepsThisTurn 一致（最慢成员）。
+func taskWindAndGround(state State, members []*AirUnit) (wind, ground int) {
+	cruise := 0
+	legs := []coordLeg{}
+	for _, member := range members {
+		if member == nil || !airborne(member) {
+			continue
+		}
+		if k := aircraftCruiseKts(&member.AircraftState); cruise == 0 || k < cruise {
+			cruise = k
+		}
+		legs = append(legs, coordLeg{member.Coord, aircraftLegTo(&member.AircraftState), member.Returning})
+	}
+	wind = legWindOf(state, legs)
+	return wind, formationGroundKts(cruise, wind)
+}
+
+// groundTaskWindAndGround 是机场版。
+func groundTaskWindAndGround(state State, members []*AirfieldAirUnit) (wind, ground int) {
+	cruise := 0
+	legs := []coordLeg{}
+	for _, member := range members {
+		if member == nil || !airborne(member) {
+			continue
+		}
+		if k := groundCruiseKts(state, member); cruise == 0 || k < cruise {
+			cruise = k
+		}
+		legs = append(legs, coordLeg{member.Coord, aircraftLegTo(&member.AircraftState), member.Returning})
+	}
+	wind = legWindOf(state, legs)
+	return wind, formationGroundKts(cruise, wind)
 }
 
 // aircraftCruiseKts 返回这个算子的巡航节速；老存档没存节速时按机型标记现算并写回。
@@ -139,7 +291,11 @@ func aircraftStepsThisTurn(state State, core *AircraftState) int {
 		return core.SpeedSteps
 	}
 	perHex := ktsPerHex(state)
-	core.SpeedAcc += aircraftCruiseKts(core)
+	ground := aircraftGroundKts(state, core)
+	if ground < 1 {
+		ground = 1
+	}
+	core.SpeedAcc += ground
 	steps := core.SpeedAcc / perHex
 	core.SpeedAcc %= perHex
 	core.SpeedTurn, core.SpeedSteps = state.Turn+1, steps

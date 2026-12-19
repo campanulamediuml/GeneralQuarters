@@ -171,6 +171,9 @@ type ScenarioDefinition struct {
 	DayHours    float64 `json:"day_hours"`
 	TurnsPerDay int     `json:"turns_per_day"`
 	Wind        string  `json:"wind"`
+	// WindKnots 是风速（节），作用于飞机地速：顺风 +W、斜后 +W/3、斜前 −W/3、顶风 −W。
+	// 0 表示用默认 15 节；剧本没有风向时不起作用。
+	WindKnots   int     `json:"wind_knots,omitempty"`
 	// WeatherTurns 是天气刷新间隔（0 = 静态天气）。
 	WeatherTurns int               `json:"weather_turns"`
 	Doctrines    map[string]string `json:"doctrines"`
@@ -878,6 +881,12 @@ type AirTask struct {
 	ETALanded string `json:"eta_landed"`
 	// LandsAtNight：按预估，落舰那一刻已经在夜间（夜间着舰航母 70%、机场 20% 摔毁）。
 	LandsAtNight bool `json:"lands_at_night"`
+	// WindKts / WindLabel / GroundKts 是编队卡上的"顺风 +15 · 地速 160 节"：风分量与地速的口径
+	// 和实际推进（taskStepsThisTurn）一致——最慢成员的巡航节速加上当前航段上的风；返航按飞回起飞点算。
+	// 只对空中的编队有意义（GroundKts=0 表示没有飞机在天上），没有风向数据的剧本 WindLabel 为空。
+	WindKts   int    `json:"wind_kts"`
+	WindLabel string `json:"wind_label,omitempty"`
+	GroundKts int    `json:"ground_kts"`
 	// Staged：准备打击。打击编队还没选目标——算子照常整备，但留在机库/甲板，
 	// 选定目标之后才提升、放飞。这种编队的任务类型仍是 attack，只是没有目标。
 	Staged            bool               `json:"staged"`
@@ -1159,6 +1168,8 @@ type State struct {
 	DeferCooldown bool `json:"defer_cooldown"`
 	// Wind 是剧本给定的盛行风向（NE/E/SE/SW/W/NW），决定甲板长度修正（规则书 815–825 行）
 	Wind string `json:"wind"`
+	// WindKnots 是飞机地速计算用的风速（节）；0 按默认 15 节。
+	WindKnots int `json:"wind_knots,omitempty"`
 	// WindField 是每 hex 的风向场（windfield.go）：盛行风 + 三层长波谐波。
 	// 有它就用坐标查风，没有（老存档 / 没设风向的剧本）就退回 Wind 的单一风向。
 	WindField *WindField `json:"wind_field"`

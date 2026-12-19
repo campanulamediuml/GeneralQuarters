@@ -280,6 +280,7 @@ func fleetTaskRefs(fleet game.FleetGroup, tasks []game.AirTask) []map[string]any
 			"cycle":             taskCycle(task), "staged": task.Staged, "returning": task.Returning,
 			"turns_to_target": task.TurnsToTarget, "turns_to_landed": task.TurnsToLanded,
 			"night_safe": task.NightSafe, "night_margin": task.NightMargin,
+			"wind_label": task.WindLabel, "wind_kts": task.WindKts, "ground_kts": task.GroundKts,
 		})
 	}
 	return refs

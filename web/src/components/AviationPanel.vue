@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { AirTask, AirUnit, AviationView, CarrierAirStatus, GroundAirStatus, Player, ReconHeading, StrikeTarget, Unit } from '../types'
 import { airfieldTypeHint, airfieldTypeLabel, coastalGunHint, formatCoastalGuns } from '../airfields'
 import { airTaskTargetLabel } from '../strikeTargets'
+import { airTaskSpeedLabel } from '../airFormation'
 import AircraftCounter from './AircraftCounter.vue'
 import AirfieldCounter from './AirfieldCounter.vue'
 import AppSelect from './AppSelect.vue'
@@ -448,7 +449,14 @@ function taskTitle(task: AirTask) {
   return task.name
 }
 
+// 摘要行末尾带上"顺风 +15 · 地速 160"：只给在天上的编队，甲板上的不显示。
 function taskSummary(task: AirTask) {
+  const speed = airTaskSpeedLabel(task, true)
+  const base = taskSummaryBase(task)
+  return speed ? `${base} · ${speed}` : base
+}
+
+function taskSummaryBase(task: AirTask) {
   if (task.kind === 'attack') {
     if (task.staged) return `${task.aircraft_ids.length} 个算子 · 选定目标后出击`
     if (task.airborne_count > 0 && task.airborne_count < task.aircraft_ids.length) return `剩余 ${task.aircraft_ids.length - task.airborne_count} 个待起飞 · 已升空 ${task.airborne_count} 个`

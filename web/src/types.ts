@@ -291,6 +291,12 @@ export interface AirTask {
   eta_landed?: string
   /** 按预估，落舰那一刻已经在夜间（夜间着舰航母 70%、机场 20% 摔毁） */
   lands_at_night?: boolean
+  /** 编队此刻航向上的风分量（节）：顺风 +15、侧顺风 +5、侧逆风 −5、逆风 −15；没有风向的剧本为 0 */
+  wind_kts?: number
+  /** 服务端给的风向文字：顺风 / 侧顺风 / 侧逆风 / 逆风；无风为空 */
+  wind_label?: string
+  /** 编队此刻地速 = 最慢成员巡航 + 风；0 表示没有飞机在空中 */
+  ground_kts?: number
   /** 准备打击：打击编队还没选目标。算子照常整备但留在机库/甲板，选定目标后才提升、放飞 */
   staged?: boolean
   heading?: ReconHeading

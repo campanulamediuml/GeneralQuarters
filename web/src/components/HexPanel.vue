@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AirTask, AirfieldContact } from '../types'
 import { contactIntelLabel, type FleetGroup } from '../fleet'
+import { airTaskSpeedLabel } from '../airFormation'
 
 // 点 hex 弹出来的"这一格有什么"清单：堆叠的舰队/编队/机场不用再靠牌子互相错开来点，
 // 先在这一格里挑对象，再展开它的详情。对局和观战共用同一个组件。
@@ -101,7 +102,7 @@ function taskFaction(task: AirTask) {
       >
         <i class="hex-panel-dot"></i>
         <span class="hex-panel-name">{{ taskTitle(task) }}</span>
-        <small>{{ task.airborne_count }}/{{ task.aircraft_ids.length }} 升空 · {{ task.kind === 'attack' && task.target_coord ? '目标 ' + task.target_coord : task.current_coord }}</small>
+        <small>{{ task.airborne_count }}/{{ task.aircraft_ids.length }} 升空 · {{ task.kind === 'attack' && task.target_coord ? '目标 ' + task.target_coord : task.current_coord }}{{ airTaskSpeedLabel(task, true) ? ' · ' + airTaskSpeedLabel(task, true) : '' }}</small>
       </button>
     </template>
   </aside>
