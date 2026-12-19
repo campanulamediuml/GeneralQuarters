@@ -111,6 +111,9 @@ type LossLedger struct {
 	// ClaimedAircraft 仅在观测敌方台账时填充：表示己方累计声称击落的敌方航空算子数（未确认，不计入对局中 VP）。
 	// 终局后会与真实的 AircraftTotal 并列展示，便于复盘对照。
 	ClaimedAircraft int `json:"claimed_aircraft,omitempty"`
+	// OpponentClaimedAircraft 仅在终局后的己方台账上填充：敌方战报累计声称击落我方的航空算子数，
+	// 与我方真实 AircraftTotal 并列复盘。
+	OpponentClaimedAircraft int `json:"opponent_claimed_aircraft,omitempty"`
 }
 
 func ensureLosses(state *State) map[string]*LossLedger {
@@ -338,6 +341,9 @@ func VisibleLosses(state State, faction string) map[string]LossLedger {
 					copied.Crippled = confirmedCrippled
 				}
 			}
+		}
+		if finished && side == faction {
+			copied.OpponentClaimedAircraft = state.AirClaims[OppositeFaction(faction)]
 		}
 		sort.SliceStable(copied.Aircraft, func(i, j int) bool {
 			if copied.Aircraft[i].Count == copied.Aircraft[j].Count {

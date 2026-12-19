@@ -121,10 +121,10 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 		trs     int
 		coord   string
 	}{
-		"B-CV1": {faction: "B", name: "机动部队（甲）", cv: 5, bb: 4, ca: 3, dd: 3},
-		"B-CV2": {faction: "B", name: "机动部队（乙）", cv: 4, bb: 4, ca: 3, dd: 3},
-		"A-CV1": {faction: "A", name: "第1特混大队", cv: 3, bb: 2, ca: 2, cl: 4, dd: 3},
-		"A-CV2": {faction: "A", name: "第2特混大队", cv: 3, bb: 2, ca: 2, cl: 3, dd: 3},
+		"B-CV1": {faction: "B", name: "机动部队（甲）", cv: 5, bb: 4, ca: 5, dd: 6},
+		"B-CV2": {faction: "B", name: "机动部队（乙）", cv: 4, bb: 4, ca: 5, dd: 6},
+		"A-CV1": {faction: "A", name: "第1特混大队", cv: 3, bb: 2, ca: 2, cl: 4, dd: 6},
+		"A-CV2": {faction: "A", name: "第2特混大队", cv: 3, bb: 2, ca: 2, cl: 3, dd: 6},
 		"B-TR1": {faction: "B", name: "外海运输船队", dd: 4, trs: 4, coord: "0101"},
 		"B-TR2": {faction: "B", name: "前卫运输船队", dd: 4, trs: 4, coord: "1616"},
 		"A-TR1": {faction: "A", name: "外海运输船队", dd: 4, trs: 4, coord: "4040"},
@@ -147,8 +147,8 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 			t.Errorf("%s 的阵营为 %s，期望 %s", unit.Name, unit.Faction, fleets[unit.FleetID].faction)
 		}
 	}
-	if len(counts) != len(fleets) || len(state.Units) != 88 {
-		t.Fatalf("应为双方各 2 支航母编队、2 支运输船队，共 88 艘舰船，实际 %d 支 %d 艘", len(counts), len(state.Units))
+	if len(counts) != len(fleets) || len(state.Units) != 104 {
+		t.Fatalf("应为双方各 2 支航母编队、2 支运输船队，共 104 艘舰船，实际 %d 支 %d 艘", len(counts), len(state.Units))
 	}
 	for fleetID, expected := range fleets {
 		got := counts[fleetID]
@@ -297,14 +297,14 @@ func TestSymmetricAirGroups(t *testing.T) {
 			t.Errorf("舰载水侦机型不符：%s", aircraft.Model)
 		}
 	}
-	if len(state.Aircraft) != 335 {
-		t.Fatalf("舰载机与舰载水侦总数为 %d（运输船队不带飞机），期望 335", len(state.Aircraft))
+	if len(state.Aircraft) != 343 {
+		t.Fatalf("舰载机与舰载水侦总数为 %d（运输船队不带飞机），期望 343", len(state.Aircraft))
 	}
-	if scouts["A"] != 15 || scouts["B"] != 28 {
-		t.Errorf("舰载水侦应为美军 12、日军 24，实际 %v", scouts)
+	if scouts["A"] != 15 || scouts["B"] != 36 {
+		t.Errorf("舰载水侦应为美军 15、日军 36，实际 %v", scouts)
 	}
 	names := map[string]bool{}
-	for _, name := range strings.Fields("翔鹤 瑞鹤 隼鹰 飞鹰 大凤 赤城 加贺 飞龙 苍龙 长门 陆奥 金刚 榛名 雾岛 比叡 大和 武藏 高雄 爱宕 妙高 羽黑 摩耶 鸟海 朝云 矶风 秋月 初月 浦风 若月 企业 埃塞克斯 邦克山 约克城 约克城 约克城二世 大黄蜂 衣阿华 新泽西 北卡罗来纳 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 圣胡安 奥克兰 圣菲 莫比尔 哥伦比亚 蒙彼利埃 丹佛 贝尔 博伊德 布拉德福德 布朗 伯恩斯 沙雷特 阳炎 不知火 早潮 初风 夏潮 雪风 天津风 时津风 崎户丸 大福丸 山浦丸 山月丸 山雾丸 金龙丸 高阳丸 爱国丸 弗莱彻 拉德纳 詹金斯 拉福莱特 奥班农 索夫利 沃勒 泰勒 伦纳德伍德 巴尼特 海伍德 迪克曼 麦考利 内维尔 多延 比德尔") {
+	for _, name := range strings.Fields("翔鹤 瑞鹤 隼鹰 飞鹰 大凤 赤城 加贺 飞龙 苍龙 长门 陆奥 金刚 榛名 雾岛 比叡 大和 武藏 高雄 爱宕 妙高 足柄 那智 羽黑 摩耶 鸟海 利根 筑摩 朝云 矶风 秋月 初月 浦风 若月 岚 野分 时雨 舞风 春雨 凉风 企业 埃塞克斯 邦克山 约克城 约克城 约克城二世 大黄蜂 衣阿华 新泽西 北卡罗来纳 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 圣胡安 奥克兰 圣菲 莫比尔 哥伦比亚 蒙彼利埃 丹佛 贝尔 博伊德 布拉德福德 安东尼 康尼 霍普韦尔 布朗 伯恩斯 沙雷特 希格斯比 瓦兹沃思 史蒂文 阳炎 不知火 早潮 初风 夏潮 雪风 天津风 时津风 崎户丸 大福丸 山浦丸 山月丸 山雾丸 金龙丸 高阳丸 爱国丸 弗莱彻 拉德纳 詹金斯 拉福莱特 奥班农 索夫利 沃勒 泰勒 伦纳德伍德 巴尼特 海伍德 迪克曼 麦考利 内维尔 多延 比德尔") {
 		names[name] = true
 	}
 	seenNames := map[string]bool{}

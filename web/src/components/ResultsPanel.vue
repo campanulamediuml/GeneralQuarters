@@ -28,6 +28,7 @@ const sides = computed(() => {
       aircraft,
       aircraftTotal: ledger.aircraft_total || aircraft.reduce((sum, item) => sum + item.count, 0),
       claimedAircraft: ledger.claimed_aircraft || 0,
+      opponentClaimed: ledger.opponent_claimed_aircraft || 0,
       aircraftByCause: ledger.aircraft_by_cause || {},
     }
   })
@@ -130,6 +131,7 @@ const verdictTitle = computed(() => {
           </p>
           <template v-else>
             <p v-if="!side.own && verdict" class="results-empty">对局中我方声称击落 {{ side.claimedAircraft }} 个算子 · 我方空战与防空实际击落 {{ side.aircraftByCause.air || 0 }} 个算子 · 敌方另有地面被毁 {{ side.aircraftByCause.ground || 0 }}、随舰损失 {{ side.aircraftByCause.sunk || 0 }}、缺油与事故 {{ side.aircraftByCause.other || 0 }} 个算子（合计 {{ side.aircraftTotal }}）</p>
+            <p v-if="side.own && (side.opponentClaimed > 0 || side.aircraftTotal > 0)" class="results-empty">敌方战报称击落我方 {{ side.opponentClaimed }} 个算子 · 我方实际损失 {{ side.aircraftTotal }} 个（空战与防空 {{ side.aircraftByCause.air || 0 }}、地面被毁 {{ side.aircraftByCause.ground || 0 }}、随舰损失 {{ side.aircraftByCause.sunk || 0 }}、缺油与事故 {{ side.aircraftByCause.other || 0 }}）</p>
             <p v-if="!side.aircraft.length" class="results-empty">无</p>
             <ul v-else class="lost-air-list">
               <li v-for="plane in side.aircraft" :key="plane.model + plane.kind">

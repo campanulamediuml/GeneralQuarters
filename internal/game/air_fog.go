@@ -11,7 +11,7 @@ import (
 //
 // 每次空战/防空/对地空袭结算后，双方对己方飞机的损失 100% 准确，但对敌方飞机损失
 // 只能得到飞行员或防空炮手的「声称击落数（未确认）」：每次交战摇一个阵营系数
-// （美军 1–2，日军 1–5）乘在击落数上，退出战斗的敌机有一半被当成击落。
+// （美军 1–2，日军 1–5）乘在击落数上，退出战斗的敌机有一半被当成击落，另外按参战规模追加一层虚报。
 // 声称数累计记入 State.AirClaims，不计入对局中 VP；真实敌机损失只在终局结算揭晓。
 // 对舰空袭同样按系数夸大命中数，没被命中的舰也可能被报"命中"，并给被声称命中的舰
 // 追加虚构战果（火灾、弹药库爆炸、倾斜、沉没）；这些声称挂在观测方对该舰队的情报上，
@@ -60,21 +60,37 @@ func claimRNG(state *State) *uint64 {
 
 // rollClaimedAirLosses 生成一次空战里观测方声称击落的敌机算子数。
 //
-// 基数是真实击落加上一半的"退出战斗"（飞行员分不清击落和拉烟脱离），再乘本次交战的阵营系数。
+// 基数是真实击落加上一半的"退出战斗"（飞行员分不清击落和拉烟脱离），乘本次交战的阵营系数；
+// 再加一层只看交战规模的虚报（claimedAirPadding），打不下来也照报。
 // 空战击落在对局内没有核实机会，所以声称只受常识约束：不能超过实际参战敌机数的 5 倍。
 func rollClaimedAirLosses(state *State, faction string, actualDestroyed, actualDisabled, opposingTotal int, engaged bool) int {
 	if state == nil || !engaged || opposingTotal <= 0 {
 		return 0
 	}
-	base := float64(actualDestroyed) + float64(actualDisabled)/2
-	if base <= 0 {
-		return 0
+	rules := rulesFor(*state, faction)
+	claimed := 0
+	if base := float64(actualDestroyed) + float64(actualDisabled)/2; base > 0 {
+		claimed = int(math.Round(base * claimMultiplier(state, rules)))
 	}
-	claimed := int(math.Round(base * claimMultiplier(state, rulesFor(*state, faction))))
+	claimed += claimedAirPadding(state, rules, opposingTotal)
 	if limit := opposingTotal * 5; claimed > limit {
 		claimed = limit
 	}
 	return claimed
+}
+
+// claimedAirPadding 是与真实战果无关的虚报架数：期望为参战敌机数 × ClaimKillFloor，小数部分按概率进位，
+// 所以单机接敌多半什么都不报，大机群交战一定报出一串击落。
+func claimedAirPadding(state *State, rules FactionRules, opposingTotal int) int {
+	if rules.ClaimKillFloor <= 0 || opposingTotal <= 0 {
+		return 0
+	}
+	expected := float64(opposingTotal) * rules.ClaimKillFloor
+	padding := int(expected)
+	if frac := expected - float64(padding); frac > 0 && float64(nextUint64(claimRNG(state))%1_000_001)/1_000_000 < frac {
+		padding++
+	}
+	return padding
 }
 
 // shipClaimTagPool 是虚构战果的条目（也是战报里的书写顺序）：被声称命中的敌舰按舰种权重追加其中一条。
@@ -89,7 +105,8 @@ var shipClaimTagNames = map[string]string{
 }
 
 // shipClaimProfile 是一种舰被报战果的倾向：bias 是"被声称命中的舰追加一条虚构战果"的概率倍率，
-// pool 是追加哪一条的权重。航母、战列舰更容易被报"打沉、打瘫、打爆"，小船多是击沉和小火。
+// pool 是追加哪一条的权重。击沉的权重按空袭目标选择的权重（strikeShipWeight）排序：
+// 飞行员冲着航母去，回来也多半报"击沉敌航母"；战列舰次之，巡洋舰、驱逐舰的战果多是火灾和倾斜。
 type shipClaimProfile struct {
 	bias float64
 	pool map[string]int
@@ -98,15 +115,25 @@ type shipClaimProfile struct {
 func shipClaimProfileFor(shipType string) shipClaimProfile {
 	switch upperType(shipType) {
 	case "CV", "CVL", "CVE":
-		return shipClaimProfile{bias: 1.5, pool: map[string]int{"sunk": 18, "burning": 22, "ammo_explosion": 8, "deck_destroyed": 30, "tilt": 12, "small_fire": 10}}
+		return shipClaimProfile{bias: 2, pool: map[string]int{"sunk": 120, "burning": 22, "ammo_explosion": 8, "deck_destroyed": 30, "tilt": 12, "small_fire": 10}}
 	case "BB", "BC":
-		return shipClaimProfile{bias: 1.5, pool: map[string]int{"sunk": 25, "burning": 22, "ammo_explosion": 14, "tilt": 22, "small_fire": 17}}
+		return shipClaimProfile{bias: 1.5, pool: map[string]int{"sunk": 50, "burning": 22, "ammo_explosion": 14, "tilt": 22, "small_fire": 17}}
 	case "CA":
-		return shipClaimProfile{bias: 1.2, pool: map[string]int{"sunk": 20, "burning": 18, "ammo_explosion": 10, "tilt": 27, "small_fire": 25}}
+		return shipClaimProfile{bias: 1.2, pool: map[string]int{"sunk": 43, "burning": 18, "ammo_explosion": 10, "tilt": 27, "small_fire": 25}}
 	case "CL":
-		return shipClaimProfile{bias: 1, pool: map[string]int{"sunk": 24, "burning": 15, "ammo_explosion": 8, "tilt": 28, "small_fire": 25}}
+		return shipClaimProfile{bias: 1, pool: map[string]int{"sunk": 33, "burning": 15, "ammo_explosion": 8, "tilt": 28, "small_fire": 25}}
 	}
 	return shipClaimProfile{bias: 0.8, pool: map[string]int{"sunk": 30, "burning": 12, "ammo_explosion": 8, "tilt": 30, "small_fire": 20}}
+}
+
+// shipClaimSunkShare 是一种舰被追加虚构战果时抽到「击沉」的比例（0–1）。
+func shipClaimSunkShare(shipType string) float64 {
+	profile := shipClaimProfileFor(shipType)
+	total := 0
+	for _, tag := range shipClaimTagPool {
+		total += profile.pool[tag]
+	}
+	return float64(profile.pool["sunk"]) / float64(total)
 }
 
 // rollShipClaimTag 按权重抽一条虚构战果。

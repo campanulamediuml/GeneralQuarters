@@ -13,8 +13,8 @@ func claimState(t *testing.T, doctrines map[string]string) State {
 	return state
 }
 
-// 击落声称 = (真实击落 + 退出战斗的一半) × 本次交战的阵营系数：
-// 美军 1–2，日军 1–5；没有击落就没有声称；单次声称不超过参战敌机数的 5 倍。
+// 击落声称 = (真实击落 + 退出战斗的一半) × 本次交战的阵营系数 + 按参战规模追加的虚报：
+// 美军 1–2 倍、虚报 8%，日军 1–5 倍、虚报 30%；单次声称不超过参战敌机数的 5 倍。
 func TestClaimedAirLossesFollowFactionMultiplier(t *testing.T) {
 	run := func(doctrine string, destroyed, disabled, opposing int) (lo, hi, total int) {
 		state := claimState(t, map[string]string{"B": doctrine})
@@ -34,28 +34,30 @@ func TestClaimedAirLossesFollowFactionMultiplier(t *testing.T) {
 		return lo, hi, total / trials
 	}
 
-	if lo, _, _ := run("us", 3, 0, 20); lo != 3 {
+	if lo, _, _ := run("us", 3, 0, 20); lo < 3 {
 		t.Fatalf("美军声称不得低于真实击落：min=%d", lo)
 	}
-	if _, hi, _ := run("us", 3, 0, 20); hi > 6 {
-		t.Fatalf("美军声称不得超过真实击落的 2 倍：max=%d", hi)
+	// 美军：3 击落 × 1–2 = 3–6，再加 20 架参战的虚报 1–2（期望 1.6）。
+	if _, hi, _ := run("us", 3, 0, 20); hi > 8 {
+		t.Fatalf("美军声称不得超过真实击落的 2 倍加虚报：max=%d", hi)
 	}
-	if _, _, avg := run("us", 3, 0, 20); avg < 4 || avg > 5 {
-		t.Fatalf("美军声称均值应约 4.5：avg=%d", avg)
+	if _, _, avg := run("us", 3, 0, 20); avg < 4 || avg > 7 {
+		t.Fatalf("美军声称均值应约 6.1：avg=%d", avg)
 	}
-	if _, hi, avg := run("japan", 3, 0, 20); hi > 15 || avg < 8 || avg > 10 {
-		t.Fatalf("日军声称应落在 3–15 且均值约 9：max=%d avg=%d", hi, avg)
+	// 日军：3 击落 × 1–5 = 3–15，再加 20 架参战的虚报 6（期望 6）。
+	if lo, hi, avg := run("japan", 3, 0, 20); lo < 9 || hi > 21 || avg < 13 || avg > 17 {
+		t.Fatalf("日军声称应落在 9–21 且均值约 15：min=%d max=%d avg=%d", lo, hi, avg)
 	}
-	// 退出战斗的敌机一半被当成击落：0 击落、4 架退出 → 美军 2–4。
-	if lo, hi, _ := run("us", 0, 4, 20); lo < 2 || hi > 4 {
+	// 退出战斗的敌机一半被当成击落：0 击落、4 架退出 → 美军 2–4，再加虚报 1–2。
+	if lo, hi, _ := run("us", 0, 4, 20); lo < 3 || hi > 6 {
 		t.Fatalf("退出战斗的一半应计入声称：min=%d max=%d", lo, hi)
 	}
-	// 没有击落也没有退出就没有声称；未交战同样为 0。
+	// 没有击落也没有退出，只剩按参战规模追加的虚报：12 架参战 → 日军 3–4；未交战同样为 0。
 	state := claimState(t, map[string]string{"B": "japan"})
 	for seed := uint64(1); seed <= 200; seed++ {
 		state.RNGState = seed
-		if got := rollClaimedAirLosses(&state, "B", 0, 0, 12, true); got != 0 {
-			t.Fatalf("没有击落就不该声称：got=%d", got)
+		if got := rollClaimedAirLosses(&state, "B", 0, 0, 12, true); got < 3 || got > 4 {
+			t.Fatalf("没有击落时日军也该按参战规模虚报 3–4：got=%d", got)
 		}
 		if got := rollClaimedAirLosses(&state, "B", 4, 2, 12, false); got != 0 {
 			t.Fatalf("未交战不该声称：got=%d", got)
@@ -64,6 +66,38 @@ func TestClaimedAirLossesFollowFactionMultiplier(t *testing.T) {
 	// 常识上限：参战敌机只有 4 架，日军击落 10 架（跨多次交战累计）也最多报 20。
 	if _, hi, _ := run("japan", 10, 0, 4); hi > 20 {
 		t.Fatalf("单次声称不得超过参战敌机数的 5 倍：max=%d", hi)
+	}
+}
+
+// 虚报只看交战规模：单机接敌多半什么都不报，大机群交战一定报出一串击落。
+func TestClaimedAirLossPaddingScalesWithEngagement(t *testing.T) {
+	count := func(doctrine string, opposing int) (zeros, total, min, max int) {
+		state := claimState(t, map[string]string{"B": doctrine})
+		min = 1 << 30
+		for seed := uint64(1); seed <= 2000; seed++ {
+			state.RNGState = seed * 7919 + 13
+			got := rollClaimedAirLosses(&state, "B", 0, 0, opposing, true)
+			total += got
+			if got == 0 {
+				zeros++
+			}
+			if got < min {
+				min = got
+			}
+			if got > max {
+				max = got
+			}
+		}
+		return zeros, total, min, max
+	}
+	if zeros, total, min, max := count("us", 1); zeros < 1700 || total > 200 || min != 0 || max > 1 {
+		t.Fatalf("美军对单机接敌应几乎不虚报：zeros=%d total=%d min=%d max=%d", zeros, total, min, max)
+	}
+	if zeros, total, _, _ := count("japan", 1); zeros < 1200 || zeros > 1500 || total > 900 {
+		t.Fatalf("日军对单机接敌约三成报 1 架：zeros=%d total=%d", zeros, total)
+	}
+	if _, total, min, max := count("japan", 40); min != 12 || max > 13 || total < 24000 || total > 26000 {
+		t.Fatalf("日军对 40 架应虚报 12–13：total=%d min=%d max=%d", total, min, max)
 	}
 }
 
@@ -249,6 +283,32 @@ func TestShipClaimProfileFavorsCapitals(t *testing.T) {
 	}
 	if float64(counts[cv.ID]) < float64(counts[dd.ID])*1.4 {
 		t.Fatalf("航母被追加虚构战果应明显多于驱逐舰：cv=%d dd=%d", counts[cv.ID], counts[dd.ID])
+	}
+}
+
+// 击沉权重按空袭目标选择的权重排序：航母最容易被报沉，战列舰次之，巡洋舰逐级下降，驱逐舰／运输船垫底。
+func TestShipClaimSunkShareFollowsStrikeTargeting(t *testing.T) {
+	order := []string{"CV", "BB", "CA", "CL", "DD"}
+	shares := map[string]float64{}
+	for _, shipType := range order {
+		shares[shipType] = shipClaimSunkShare(shipType)
+	}
+	if shares["CV"] < 0.55 {
+		t.Fatalf("被追加战果的航母应有一大半被报沉：%.3f", shares["CV"])
+	}
+	for i := 1; i < len(order); i++ {
+		if shares[order[i-1]] <= shares[order[i]] {
+			t.Fatalf("击沉占比应按 %s > %s 排序：%.3f vs %.3f", order[i-1], order[i], shares[order[i-1]], shares[order[i]])
+		}
+	}
+	for _, shipType := range []string{"CVL", "CVE"} {
+		if shares[shipType] = shipClaimSunkShare(shipType); shares[shipType] != shares["CV"] {
+			t.Fatalf("%s 应与舰队航母同一权重池", shipType)
+		}
+	}
+	// 日军 50% 基础 × 航母倍率 2 = 100%：被声称命中的航母必追加一条战果，其中约六成是击沉。
+	if bias := shipClaimProfileFor("CV").bias; bias*50 > 100 || bias*50 < 99 {
+		t.Fatalf("日军对被声称命中的航母应必追加战果：bias=%v", bias)
 	}
 }
 
@@ -487,5 +547,24 @@ func TestAircraftLossLedgerSplitsByCause(t *testing.T) {
 	state.Outcome = &GameOutcome{Winner: "A", Reason: "test"}
 	if got := byCause("B"); got[LossCauseAir] != 1 {
 		t.Fatalf("终局后敌方损失原因应公开：%v", got)
+	}
+}
+
+func TestFinishedOwnLedgerCarriesOpponentClaims(t *testing.T) {
+	state := sandboxState(t)
+	state.AirClaims = map[string]int{"A": 30, "B": 7}
+	if got := VisibleLosses(state, "A")["A"].OpponentClaimedAircraft; got != 0 {
+		t.Fatalf("对局结束前不应下发敌方对我方的声称击落数，实际 %d", got)
+	}
+	state.Outcome = &GameOutcome{Winner: "A", Reason: "test"}
+	own := VisibleLosses(state, "A")
+	if got := own["A"].OpponentClaimedAircraft; got != 7 {
+		t.Fatalf("终局后己方台账应带敌方声称击落我方 7 个算子，实际 %d", got)
+	}
+	if got := own["B"].OpponentClaimedAircraft; got != 0 {
+		t.Fatalf("敌方台账不应带 opponent_claimed_aircraft，实际 %d", got)
+	}
+	if got := VisibleLosses(state, "B")["B"].OpponentClaimedAircraft; got != 30 {
+		t.Fatalf("终局后日军视角应带美军声称击落 30 个算子，实际 %d", got)
 	}
 }

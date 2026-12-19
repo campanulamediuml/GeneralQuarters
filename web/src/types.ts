@@ -830,6 +830,8 @@ export interface FactionLosses {
   ship_total?: number
   aircraft_total?: number
   claimed_aircraft?: number
+  /** 终局后的己方台账：敌方战报累计声称击落我方的航空算子数。 */
+  opponent_claimed_aircraft?: number
   /** 按原因拆分的飞机损失：air 空战与防空击落 / ground 地面被毁 / sunk 随舰损失 / other 缺油与事故。敌方明细终局后公开。 */
   aircraft_by_cause?: Record<string, number>
 }

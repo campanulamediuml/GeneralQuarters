@@ -94,8 +94,11 @@ type FactionRules struct {
 	// ClaimFakeDamageChance 是每艘被声称命中的舰被追加一条虚构战果（火灾/弹药爆炸/倾斜/沉没）的概率（%）；
 	// ClaimVerifyBase / ClaimVerifyStep 是被侦察机或水面目视连续观测时，声称被核实为真实战果的基础概率（%）
 	// 与每多观测一回合的增量（%）；最终成功率再乘观测机组的熟练度和目标所在格的天气、天色系数。
+	// ClaimKillFloor 是空战声称里与真实战果无关的那层虚报：每次交战额外报「参战敌机数 × ClaimKillFloor」个击落
+	// （小数部分按概率进位），打不下来也照报；日军明显比美军严重。
 	ClaimKillMin          float64
 	ClaimKillMax          float64
+	ClaimKillFloor        float64
 	ClaimMissHitChance    float64
 	ClaimFakeDamageChance float64
 	ClaimVerifyBase       float64
@@ -170,6 +173,7 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		// 判读能力弱，战果核实也更慢。
 		rules.ClaimKillMin = 1
 		rules.ClaimKillMax = 5
+		rules.ClaimKillFloor = 0.3
 		rules.ClaimMissHitChance = 50
 		rules.ClaimFakeDamageChance = 50
 		rules.ClaimVerifyBase = 25
@@ -198,6 +202,7 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.SurpriseRadarBonus = 1
 		rules.ClaimKillMin = 1
 		rules.ClaimKillMax = 2
+		rules.ClaimKillFloor = 0.08
 		rules.ClaimMissHitChance = 10
 		rules.ClaimFakeDamageChance = 10
 		if year > 0 && year < 1944 {

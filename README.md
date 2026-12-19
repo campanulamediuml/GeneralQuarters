@@ -51,7 +51,7 @@ General Quarters 模拟 1942–1944 年太平洋战场上的航母机动部队�
 | `_santa_cruz` | 圣克鲁斯 · 1942 年 10 月 | 63×77 · 360 回合 | 瓜岛补给线争夺：美军增援亨德森机场、日军增援塔萨法隆加（0 跑道基地）各按存货实时 1 VP；日军每损 1 航空算子美军得 0.5 VP | [圣克鲁斯.md](content/scenarios/_santa_cruz/brief.md) |
 | `_marianas_historical` | 马里亚纳 · 1944 年 6 月（历史编成） | 89×60 · 360 回合 | TF58 对阵小泽机动部队，大编队空战与三岛（塞班/天宁/关岛各 40 点）两栖登陆 | [马里亚纳历史.md](content/scenarios/_marianas_historical/brief.md) |
 | `_marianas` | 马里亚纳 · 1944 年 6 月（架空） | 89×60 · 360 回合 | 扩编海空决战（舰队上限 45 艘，日军含四支航母群 17 航母与栗田 10 战列舰），三岛各 40 点登陆争夺 | [马里亚纳.md](content/scenarios/_marianas/brief.md) |
-| `_symmetric` | 对称海域 · 1943 年（架空） | 40×40 · 144 回合 | 中央对称海图，日军左上（翔鹤瑞鹤隼鹰飞鹰信浓 + 大和武藏金刚级）对美军右下（埃塞克斯级四舰 + 独立级三舰 + 衣阿华级），各 3 座水机基地，无陆基航空兵 | [对称海域.md](content/scenarios/_symmetric/brief.md) |
+| `_symmetric` | 对称海域 · 1943 年（架空） | 40×40 · 361 回合 | 中央对称海图，日军左上（9 艘舰队航母 + 大和武藏长门陆奥金刚级 + 10 重巡 + 12 驱逐舰）对美军右下（6 艘舰队航母 + 衣阿华级北卡罗来纳级 + 4 重巡 7 轻巡 12 驱逐舰），各 3 座水机基地，地图中央两个只能己方投送的滩头，无陆基航空兵 | [对称海域.md](content/scenarios/_symmetric/brief.md) |
 
 剧本、单位卡与地图数据分别位于 `content/scenarios/`、`content/units/`、`content/maps/`。
 
