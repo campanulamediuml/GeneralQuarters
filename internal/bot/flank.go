@@ -254,6 +254,9 @@ func botCoordPassable(snapshot *Snapshot, coord string, carrier bool) bool {
 			return false
 		}
 	}
+	if snapshot.Map.ReefEnclosed(coord) {
+		return false
+	}
 	if carrier {
 		for _, airfield := range snapshot.Airfields {
 			if airfield.Coord == coord {

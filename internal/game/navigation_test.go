@@ -118,9 +118,10 @@ func TestAvoidEngagementStopsWhenNoDetour(t *testing.T) {
 		if neighbor == next || !inBounds(state.Map, neighbor) {
 			continue
 		}
-		// 用暗礁把绕行方向封死
-		state.Map.Cells = append(state.Map.Cells, MapCell{Coord: neighbor, Terrain: "reef"})
+		// 用暗礁边把绕行方向封死
+		state.Map.ReefEdges = append(state.Map.ReefEdges, attacker.Coord+"-"+neighbor)
 	}
+	state.Map.board = compileBoard(state.Map)
 	blocker := &Unit{ID: "reefblock", FleetID: "reefblock", Faction: "B", Type: "CA", Name: "礁石占位", Coord: next,
 		Strength: 5, MaxStrength: 5, MoveCooldown: 99, Card: ShipCard{SpeedClass: "normal"}}
 	_ = blocker

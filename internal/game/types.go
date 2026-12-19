@@ -45,6 +45,9 @@ type MapDefinition struct {
 	Rows    int       `json:"rows"`
 	Cols    int       `json:"cols"`
 	Cells   []MapCell `json:"cells"`
+	// ReefEdges 是暗礁：格子之间的红色边缘，写成 "0203-0204"（两格相邻，顺序不限）。
+	// 舰队和潜艇都不能跨越；暗礁不占格子，格子本身仍是水。
+	ReefEdges []string `json:"reef_edges,omitempty"`
 	// Clouds 是天气层：行优先、每格一个字节，记这个 hex 压了几层云。
 	// 0 晴 / 1 多云 / 2 降雨 / 3 层及以上风暴——层数没有上限，云飘过来叠多少算多少，
 	// 每层各自独立移动，不会因为"目标格已经有云"就消散。

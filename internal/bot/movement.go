@@ -521,12 +521,14 @@ func surfaceFleetCanEnter(snapshot *Snapshot, coord string) bool {
 	for _, candidate := range snapshot.Airfields {
 		airfield = airfield || candidate.Coord == coord
 	}
-	if !airfield || mapTerrain(snapshot, coord) == "reef" {
-		return false
-	}
+	return airfield && !snapshot.Map.ReefEnclosed(coord) && airfieldTouchesOpenWater(snapshot, coord)
+}
+
+// airfieldTouchesOpenWater 判断机场格周围 1 hex 有没有水面；暗礁围死的格子不算。
+func airfieldTouchesOpenWater(snapshot *Snapshot, coord string) bool {
 	for _, neighbor := range game.Neighbors(coord) {
 		row, col, err := game.ParseCoord(neighbor)
-		if err == nil && row <= snapshot.Map.Rows && col <= snapshot.Map.Cols && mapTerrain(snapshot, neighbor) == "" {
+		if err == nil && row <= snapshot.Map.Rows && col <= snapshot.Map.Cols && mapTerrain(snapshot, neighbor) == "" && !snapshot.Map.ReefEnclosed(neighbor) {
 			return true
 		}
 	}
@@ -1195,7 +1197,7 @@ func movementCandidates(snapshot *Snapshot, origin string, radius int) []string 
 	for row := 1; row <= snapshot.Map.Rows; row++ {
 		for col := 1; col <= snapshot.Map.Cols; col++ {
 			coord := game.Coord(row, col)
-			if game.Distance(origin, coord) > radius || terrain[coord] != "" {
+			if game.Distance(origin, coord) > radius || terrain[coord] != "" || snapshot.Map.ReefEnclosed(coord) {
 				continue
 			}
 			result = append(result, coord)

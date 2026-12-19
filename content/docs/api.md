@@ -419,7 +419,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | 字段 | 内容 |
 |---|---|
 | `room_id, status, turn, phase, solo` | 房间标识、状态、当前回合、部署/战斗阶段、是否单人房 |
-| `scenario, map, objectives, outcome` | 剧本摘要、地图、胜利目标；对局未结束时 `outcome` 为 null |
+| `scenario, map, objectives, outcome` | 剧本摘要、地图（`rows/cols/cells`；`reef_edges` 是暗礁边列表，每项 `"0203-0204"` 表示这两格之间不可穿越，舰队与潜艇都适用）、胜利目标；对局未结束时 `outcome` 为 null |
 | `you, players, join_token` | 当前玩家、房间玩家及在线/ready 状态；双方玩家都获得 `join_token`，可用于邀请和观战 |
 | `orders, events` | 仅本玩家本回合的待结算命令；当前阵营可见事件 |
 | `units, fleets` | 当前阵营可见舰船及舰队投影；己方包含完整卡面、`legal_moves` 与累计被命中次数 `torpedo_hits` / `bomb_hits` / `shell_hits`（鱼雷、航空炸弹、炮弹含岸炮；观测方视角下双方都保留），炮弹另按口径拆成 `shell_hits_by_caliber`（键为英寸口径字符串如 `"14"`、`"5.5"`，口径不明为 `"unknown"`），敌方按情报等级裁剪、命中计数与口径表清零 |

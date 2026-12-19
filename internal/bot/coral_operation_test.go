@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -138,7 +139,7 @@ func TestCoralJapanSurfaceScreenReplansEstimatedContactOnReef(t *testing.T) {
 	strategy := coralJapanStrategy(t)
 	snapshot := coralJapanSnapshot()
 	snapshot.Clock = &Clock{Night: true, NightInTurns: -1}
-	snapshot.Map.Cells = append(snapshot.Map.Cells, game.MapCell{Coord: "1919", Terrain: "reef"})
+	snapshot.Map = mapSealedByReef(t, snapshot.Map, "1919")
 	trs := game.Unit{ID: "6ds-trs", Type: "TRS", FleetID: "6DS", Faction: "B", Coord: "1623", Card: game.ShipCard{Cargo: 6}}
 	screen := game.Unit{ID: "6s-ca", Type: "CA", FleetID: "6S-s1", Faction: "B", Coord: "2018"}
 	snapshot.Fleets = []game.FleetGroup{
@@ -290,4 +291,25 @@ func TestCoralJapanTracksSupplyLossAndPreservesAfterObjective(t *testing.T) {
 	if memory.CoralJapan.Phase != "preserve" {
 		t.Fatalf("终局前完成目标后应进入保全阶段，实际 %+v", memory.CoralJapan)
 	}
+}
+
+// mapSealedByReef 把 coord 的六条出边都变成暗礁，让它成为进不去的死格。
+// 地图是 JSON 解码时编译边表的，改完 ReefEdges 要再过一遍编解码才会生效。
+func mapSealedByReef(t *testing.T, gameMap game.MapDefinition, coord string) game.MapDefinition {
+	t.Helper()
+	for _, neighbor := range game.Neighbors(coord) {
+		gameMap.ReefEdges = append(gameMap.ReefEdges, coord+"-"+neighbor)
+	}
+	data, err := json.Marshal(gameMap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rebuilt game.MapDefinition
+	if err := json.Unmarshal(data, &rebuilt); err != nil {
+		t.Fatal(err)
+	}
+	if !rebuilt.ReefEnclosed(coord) {
+		t.Fatalf("%s 应被暗礁围死", coord)
+	}
+	return rebuilt
 }

@@ -63,6 +63,21 @@ func LoadScenario(contentDir, scenarioID string) (ScenarioDefinition, MapDefinit
 			return scenario, gameMap, catalog, fmt.Errorf("地图包含无效或重复坐标：%s", cell.Coord)
 		}
 		seenCells[cell.Coord] = true
+		if cell.Terrain == "reef" {
+			return scenario, gameMap, catalog, fmt.Errorf("地图%s：暗礁不再是整格地形，请把 %s 改成 reef_edges 边并删掉这格", gameMap.ID, cell.Coord)
+		}
+	}
+	seenEdges := map[reefEdge]bool{}
+	for index, text := range gameMap.ReefEdges {
+		edge, ok := parseReefEdge(text)
+		if !ok || Distance(edge.a.String(), edge.b.String()) != 1 || edge.a.Row() > gameMap.Rows || edge.b.Row() > gameMap.Rows || edge.a.Col() > gameMap.Cols || edge.b.Col() > gameMap.Cols {
+			return scenario, gameMap, catalog, fmt.Errorf("地图%s：暗礁边 %s 必须是两个相邻且在图内的格子，如 0203-0204", gameMap.ID, text)
+		}
+		if seenEdges[edge] {
+			return scenario, gameMap, catalog, fmt.Errorf("地图%s：暗礁边重复：%s", gameMap.ID, text)
+		}
+		seenEdges[edge] = true
+		gameMap.ReefEdges[index] = edge.String()
 	}
 	return scenario, gameMap, catalog, nil
 }
@@ -496,8 +511,6 @@ func deployAirfields(state *State, scenario ScenarioDefinition, airDefinitions a
 			default:
 				return fmt.Errorf("机场%s必须部署在陆地hex上", definition.ID)
 			}
-		} else if terrainAt(gameMap, definition.Coord) == TerrainReef {
-			return fmt.Errorf("水上飞机基地%s不能设在暗礁上", definition.ID)
 		}
 		// 普通机场可以没有跑道（0 条）：只是一个接收运输船投送的空机场，不能起降、不能修复。
 		// 水上飞机基地的跑道数是水上起降通道数，至少要有 1 条才有意义。
@@ -906,7 +919,7 @@ func fleetCanEnter(state State, coord string, carrierFleet bool) bool {
 // fleetCanStep 判断舰队从 from 挪进相邻格 to 是否合法。
 // 基地（机场格）之间不能直接穿行：两个基地即使相邻，舰队也必须先回到水域格，才能进入下一个基地。
 func fleetCanStep(state State, from, to string, carrierFleet bool) bool {
-	if !fleetCanEnter(state, to, carrierFleet) {
+	if !fleetCanEnter(state, to, carrierFleet) || state.Map.ReefEdgeBlocked(from, to) {
 		return false
 	}
 	return airfieldHexAt(state, from) == nil || airfieldHexAt(state, to) == nil
@@ -921,16 +934,16 @@ func fleetTerrainAllowsEntry(gameMap MapDefinition, coord string, carrierFleet, 
 	if !inBounds(gameMap, coord) {
 		return false
 	}
-	terrain := terrainAt(gameMap, coord)
-	if terrain == TerrainReef {
+	if gameMap.ReefEnclosed(coord) {
 		return false
 	}
+	terrain := terrainAt(gameMap, coord)
 	if airfieldHex {
 		if carrierFleet {
 			return false
 		}
 		for _, neighbor := range Neighbors(coord) {
-			if inBounds(gameMap, neighbor) && terrainAt(gameMap, neighbor) == TerrainWater {
+			if inBounds(gameMap, neighbor) && terrainAt(gameMap, neighbor) == TerrainWater && !gameMap.ReefEnclosed(neighbor) {
 				return true
 			}
 		}
@@ -989,8 +1002,7 @@ func nearFleetCoord(gameMap MapDefinition, near *DeploymentNear, anchor string, 
 	for row := 1; row <= gameMap.Rows; row++ {
 		for col := 1; col <= gameMap.Cols; col++ {
 			coord := Coord(row, col)
-			terrain := terrainAt(gameMap, coord)
-			if !fleetTerrainAllowsEntry(gameMap, coord, carrier, airfieldCoords[coord]) || terrain == TerrainReef {
+			if !fleetTerrainAllowsEntry(gameMap, coord, carrier, airfieldCoords[coord]) {
 				continue
 			}
 			distance := Distance(anchor, coord)

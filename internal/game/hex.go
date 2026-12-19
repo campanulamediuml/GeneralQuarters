@@ -67,6 +67,26 @@ func (hex Hex) Col() int { return int(hex) % 100 }
 
 func (hex Hex) String() string { return Coord(hex.Row(), hex.Col()) }
 
+// HexNeighbors 是 Neighbors 的 Hex 版：odd-r 偏移（奇数行向右错半格），
+// 只返回落在 [1, rows]×[1, cols] 内的邻居，顺序与 Neighbors 一致。
+func HexNeighbors(hex Hex, rows, cols int) []Hex {
+	row, col := hex.Row(), hex.Col()
+	deltas := [][2]int{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}
+	if row%2 == 0 {
+		deltas = append(deltas, [2]int{-1, -1}, [2]int{1, -1})
+	} else {
+		deltas = append(deltas, [2]int{-1, 1}, [2]int{1, 1})
+	}
+	result := make([]Hex, 0, 6)
+	for _, delta := range deltas {
+		r, c := row+delta[0], col+delta[1]
+		if r >= 1 && c >= 1 && r <= rows && c <= cols {
+			result = append(result, Hex(r*100+c))
+		}
+	}
+	return result
+}
+
 // MarshalJSON / UnmarshalJSON 让 Hex 在 JSON 里仍然是一串四位坐标。
 // 线上格式和剧本格式都不动，前端拿到的还是 "0101"。
 func (hex Hex) MarshalJSON() ([]byte, error) {

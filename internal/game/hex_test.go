@@ -46,8 +46,7 @@ func TestHexJSONStaysFourCharCoord(t *testing.T) {
 func TestMapDefinitionJSONCompilesBoard(t *testing.T) {
 	raw := []byte(`{"id":"t","rows":3,"cols":3,"cells":[
         {"coord":"0102","terrain":"island"},
-        {"coord":"0203","terrain":"shoal"},
-        {"coord":"0301","terrain":"reef"}]}`)
+        {"coord":"0203","terrain":"shoal"}],"reef_edges":["0301-0201","0302-0301","0202-0301"]}`)
 	var gameMap MapDefinition
 	if err := json.Unmarshal(raw, &gameMap); err != nil {
 		t.Fatal(err)
@@ -58,7 +57,7 @@ func TestMapDefinitionJSONCompilesBoard(t *testing.T) {
 	want := map[string]Terrain{
 		"0102": TerrainIsland,
 		"0203": TerrainShoal,
-		"0301": TerrainReef,
+		"0301": TerrainWater,
 		"0101": TerrainWater,
 		"0303": TerrainWater,
 	}
@@ -94,6 +93,33 @@ func TestMapDefinitionJSONCompilesBoard(t *testing.T) {
 	if again.board == nil {
 		t.Fatal("解回来之后没有重新编译地形表")
 	}
+	// 暗礁边：写成反序也要认，两个方向查到同一条；围死的格子算出来。
+	for _, pair := range [][2]string{{"0301", "0201"}, {"0201", "0301"}, {"0302", "0301"}, {"0301", "0302"}} {
+		if !again.ReefEdgeBlocked(pair[0], pair[1]) {
+			t.Fatalf("%s-%s 应是暗礁边", pair[0], pair[1])
+		}
+	}
+	if again.ReefEdgeBlocked("0201", "0202") || again.ReefEdgeBlocked("0301", "0301") {
+		t.Fatal("没写的边不该被当成暗礁")
+	}
+	if !again.ReefEnclosed("0301") || again.ReefEnclosed("0201") {
+		t.Fatal("0301 四面暗礁（含图边）应围死，0201 不应围死")
+	}
+	if !slicesReefEdgesEqual(again.ReefEdges, []string{"0301-0201", "0302-0301", "0202-0301"}) {
+		t.Fatalf("暗礁边应原样保留（规范化只在载入剧本时做）：%v", again.ReefEdges)
+	}
+}
+
+func slicesReefEdgesEqual(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func TestTerrainBoardMatchesCellScan(t *testing.T) {
@@ -102,7 +128,7 @@ func TestTerrainBoardMatchesCellScan(t *testing.T) {
 	cells := []MapCell{
 		{Coord: "0101", Terrain: "island"},
 		{Coord: "0103", Terrain: "shoal"},
-		{Coord: "0202", Terrain: "reef"},
+		{Coord: "0202", Terrain: "reef"},   // 旧存档残存的整格暗礁按水处理
 		{Coord: "0203", Terrain: "sunken"}, // 认不出来的地形名按水处理
 	}
 	literal := MapDefinition{Rows: 3, Cols: 3, Cells: cells}

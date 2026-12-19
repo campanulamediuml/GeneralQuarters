@@ -131,8 +131,9 @@ func deploySubmarines(state *State, scenario ScenarioDefinition) error {
 }
 
 // submarineCanEnter 是潜艇的通行规则：水面和浅滩都行；机场格只要周围 1 hex 有水面也能进。
+// 被暗礁围死的格子进得去出不来，和舰队一样排除。
 func submarineCanEnter(state State, coord string) bool {
-	if !inBounds(state.Map, coord) {
+	if !inBounds(state.Map, coord) || state.Map.ReefEnclosed(coord) {
 		return false
 	}
 	terrain := terrainAt(state.Map, coord)
@@ -146,7 +147,7 @@ func submarineCanEnter(state State, coord string) bool {
 		return false
 	}
 	for _, neighbor := range Neighbors(coord) {
-		if inBounds(state.Map, neighbor) && terrainAt(state.Map, neighbor) == TerrainWater {
+		if inBounds(state.Map, neighbor) && terrainAt(state.Map, neighbor) == TerrainWater && !state.Map.ReefEnclosed(neighbor) {
 			return true
 		}
 	}
@@ -328,7 +329,8 @@ func patrolSubmarine(state *State, sub *Submarine) {
 		candidates = append(candidates, sub.Coord)
 	}
 	for _, coord := range Neighbors(sub.Coord) {
-		if Distance(coord, sub.HomeCoord) <= submarinePatrolRadius && submarineCanEnter(*state, coord) {
+		// 暗礁边潜艇也不能穿。
+		if Distance(coord, sub.HomeCoord) <= submarinePatrolRadius && !state.Map.ReefEdgeBlocked(sub.Coord, coord) && submarineCanEnter(*state, coord) {
 			candidates = append(candidates, coord)
 		}
 	}

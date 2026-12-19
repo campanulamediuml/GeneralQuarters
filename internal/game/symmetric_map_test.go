@@ -28,8 +28,9 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	for _, cell := range gameMap.Cells {
 		cells[cell.Coord] = cell
 	}
-	if len(cells) != 38 {
-		t.Fatalf("特殊地形格数量为 %d，期望 38", len(cells))
+	// 6 岛屿 + 16 浅滩；16 个暗礁已经改成 reef_edges 里的红线，不再占格子。
+	if len(cells) != 22 {
+		t.Fatalf("特殊地形格数量为 %d，期望 22", len(cells))
 	}
 	terrainCounts := map[string]int{}
 	for coord, cell := range cells {
@@ -39,8 +40,33 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 			t.Errorf("地形格 %s 没有同类型的中心对称格", coord)
 		}
 	}
-	if terrainCounts["island"] != 6 || terrainCounts["reef"] != 16 || terrainCounts["shoal"] != 16 {
-		t.Errorf("地形数量应为 6 岛屿＋16 暗礁＋16 浅滩，实际 %v", terrainCounts)
+	if terrainCounts["island"] != 6 || terrainCounts["reef"] != 0 || terrainCounts["shoal"] != 16 {
+		t.Errorf("地形数量应为 6 岛屿＋16 浅滩（暗礁不是格子），实际 %v", terrainCounts)
+	}
+	// 16 个孤立暗礁格各自变成 6 条红线围成的圈，仍然中心对称。
+	edges := map[string]bool{}
+	for _, edge := range gameMap.ReefEdges {
+		edges[edge] = true
+	}
+	if len(edges) != 96 {
+		t.Errorf("暗礁边应有 96 条，实际 %d", len(edges))
+	}
+	enclosed := 0
+	for row := 1; row <= gameMap.Rows; row++ {
+		for col := 1; col <= gameMap.Cols; col++ {
+			coord := Coord(row, col)
+			if !gameMap.ReefEnclosed(coord) {
+				continue
+			}
+			enclosed++
+			mirror := symmetricMirrorCoord(t, coord)
+			if !gameMap.ReefEnclosed(mirror) {
+				t.Errorf("暗礁围死的 %s 没有同样围死的中心对称格 %s", coord, mirror)
+			}
+		}
+	}
+	if enclosed != 16 {
+		t.Errorf("被暗礁围死的格子应为 16，实际 %d", enclosed)
 	}
 	if len(scenario.DeployZones) != 2 {
 		t.Fatalf("部署区应为每方一个，实际 %+v", scenario.DeployZones)

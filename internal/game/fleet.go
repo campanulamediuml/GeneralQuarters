@@ -239,7 +239,7 @@ func centerCoord(gameMap MapDefinition) string {
 }
 
 // neighborToward 找出当前 hex 里最接近给定方向的相邻可通行 hex。
-// 暗礁一律跳过；allowed 非空时再叠一层通行判定——舰队撤离用 fleetCanEnter，
+// 暗礁边一律跳过；allowed 非空时再叠一层通行判定——舰队撤离用 fleetCanEnter，
 // 情报投影这类纯几何用途传 nil。
 func neighborToward(gameMap MapDefinition, coord string, direction sectorPoint, allowed func(string) bool) string {
 	fromRow, fromCol, err := ParseCoord(coord)
@@ -253,7 +253,7 @@ func neighborToward(gameMap MapDefinition, coord string, direction sectorPoint, 
 		if err != nil || row > gameMap.Rows || col > gameMap.Cols {
 			continue
 		}
-		if terrainAt(gameMap, candidate) == TerrainReef {
+		if gameMap.ReefEdgeBlocked(coord, candidate) {
 			continue
 		}
 		if allowed != nil && !allowed(candidate) {

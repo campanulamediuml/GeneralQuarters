@@ -42,8 +42,11 @@ func checkJapaneseSpawns(t *testing.T, scenario ScenarioDefinition, gameMap MapD
 			}
 		}
 		switch terrainAt(gameMap, coord) {
-		case TerrainIsland, TerrainReef:
+		case TerrainIsland:
 			t.Fatalf("%s 出生在不能进入的 %s（%s）", fleet, coord, terrainAt(gameMap, coord))
+		}
+		if gameMap.ReefEnclosed(coord) {
+			t.Fatalf("%s 出生在被暗礁围死的 %s", fleet, coord)
 		}
 		if carriers[fleet] && terrainAt(gameMap, coord) == TerrainShoal {
 			t.Fatalf("%s 是航母编队，不能出生在浅滩 %s", fleet, coord)

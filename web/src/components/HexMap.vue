@@ -524,6 +524,36 @@ function onMapClickCapture(event: MouseEvent) {
   mapPanLastMovedAt = 0
 }
 
+// 暗礁是格子之间的红色边缘（map.reef_edges，"0203-0204"），不是整格地形：
+// 画在两个格心连线的中点上，方向与连线垂直，长度正好等于 hex 的边长。
+// 地图没变就复用同一份数组，避免每次状态推送都重建。
+type ReefEdgeLine = { key: string; x1: number; y1: number; x2: number; y2: number }
+let reefCacheKey = ''
+let reefCache: ReefEdgeLine[] = []
+const reefLines = computed(() => {
+  const edges = props.map.reef_edges || []
+  const key = edges.join('|')
+  if (key === reefCacheKey) return reefCache
+  const result: ReefEdgeLine[] = []
+  for (const edge of edges) {
+    const [a, b] = edge.split('-')
+    if (!a || !b) continue
+    const from = center(a)
+    const to = center(b)
+    const dx = to.x - from.x
+    const dy = to.y - from.y
+    const length = Math.hypot(dx, dy)
+    if (!length) continue
+    const scale = size / 2 / length
+    const mx = (from.x + to.x) / 2
+    const my = (from.y + to.y) / 2
+    result.push({ key: edge, x1: mx - dy * scale, y1: my + dx * scale, x2: mx + dy * scale, y2: my - dx * scale })
+  }
+  reefCacheKey = key
+  reefCache = result
+  return result
+})
+
 function center(coord: string) {
   const row = Number(coord.slice(0, 2))
   const col = Number(coord.slice(2, 4))
@@ -1101,6 +1131,9 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
         <path :d="'M' + (hex.x - 5) + ' ' + (hex.y - 16) + ' h15 l-4 5 4 5 h-15 z'" />
         <title>舰队自动航行目的地</title>
       </g>
+    </g>
+    <g v-if="reefLines.length" class="reef-edges">
+      <line v-for="edge in reefLines" :key="edge.key" class="reef-edge" :x1="edge.x1" :y1="edge.y1" :x2="edge.x2" :y2="edge.y2" />
     </g>
     <g v-if="distanceRings.length" class="distance-contours">
       <g v-for="ring in distanceRings" :key="'distance-ring-' + ring.distance">

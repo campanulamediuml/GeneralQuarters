@@ -14,7 +14,6 @@ func TestCoastalAirfieldFleetEntry(t *testing.T) {
 		{name: "coastal island", terrain: "island", neighbor: "water", want: true},
 		{name: "coastal shoal", terrain: "shoal", neighbor: "water", want: true},
 		{name: "inland airport", terrain: "island", neighbor: "shoal"},
-		{name: "reef neighbors", terrain: "shoal", neighbor: "reef"},
 		{name: "fleet with CV", terrain: "island", neighbor: "water", escort: "CV"},
 		{name: "fleet with CVL", terrain: "shoal", neighbor: "water", escort: "CVL"},
 		{name: "fleet with CVE at seaplane base", terrain: "water", neighbor: "water", escort: "CVE"},
@@ -58,7 +57,7 @@ func TestCoastalAirfieldFleetEntry(t *testing.T) {
 func TestMapEdgeDoesNotCountAsCoastalWater(t *testing.T) {
 	gameMap := MapDefinition{Rows: 2, Cols: 2, Cells: []MapCell{
 		{Coord: "0202", Terrain: "island"}, {Coord: "0201", Terrain: "shoal"},
-		{Coord: "0102", Terrain: "reef"}, {Coord: "0101", Terrain: "island"},
+		{Coord: "0102", Terrain: "island"}, {Coord: "0101", Terrain: "island"},
 	}}
 	if fleetTerrainAllowsEntry(gameMap, "0202", false, true) {
 		t.Fatal("out-of-bounds hex must not be treated as ocean")

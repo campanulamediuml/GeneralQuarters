@@ -14,6 +14,8 @@ export interface GameMap {
   rows: number
   cols: number
   cells: MapCell[]
+  /** 暗礁：两格之间的红色边缘，"0203-0204"（相邻两格，顺序不限）。舰队和潜艇都不能跨越；不占格子。 */
+  reef_edges?: string[]
 }
 
 export interface ShipCard {
