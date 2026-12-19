@@ -1076,9 +1076,6 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	report.Turn = state.Turn
 	if !clearingBeach {
 		report.ClaimedStrikeHits = rollClaimedHits(state, faction, report.StrikeHits)
-		if report.ClaimedStrikeHits > report.BombAttempts && report.BombAttempts > 0 {
-			report.ClaimedStrikeHits = report.BombAttempts
-		}
 		report.LostContact = bdaFogEnabled(*state) && survivingAttackers(state, attackers) == 0
 		if bdaFogEnabled(*state) {
 			report.BDAPending = true

@@ -136,8 +136,8 @@ func TestStrikeClaimsAttachToObserverIntel(t *testing.T) {
 			continue
 		}
 		found++
-		if raw.ClaimedStrikeHits > raw.BombAttempts {
-			t.Fatalf("声称命中数不得超过投弹数：hits=%d attempts=%d", raw.ClaimedStrikeHits, raw.BombAttempts)
+		if raw.ClaimedStrikeHits < 0 {
+			t.Fatalf("声称命中数不能为负：%d", raw.ClaimedStrikeHits)
 		}
 		sunk := 0
 		for shipID, claim := range contact.ShipClaims {

@@ -115,7 +115,7 @@ func addShipClaimTag(claim *ShipClaimState, tag string) bool {
 //   - 已经被报沉的舰不会再报一次（同一艘船只能沉一回），但它在真实结算里仍然浮着，
 //     下一波照常能被瞄准、命中、真沉。
 //
-// 累计声称命中数不能超过本次投弹数。
+// 声称命中数不设上限：夸大到超过投弹数本身也是战果迷雾的一部分。
 func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string, ships []Unit) {
 	if state == nil || report == nil || len(ships) == 0 || report.AttackerFaction == "" {
 		return
@@ -209,9 +209,6 @@ func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string
 			contact.ShipClaims[ship.ID] = claim
 		}
 		total += claimedHits
-	}
-	if report.BombAttempts > 0 && total > report.BombAttempts {
-		total = report.BombAttempts
 	}
 	report.ClaimedStrikeHits = total
 }
