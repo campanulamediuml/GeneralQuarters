@@ -179,15 +179,13 @@ func estimateCarrierStrike(state State, members []*AirUnit, home *Unit, targetOv
 	}
 	free := deckLength - used
 	toTarget, toLanded := 0, 0
+	perHex := ktsPerHex(state)
+	kts := formationCruiseKts(members)
 	for index, member := range members {
 		if member == nil {
 			continue
 		}
 		prep := carrierLaunchPrep(member)
-		speed := aircraftSpeed(member)
-		if speed < 1 {
-			speed = 1
-		}
 		target := member.TargetCoord
 		if targetOverride != "" {
 			target = targetOverride
@@ -200,14 +198,14 @@ func estimateCarrierStrike(state State, members []*AirUnit, home *Unit, targetOv
 		if !member.Engaged {
 			fly := 0
 			if target != "" && origin != "" {
-				fly = (Distance(origin, target) + speed - 1) / speed
+				fly = flightTurns(Distance(origin, target), kts, perHex)
 			}
 			// 抵达目标上空的那一回合只做接敌判定，空袭要到下一回合才发起（规则书 609 行）。
 			strikeTurn = prep + fly + 1
 		}
 		back := 0
 		if target != "" && homeCoord != "" {
-			back = (Distance(target, homeCoord) + speed - 1) / speed
+			back = flightTurns(Distance(target, homeCoord), kts, perHex)
 		}
 		queue := 0
 		if index+1 > free {
@@ -242,6 +240,8 @@ func estimateGroundStrike(state State, members []*AirfieldAirUnit, airfield *Air
 		lanes = 1
 	}
 	toTarget, toLanded := 0, 0
+	perHex := ktsPerHex(state)
+	kts := groundFormationCruiseKts(state, members)
 	for index, member := range members {
 		if member == nil {
 			continue
@@ -250,10 +250,6 @@ func estimateGroundStrike(state State, members []*AirfieldAirUnit, airfield *Air
 		if !airborne(member) {
 			// 机场算子落地即在机库，出击要一轮甲板准备/滑跑。
 			prep = 1
-		}
-		speed := groundAirSpeed(state, member)
-		if speed < 1 {
-			speed = 1
 		}
 		target := member.TargetCoord
 		if targetOverride != "" {
@@ -267,13 +263,13 @@ func estimateGroundStrike(state State, members []*AirfieldAirUnit, airfield *Air
 		if target == "" || member.Coord != target {
 			fly := 0
 			if target != "" && origin != "" {
-				fly = (Distance(origin, target) + speed - 1) / speed
+				fly = flightTurns(Distance(origin, target), kts, perHex)
 			}
 			strikeTurn = prep + fly + 1
 		}
 		back := 0
 		if target != "" && homeCoord != "" {
-			back = (Distance(target, homeCoord) + speed - 1) / speed
+			back = flightTurns(Distance(target, homeCoord), kts, perHex)
 		}
 		queue := index / lanes
 		landed := strikeTurn + back + 1 + queue

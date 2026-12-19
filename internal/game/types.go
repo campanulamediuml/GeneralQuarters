@@ -366,8 +366,11 @@ type AircraftDefinition struct {
 	TorpedoCapable bool `json:"torpedo_capable"`
 	// HighAltitudeBomber：挂炸弹攻击舰船时按高空轰炸结算，免疫轻防空但吃高空命中惩罚。
 	HighAltitudeBomber bool `json:"high_altitude_bomber"`
-	// Biplane：双翼机，与水上飞机同样按每回合 1 hex 飞行（规则书 8.1）。
+	// Biplane：双翼机，默认巡航 75 节（每回合 1 hex，规则书 8.1）。
 	Biplane bool `json:"biplane,omitempty"`
+	// CruiseKts：巡航节速，25 海里/hex、20 分钟/回合时 75 节 = 每回合 1 hex；
+	// 没配时普通飞机 150、水上飞机 125、双翼机 75。
+	CruiseKts int `json:"cruise_kts,omitempty"`
 	// SingleSeat：是否单座；为空时战斗机默认单座、其他机型默认多座。单座飞机不能执行侦察任务。
 	SingleSeat *bool `json:"single_seat,omitempty"`
 }

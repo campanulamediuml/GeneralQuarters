@@ -12,8 +12,8 @@
     "damage_control": 6,
     "main_gun_count": 9,
     "main_gun_caliber": 16,
-"heavy_aa": 16,
-"light_aa": 16,
+    "heavy_aa": 16,
+    "light_aa": 16,
     "surface_radar": true,
     "air_radar": true,
     "speed_class": "normal",
@@ -175,8 +175,8 @@
     "damage_control": 4,
     "main_gun_count": 0,
     "main_gun_caliber": 0,
-"heavy_aa": 11,
-"light_aa": 11,
+    "heavy_aa": 11,
+    "light_aa": 11,
     "surface_radar": false,
     "air_radar": true,
     "speed_class": "normal",
@@ -203,7 +203,7 @@
     "damage_control": 3,
     "main_gun_count": 4,
     "main_gun_caliber": 5,
-"heavy_aa": 5,
+    "heavy_aa": 5,
     "light_aa": 7.0,
     "surface_radar": false,
     "air_radar": true,
@@ -231,8 +231,8 @@
     "damage_control": 2,
     "main_gun_count": 0,
     "main_gun_caliber": 0,
-"heavy_aa": 1,
-"light_aa": 2,
+    "heavy_aa": 1,
+    "light_aa": 2,
     "surface_radar": false,
     "air_radar": false,
     "speed_class": "very_slow",
@@ -258,8 +258,8 @@
     "damage_control": 6,
     "main_gun_count": 9,
     "main_gun_caliber": 16,
-"heavy_aa": 9,
-"light_aa": 11,
+    "heavy_aa": 9,
+    "light_aa": 11,
     "surface_radar": true,
     "air_radar": true,
     "speed_class": "normal",
@@ -286,7 +286,7 @@
     "main_gun_count": 9,
     "main_gun_caliber": 15,
     "heavy_aa": 7.0,
-"light_aa": 8,
+    "light_aa": 8,
     "surface_radar": true,
     "air_radar": true,
     "speed_class": "normal",
@@ -421,8 +421,8 @@
     "damage_control": 4,
     "main_gun_count": 0,
     "main_gun_caliber": 0,
-"heavy_aa": 5,
-"light_aa": 5,
+    "heavy_aa": 5,
+    "light_aa": 5,
     "surface_radar": false,
     "air_radar": true,
     "speed_class": "normal",
@@ -449,8 +449,8 @@
     "damage_control": 3,
     "main_gun_count": 4,
     "main_gun_caliber": 5,
-"heavy_aa": 2,
-"light_aa": 2,
+    "heavy_aa": 2,
+    "light_aa": 2,
     "surface_radar": false,
     "air_radar": true,
     "speed_class": "slow",
@@ -477,8 +477,8 @@
     "damage_control": 2,
     "main_gun_count": 0,
     "main_gun_caliber": 0,
-"heavy_aa": 0,
-"light_aa": 1,
+    "heavy_aa": 0,
+    "light_aa": 1,
     "surface_radar": false,
     "air_radar": false,
     "speed_class": "very_slow",
@@ -513,7 +513,8 @@
    "air_combat": 1,
    "anti_ship": 2,
    "anti_ground": 2,
-   "bomb_capable": true
+   "bomb_capable": true,
+   "cruise_kts": 150
   },
   {
    "id": "torpedo_bomber",
@@ -528,7 +529,8 @@
    "air_combat": 1,
    "anti_ship": 1,
    "anti_ground": 1,
-   "bomb_capable": true
+   "bomb_capable": true,
+   "cruise_kts": 125
   },
   {
    "id": "seaplane",
@@ -543,7 +545,8 @@
    "air_combat": 1,
    "anti_ship": 0,
    "anti_ground": 0,
-   "seaplane": true
+   "seaplane": true,
+   "cruise_kts": 105
   },
   {
    "id": "fighter",
@@ -557,7 +560,8 @@
    "range": 29,
    "air_combat": 3,
    "anti_ship": 0,
-   "anti_ground": 0
+   "anti_ground": 0,
+   "cruise_kts": 165
   },
   {
    "id": "a5m",
@@ -571,7 +575,8 @@
    "range": 13,
    "air_combat": 1,
    "anti_ship": 0,
-   "anti_ground": 0
+   "anti_ground": 0,
+   "cruise_kts": 150
   },
   {
    "id": "dive_bomber",
@@ -586,7 +591,8 @@
    "air_combat": 1,
    "anti_ship": 2,
    "anti_ground": 2,
-   "bomb_capable": true
+   "bomb_capable": true,
+   "cruise_kts": 150
   },
   {
    "id": "torpedo_bomber",
@@ -601,7 +607,8 @@
    "air_combat": 0,
    "anti_ship": 2,
    "anti_ground": 2,
-   "bomb_capable": true
+   "bomb_capable": true,
+   "cruise_kts": 150
   },
   {
    "id": "seaplane",
@@ -616,7 +623,8 @@
    "air_combat": 1,
    "anti_ship": 0,
    "anti_ground": 0,
-   "seaplane": true
+   "seaplane": true,
+   "cruise_kts": 130
   },
   {
    "id": "h6k",
@@ -632,7 +640,8 @@
    "anti_ship": 0,
    "anti_ground": 0,
    "seaplane": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 115
   },
   {
    "id": "g4m",
@@ -648,7 +657,8 @@
    "anti_ship": 2,
    "anti_ground": 2,
    "bomb_capable": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 175
   },
   {
    "id": "g3m",
@@ -664,7 +674,8 @@
    "anti_ship": 2,
    "anti_ground": 2,
    "bomb_capable": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 160
   },
   {
    "id": "p40",
@@ -680,7 +691,8 @@
    "anti_ship": 0,
    "anti_ground": 0,
    "bomb_capable": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 165
   },
   {
    "id": "p39",
@@ -695,7 +707,8 @@
    "air_combat": 1,
    "anti_ship": 0,
    "anti_ground": 0,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 165
   },
   {
    "id": "b25",
@@ -711,7 +724,8 @@
    "anti_ship": 2,
    "anti_ground": 2,
    "bomb_capable": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 190
   },
   {
    "id": "pby",
@@ -727,7 +741,8 @@
    "anti_ship": 0,
    "anti_ground": 0,
    "seaplane": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 125
   },
   {
    "id": "b26",
@@ -745,7 +760,8 @@
    "bomb_capable": true,
    "airfield_only": true,
    "torpedo_capable": true,
-   "high_altitude_bomber": true
+   "high_altitude_bomber": true,
+   "cruise_kts": 200
   },
   {
    "id": "b17",
@@ -761,7 +777,8 @@
    "anti_ship": 2,
    "anti_ground": 2,
    "bomb_capable": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 185
   }
  ]
 }

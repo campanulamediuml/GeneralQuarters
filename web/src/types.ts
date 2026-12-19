@@ -164,6 +164,8 @@ export interface AirUnit {
   /** 剧本配置的炸弹挂架；实际选项还要与补给点限制取交集。 */
   bomb_capable?: boolean
   seaplane: boolean
+  /** 巡航节速（25 海里/hex、20 分钟/回合：75 节 = 每回合 1 hex）。普通 150、水机 125、双翼机 75，可由剧本 JSON 覆盖。 */
+  cruise_kts?: number
   /** 陆基机型：只能在机场起降，航程不按舰载机显示。 */
   airfield_only?: boolean
   /** 有鱼雷挂架；挂鱼雷出击时按鱼雷机结算（B-26）。 */

@@ -307,22 +307,12 @@ func edgeCrossesSectorArc(start, end sectorPoint, radius, axis, width float64) b
 	return false
 }
 
-func reconSpeed(aircraft *AirUnit) int {
-	return aircraftSpeed(aircraft)
+func reconSpeed(state State, aircraft *AirUnit) int {
+	return taskStepsThisTurn(state, aircraft)
 }
 
 // aircraftSpeed 是"执行任务时每回合能走几格"（规则书 200 行）：
 // 水上飞机（含飞行艇）和双翼机 1 hex，其余 2 hex。
-func aircraftSpeed(aircraft *AirUnit) int {
-	if aircraft == nil {
-		return 2
-	}
-	if aircraft.Seaplane || aircraft.Biplane {
-		return 1
-	}
-	return 2
-}
-
 func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 	carrier := state.Units[aircraft.CarrierID]
 	if carrier == nil {
@@ -355,7 +345,7 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 			// 等于凭空多出一段根本没飞过的航程。
 			steps := 0
 			target := members[0].Coord
-			for steps < reconSpeed(aircraft) && aircraft.Coord != target {
+			for steps < reconSpeed(*state, aircraft) && aircraft.Coord != target {
 				next := nextFlightCoord(*state, aircraft, target)
 				if next == "" {
 					break
@@ -397,7 +387,7 @@ func advanceRecon(state *State, aircraft *AirUnit) []EngineEvent {
 		}
 	}
 
-	steps := reconSpeed(aircraft)
+	steps := reconSpeed(*state, aircraft)
 	// 同一回合内同一距离圈只判一次：每步都会扫「当前圈 + 下一圈」，
 	// 不限重的话两格速度的飞机会把中间那圈再掷一遍骰子。
 	scannedRings := map[int]bool{}

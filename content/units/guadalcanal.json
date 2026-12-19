@@ -1421,7 +1421,8 @@
    "air_combat": 1,
    "anti_ship": 2,
    "anti_ground": 2,
-   "bomb_capable": true
+   "bomb_capable": true,
+   "cruise_kts": 150
   },
   {
    "id": "torpedo_bomber",
@@ -1436,7 +1437,8 @@
    "air_combat": 1,
    "anti_ship": 1,
    "anti_ground": 1,
-   "bomb_capable": true
+   "bomb_capable": true,
+   "cruise_kts": 125
   },
   {
    "id": "seaplane",
@@ -1451,7 +1453,8 @@
    "air_combat": 1,
    "anti_ship": 0,
    "anti_ground": 0,
-   "seaplane": true
+   "seaplane": true,
+   "cruise_kts": 110
   },
   {
    "id": "fighter",
@@ -1465,7 +1468,8 @@
    "range": 29,
    "air_combat": 3,
    "anti_ship": 0,
-   "anti_ground": 0
+   "anti_ground": 0,
+   "cruise_kts": 165
   },
   {
    "id": "a5m",
@@ -1479,7 +1483,8 @@
    "range": 13,
    "air_combat": 1,
    "anti_ship": 0,
-   "anti_ground": 0
+   "anti_ground": 0,
+   "cruise_kts": 150
   },
   {
    "id": "dive_bomber",
@@ -1494,7 +1499,8 @@
    "air_combat": 1,
    "anti_ship": 2,
    "anti_ground": 2,
-   "bomb_capable": true
+   "bomb_capable": true,
+   "cruise_kts": 150
   },
   {
    "id": "torpedo_bomber",
@@ -1509,7 +1515,8 @@
    "air_combat": 0,
    "anti_ship": 2,
    "anti_ground": 2,
-   "bomb_capable": true
+   "bomb_capable": true,
+   "cruise_kts": 150
   },
   {
    "id": "seaplane",
@@ -1524,7 +1531,8 @@
    "air_combat": 1,
    "anti_ship": 0,
    "anti_ground": 0,
-   "seaplane": true
+   "seaplane": true,
+   "cruise_kts": 130
   },
   {
    "id": "h6k",
@@ -1540,7 +1548,8 @@
    "anti_ship": 0,
    "anti_ground": 0,
    "seaplane": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 115
   },
   {
    "id": "g4m",
@@ -1556,7 +1565,8 @@
    "anti_ship": 2,
    "anti_ground": 2,
    "bomb_capable": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 175
   },
   {
    "id": "g3m",
@@ -1572,7 +1582,8 @@
    "anti_ship": 2,
    "anti_ground": 2,
    "bomb_capable": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 160
   },
   {
    "id": "p40",
@@ -1588,7 +1599,8 @@
    "anti_ship": 0,
    "anti_ground": 0,
    "bomb_capable": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 165
   },
   {
    "id": "p39",
@@ -1603,7 +1615,8 @@
    "air_combat": 1,
    "anti_ship": 0,
    "anti_ground": 0,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 165
   },
   {
    "id": "b25",
@@ -1619,7 +1632,8 @@
    "anti_ship": 2,
    "anti_ground": 2,
    "bomb_capable": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 190
   },
   {
    "id": "pby",
@@ -1635,7 +1649,8 @@
    "anti_ship": 0,
    "anti_ground": 0,
    "seaplane": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 125
   },
   {
    "id": "b26",
@@ -1653,7 +1668,8 @@
    "bomb_capable": true,
    "airfield_only": true,
    "torpedo_capable": true,
-   "high_altitude_bomber": true
+   "high_altitude_bomber": true,
+   "cruise_kts": 200
   },
   {
    "id": "b17",
@@ -1669,7 +1685,8 @@
    "anti_ship": 2,
    "anti_ground": 2,
    "bomb_capable": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 185
   },
   {
    "id": "tbf",
@@ -1685,7 +1702,8 @@
    "anti_ship": 2,
    "anti_ground": 2,
    "bomb_capable": true,
-   "torpedo_capable": true
+   "torpedo_capable": true,
+   "cruise_kts": 145
   },
   {
    "id": "a6m3",
@@ -1699,7 +1717,8 @@
    "range": 23,
    "air_combat": 3,
    "anti_ship": 0,
-   "anti_ground": 0
+   "anti_ground": 0,
+   "cruise_kts": 175
   },
   {
    "id": "f1m",
@@ -1714,7 +1733,8 @@
    "air_combat": 1,
    "anti_ship": 0,
    "anti_ground": 0,
-   "seaplane": true
+   "seaplane": true,
+   "cruise_kts": 125
   },
   {
    "id": "h8k",
@@ -1730,7 +1750,8 @@
    "anti_ship": 0,
    "anti_ground": 0,
    "seaplane": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 145
   },
   {
    "id": "soc",
@@ -1745,7 +1766,8 @@
    "air_combat": 1,
    "anti_ship": 0,
    "anti_ground": 0,
-   "seaplane": true
+   "seaplane": true,
+   "cruise_kts": 105
   }
  ]
 }

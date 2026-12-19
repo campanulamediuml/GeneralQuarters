@@ -145,7 +145,7 @@ func TestCAPInterceptHandsOffWithoutRemoteRefresh(t *testing.T) {
 	before := relief.Coord
 	advanceRecon(&state, relief)
 	moved := Distance(before, relief.Coord)
-	if moved < 1 || moved > reconSpeed(relief) {
+	if moved < 1 || moved > reconSpeed(state, relief) {
 		t.Fatalf("接替者应按航速逐格飞行，实际移动 %d hex", moved)
 	}
 	if relief.Coord == target {

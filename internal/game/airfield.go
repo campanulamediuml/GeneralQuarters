@@ -2246,16 +2246,13 @@ func advanceSingleGroundAir(state *State, aircraft *AirfieldAirUnit, processedAt
 // groundAirSpeed 返回机场算子每回合能飞几格。
 // 规则书 197 行：水上飞机和双翼机每回合移动 1 hex，其他飞机 2 hex。
 // 机场算子上没有独立的水上飞机标记——水上飞机只可能停在水上基地，按基地类型判断。
-func groundAirSpeed(state State, aircraft *AirfieldAirUnit) int {
+// groundAirStepsThisTurn 是机场算子本回合的飞行步数：水机基地起降的也算水上飞机速度。
+func groundAirStepsThisTurn(state *State, aircraft *AirfieldAirUnit) int {
 	if aircraft == nil {
 		return 2
 	}
-	// 规则书 200 行：水上飞机和双翼机每回合移动 1 hex，其他飞机 2 hex。
-	// 按机种本身判断，而不是只看基地类型——水机停在陆上机场时同样是 1 hex。
-	if unitIsSeaplane(state, aircraft) || aircraft.Biplane {
-		return 1
-	}
-	return 2
+	groundCruiseKts(*state, aircraft)
+	return aircraftStepsThisTurn(*state, &aircraft.AircraftState)
 }
 
 // groundStrikeTargetPresent 判断目标 hex 上现在还有没有可打的目标（敌方舰队或机场，含己方机场清滩）。
@@ -2381,7 +2378,7 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 			continue
 		}
 		steps := 0
-		for step := 0; step < groundAirSpeed(*state, member) && member.Coord != member.TargetCoord; step++ {
+		for step := 0; step < groundAirStepsThisTurn(state, member) && member.Coord != member.TargetCoord; step++ {
 			next := nextGroundFlightCoord(*state, member, member.Coord, member.TargetCoord)
 			if next == "" {
 				break
@@ -2428,7 +2425,7 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 	for _, member := range members {
 		member.OpportunityAttack = !member.Returning && !member.Bombed
 	}
-	budget := groundAirSpeed(*state, aircraft) - groundStepsFlown
+	budget := groundAirStepsThisTurn(state, aircraft) - groundStepsFlown
 	if budget < 0 {
 		budget = 0
 	}
@@ -2671,7 +2668,7 @@ func advanceGroundAirReturn(state *State, aircraft *AirfieldAirUnit) (result []E
 	} else {
 		pending = append(pending, events...)
 	}
-	for steps := 0; steps < groundAirSpeed(*state, aircraft) && aircraft.Coord != airfield.Coord; steps++ {
+	for steps := 0; steps < groundAirStepsThisTurn(state, aircraft) && aircraft.Coord != airfield.Coord; steps++ {
 		next := nextGroundFlightCoord(*state, aircraft, aircraft.Coord, airfield.Coord)
 		if next == "" {
 			break
@@ -2786,7 +2783,7 @@ func advanceGroundPatrol(state *State, aircraft *AirfieldAirUnit, kind string) [
 			continue
 		}
 		if member.Coord != member.TargetCoord {
-			for steps := 0; steps < groundAirSpeed(*state, member) && member.Coord != member.TargetCoord; steps++ {
+			for steps := 0; steps < groundAirStepsThisTurn(state, member) && member.Coord != member.TargetCoord; steps++ {
 				next := nextGroundFlightCoord(*state, member, member.Coord, member.TargetCoord)
 				if next == "" {
 					break
@@ -2972,7 +2969,7 @@ func advanceGroundRecon(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
 		} else {
 			target := members[0].Coord
 			steps := 0
-			for steps < groundAirSpeed(*state, aircraft) && aircraft.Coord != target {
+			for steps < groundAirStepsThisTurn(state, aircraft) && aircraft.Coord != target {
 				next := nextGroundFlightCoord(*state, aircraft, aircraft.Coord, target)
 				if next == "" {
 					break
@@ -3017,7 +3014,7 @@ func advanceGroundRecon(state *State, aircraft *AirfieldAirUnit) []EngineEvent {
 	scannedRings := map[int]bool{}
 	// 搜索航速同样按机种走：飞行艇／水侦每回合 1 hex，其余 2 hex（规则书 200 行）。
 	// 以前这里写死 2，H6K 实际比规则快一倍。
-	for steps := 0; steps < groundAirSpeed(*state, aircraft); steps++ {
+	for steps := 0; steps < groundAirStepsThisTurn(state, aircraft); steps++ {
 		if aircraft.Returning {
 			if aircraft.Coord == airfield.Coord {
 				return append(events, landGroundAircraftUsingRunway(state, aircraft, airfield)...)
@@ -3447,8 +3444,8 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 		// 漏掉这面旗子，陆攻的航程块会被画成舰载机的蓝底样式，看着像从航母上起飞的。
 		AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber, Biplane: aircraft.Biplane, SingleSeat: aircraft.SingleSeat,
 		// 水机标记也要投影：挂载表按它给"侦察/转场"两项，丢了这一位水机会拿到轰炸机的选项。
-		Seaplane: aircraft.Seaplane,
-		TaskID:   aircraft.TaskID, TaskKind: aircraft.TaskKind, Priority: aircraft.Priority,
+		Seaplane: aircraft.Seaplane, CruiseKts: aircraft.CruiseKts, SpeedAcc: aircraft.SpeedAcc, SpeedTurn: aircraft.SpeedTurn, SpeedSteps: aircraft.SpeedSteps,
+		TaskID: aircraft.TaskID, TaskKind: aircraft.TaskKind, Priority: aircraft.Priority,
 		Coord: aircraft.Coord, OriginCoord: aircraft.OriginCoord, TargetCoord: aircraft.TargetCoord, TargetFleetID: aircraft.TargetFleetID, Heading: aircraft.Heading,
 		SectorWidth: aircraft.SectorWidth, ReconRadius: aircraft.ReconRadius, ReconDistance: aircraft.ReconDistance,
 		ReconRadiusLimit: GroundReconRadiusFor(state, aircraft), Returning: aircraft.Returning, OpportunityAttack: aircraft.OpportunityAttack, TrackingFleetID: aircraft.TrackingFleetID,

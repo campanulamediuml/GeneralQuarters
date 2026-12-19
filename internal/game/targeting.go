@@ -272,7 +272,7 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 			continue
 		}
 		// 每回合按机种走 1–2 hex（规则书 8.1），若中途进入目标舰队 1 hex 范围即停步判接敌（规则书 9.2）。
-		for steps := 0; steps < aircraftSpeed(member) && member.Coord != member.TargetCoord; steps++ {
+		for steps := 0; steps < taskStepsThisTurn(*state, aircraft) && member.Coord != member.TargetCoord; steps++ {
 			next := nextFlightCoord(*state, member, member.TargetCoord)
 			if next == "" {
 				break
@@ -313,7 +313,7 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 				return events
 			}
 			// 接敌失败：沿当前航向继续搜索移动，移动后再次判定接敌（规则书 9.2）。
-			budget := aircraftSpeed(aircraft) - stepsUsed[aircraft.ID]
+			budget := taskStepsThisTurn(*state, aircraft) - stepsUsed[aircraft.ID]
 			if budget < 0 {
 				budget = 0
 			}

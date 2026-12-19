@@ -31,6 +31,12 @@ type AircraftState struct {
 	HighAltitudeBomber bool    `json:"high_altitude_bomber"`
 	Seaplane           bool    `json:"seaplane"`
 	Biplane            bool    `json:"biplane,omitempty"`
+	// CruiseKts 是巡航节速（JSON 可配，没配按机型默认：普通 150、水机 125、双翼机 75）；
+	// SpeedAcc 是小数速度的凑整累加器，SpeedTurn/SpeedSteps 保证同一回合内步数只算一次。
+	CruiseKts  int `json:"cruise_kts,omitempty"`
+	SpeedAcc   int `json:"speed_acc,omitempty"`
+	SpeedTurn  int `json:"speed_turn,omitempty"`
+	SpeedSteps int `json:"speed_steps,omitempty"`
 	SingleSeat         *bool   `json:"single_seat,omitempty"`
 	TaskID             string  `json:"task_id"`
 	TaskKind           string  `json:"task_kind"`

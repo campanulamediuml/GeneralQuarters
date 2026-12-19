@@ -15,7 +15,8 @@
    "air_combat": 2,
    "anti_ship": 0,
    "anti_ground": 0,
-   "bomb_capable": true
+   "bomb_capable": true,
+   "cruise_kts": 150
   },
   {
    "id": "f4f3",
@@ -31,7 +32,8 @@
    "anti_ship": 0,
    "anti_ground": 0,
    "bomb_capable": true,
-   "airfield_only": true
+   "airfield_only": true,
+   "cruise_kts": 150
   },
   {
    "id": "f6f",
@@ -46,7 +48,8 @@
    "air_combat": 5,
    "anti_ship": 0,
    "anti_ground": 0,
-   "bomb_capable": true
+   "bomb_capable": true,
+   "cruise_kts": 180
   }
  ]
 }

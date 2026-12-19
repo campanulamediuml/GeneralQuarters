@@ -125,7 +125,7 @@ func advanceCover(state *State, aircraft *AirUnit) []EngineEvent {
 		return []EngineEvent{{Type: "cover_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s燃料只够返航，撤出%s的空中掩护", aircraft.Model, aircraft.TargetCoord)}}
 	}
 	if aircraft.Coord != aircraft.TargetCoord {
-		for steps := 0; steps < aircraftSpeed(aircraft) && aircraft.Coord != aircraft.TargetCoord; steps++ {
+		for steps := 0; steps < taskStepsThisTurn(*state, aircraft) && aircraft.Coord != aircraft.TargetCoord; steps++ {
 			next := nextFlightCoord(*state, aircraft, aircraft.TargetCoord)
 			if next == "" {
 				break

@@ -2551,7 +2551,7 @@ func advanceCarrierlessRecon(state *State, aircraft *AirUnit) []EngineEvent {
 	if airfield == nil {
 		return nil
 	}
-	for steps := 0; steps < aircraftSpeed(aircraft); steps++ {
+	for steps := 0; steps < aircraftStepsThisTurn(*state, &aircraft.AircraftState); steps++ {
 		if aircraft.Coord == airfield.Coord {
 			break
 		}
@@ -3033,7 +3033,7 @@ func advanceAirfieldDivert(state *State, aircraft *AirUnit) (result []EngineEven
 		return nil
 	}
 	model := aircraft.Model
-	for steps := 0; steps < aircraftSpeed(aircraft) && aircraft.Coord != airfield.Coord; steps++ {
+	for steps := 0; steps < aircraftStepsThisTurn(*state, &aircraft.AircraftState) && aircraft.Coord != airfield.Coord; steps++ {
 		next := nextFlightCoord(*state, aircraft, airfield.Coord)
 		if next == "" {
 			break
@@ -3099,7 +3099,7 @@ func landAtAirfield(state *State, aircraft *AirUnit, airfield *Airfield) []Engin
 		BaseRange: aircraft.BaseRange, Loadout: aircraft.Loadout,
 		MaxRange: aircraft.MaxRange, RemainingRange: aircraft.MaxRange,
 		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround, BombCapable: aircraft.BombCapable,
-		Seaplane: aircraft.Seaplane, AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber, Biplane: aircraft.Biplane, SingleSeat: aircraft.SingleSeat,
+		Seaplane: aircraft.Seaplane, AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber, Biplane: aircraft.Biplane, SingleSeat: aircraft.SingleSeat, CruiseKts: aircraft.CruiseKts, SpeedAcc: aircraft.SpeedAcc, SpeedTurn: aircraft.SpeedTurn, SpeedSteps: aircraft.SpeedSteps,
 		Coord: airfield.Coord, Damaged: aircraft.Damaged || damaged, Maintenance: aircraft.Maintenance, ReconRadiusLimit: max(1, aircraft.MaxRange/2)}, AirfieldID: airfield.ID,
 	}
 	delete(state.Aircraft, aircraft.ID)

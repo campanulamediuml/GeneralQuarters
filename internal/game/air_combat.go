@@ -1869,7 +1869,7 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 		delete(state.Aircraft, aircraft.ID)
 		return []EngineEvent{{Type: "air_destroyed", Audience: aircraft.Faction, Text: aircraft.Model + "失去母舰且无可用甲板或机场，燃油耗尽，航空算子被摧毁"}}
 	}
-	for steps := 0; steps < aircraftSpeed(aircraft) && aircraft.Coord != carrier.Coord; steps++ {
+	for steps := 0; steps < aircraftStepsThisTurn(*state, &aircraft.AircraftState) && aircraft.Coord != carrier.Coord; steps++ {
 		next := nextFlightCoord(*state, aircraft, carrier.Coord)
 		if next == "" {
 			break

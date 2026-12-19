@@ -300,13 +300,8 @@ func TurnsToLanded(state State, aircraft *AirUnit) int {
 	if aircraft.Coord == "" || home == "" {
 		return 1
 	}
-	speed := 2
-	if aircraft.Seaplane || aircraft.Status == "recon" {
-		speed = reconSpeed(aircraft)
-	}
-	if speed < 1 {
-		speed = 1
-	}
+	kts := aircraftCruiseKts(&aircraft.AircraftState)
+	perHex := ktsPerHex(state)
 	distance := Distance(aircraft.Coord, home)
 	switch aircraft.Status {
 	case "recon":
@@ -327,7 +322,7 @@ func TurnsToLanded(state State, aircraft *AirUnit) int {
 		// 抵达舰队上空和实际着舰各占一回合：本回合入队，下一回合才落舰。
 		return 2
 	}
-	return (distance+speed-1)/speed + 1
+	return flightTurns(distance, kts, perHex) + 1
 }
 
 // groundTurnsToLanded 估算机场编队"走完任务再落回机场"还要几回合。
@@ -341,7 +336,7 @@ func groundTurnsToLanded(state State, aircraft *AirfieldAirUnit) int {
 	// 速度必须和实际推进一致，否则召回判定会凭空多算一倍回合：
 	// 以前把攻击编队按 1 hex/回合估算，19 hex 外的目标被算成"往返 38 回合"，
 	// 中午起飞也判定赶不上天黑，直接把编队遣返回场。
-	speed := groundAirSpeed(state, aircraft)
+	kts, perHex := groundCruiseKts(state, aircraft), ktsPerHex(state)
 	distance := Distance(aircraft.Coord, home)
 	switch aircraft.Status {
 	case "attack", "attack_holding":
@@ -353,10 +348,7 @@ func groundTurnsToLanded(state State, aircraft *AirfieldAirUnit) int {
 	case "recon":
 		distance = Distance(aircraft.Coord, home)
 	}
-	if speed < 1 {
-		speed = 1
-	}
-	return (distance+speed-1)/speed + 1
+	return flightTurns(distance, kts, perHex) + 1
 }
 
 // groundAirborneUnits 返回所有在空中的机场算子（按 ID 排序，保证结算顺序稳定）。

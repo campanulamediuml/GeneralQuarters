@@ -465,7 +465,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		state.Aircraft[deployment.ID] = &AirUnit{AircraftState: AircraftState{ID: deployment.ID, DefinitionID: definition.ID, Faction: carrier.Faction,
 			Model: definition.Model, Kind: definition.Kind, Skill: skill, Picture: definition.Picture, PictureMode: definition.PictureMode, Status: "hangar", Strength: definition.Strength,
 			BaseRange: definition.Range, Loadout: initialLoadout,
-			MaxRange: fuel.Available(), Fuel: fuel, RemainingRange: fuel.Available(), AirCombat: definition.AirCombat, AntiShip: definition.AntiShip, AntiGround: definition.AntiGround, BombCapable: definition.BombCapable, Seaplane: definition.Seaplane, AirfieldOnly: definition.AirfieldOnly, TorpedoCapable: definition.TorpedoCapable, HighAltitudeBomber: definition.HighAltitudeBomber, Biplane: definition.Biplane, SingleSeat: definition.SingleSeat}, CarrierID: carrier.ID,
+			MaxRange: fuel.Available(), Fuel: fuel, RemainingRange: fuel.Available(), AirCombat: definition.AirCombat, AntiShip: definition.AntiShip, AntiGround: definition.AntiGround, BombCapable: definition.BombCapable, Seaplane: definition.Seaplane, AirfieldOnly: definition.AirfieldOnly, TorpedoCapable: definition.TorpedoCapable, HighAltitudeBomber: definition.HighAltitudeBomber, Biplane: definition.Biplane, SingleSeat: definition.SingleSeat, CruiseKts: resolveCruiseKts(definition.CruiseKts, definition.Seaplane, definition.Biplane)}, CarrierID: carrier.ID,
 			Name: definition.Name,
 		}
 		carrier.Card.Aircraft++
@@ -583,7 +583,7 @@ func deployAirfields(state *State, scenario ScenarioDefinition, airDefinitions a
 				BaseRange: aircraftDef.Range, Loadout: initialGroundLoadout,
 				MaxRange: fuel.Available(), RemainingRange: fuel.Available(),
 				AirCombat: aircraftDef.AirCombat, AntiShip: aircraftDef.AntiShip, AntiGround: aircraftDef.AntiGround, BombCapable: aircraftDef.BombCapable,
-				AirfieldOnly: aircraftDef.AirfieldOnly, Seaplane: aircraftDef.Seaplane, TorpedoCapable: aircraftDef.TorpedoCapable, HighAltitudeBomber: aircraftDef.HighAltitudeBomber, Biplane: aircraftDef.Biplane, SingleSeat: aircraftDef.SingleSeat,
+				AirfieldOnly: aircraftDef.AirfieldOnly, Seaplane: aircraftDef.Seaplane, TorpedoCapable: aircraftDef.TorpedoCapable, HighAltitudeBomber: aircraftDef.HighAltitudeBomber, Biplane: aircraftDef.Biplane, SingleSeat: aircraftDef.SingleSeat, CruiseKts: resolveCruiseKts(aircraftDef.CruiseKts, aircraftDef.Seaplane, aircraftDef.Biplane),
 				// 侦察半径按"不含备用油"的航程折半：备用油只够回家，不能用来搜索（规则书 69 行）。
 				ReconRadiusLimit: max(1, fuel.Available()/2)}, AirfieldID: airfield.ID,
 			}
@@ -1044,7 +1044,7 @@ func boxCoords(gameMap MapDefinition, box DeployBox, carrier bool, airfieldCoord
 
 // groundAirView 把舰载侦察算子投影成机场算子形态，用于复用机场发现逻辑。
 func groundAirView(aircraft *AirUnit) *AirfieldAirUnit {
-	return &AirfieldAirUnit{AircraftState: AircraftState{ID: aircraft.ID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind, Heading: aircraft.Heading, SectorWidth: aircraft.SectorWidth, OriginCoord: aircraft.OriginCoord, BombCapable: aircraft.BombCapable, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber, Biplane: aircraft.Biplane, SingleSeat: aircraft.SingleSeat}}
+	return &AirfieldAirUnit{AircraftState: AircraftState{ID: aircraft.ID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind, Heading: aircraft.Heading, SectorWidth: aircraft.SectorWidth, OriginCoord: aircraft.OriginCoord, BombCapable: aircraft.BombCapable, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber, Biplane: aircraft.Biplane, SingleSeat: aircraft.SingleSeat, CruiseKts: aircraft.CruiseKts, SpeedAcc: aircraft.SpeedAcc, SpeedTurn: aircraft.SpeedTurn, SpeedSteps: aircraft.SpeedSteps}}
 }
 
 func ValidateOrder(state State, faction string, order Order) error {

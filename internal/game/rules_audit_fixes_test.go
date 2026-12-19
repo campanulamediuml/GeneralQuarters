@@ -470,8 +470,8 @@ func TestRemainingAuditFixes(t *testing.T) {
 	// 8.1 双翼机 1 hex；双座战斗机 single_seat=false 可侦察。
 	multiSeat := false
 	biplane := &AirUnit{AircraftState: AircraftState{Kind: "torpedo_bomber", Biplane: true}}
-	if aircraftSpeed(biplane) != 1 {
-		t.Fatal("双翼机飞行速度应为 1 hex")
+	if got := aircraftCruiseKts(&biplane.AircraftState); got != 75 {
+		t.Fatalf("双翼机巡航应为 75 节（每回合 1 hex），实际 %d", got)
 	}
 	beaufighter := AirUnit{AircraftState: AircraftState{Kind: "fighter", SingleSeat: &multiSeat}}
 	if !canSearch(beaufighter) {
