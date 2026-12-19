@@ -151,6 +151,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		WindField:    newWindField(scenario.Wind, seed),
 		WindNextTurn: 1 + 6 + int(seed%7), // 每 6–12 回合缓慢变化一次
 		Map:          gameMap, Units: map[string]*Unit{}, Aircraft: map[string]*AirUnit{}, Contacts: map[string]map[string]*FleetContact{}, RNGState: seed,
+		ClaimRNGState: claimStreamSeed(seed),
 		Definitions:    map[string]string{"scenario": fmt.Sprint(scenario.Version), "map": fmt.Sprint(gameMap.Version), "units": fmt.Sprint(catalog.Version)},
 		Objectives:     scenario.Objectives,
 		AircraftLossVP: cloneFloatMap(scenario.AircraftLossVP),
@@ -2236,6 +2237,15 @@ func sortedUnitIDs(units map[string]*Unit) []string {
 	}
 	sort.Strings(ids)
 	return ids
+}
+
+// claimStreamSeed 从对局种子派生战果宣称随机流的起点：与真实结算流不同源，同 seed 仍可复现。
+func claimStreamSeed(seed uint64) uint64 {
+	mixed := seed*0x9e3779b97f4a7c15 ^ 0x632be59bd9b4e019
+	if mixed == 0 {
+		return 0xa24baed4963ee407
+	}
+	return mixed
 }
 
 func nextUint64(state *uint64) uint64 {

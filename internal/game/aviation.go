@@ -908,10 +908,42 @@ func formatFormationLabel(counts map[string]int, order []string) string {
 	return strings.Join(parts, "、")
 }
 
-func nextAirTaskPriority(state *State, faction string) int {
+// taskFleetKey 取航空任务算子所属舰队的 key：母舰已经不在（沉没）时沿用 OriginFleetID，
+// 这样该舰队剩下的任务仍按自己的序号排队，不会混进别的舰队。
+func taskFleetKey(state State, aircraft *AirUnit) string {
+	if key := aircraftFleetKey(state, aircraft); key != "" {
+		return key
+	}
+	return aircraft.OriginFleetID
+}
+
+// sortTasksByUnitQueue 把任务栏按所属单位（舰队 / 机场）分组、组内按优先级排序，
+// queue_position 是组内序号：优先级按单位各自编号，别的单位置顶不会让这里的队列号跳掉。
+func sortTasksByUnitQueue(tasks []AirTask, unitKey func(AirTask) string) {
+	sort.Slice(tasks, func(i, j int) bool {
+		left, right := unitKey(tasks[i]), unitKey(tasks[j])
+		if left != right {
+			return left < right
+		}
+		if tasks[i].Priority == tasks[j].Priority {
+			return tasks[i].ID < tasks[j].ID
+		}
+		return tasks[i].Priority < tasks[j].Priority
+	})
+	position := map[string]int{}
+	for index := range tasks {
+		key := unitKey(tasks[index])
+		position[key]++
+		tasks[index].QueuePosition = position[key]
+	}
+}
+
+// nextAirTaskPriority 把舰队的新任务排到队尾：优先级按舰队各自编号（1 起，越小越先），
+// 别的舰队置顶任务不会挤动这支舰队的顺序。
+func nextAirTaskPriority(state *State, fleetKey string) int {
 	priority := 1
 	for _, aircraft := range state.Aircraft {
-		if aircraft.Faction == faction && aircraft.TaskID != "" && aircraft.Priority >= priority {
+		if aircraft.TaskID != "" && aircraft.Priority >= priority && taskFleetKey(*state, aircraft) == fleetKey {
 			priority = aircraft.Priority + 1
 		}
 	}
@@ -1049,9 +1081,10 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 		// CAP 的 tag 按舰队固定：同一支舰队的 CAP 是一个持续任务，不能每次新建任务 tag。
 		taskID = "cap-" + FleetKey(state.Units[aircraftList[0].CarrierID])
 	}
+	fleetKey := taskFleetKey(*state, aircraftList[0])
 	if taskID == "" {
 		taskID = newFlightTag(state)
-		priority = nextAirTaskPriority(state, aircraftList[0].Faction)
+		priority = nextAirTaskPriority(state, fleetKey)
 	} else {
 		existingTask = taskAircraft(*state, taskID)
 		if len(existingTask) > 0 {
@@ -1059,7 +1092,7 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 		} else if reconTemplate != nil && reconTemplate.Priority > 0 {
 			priority = reconTemplate.Priority
 		} else {
-			priority = nextAirTaskPriority(state, aircraftList[0].Faction)
+			priority = nextAirTaskPriority(state, fleetKey)
 		}
 	}
 	if reconTemplate != nil && (len(existingTask) == 0 || !reconGroupActive(existingTask)) {
@@ -1681,16 +1714,18 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 		}
 		return []EngineEvent{{Type: "air_cycle_toggled", Audience: carrier.Faction, Text: fmt.Sprintf("%d个算子的自动任务循环%s", toggled, label)}}
 	case "PRIORITIZE_AIR_TASK":
+		// 优先级按舰队各自编号：置顶只挤动同一支舰队里的其他任务，别的舰队不受影响。
 		selected := aircraftList[0]
 		selectedTask := selected.TaskID
+		fleetKey := taskFleetKey(*state, selected)
 		seen := map[string]bool{}
 		for _, aircraft := range state.Aircraft {
-			if aircraft.Faction == selected.Faction && aircraft.TaskID != "" && aircraft.TaskID != selectedTask {
+			if aircraft.Faction == selected.Faction && aircraft.TaskID != "" && aircraft.TaskID != selectedTask && taskFleetKey(*state, aircraft) == fleetKey {
 				seen[aircraft.TaskID] = true
 			}
 		}
 		for _, aircraft := range state.Aircraft {
-			if aircraft.Faction != selected.Faction || aircraft.TaskID == "" {
+			if aircraft.Faction != selected.Faction || aircraft.TaskID == "" || taskFleetKey(*state, aircraft) != fleetKey {
 				continue
 			}
 			if aircraft.TaskID == selectedTask {
@@ -3339,9 +3374,7 @@ func VisibleAviation(state State, faction string) AviationView {
 		}
 		sort.Strings(task.CarrierIDs)
 		carrier := state.Units[leader.CarrierID]
-		if carrier != nil {
-			task.FleetID = FleetKey(carrier)
-		}
+		task.FleetID = taskFleetKey(state, leader)
 		if kind == string(MissionRecon) {
 			task.Retired = state.RetiredReconTasks[taskID]
 			if template := state.ReconTasks[taskID]; template != nil {
@@ -3483,14 +3516,6 @@ func VisibleAviation(state State, faction string) AviationView {
 		}
 		return shipTypeRank(view.Carriers[i].Type) < shipTypeRank(view.Carriers[j].Type)
 	})
-	sort.Slice(view.Tasks, func(i, j int) bool {
-		if view.Tasks[i].Priority == view.Tasks[j].Priority {
-			return view.Tasks[i].ID < view.Tasks[j].ID
-		}
-		return view.Tasks[i].Priority < view.Tasks[j].Priority
-	})
-	for index := range view.Tasks {
-		view.Tasks[index].QueuePosition = index + 1
-	}
+	sortTasksByUnitQueue(view.Tasks, func(task AirTask) string { return task.FleetID })
 	return view
 }

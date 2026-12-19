@@ -47,7 +47,15 @@ func claimMultiplier(state *State, rules FactionRules) float64 {
 	if state == nil {
 		return hi
 	}
-	return math.Floor((lo+float64(nextUint64(&state.RNGState)%1_000_001)/1_000_000*(hi-lo))*100) / 100
+	return math.Floor((lo+float64(nextUint64(claimRNG(state))%1_000_001)/1_000_000*(hi-lo))*100) / 100
+}
+
+// claimRNG 返回战果宣称专用随机流；老存档没有这条流时从当前真实流派生一次（不消耗真实流）。
+func claimRNG(state *State) *uint64 {
+	if state.ClaimRNGState == 0 {
+		state.ClaimRNGState = claimStreamSeed(state.RNGState ^ 0x51ed270b)
+	}
+	return &state.ClaimRNGState
 }
 
 // rollClaimedAirLosses 生成一次空战里观测方声称击落的敌机算子数。
@@ -146,6 +154,10 @@ func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string
 	total := 0
 	for _, ship := range ships {
 		existing := contact.ShipClaims[ship.ID]
+		if existing == nil && state.ClaimedSinks[report.AttackerFaction][ship.ID] != nil {
+			// 档案里已经报沉过（接触可能丢过又重建）：同一艘船不重复报沉。
+			existing = &ShipClaimState{Sunk: true}
+		}
 		if existing != nil && existing.Sunk {
 			continue
 		}
@@ -160,7 +172,7 @@ func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string
 			afloat = true
 			if realHits > 0 {
 				claimedHits = int(math.Round(float64(realHits) * multiplier))
-			} else if probabilityRoll(&state.RNGState) < rules.ClaimMissHitChance {
+			} else if probabilityRoll(claimRNG(state)) < rules.ClaimMissHitChance {
 				claimedHits = int(math.Round(multiplier))
 			}
 			if claimedHits < 1 && (realHits > 0 || claimedHits > 0) {
@@ -169,6 +181,7 @@ func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string
 		} else {
 			// 真沉了：一定被报沉。命中数仍按真实命中乘系数。
 			claim.Sunk = true
+			registerSunkClaim(state, report.AttackerFaction, ship)
 			report.ClaimedSunk++
 			report.ClaimedSunkTypes[ship.Type]++
 			if realHits > 0 {
@@ -188,10 +201,11 @@ func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string
 				}
 			}
 		}
-		if afloat && claimedHits > 0 && probabilityRoll(&state.RNGState) < rules.ClaimFakeDamageChance {
-			tag := shipClaimTagPool[int(nextUint64(&state.RNGState)%uint64(len(shipClaimTagPool)))]
+		if afloat && claimedHits > 0 && probabilityRoll(claimRNG(state)) < rules.ClaimFakeDamageChance {
+			tag := shipClaimTagPool[int(nextUint64(claimRNG(state))%uint64(len(shipClaimTagPool)))]
 			if tag == "sunk" {
 				claim.Sunk = true
+				registerSunkClaim(state, report.AttackerFaction, ship)
 				report.ClaimedSunk++
 				report.ClaimedSunkTypes[ship.Type]++
 			} else if addShipClaimTag(claim, tag) {
@@ -238,9 +252,12 @@ func applyShipClaimsToUnits(state State, contact *FleetContact, units []Unit) []
 			continue
 		}
 		if len(claim.Tags) > 0 {
-			damage := unit.Damage
-			if damage == nil {
-				damage = &ShipDamage{}
+			// Unit 是值拷贝，但 Damage 是指针：必须深拷贝一份再画声称，
+			// 否则飞行员的虚报会写进真实舰船的 Fire/Tilt，真的起火、真的进水、真的沉。
+			damage := &ShipDamage{}
+			if unit.Damage != nil {
+				*damage = *unit.Damage
+				damage.Flooding = append([]int(nil), unit.Damage.Flooding...)
 			}
 			for _, tag := range claim.Tags {
 				switch tag {
@@ -272,7 +289,12 @@ func applyShipClaimsToUnits(state State, contact *FleetContact, units []Unit) []
 // 投影切回真实战损。声称击沉的舰如果真的不在了，顺带确认击沉；还浮着就重新出现在编队里。
 // 生成声称的那一回合不掷（"下一回合"才开始），跟踪断开时 ObservedTurns 由调用方清零。
 func verifyShipClaims(state *State, observer string, contact *FleetContact, members []Unit) []EngineEvent {
-	if state == nil || contact == nil || len(contact.ShipClaims) == 0 {
+	if state == nil || contact == nil {
+		return nil
+	}
+	// 接触丢过又重建：档案里仍挂着的击沉声称重新挂回这支编队，继续隐藏并进入核实。
+	syncSunkClaimsToContact(*state, observer, contact, members)
+	if len(contact.ShipClaims) == 0 {
 		return nil
 	}
 	alive := map[string]Unit{}
@@ -296,8 +318,9 @@ func verifyShipClaims(state *State, observer string, contact *FleetContact, memb
 			continue
 		}
 		delete(contact.ShipClaims, id)
-		unit, afloat := alive[id]
-		if !afloat {
+		// 沉没与否只看真实单位：舰不在本编队成员里可能只是拆分/整编去了别的舰队，不能据此确认击沉。
+		real := state.Units[id]
+		if real == nil || real.Strength <= 0 {
 			name, shipType := "", ""
 			if ledger := state.Losses[contact.Faction]; ledger != nil {
 				for _, loss := range ledger.Ships {
@@ -313,9 +336,15 @@ func verifyShipClaims(state *State, observer string, contact *FleetContact, memb
 			}
 			continue
 		}
+		unit, inFleet := alive[id]
+		if !inFleet {
+			// 舰还活着但已不在这支编队：这条声称不由这里核实，档案里保留，由它新所在舰队的接触接手。
+			continue
+		}
 		if claim.Sunk {
+			clearSunkClaim(state, observer, id)
 			events = append(events, EngineEvent{Type: "bda_claim_corrected", Audience: observer,
-				Text: fmt.Sprintf("补充侦察核实：%s（%s）仍在编队中，此前报告的击沉不实", unit.Name, unit.Type)})
+				Text: fmt.Sprintf("补充侦察核实：%s（%s）仍在编队中，此前报告的击沉不实，扣除战果分 %s", unit.Name, unit.Type, formatVPScore(float64(ShipVictoryPoints(unit.Type, unit.Card))))})
 		} else {
 			events = append(events, EngineEvent{Type: "bda_claim_confirmed", Audience: observer,
 				Text: fmt.Sprintf("补充侦察核实：%s（%s）实际战损：%s", unit.Name, unit.Type, observedDamageLabel(observedDamageGrade(unit)))})
@@ -325,6 +354,63 @@ func verifyShipClaims(state *State, observer string, contact *FleetContact, memb
 		contact.ShipClaims = nil
 	}
 	return events
+}
+
+// registerSunkClaim 把一条击沉声称记进观测方档案：对局中的 VP 立即按舰种计分，
+// 之后只有核实不实（扣回）或确认沉没（转真实台账）才会移除；接触丢失不影响。
+func registerSunkClaim(state *State, observer string, ship Unit) {
+	if state.ClaimedSinks == nil {
+		state.ClaimedSinks = map[string]map[string]*SunkClaim{}
+	}
+	if state.ClaimedSinks[observer] == nil {
+		state.ClaimedSinks[observer] = map[string]*SunkClaim{}
+	}
+	state.ClaimedSinks[observer][ship.ID] = &SunkClaim{ShipName: ship.Name, ShipType: ship.Type, Card: ship.Card, Turn: state.Turn}
+}
+
+// clearSunkClaim 从观测方档案移除一条击沉声称；没有剩余声称时连空表一起删掉。
+func clearSunkClaim(state *State, observer, shipID string) {
+	if state.ClaimedSinks == nil || state.ClaimedSinks[observer] == nil {
+		return
+	}
+	delete(state.ClaimedSinks[observer], shipID)
+	if len(state.ClaimedSinks[observer]) == 0 {
+		delete(state.ClaimedSinks, observer)
+	}
+}
+
+// claimedSunkShipIDs 返回观测方档案里仍挂着击沉声称的舰船 ID，固定按 ID 排序输出。
+func claimedSunkShipIDs(state State, observer string) []string {
+	ids := make([]string, 0, len(state.ClaimedSinks[observer]))
+	for id, claim := range state.ClaimedSinks[observer] {
+		if claim != nil {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+// syncSunkClaimsToContact 把档案里仍挂着、且仍在这支编队里的击沉声称挂回接触：
+// 接触丢失后重新探测到该舰队时，被报沉的舰继续不出现在编队里，直到核实掷骰成功。
+func syncSunkClaimsToContact(state State, observer string, contact *FleetContact, members []Unit) {
+	if len(state.ClaimedSinks[observer]) == 0 || contact == nil {
+		return
+	}
+	for _, member := range members {
+		claim := state.ClaimedSinks[observer][member.ID]
+		if claim == nil {
+			continue
+		}
+		if contact.ShipClaims == nil {
+			contact.ShipClaims = map[string]*ShipClaimState{}
+		}
+		if existing := contact.ShipClaims[member.ID]; existing == nil {
+			contact.ShipClaims[member.ID] = &ShipClaimState{Sunk: true, Turn: claim.Turn}
+		} else {
+			existing.Sunk = true
+		}
+	}
 }
 
 // shipClaimVerifyChance 计算本回合核实一条声称的成功率（%）：
@@ -460,7 +546,7 @@ func rollClaimedGroundLosses(state *State, faction string, actualKills, actualDa
 	}
 	// 真实炸毁的地面机一定上报；被打坏的、砸中跑道或扫射却没确认战果的，也可能被报成功。
 	base := float64(actualKills) + float64(actualDamaged)*0.4
-	if actualKills+actualDamaged == 0 && (runwayHits > 0 || strafeHits > 0) && probabilityRoll(&state.RNGState) < 20 {
+	if actualKills+actualDamaged == 0 && (runwayHits > 0 || strafeHits > 0) && probabilityRoll(claimRNG(state)) < 20 {
 		base = 1
 	}
 	if base <= 0 {

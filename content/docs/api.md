@@ -341,7 +341,7 @@ Content-Type: application/json
 | `LAUNCH_TRANSFER` | `aircraft_ids` | `coord, target_fleet_id` | 转场到合法己方机场或具备接收条件的航母；舰船水机只能转场到己方水上飞机基地；可先建组再设目的地 |
 | `SET_STRIKE_TARGET` | `aircraft_id=任务ID, coord` | `target_fleet_id`；机场编队另填 `task_id` | 设置未离场打击、掩护或转场编队的目标 |
 | `SET_STRIKE_DISPERSION` | `aircraft_id=任务ID, disperse` | 机场编队另填 `task_id` | 设置集中或分批出击。集中等待全员升空，分批把每回合升空算子拆成独立波次；只有攻击编队可用 |
-| `PRIORITIZE_AIR_TASK` | `aircraft_id=任务ID` | 机场编队另填 `task_id` | 将任务调整为最高优先级；恰好一个任务 ID |
+| `PRIORITIZE_AIR_TASK` | `aircraft_id=任务ID` | 机场编队另填 `task_id` | 将任务调整为所在舰队（机场编队为所在机场）的最高优先级，同舰队其他任务顺延一位；恰好一个任务 ID |
 | `SET_AIR_CYCLE` | `aircraft_ids, cycle` | — | 设置 CAP、侦察、空中掩护或反潜巡逻的自动循环；可跨母舰一次点一批，没有可循环任务的算子在开启时被拒绝 |
 
 `PREPARE_AIR` 与 `ARM_AIR` 已废弃，固定返回 400；整备用 `LIFT_TO_DECK` 或任务命令。
@@ -435,7 +435,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `base_supplies, enemy_base_supplies, supply_bases` | 己方补给基地存货、敌方补给基地存货（对局中按侦察快照冻结）；`supply_bases` 是剧本给各阵营指定的补给基地坐标 |
 | `radio_used, radio_tasks` | 本方已通信任务 ID、当前可通信空中编队及状态 |
 | `weather_cells, wind, night, clock` | 天气格、风场与舰队迎风关系、夜间标记、剧本时间线 |
-| `losses, scores, score_breakdown, scores_final` | 按迷雾裁剪的损失台账（对局中敌方仅含已确认沉船/瘫痪航母与声称击落敌机 `claimed_aircraft`）；终局后敌方台账公开 `aircraft_by_cause`（`air` 空战与防空击落 / `ground` 地面被毁 / `sunk` 随舰损失 / `other` 缺油与事故）、已确认 VP 与明细；`ships` 按 CV→CVL→CVE→BB→BC→CA→CL→DD→TRS 排列，同舰种按沉没回合先后，每条带 `turn` 与沉没前累计被命中的 `torpedo_hits` / `bomb_hits` / `shell_hits` 及按口径拆分的 `shell_hits_by_caliber`；`scores_final=true` 表示终局已 100% 确认并揭晓全部真实敌损 |
+| `losses, scores, score_breakdown, scores_final` | 按迷雾裁剪的损失台账与声称制战果分（对局中敌方沉船 = 已确认击沉 ∪ 飞行员报沉的舰，敌机按我方声称击落 `claimed_aircraft` 计分，核实不实才回退；明细不标「未核实」）；终局后敌方台账公开 `aircraft_by_cause`（`air` 空战与防空击落 / `ground` 地面被毁 / `sunk` 随舰损失 / `other` 缺油与事故）、100% 真实 VP 与明细；`ships` 按 CV→CVL→CVE→BB→BC→CA→CL→DD→TRS 排列，同舰种按沉没回合先后，每条带 `turn` 与沉没前累计被命中的 `torpedo_hits` / `bomb_hits` / `shell_hits` 及按口径拆分的 `shell_hits_by_caliber`；`scores_final=true` 表示终局已 100% 确认并揭晓全部真实敌损 |
 | `display` | 状态枚举和错误的展示文案字典 |
 
 客户端不得假设未返回的敌舰、敌机或潜艇不存在，也不得用其他接口绕过战争迷雾。

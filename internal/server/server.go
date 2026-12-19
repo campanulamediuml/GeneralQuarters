@@ -1334,10 +1334,10 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 		"clock":       game.Clock(room.State),
 		"enemy_air":   game.VisibleEnemyAir(room.State, player.Faction),
 		"losses":      game.VisibleLosses(room.State, player.Faction),
-		// scores / score_breakdown 面向玩家只下发已确认战果分（未确认的敌机损失不计入当前 VP，
-		// 终局结算后才 100% 确认并揭晓完整比分）。
-		"scores":          game.ConfirmedVictoryPoints(room.State, player.Faction),
-		"score_breakdown": game.ConfirmedScoreBreakdown(room.State, player.Faction),
+		// scores / score_breakdown 是玩家视角的声称制战果分：飞行员报沉的敌舰、声称击落的敌机
+		// 都已计入，补充侦察核实不实才回退；终局结算后才换成 100% 真实的完整比分。
+		"scores":          game.ReportedVictoryPoints(room.State, player.Faction),
+		"score_breakdown": game.ReportedScoreBreakdown(room.State, player.Faction),
 		"scores_final":    room.State.Outcome != nil,
 		"outcome":         room.State.Outcome,
 		"objectives":      room.State.Objectives,

@@ -36,8 +36,8 @@ func TestPhase3ShipSinkRequiresBDAOrWreckageForVP(t *testing.T) {
 	if !sawB || sawA {
 		t.Fatalf("无目击确认沉没应仅通知受击方 B：sawB=%v sawA=%v events=%+v", sawB, sawA, events)
 	}
-	if vp := ConfirmedVictoryPoints(state, "A")["A"]; vp != 0 {
-		t.Fatalf("未做 BDA 确认前，A 的已确认 VP 不应计入该沉船：got=%.2f", vp)
+	if vp := ReportedVictoryPoints(state, "A")["A"]; vp != 0 {
+		t.Fatalf("未做 BDA 确认前，A 的战果分不应计入该沉船：got=%.2f", vp)
 	}
 	if losses := VisibleLosses(state, "A")["B"]; len(losses.Ships) != 0 {
 		t.Fatalf("未做 BDA 确认前，A 台账不应显示敌方沉船：%+v", losses.Ships)
@@ -56,8 +56,8 @@ func TestPhase3ShipSinkRequiresBDAOrWreckageForVP(t *testing.T) {
 	if len(confirmEvents) == 0 || confirmEvents[0].Type != "bda_wreckage_confirmed" {
 		t.Fatalf("补充侦察扫过残骸格应确认沉船：%+v", confirmEvents)
 	}
-	if vp := ConfirmedVictoryPoints(state, "A")["A"]; vp != shipVP {
-		t.Fatalf("残骸 BDA 确认后应计入已确认 VP：got=%.2f want=%.2f", vp, shipVP)
+	if vp := ReportedVictoryPoints(state, "A")["A"]; vp != shipVP {
+		t.Fatalf("残骸 BDA 确认后应计入战果分：got=%.2f want=%.2f", vp, shipVP)
 	}
 	if losses := VisibleLosses(state, "A")["B"]; len(losses.Ships) != 1 || losses.Ships[0].ID != shipID {
 		t.Fatalf("残骸 BDA 确认后应进入 A 可见敌损台账：%+v", losses.Ships)
@@ -88,7 +88,7 @@ func TestPhase3DaytimeSurfaceWitnessConfirmsSinkImmediately(t *testing.T) {
 	if !sawAConfirm {
 		t.Fatalf("昼间同格目视应立即给攻击方发确认沉没事件：%+v", events)
 	}
-	if vp := ConfirmedVictoryPoints(state, "A")["A"]; vp != shipVP {
+	if vp := ReportedVictoryPoints(state, "A")["A"]; vp != shipVP {
 		t.Fatalf("昼间当场目视确认后应立即计入已确认 VP：got=%.2f want=%.2f", vp, shipVP)
 	}
 }
@@ -177,8 +177,8 @@ func TestPhase3EnemyFleetSnapshotFreezesMasksDamageAndReconcilesBDA(t *testing.T
 		t.Fatalf("4 级补充侦察复查后应确认航母 %s 丧失战力：events=%+v", damagedShip.ID, bdaEvents)
 	}
 	wantVP := float64(ShipVictoryPoints(sunkShip.Type, sunkShip.Card)) + CrippledCarrierVictoryPoints(damagedShip.Card)
-	if gotVP := ConfirmedVictoryPoints(state, "A")["A"]; gotVP != wantVP {
-		t.Fatalf("BDA 确认后已确认 VP 应同时计入沉船与瘫痪航母：got=%.2f want=%.2f", gotVP, wantVP)
+	if gotVP := ReportedVictoryPoints(state, "A")["A"]; gotVP != wantVP {
+		t.Fatalf("BDA 确认后战果分应同时计入沉船与瘫痪航母：got=%.2f want=%.2f", gotVP, wantVP)
 	}
 }
 

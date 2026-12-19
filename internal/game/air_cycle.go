@@ -211,7 +211,7 @@ func restartCycledTask(state *State, aircraft *AirUnit) []EngineEvent {
 
 // cycleTaskPriority 取循环任务新一轮的优先级：沿用同组其他成员或侦察模板的，否则排到队尾。
 func cycleTaskPriority(state *State, aircraft *AirUnit, taskID string) int {
-	priority := nextAirTaskPriority(state, aircraft.Faction)
+	priority := nextAirTaskPriority(state, taskFleetKey(*state, aircraft))
 	if members := taskAircraft(*state, taskID); len(members) > 0 && members[0].Priority > 0 {
 		priority = members[0].Priority
 	} else if template := state.ReconTasks[taskID]; template != nil && template.Priority > 0 {

@@ -70,6 +70,8 @@ func confirmEnemyShipLoss(state *State, observer, shipID string) bool {
 		return false
 	}
 	entry.Ships[shipID] = true
+	// 已确认的击沉走真实台账计分，档案里的声称随之移除（避免重复计一条）。
+	clearSunkClaim(state, observer, shipID)
 	return true
 }
 

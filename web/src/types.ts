@@ -758,7 +758,7 @@ export interface GameView {
   enemy_air?: EnemyAirContact[]
   /** 战果台账：按阵营（A/B）分组的沉没舰船与飞机损失 */
   losses?: Record<string, FactionLosses>
-  /** 战果分：对局中为已确认 VP（不含敌机损失），终局后为 100% 确认最终 VP */
+  /** 战果分：对局中为声称制（飞行员报沉的敌舰、声称击落的敌机都已计入，核实不实才回退），终局后为 100% 真实最终 VP */
   scores?: Record<string, number>
   /** 战果分明细：得分阵营 → 逐条来源，加起来就是 scores */
   score_breakdown?: Record<string, ScoreLine[]>

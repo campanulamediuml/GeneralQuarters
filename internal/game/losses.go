@@ -52,6 +52,16 @@ func shipLossRank(unitType string) int {
 }
 
 // sortShipLosses 按舰种排序，同舰种内保持沉没回合先后。
+// sunkShipInLosses 判断某艘舰是否已在损失列表里（已确认条目），避免声称重复列一行。
+func sunkShipInLosses(losses []ShipLoss, shipID string) bool {
+	for _, loss := range losses {
+		if loss.ID == shipID {
+			return true
+		}
+	}
+	return false
+}
+
 func sortShipLosses(ships []ShipLoss) {
 	sort.SliceStable(ships, func(i, j int) bool {
 		ri, rj := shipLossRank(ships[i].Type), shipLossRank(ships[j].Type)
@@ -267,9 +277,19 @@ func settleAircraftLosses(state *State) {
 func VisibleLosses(state State, faction string) map[string]LossLedger {
 	out := map[string]LossLedger{}
 	finished := state.Outcome != nil
+	// A、B 两方固定都要走一遍：还没有任何真实损失的阵营，被报沉的敌舰也可能已经挂在声称档案里。
+	ledgers := map[string]*LossLedger{}
 	for side, ledger := range state.Losses {
+		ledgers[side] = ledger
+	}
+	for _, side := range []string{"A", "B"} {
+		if _, ok := ledgers[side]; !ok {
+			ledgers[side] = nil
+		}
+	}
+	for side, ledger := range ledgers {
 		if ledger == nil {
-			continue
+			ledger = &LossLedger{}
 		}
 		copied := LossLedger{ShipTotal: ledger.ShipTotal, AircraftTotal: ledger.AircraftTotal}
 		copied.Ships = append(copied.Ships, ledger.Ships...)
@@ -300,6 +320,18 @@ func VisibleLosses(state State, faction string) map[string]LossLedger {
 						if isEnemyCarrierCrippledConfirmed(state, faction, c.ID) {
 							confirmedCrippled = append(confirmedCrippled, c)
 						}
+					}
+					// 飞行员报沉的舰也列进敌方损失（声称制）：它同时在对局中计分，核实不实才一起消失。
+					for _, id := range claimedSunkShipIDs(state, faction) {
+						if sunkShipInLosses(confirmedShips, id) {
+							continue
+						}
+						claim := state.ClaimedSinks[faction][id]
+						fleet := ""
+						if unit := state.Units[id]; unit != nil {
+							fleet = unit.FleetName
+						}
+						confirmedShips = append(confirmedShips, ShipLoss{Turn: claim.Turn, ID: id, Name: claim.ShipName, Type: claim.ShipType, Fleet: fleet, Card: claim.Card})
 					}
 					copied.Ships = confirmedShips
 					copied.ShipTotal = len(confirmedShips)

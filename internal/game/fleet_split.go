@@ -191,6 +191,20 @@ func splitFleetContacts(state *State, oldFleetID, newFleetID, newName string, sp
 				oldMembers = append(oldMembers, member)
 			}
 		}
+		// 战果声称跟着舰走：ShipClaims 是 map，直接拷贝结构体会让两个接触共用一张表，
+		// 在一边核实删除会连带另一边，更会把"不在本编队"的舰误判成已沉没。
+		if len(oldContact.ShipClaims) > 0 {
+			newClaims, oldClaims := map[string]*ShipClaimState{}, map[string]*ShipClaimState{}
+			for shipID, claim := range oldContact.ShipClaims {
+				if split[shipID] {
+					newClaims[shipID] = claim
+				} else {
+					oldClaims[shipID] = claim
+				}
+			}
+			newContact.ShipClaims = newClaims
+			oldContact.ShipClaims = oldClaims
+		}
 		contacts[newFleetID] = &newContact
 		oldContact.Count = remaining
 		oldContact.Members = oldMembers

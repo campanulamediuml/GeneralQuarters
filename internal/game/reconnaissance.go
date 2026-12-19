@@ -992,14 +992,33 @@ func raiseContactToMaxWithSource(state *State, observer, fleetID string, members
 func refreshContactMembers(state *State) []EngineEvent {
 	events := []EngineEvent{}
 	fog := bdaFogEnabled(*state)
-	for observer, fleets := range state.Contacts {
-		for fleetID, contact := range fleets {
+	// 按观测方、舰队 ID 排序遍历：下面的核实会对每条声称掷骰，map 的随机顺序会让
+	// 同 seed 的两局把骰子落在不同的声称上，整局从此分叉（determinism 测试偶发失败）。
+	observers := make([]string, 0, len(state.Contacts))
+	for observer := range state.Contacts {
+		observers = append(observers, observer)
+	}
+	sort.Strings(observers)
+	for _, observer := range observers {
+		fleets := state.Contacts[observer]
+		fleetIDs := make([]string, 0, len(fleets))
+		for fleetID := range fleets {
+			fleetIDs = append(fleetIDs, fleetID)
+		}
+		sort.Strings(fleetIDs)
+		for _, fleetID := range fleetIDs {
+			contact := fleets[fleetID]
 			if contact == nil || contact.Level <= 0 || contact.IsPhantom {
 				continue
 			}
 			members := fleetMembers(state, fleetID)
 			if len(members) == 0 {
 				continue
+			}
+			if fog {
+				// 先把档案里仍挂着的击沉声称挂回接触（接触丢过又重建的情况），
+				// 这样哪怕本回合没有新观测，投影也不会让被报沉的舰提前冒出来。
+				syncSunkClaimsToContact(*state, observer, contact, members)
 			}
 			key := observer + "|" + fleetID
 			observed := !fog || state.IntelFresh[key] || reconTrackingFleetAtTarget(*state, observer, fleetID) || fleetHasVisualContact(*state, observer, members[0].Coord)
@@ -1088,7 +1107,10 @@ func projectedContactUnitsFor(state State, contact FleetContact) []Unit {
 	}
 	if level >= 4 && len(contact.Members) > 0 {
 		units := make([]Unit, len(contact.Members))
-		copy(units, contact.Members)
+		for index := range units {
+			// 深拷贝：成员快照里的 Damage/Deck 仍指向真实舰船，投影上任何改动都不能写穿。
+			units[index] = cloneUnit(contact.Members[index])
+		}
 		for index := range units {
 			units[index].ContactLevel = 4
 			units[index].ContactStaleTurns = contact.StaleTurns

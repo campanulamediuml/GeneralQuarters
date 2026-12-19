@@ -62,8 +62,9 @@ func TestFogPhase12PlayerVsSpectatorSnapshots(t *testing.T) {
 	if aView.ScoresFinal {
 		t.Fatal("对局未结束时 scores_final 应为 false")
 	}
-	if aView.Scores["A"] != 0 {
-		t.Fatalf("对局中 A 视图不应计入敌方飞机损失 VP：got=%.2f want=0", aView.Scores["A"])
+	// 声称制：A 声称击落 9 架（真实 6），按 9 × 0.25 = 2.25 计分。
+	if aView.Scores["A"] != 2.25 {
+		t.Fatalf("对局中 A 视图应按声称击落 9 架计分：got=%.2f want=2.25", aView.Scores["A"])
 	}
 	if aView.Scores["B"] != 0.5 {
 		t.Fatalf("对局中 A 视图敌方栏应计入己方已知的 2 架飞机损失（0.5 分）：got=%.2f", aView.Scores["B"])

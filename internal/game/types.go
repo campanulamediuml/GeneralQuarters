@@ -1097,6 +1097,15 @@ type ConfirmedEnemyLosses struct {
 	Crippled map[string]bool `json:"crippled,omitempty"`
 }
 
+// SunkClaim 是观测方档案里的一条击沉声称：记下舰名、舰种和当时的船卡，
+// 这样即使之后接触丢失、甚至该舰真的沉了，对局中仍能按它的舰种计分，直到核实。
+type SunkClaim struct {
+	ShipName string    `json:"ship_name"`
+	ShipType string    `json:"ship_type"`
+	Card     ShipCard  `json:"card"`
+	Turn     int       `json:"turn"`
+}
+
 // Wreckage 是舰船沉没后在沉没海域留下的海面油污与漂浮残骸记录。
 // 补充侦察或水面舰经过该格发现残骸后，即可确认该敌舰已被击沉并计入已确认 VP。
 type Wreckage struct {
@@ -1229,10 +1238,16 @@ type State struct {
 	Fog             FogConfig                        `json:"fog,omitempty"`
 	AirClaims       map[string]int                   `json:"air_claims,omitempty"`
 	ConfirmedLosses map[string]*ConfirmedEnemyLosses `json:"confirmed_losses,omitempty"`
+	// ClaimedSinks 是观测方档案里仍挂着的"敌舰已被我击沉"声称（按舰船 ID）：
+	// 对局中的 VP 与敌损台账从这里读，不随接触丢失而消失，核实不实或确认沉没时才移除。
+	ClaimedSinks    map[string]map[string]*SunkClaim     `json:"claimed_sinks,omitempty"`
 	Wreckages       map[string]*Wreckage             `json:"wreckages,omitempty"`
 	// FlightTaskSequence 是持久化的任务编号；相同命令序列必须生成相同任务 ID，保证结算可重放。
 	FlightTaskSequence uint64            `json:"flight_task_sequence,omitempty"`
 	RNGState           uint64            `json:"rng_state"`
+	// ClaimRNGState 是战果宣称（空战击落注水、空袭命中注水、虚构战果）专用的随机流，
+	// 与真实结算的 RNGState 分离：飞行员报多少不会推移后续真实判定的骰子序列。
+	ClaimRNGState uint64 `json:"claim_rng_state,omitempty"`
 	Definitions        map[string]string `json:"definition_versions"`
 	// DeferredSink 为 true 时，舰船沉没先记进 PendingSinks，等这一轮投弹全部落下再真正移除。
 	// 对舰攻击按"一轮投弹里所有炸弹都会砸上去"结算：半路打沉不打断这一轮，

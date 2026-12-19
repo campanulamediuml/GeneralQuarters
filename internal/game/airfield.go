@@ -1728,9 +1728,10 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 		if len(existingTask) > 0 {
 			priority = existingTask[0].Priority
 		} else {
+			// 优先级按机场各自编号：新编队排到本机场队尾，别的机场置顶不影响这里。
 			priority = 1
 			for _, aircraft := range state.GroundAir {
-				if aircraft.Faction == airfield.Faction && aircraft.Priority >= priority {
+				if aircraft.AirfieldID == airfield.ID && aircraft.Priority >= priority {
 					priority = aircraft.Priority + 1
 				}
 			}
@@ -1986,14 +1987,15 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 		}
 		return []EngineEvent{{Type: "air_cycle_toggled", Audience: airfield.Faction, Text: fmt.Sprintf("%d个机场算子的自动任务循环%s", toggled, label)}}
 	case "PRIORITIZE_AIR_TASK":
+		// 优先级按机场各自编号：置顶只挤动同一机场的其他编队（含已经排在 1 的，不再并列）。
 		selected := list[0]
 		for _, aircraft := range state.GroundAir {
-			if aircraft.Faction != selected.Faction || aircraft.TaskID == "" {
+			if aircraft.Faction != selected.Faction || aircraft.AirfieldID != selected.AirfieldID || aircraft.TaskID == "" {
 				continue
 			}
 			if aircraft.TaskID == selected.TaskID {
 				aircraft.Priority = 1
-			} else if aircraft.Priority > 1 {
+			} else {
 				aircraft.Priority++
 			}
 		}
@@ -3397,15 +3399,7 @@ func GroundAviationView(state State, faction string) AviationView {
 		}
 		view.Tasks = append(view.Tasks, task)
 	}
-	sort.Slice(view.Tasks, func(i, j int) bool {
-		if view.Tasks[i].Priority == view.Tasks[j].Priority {
-			return view.Tasks[i].ID < view.Tasks[j].ID
-		}
-		return view.Tasks[i].Priority < view.Tasks[j].Priority
-	})
-	for index := range view.Tasks {
-		view.Tasks[index].QueuePosition = index + 1
-	}
+	sortTasksByUnitQueue(view.Tasks, func(task AirTask) string { return task.CarrierID })
 	return view
 }
 
