@@ -189,6 +189,69 @@ func TestStrikeClaimsAttachToObserverIntel(t *testing.T) {
 	}
 }
 
+// 权重池：航母、战列舰更容易被报"打沉、打瘫、打爆"；甲板摧毁只会安在航母头上；
+// 被追加虚构战果的概率按舰种倍率放大（日军 50% 基础：航母 75%、驱逐舰 40%）。
+func TestShipClaimProfileFavorsCapitals(t *testing.T) {
+	if shipClaimProfileFor("CV").pool["deck_destroyed"] == 0 {
+		t.Fatal("航母的权重池应包含甲板摧毁")
+	}
+	for _, shipType := range []string{"BB", "CA", "CL", "DD", "TRS"} {
+		if shipClaimProfileFor(shipType).pool["deck_destroyed"] != 0 {
+			t.Fatalf("%s 不该被报甲板摧毁", shipType)
+		}
+	}
+	state := sandboxState(t)
+	_, members := strikeFleet(&state, t)
+	var cv, dd *Unit
+	for i := range members {
+		switch {
+		case IsCarrier(&members[i]):
+			cv = &members[i]
+		case upperType(members[i].Type) == "DD" && dd == nil:
+			dd = &members[i]
+		}
+	}
+	if cv == nil || dd == nil {
+		t.Fatalf("夹具需要同编队的航母与驱逐舰：%+v", members)
+	}
+	counts := map[string]int{}
+	trials := 400
+	for seed := uint64(1); seed <= uint64(trials); seed++ {
+		state := sandboxState(t)
+		state.Doctrines = map[string]string{"A": "us", "B": "japan"}
+		state.RNGState = seed
+		state.ClaimRNGState = seed
+		report := &AirCombatReport{AttackerFaction: "B", DefenderFaction: "A", BombAttempts: 8}
+		for _, ship := range members {
+			report.TargetAllocations = append(report.TargetAllocations, StrikeAllocation{ShipID: ship.ID, Hits: 1})
+		}
+		applyStrikeShipClaims(&state, report, "fleet", members)
+		contact := state.Contacts["B"]["fleet"]
+		if contact == nil {
+			continue
+		}
+		for _, ship := range []*Unit{cv, dd} {
+			claim := contact.ShipClaims[ship.ID]
+			if claim != nil && (claim.Sunk || claim.Crippled || len(claim.Tags) > 0) {
+				counts[ship.ID]++
+				if ship.ID == dd.ID && claim.Tags != nil {
+					for _, tag := range claim.Tags {
+						if tag == "deck_destroyed" {
+							t.Fatal("驱逐舰被报了甲板摧毁")
+						}
+					}
+				}
+			}
+		}
+	}
+	if counts[cv.ID] == 0 || counts[dd.ID] == 0 {
+		t.Fatalf("两种舰都应出现过虚构战果：cv=%d dd=%d", counts[cv.ID], counts[dd.ID])
+	}
+	if float64(counts[cv.ID]) < float64(counts[dd.ID])*1.4 {
+		t.Fatalf("航母被追加虚构战果应明显多于驱逐舰：cv=%d dd=%d", counts[cv.ID], counts[dd.ID])
+	}
+}
+
 // 同一支舰队短时间内挨两次空袭：第二波不会把已经报沉的舰再报一次，虚报不叠虚报；
 // 真实结算照常——第一波被"报沉"的舰第二波仍然会被瞄准、命中、计入真实战果。
 func TestSecondStrikeDoesNotDoubleClaimSunkShips(t *testing.T) {

@@ -400,7 +400,7 @@ func fleetSummary(fleet game.FleetGroup) map[string]any {
 // claimedDamageSummary 列出我方飞行员对这支敌方舰队的声称战果（未核实）。
 // 被声称击沉的舰不在这支编队的投影里；侦察跟踪或目视会逐回合把声称核实成真实战损。
 func claimedDamageSummary(fleet game.FleetGroup) []string {
-	names := map[string]string{"small_fire": "小型火灾", "burning": "起火燃烧", "ammo_explosion": "弹药库爆炸", "tilt": "进水倾斜"}
+	names := map[string]string{"small_fire": "小型火灾", "burning": "起火燃烧", "ammo_explosion": "弹药库爆炸", "tilt": "进水倾斜", "deck_destroyed": "甲板摧毁（瘫痪）"}
 	out := make([]string, 0)
 	for _, member := range fleet.Members {
 		parts := make([]string, 0, len(member.ClaimedTags)+1)

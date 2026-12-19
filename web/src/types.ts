@@ -127,7 +127,7 @@ export interface Unit {
   observed_damage?: 'intact' | 'light' | 'heavy' | 'crippled'
   /** true 表示内部精确生命值与损管已脱敏 */
   damage_masked?: boolean
-  /** 我方飞行员对这艘敌舰的声称战果（small_fire / burning / ammo_explosion / tilt），侦察核实前显示；被声称击沉的舰不在列表里。 */
+  /** 我方飞行员对这艘敌舰的声称战果（small_fire / burning / ammo_explosion / tilt / deck_destroyed），侦察核实前显示；被声称击沉的舰不在列表里。 */
   claimed_tags?: string[]
   /** 对这艘敌舰的累计声称命中发数（未核实）。 */
   claimed_hits?: number

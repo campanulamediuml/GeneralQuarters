@@ -223,11 +223,18 @@ func isTorpedoSquadron(members []Unit) bool {
 
 // carrierCount 返回舰队里的航母数量（CV/CVL/CVE），突袭判定每艘 -1。
 func carrierCount(members []Unit) int {
+	return countShipTypes(members, "CV", "CVE", "CVL")
+}
+
+// countShipTypes 数舰队里属于给定舰种的船；运输船和航母一样，突袭判定每艘 -1。
+func countShipTypes(members []Unit, types ...string) int {
 	count := 0
 	for _, unit := range members {
-		switch unit.Type {
-		case "CV", "CVE", "CVL":
-			count++
+		for _, typ := range types {
+			if unit.Type == typ {
+				count++
+				break
+			}
 		}
 	}
 	return count
@@ -265,6 +272,10 @@ func surpriseRoll(state *State, faction string, members, enemies []Unit, prior b
 	if carriers := carrierCount(members); carriers > 0 {
 		score -= carriers
 		modifiers = append(modifiers, fmt.Sprintf("航母-%d", carriers))
+	}
+	if transports := countShipTypes(members, "TRS"); transports > 0 {
+		score -= transports
+		modifiers = append(modifiers, fmt.Sprintf("运输船-%d", transports))
 	}
 	if rules.SurpriseYearBonus > 0 {
 		score += rules.SurpriseYearBonus

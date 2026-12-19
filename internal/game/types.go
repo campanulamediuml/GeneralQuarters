@@ -961,8 +961,10 @@ type FleetContact struct {
 // ShipClaimState 是观测方对一艘敌舰的"飞行员战果报告"：真实可见战果与虚报混在一起，
 // 被连续观测时按阵营逐回合核实，核实前叠在该舰的投影上。
 type ShipClaimState struct {
-	Sunk bool     `json:"sunk,omitempty"`
+	Sunk bool `json:"sunk,omitempty"`
 	Tags []string `json:"tags,omitempty"`
+	// Crippled 表示飞行员报了这艘航母"甲板摧毁／瘫痪"：参考分按机库一半累计，敌舰卡画甲板摧毁，核实不实才撤。
+	Crippled bool `json:"crippled,omitempty"`
 	// Hits 是历次空袭累计的声称命中发数。
 	Hits int `json:"hits,omitempty"`
 	// ObservedTurns 是生成或追加声称以来被连续观测的回合数；跟踪断开时清零。
@@ -1118,6 +1120,16 @@ type SunkClaim struct {
 	Turn     int       `json:"turn"`
 }
 
+// ClaimTallyLine 是战报计分板上的一笔：kind 为 ship（报沉，按舰种整舰分）或 crippled（报瘫航母，按机库一半）。
+type ClaimTallyLine struct {
+	Kind     string  `json:"kind"`
+	ShipID   string  `json:"ship_id"`
+	ShipName string  `json:"ship_name"`
+	ShipType string  `json:"ship_type"`
+	Points   float64 `json:"points"`
+	Turn     int     `json:"turn"`
+}
+
 // Wreckage 是舰船沉没后在沉没海域留下的海面油污与漂浮残骸记录。
 // 补充侦察或水面舰经过该格发现残骸后，即可确认该敌舰已被击沉并计入已确认 VP。
 type Wreckage struct {
@@ -1253,8 +1265,11 @@ type State struct {
 	AirClaims       map[string]int                   `json:"air_claims,omitempty"`
 	ConfirmedLosses map[string]*ConfirmedEnemyLosses `json:"confirmed_losses,omitempty"`
 	// ClaimedSinks 是观测方档案里仍挂着的"敌舰已被我击沉"声称（按舰船 ID）：
-	// 对局中的 VP 与敌损台账从这里读，不随接触丢失而消失，核实不实或确认沉没时才移除。
-	ClaimedSinks    map[string]map[string]*SunkClaim     `json:"claimed_sinks,omitempty"`
+	// 敌损台账与敌舰投影从这里读，不随接触丢失而消失，核实不实或确认沉没时才移除。
+	ClaimedSinks map[string]map[string]*SunkClaim `json:"claimed_sinks,omitempty"`
+	// ClaimTally 是观测方战报计分板的累计流水：飞行员每报一次击沉／瘫痪就记一笔，
+	// 核实不实也不扣回（同一艘船可以被"击沉"两次），终局才换成真实台账。
+	ClaimTally map[string][]ClaimTallyLine `json:"claim_tally,omitempty"`
 	Wreckages       map[string]*Wreckage             `json:"wreckages,omitempty"`
 	// FlightTaskSequence 是持久化的任务编号；相同命令序列必须生成相同任务 ID，保证结算可重放。
 	FlightTaskSequence uint64            `json:"flight_task_sequence,omitempty"`

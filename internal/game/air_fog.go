@@ -77,14 +77,52 @@ func rollClaimedAirLosses(state *State, faction string, actualDestroyed, actualD
 	return claimed
 }
 
-// shipClaimTagPool 是虚构战果的条目：被声称命中的敌舰随机追加其中一条。
-var shipClaimTagPool = []string{"small_fire", "burning", "ammo_explosion", "tilt", "sunk"}
+// shipClaimTagPool 是虚构战果的条目（也是战报里的书写顺序）：被声称命中的敌舰按舰种权重追加其中一条。
+var shipClaimTagPool = []string{"sunk", "small_fire", "burning", "ammo_explosion", "tilt", "deck_destroyed"}
 
 var shipClaimTagNames = map[string]string{
 	"small_fire":     "小型火灾",
 	"burning":        "起火燃烧",
 	"ammo_explosion": "弹药库爆炸",
 	"tilt":           "进水倾斜",
+	"deck_destroyed": "甲板摧毁",
+}
+
+// shipClaimProfile 是一种舰被报战果的倾向：bias 是"被声称命中的舰追加一条虚构战果"的概率倍率，
+// pool 是追加哪一条的权重。航母、战列舰更容易被报"打沉、打瘫、打爆"，小船多是击沉和小火。
+type shipClaimProfile struct {
+	bias float64
+	pool map[string]int
+}
+
+func shipClaimProfileFor(shipType string) shipClaimProfile {
+	switch upperType(shipType) {
+	case "CV", "CVL", "CVE":
+		return shipClaimProfile{bias: 1.5, pool: map[string]int{"sunk": 18, "burning": 22, "ammo_explosion": 8, "deck_destroyed": 30, "tilt": 12, "small_fire": 10}}
+	case "BB", "BC":
+		return shipClaimProfile{bias: 1.5, pool: map[string]int{"sunk": 25, "burning": 22, "ammo_explosion": 14, "tilt": 22, "small_fire": 17}}
+	case "CA":
+		return shipClaimProfile{bias: 1.2, pool: map[string]int{"sunk": 20, "burning": 18, "ammo_explosion": 10, "tilt": 27, "small_fire": 25}}
+	case "CL":
+		return shipClaimProfile{bias: 1, pool: map[string]int{"sunk": 24, "burning": 15, "ammo_explosion": 8, "tilt": 28, "small_fire": 25}}
+	}
+	return shipClaimProfile{bias: 0.8, pool: map[string]int{"sunk": 30, "burning": 12, "ammo_explosion": 8, "tilt": 30, "small_fire": 20}}
+}
+
+// rollShipClaimTag 按权重抽一条虚构战果。
+func rollShipClaimTag(state *State, profile shipClaimProfile) string {
+	total := 0
+	for _, tag := range shipClaimTagPool {
+		total += profile.pool[tag]
+	}
+	roll := int(nextUint64(claimRNG(state)) % uint64(total))
+	for _, tag := range shipClaimTagPool {
+		roll -= profile.pool[tag]
+		if roll < 0 {
+			return tag
+		}
+	}
+	return "sunk"
 }
 
 // realShipClaimTags 取这艘敌舰此刻肉眼可见的真实战果：被打中后真的起了火、歪了，飞行员会一并报上去。
@@ -201,21 +239,28 @@ func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string
 				}
 			}
 		}
-		if afloat && claimedHits > 0 && probabilityRoll(claimRNG(state)) < rules.ClaimFakeDamageChance {
-			tag := shipClaimTagPool[int(nextUint64(claimRNG(state))%uint64(len(shipClaimTagPool)))]
-			if tag == "sunk" {
-				claim.Sunk = true
-				registerSunkClaim(state, report.AttackerFaction, ship)
-				report.ClaimedSunk++
-				report.ClaimedSunkTypes[ship.Type]++
-			} else if addShipClaimTag(claim, tag) {
-				if report.ClaimedTagCounts == nil {
-					report.ClaimedTagCounts = map[string]int{}
+		if afloat && claimedHits > 0 {
+			profile := shipClaimProfileFor(ship.Type)
+			if chance := math.Min(100, rules.ClaimFakeDamageChance*profile.bias); probabilityRoll(claimRNG(state)) < chance {
+				tag := rollShipClaimTag(state, profile)
+				if tag == "sunk" {
+					claim.Sunk = true
+					registerSunkClaim(state, report.AttackerFaction, ship)
+					report.ClaimedSunk++
+					report.ClaimedSunkTypes[ship.Type]++
+				} else if addShipClaimTag(claim, tag) {
+					if tag == "deck_destroyed" {
+						claim.Crippled = true
+						registerCrippledClaim(state, report.AttackerFaction, ship)
+					}
+					if report.ClaimedTagCounts == nil {
+						report.ClaimedTagCounts = map[string]int{}
+					}
+					report.ClaimedTagCounts[tag]++
 				}
-				report.ClaimedTagCounts[tag]++
 			}
 		}
-		if claim.Sunk || len(claim.Tags) > 0 || claim.Hits+claimedHits > 0 {
+		if claim.Sunk || claim.Crippled || len(claim.Tags) > 0 || claim.Hits+claimedHits > 0 {
 			claim.Hits += claimedHits
 			// 新的战果报告重新开始核实：上一轮没核完的声称跟着这一轮一起等侦察。
 			claim.ObservedTurns = 0
@@ -269,6 +314,8 @@ func applyShipClaimsToUnits(state State, contact *FleetContact, units []Unit) []
 					}
 				case "tilt":
 					damage.Tilt = true
+				case "deck_destroyed":
+					damage.DeckDestroyed = true
 				}
 			}
 			unit.Damage = damage
@@ -341,11 +388,22 @@ func verifyShipClaims(state *State, observer string, contact *FleetContact, memb
 			// 舰还活着但已不在这支编队：这条声称不由这里核实，档案里保留，由它新所在舰队的接触接手。
 			continue
 		}
-		if claim.Sunk {
+		// 核实只改情报，不改计分板：战报流水里的那一笔不扣回，终局才按真实台账结算。
+		switch {
+		case claim.Sunk:
 			clearSunkClaim(state, observer, id)
 			events = append(events, EngineEvent{Type: "bda_claim_corrected", Audience: observer,
-				Text: fmt.Sprintf("补充侦察核实：%s（%s）仍在编队中，此前报告的击沉不实，扣除战果分 %s", unit.Name, unit.Type, formatVPScore(float64(ShipVictoryPoints(unit.Type, unit.Card))))})
-		} else {
+				Text: fmt.Sprintf("补充侦察核实：%s（%s）仍在编队中，此前报告的击沉不实", unit.Name, unit.Type)})
+		case claim.Crippled:
+			if reason := carrierCrippledReason(unit); reason != "" {
+				confirmEnemyCarrierCrippled(state, observer, id)
+				events = append(events, EngineEvent{Type: "bda_claim_confirmed", Audience: observer,
+					Text: fmt.Sprintf("补充侦察核实：%s（%s）确认丧失作战能力（%s）", unit.Name, unit.Type, reason)})
+			} else {
+				events = append(events, EngineEvent{Type: "bda_claim_corrected", Audience: observer,
+					Text: fmt.Sprintf("补充侦察核实：%s（%s）甲板与动力完好，此前报告的瘫痪不实", unit.Name, unit.Type)})
+			}
+		default:
 			events = append(events, EngineEvent{Type: "bda_claim_confirmed", Audience: observer,
 				Text: fmt.Sprintf("补充侦察核实：%s（%s）实际战损：%s", unit.Name, unit.Type, observedDamageLabel(observedDamageGrade(unit)))})
 		}
@@ -356,8 +414,8 @@ func verifyShipClaims(state *State, observer string, contact *FleetContact, memb
 	return events
 }
 
-// registerSunkClaim 把一条击沉声称记进观测方档案：对局中的 VP 立即按舰种计分，
-// 之后只有核实不实（扣回）或确认沉没（转真实台账）才会移除；接触丢失不影响。
+// registerSunkClaim 把一条击沉声称记进观测方档案：敌损台账与敌舰投影据此隐藏该舰，
+// 核实不实（扣回情报）或确认沉没（转真实台账）时移除；计分板上那一笔记进流水，不随核实回退。
 func registerSunkClaim(state *State, observer string, ship Unit) {
 	if state.ClaimedSinks == nil {
 		state.ClaimedSinks = map[string]map[string]*SunkClaim{}
@@ -366,6 +424,43 @@ func registerSunkClaim(state *State, observer string, ship Unit) {
 		state.ClaimedSinks[observer] = map[string]*SunkClaim{}
 	}
 	state.ClaimedSinks[observer][ship.ID] = &SunkClaim{ShipName: ship.Name, ShipType: ship.Type, Card: ship.Card, Turn: state.Turn}
+	appendClaimTally(state, observer, ClaimTallyLine{Kind: "ship", ShipID: ship.ID, ShipName: ship.Name, ShipType: ship.Type,
+		Points: float64(ShipVictoryPoints(ship.Type, ship.Card)), Turn: state.Turn})
+}
+
+// registerCrippledClaim 把"航母甲板摧毁／瘫痪"的声称记进计分流水：按机库一半计，核实不实不扣回。
+func registerCrippledClaim(state *State, observer string, ship Unit) {
+	if !isCarrierType(ship.Type) {
+		return
+	}
+	appendClaimTally(state, observer, ClaimTallyLine{Kind: "crippled", ShipID: ship.ID, ShipName: ship.Name, ShipType: ship.Type,
+		Points: CrippledCarrierVictoryPoints(ship.Card), Turn: state.Turn})
+}
+
+// appendClaimTally 往观测方的战报计分流水追加一笔；认不出的舰种（0 分）不占一条。
+func appendClaimTally(state *State, observer string, line ClaimTallyLine) {
+	if line.Points <= 0 {
+		return
+	}
+	if state.ClaimTally == nil {
+		state.ClaimTally = map[string][]ClaimTallyLine{}
+	}
+	state.ClaimTally[observer] = append(state.ClaimTally[observer], line)
+}
+
+// claimTallyLines 返回观测方的战报计分流水。老存档没有流水时，把档案里仍挂着的击沉声称当作第一笔，
+// 保证部署前的对局分数不归零。
+func claimTallyLines(state State, observer string) []ClaimTallyLine {
+	if state.ClaimTally[observer] != nil {
+		return state.ClaimTally[observer]
+	}
+	lines := []ClaimTallyLine{}
+	for _, id := range claimedSunkShipIDs(state, observer) {
+		claim := state.ClaimedSinks[observer][id]
+		lines = append(lines, ClaimTallyLine{Kind: "ship", ShipID: id, ShipName: claim.ShipName, ShipType: claim.ShipType,
+			Points: float64(ShipVictoryPoints(claim.ShipType, claim.Card)), Turn: claim.Turn})
+	}
+	return lines
 }
 
 // clearSunkClaim 从观测方档案移除一条击沉声称；没有剩余声称时连空表一起删掉。

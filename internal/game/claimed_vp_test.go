@@ -7,8 +7,8 @@ import (
 )
 
 // 空袭后飞行员报沉一艘实际浮着的舰：对局中的战果分立即按舰种计分、敌损台账列出它；
-// 补充侦察核实不实才扣回，并发出带扣分的更正战报。
-func TestClaimedSinkScoresImmediatelyAndRefundsWhenDisproved(t *testing.T) {
+// 补充侦察核实不实只改情报（舰重新出现、台账移除），计分板上那一笔不扣回。
+func TestClaimedSinkScoresImmediatelyAndVerificationKeepsScore(t *testing.T) {
 	state := sandboxState(t)
 	state.Doctrines = map[string]string{"A": "us", "B": "japan"}
 	fleetID, target, members := enemyFleetAround(&state, t, "b-ca-01")
@@ -47,7 +47,7 @@ func TestClaimedSinkScoresImmediatelyAndRefundsWhenDisproved(t *testing.T) {
 		t.Fatalf("敌方损失台账应列出被报沉的舰：%+v", losses.Ships)
 	}
 
-	// 连续观测直到核实：舰还浮着 → 扣回战果分、从台账消失、战报写明扣分。
+	// 连续观测直到核实：舰还浮着 → 从台账消失、战报写明击沉不实，但分数不扣。
 	corrected := ""
 	for step := 1; step <= 60 && corrected == ""; step++ {
 		state.Turn = 10 + step
@@ -57,17 +57,102 @@ func TestClaimedSinkScoresImmediatelyAndRefundsWhenDisproved(t *testing.T) {
 			}
 		}
 	}
-	if corrected == "" || !strings.Contains(corrected, "扣除战果分") {
-		t.Fatalf("虚报击沉被核实时应发出带扣分的更正战报：%q", corrected)
+	if corrected == "" || !strings.Contains(corrected, "击沉不实") || strings.Contains(corrected, "扣除") {
+		t.Fatalf("虚报击沉被核实时应发出更正战报，且不再提扣分：%q", corrected)
 	}
-	if got := ReportedVictoryPoints(state, "A")["A"]; got != 0 {
-		t.Fatalf("核实不实后应扣回战果分：got=%.2f want=0", got)
+	if got := ReportedVictoryPoints(state, "A")["A"]; got != shipVP {
+		t.Fatalf("核实不实不改计分板：got=%.2f want=%.2f", got, shipVP)
 	}
 	if losses := VisibleLosses(state, "A")["B"]; len(losses.Ships) != 0 {
 		t.Fatalf("核实不实后台账不该再列这艘舰：%+v", losses.Ships)
 	}
 	if len(claimedSunkShipIDs(state, "A")) != 0 {
 		t.Fatalf("档案应清空：%v", state.ClaimedSinks)
+	}
+	// 同一艘船再被报沉一次：计分板再记一笔（沉两次），终局才按真实台账算。
+	registerSunkClaim(&state, "A", *target)
+	if got := ReportedVictoryPoints(state, "A")["A"]; got != 2*shipVP {
+		t.Fatalf("再次报沉应再计一笔：got=%.2f want=%.2f", got, 2*shipVP)
+	}
+	state.Outcome = &GameOutcome{}
+	if final := FinalVictoryPoints(state)["A"]; final >= 2*shipVP {
+		t.Fatalf("终局按真实台账结算，虚报归零：final=%.2f", final)
+	}
+	for _, line := range FinalScoreBreakdown(state)["A"] {
+		if line.Kind == "ship" || line.Kind == "crippled" {
+			t.Fatalf("终局明细不应残留战报流水：%+v", line)
+		}
+	}
+}
+
+// 飞行员报"航母甲板摧毁／瘫痪"：参考分按机库一半累计；核实不实不扣回，核实属实也不重复计。
+func TestClaimedCrippledCarrierScoresHalfHangar(t *testing.T) {
+	state := sandboxState(t)
+	state.Doctrines = map[string]string{"A": "us", "B": "japan"}
+	cv := state.Units["b-cv-01"]
+	fleetID, _, members := enemyFleetAround(&state, t, cv.ID)
+	half := CrippledCarrierVictoryPoints(cv.Card)
+	state.Turn = 10
+	raiseContactToMax(&state, "A", fleetID, members)
+	contact := state.Contacts["A"][fleetID]
+	contact.ShipClaims = map[string]*ShipClaimState{cv.ID: {Crippled: true, Tags: []string{"deck_destroyed"}, Hits: 2, Turn: state.Turn}}
+	registerCrippledClaim(&state, "A", *cv)
+	if got := ReportedVictoryPoints(state, "A")["A"]; got != half {
+		t.Fatalf("报瘫即按机库一半计分：got=%.2f want=%.2f", got, half)
+	}
+	// 敌舰卡画上甲板摧毁，但只是投影，不碰真实舰船。
+	found := false
+	for _, unit := range applyShipClaimsToUnits(state, contact, members) {
+		if unit.ID != cv.ID {
+			continue
+		}
+		found = true
+		if unit.Damage == nil || !unit.Damage.DeckDestroyed {
+			t.Fatalf("被报瘫的航母投影应画甲板摧毁：%+v", unit.Damage)
+		}
+	}
+	if !found {
+		t.Fatal("被报瘫的航母应留在投影里")
+	}
+	if cv.Damage != nil && cv.Damage.DeckDestroyed {
+		t.Fatal("声称写穿了真实舰船")
+	}
+	// 甲板完好：核实后情报撤回、分数不动。
+	corrected := ""
+	for step := 1; step <= 60 && corrected == ""; step++ {
+		state.Turn = 10 + step
+		for _, event := range verifyShipClaims(&state, "A", contact, members) {
+			if event.Type == "bda_claim_corrected" {
+				corrected = event.Text
+			}
+		}
+	}
+	if !strings.Contains(corrected, "瘫痪不实") {
+		t.Fatalf("应发出瘫痪不实的更正：%q", corrected)
+	}
+	if contact.ShipClaims[cv.ID] != nil || cv.Damage != nil && cv.Damage.DeckDestroyed {
+		t.Fatalf("核实后声称应撤回且不得写穿真实损伤：claims=%+v damage=%+v", contact.ShipClaims, cv.Damage)
+	}
+	if got := ReportedVictoryPoints(state, "A")["A"]; got != half {
+		t.Fatalf("核实不实不改计分板：got=%.2f want=%.2f", got, half)
+	}
+	// 真的瘫痪了：核实确认进真实台账，仍只计一笔。
+	EnsureDamage(cv).DeckDestroyed = true
+	AwardCrippledCarriers(&state)
+	registerCrippledClaim(&state, "A", *cv)
+	state.Turn = 80
+	raiseContactToMax(&state, "A", fleetID, fleetMembers(&state, fleetID))
+	contact = state.Contacts["A"][fleetID]
+	contact.ShipClaims = map[string]*ShipClaimState{cv.ID: {Crippled: true, Tags: []string{"deck_destroyed"}, Turn: state.Turn}}
+	for step := 1; step <= 60 && contact.ShipClaims[cv.ID] != nil; step++ {
+		state.Turn = 80 + step
+		verifyShipClaims(&state, "A", contact, fleetMembers(&state, fleetID))
+	}
+	if !isEnemyCarrierCrippledConfirmed(state, "A", cv.ID) {
+		t.Fatal("真瘫的航母核实后应确认")
+	}
+	if got := ReportedVictoryPoints(state, "A")["A"]; got != 2*half {
+		t.Fatalf("确认瘫痪不重复计：got=%.2f want=%.2f", got, 2*half)
 	}
 }
 
@@ -149,8 +234,8 @@ func TestClaimedSinkSurvivesContactLossAndResyncsOnRedetect(t *testing.T) {
 		raiseContactToMax(&state, "A", fleetID, members)
 		refreshContactMembers(&state)
 	}
-	if got := ReportedVictoryPoints(state, "A")["A"]; got != 0 {
-		t.Fatalf("重新跟踪核实不实后应扣回：got=%.2f want=0", got)
+	if got := ReportedVictoryPoints(state, "A")["A"]; got != shipVP {
+		t.Fatalf("重新跟踪核实不实也不扣回：got=%.2f want=%.2f", got, shipVP)
 	}
 }
 
@@ -274,8 +359,8 @@ func TestClaimedSinkShipMovedToAnotherFleetIsNotConfirmed(t *testing.T) {
 		syncSunkClaimsToContact(state, "A", newContact, fleetMembers(&state, newFleet))
 		verifyShipClaims(&state, "A", newContact, fleetMembers(&state, newFleet))
 	}
-	if got := ReportedVictoryPoints(state, "A")["A"]; got != 0 {
-		t.Fatalf("新舰队核实不实后应扣回：got=%.2f want=0", got)
+	if got := ReportedVictoryPoints(state, "A")["A"]; got != shipVP {
+		t.Fatalf("新舰队核实不实也不扣回：got=%.2f want=%.2f", got, shipVP)
 	}
 }
 

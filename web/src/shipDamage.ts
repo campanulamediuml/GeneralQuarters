@@ -83,7 +83,7 @@ export interface DamageBadge {
   kind: DamageBadgeKind
 }
 
-const claimedTagLabels: Record<string, string> = { small_fire: '小型火灾', burning: '起火燃烧', ammo_explosion: '弹药库爆炸', tilt: '进水倾斜' }
+const claimedTagLabels: Record<string, string> = { small_fire: '小型火灾', burning: '起火燃烧', ammo_explosion: '弹药库爆炸', tilt: '进水倾斜', deck_destroyed: '甲板摧毁' }
 
 export function shipDamageBadges(unit: Unit): DamageBadge[] {
   const markers = shipDamageMarkers(unit)

@@ -268,11 +268,12 @@ func FinalScoreBreakdown(state State) map[string][]ScoreLine {
 	return lines
 }
 
-// ReportedScoreBreakdown 返回观测方 observer 视角下的对局中得分明细（声称制）：
+// ReportedScoreBreakdown 返回观测方 observer 视角下的对局中得分明细（战报累计制）：
 //   - 终局结算后（Outcome != nil）返回 100% 真实的最终明细（含真实敌机损失与阻止分）；
 //   - 己方真实损失折给对方、投送目标分照常；
-//   - 敌舰击沉按「声称击沉 ∪ 已确认击沉」逐舰只计一次：空袭后飞行员报沉即按舰种计分，
-//     补充侦察核实不实才从明细里消失、分数随之回退；确认沉没的转真实台账，分数不变；
+//   - 敌舰战果按战报流水累计：飞行员每报一次击沉／瘫痪就记一笔，核实不实不扣回
+//     （同一艘船可以被"击沉"两次），确认沉没／瘫痪的转真实台账但分数不动、不重复计；
+//     没经飞行员报过、却由水面目视或残骸确认的真实战果照常计入；
 //   - 敌方飞机按我方累计的声称击落数计分（对局内无从核实），终局才换成真实损失。
 //
 // 明细不带"未核实"字样：对局中玩家看到的就是自己相信的那个比分。
@@ -286,14 +287,17 @@ func ReportedScoreBreakdown(state State, observer string) map[string][]ScoreLine
 	raw := ScoreBreakdown(state)
 	confirmed := state.ConfirmedLosses[observer]
 	enemy := OppositeFaction(observer)
-	claimedIDs := claimedSunkShipIDs(state, observer)
-	claimed := map[string]bool{}
-	for _, id := range claimedIDs {
-		claimed[id] = true
+	tally := claimTallyLines(state, observer)
+	talliedShip, talliedCrippled := map[string]bool{}, map[string]bool{}
+	for _, line := range tally {
+		if line.Kind == "crippled" {
+			talliedCrippled[line.ShipID] = true
+		} else {
+			talliedShip[line.ShipID] = true
+		}
 	}
 	out := map[string][]ScoreLine{"A": {}, "B": {}}
 	for _, scorer := range []string{"A", "B"} {
-		counted := map[string]bool{}
 		for _, line := range raw[scorer] {
 			if line.Faction == enemy {
 				switch line.Kind {
@@ -301,56 +305,48 @@ func ReportedScoreBreakdown(state State, observer string) map[string][]ScoreLine
 					// 真实敌机损失不露面，换成下面的声称击落。
 					continue
 				case "ship":
-					if !claimed[line.ShipID] && (confirmed == nil || confirmed.Ships == nil || !confirmed.Ships[line.ShipID]) {
+					// 战报里记过的舰走流水；没报过的（水面目视、残骸确认）要确认了才计。
+					if talliedShip[line.ShipID] || confirmed == nil || confirmed.Ships == nil || !confirmed.Ships[line.ShipID] {
 						continue
 					}
-					counted[line.ShipID] = true
 				case "crippled":
-					if confirmed == nil || confirmed.Crippled == nil || !confirmed.Crippled[line.ShipID] {
+					if talliedCrippled[line.ShipID] || confirmed == nil || confirmed.Crippled == nil || !confirmed.Crippled[line.ShipID] {
 						continue
 					}
 				}
 			}
 			out[scorer] = append(out[scorer], line)
 		}
-		if scorer != observer {
-			continue
+	}
+	for _, line := range tally {
+		text := fmt.Sprintf("击沉「%s」（%s）", line.ShipName, line.ShipType)
+		if line.Kind == "crippled" {
+			text = fmt.Sprintf("「%s」丧失作战能力（战报：甲板摧毁）", line.ShipName)
 		}
-		// 声称击沉、但真实台账里还没有的舰（还浮着，或真沉了但尚未确认）：按它的真实舰种补一条。
-		for _, id := range claimedIDs {
-			if counted[id] {
-				continue
-			}
-			claim := state.ClaimedSinks[observer][id]
-			points := ShipVictoryPoints(claim.ShipType, claim.Card)
-			if points == 0 {
-				continue
-			}
-			out[scorer] = append(out[scorer], ScoreLine{
-				Kind: "ship", Faction: enemy, Turn: claim.Turn, ShipID: id, Type: claim.ShipType,
-				Text:   fmt.Sprintf("击沉「%s」（%s）", claim.ShipName, claim.ShipType),
-				Points: float64(points),
-			})
+		out[observer] = append(out[observer], ScoreLine{
+			Kind: line.Kind, Faction: enemy, Turn: line.Turn, ShipID: line.ShipID, Type: line.ShipType,
+			Text:   text,
+			Points: line.Points,
+		})
+	}
+	// 敌机：按我方声称击落累计数计分。
+	if kills := state.AirClaims[observer]; kills > 0 {
+		perAircraft := AircraftLossVictoryPoints(state, enemy)
+		text := fmt.Sprintf("航空算子损失 %d 个", kills)
+		if perAircraft != scorePerAircraft {
+			text = fmt.Sprintf("航空算子损失 %d 个（每算子 %s 分）", kills, formatVPScore(perAircraft))
 		}
-		// 敌机：按我方声称击落累计数计分。
-		if kills := state.AirClaims[observer]; kills > 0 {
-			perAircraft := AircraftLossVictoryPoints(state, enemy)
-			text := fmt.Sprintf("航空算子损失 %d 个", kills)
-			if perAircraft != scorePerAircraft {
-				text = fmt.Sprintf("航空算子损失 %d 个（每算子 %s 分）", kills, formatVPScore(perAircraft))
-			}
-			out[scorer] = append(out[scorer], ScoreLine{Kind: "aircraft", Faction: enemy, Count: kills, Text: text, Points: perAircraft * float64(kills)})
-		}
+		out[observer] = append(out[observer], ScoreLine{Kind: "aircraft", Faction: enemy, Count: kills, Text: text, Points: perAircraft * float64(kills)})
 	}
 	return out
 }
 
-// ReportedScoreNote 是对局中随比分下发的提示：战果分是声称制，投送分是实时真实值；终局后为空字符串。
+// ReportedScoreNote 是对局中随比分下发的提示：战果分按战报累计、核实不扣回，投送分是实时真实值；终局后为空字符串。
 func ReportedScoreNote(state State) string {
 	if state.Outcome != nil || state.Fog.DisableConfirmedVP {
 		return ""
 	}
-	return "击沉与击落按己方战报计入（未确认，终局按真实损失结算）；投送分为实时真实值"
+	return "击沉与击落按己方战报累计计入（核实不扣回，终局按真实损失结算）；投送分为实时真实值"
 }
 
 // ReportedVictoryPoints 是 ReportedScoreBreakdown 的逐项求和，供对局中玩家侧显示。

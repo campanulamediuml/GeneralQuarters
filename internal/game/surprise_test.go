@@ -405,10 +405,12 @@ func TestCarriersPenalizeSurprise(t *testing.T) {
 	one, oneMods := surpriseScore(&state, "A", fleet("CA", "CV"), enemy, false)
 	state.RNGState = 7
 	two, twoMods := surpriseScore(&state, "A", fleet("CA", "CVL", "CVE"), enemy, false)
-	if one != plain-1 || two != plain-2 {
-		t.Fatalf("每艘航母应使突袭点数 -1：无航母 %d（%v），1 艘 %d（%v），2 艘 %d（%v）", plain, plainMods, one, oneMods, two, twoMods)
+	state.RNGState = 7
+	cargo, cargoMods := surpriseScore(&state, "A", fleet("CA", "TRS", "TRS"), enemy, false)
+	if one != plain-1 || two != plain-2 || cargo != plain-2 {
+		t.Fatalf("每艘航母／运输船应使突袭点数 -1：无航母 %d（%v），1 艘 %d（%v），2 艘 %d（%v），2 运输船 %d（%v）", plain, plainMods, one, oneMods, two, twoMods, cargo, cargoMods)
 	}
-	if strings.Contains(strings.Join(plainMods, ","), "航母") || !strings.Contains(strings.Join(oneMods, ","), "航母-1") || !strings.Contains(strings.Join(twoMods, ","), "航母-2") {
+	if strings.Contains(strings.Join(plainMods, ","), "航母") || !strings.Contains(strings.Join(oneMods, ","), "航母-1") || !strings.Contains(strings.Join(twoMods, ","), "航母-2") || !strings.Contains(strings.Join(cargoMods, ","), "运输船-2") {
 		t.Fatalf("战报修正项应标出航母扣分：%v / %v / %v", plainMods, oneMods, twoMods)
 	}
 
