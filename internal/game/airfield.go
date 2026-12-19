@@ -1075,7 +1075,10 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	}
 	report.Turn = state.Turn
 	if !clearingBeach {
-		report.ClaimedStrikeHits = rollClaimedStrikeHits(state, report.StrikeHits, report.BombAttempts, coord)
+		report.ClaimedStrikeHits = rollClaimedHits(state, faction, report.StrikeHits)
+		if report.ClaimedStrikeHits > report.BombAttempts && report.BombAttempts > 0 {
+			report.ClaimedStrikeHits = report.BombAttempts
+		}
 		report.LostContact = bdaFogEnabled(*state) && survivingAttackers(state, attackers) == 0
 		if bdaFogEnabled(*state) {
 			report.BDAPending = true
@@ -1164,6 +1167,7 @@ func destroyGroundAircraft(state *State, airfield *Airfield, n int) int {
 	destroyed := 0
 	for ; destroyed < n && len(ids) > 0; destroyed++ {
 		index := int(nextUint64(&state.RNGState) % uint64(len(ids)))
+		noteAircraftLossCause(state, ids[index], LossCauseGround)
 		delete(state.GroundAir, ids[index])
 		ids = append(ids[:index], ids[index+1:]...)
 	}
@@ -1197,6 +1201,7 @@ func applyGroundStrafeHit(state *State, airfield *Airfield, attackerModel string
 		target.TaskKind = ""
 		target.TaskLane = 0
 	case "摧毁":
+		noteAircraftLossCause(state, target.ID, LossCauseGround)
 		delete(state.GroundAir, target.ID)
 	}
 	return outcome, []EngineEvent{{Type: "ground_aircraft_hit", Audience: target.Faction, Text: fmt.Sprintf("%s扫射命中%s：%s", attackerModel, target.Model, outcome)}}

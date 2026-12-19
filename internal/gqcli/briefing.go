@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 
 	"generalquarters/internal/game"
 )
@@ -184,6 +185,14 @@ func buildAttention(in briefingInput) []attentionItem {
 		add("info", "fleet_idle", fmt.Sprintf("%s 本回合可以移动但没有任何移动/自动航行安排；停船会逐回合削减航母作业长度", fleet.FleetID))
 	}
 
+	for _, fleet := range in.fleets {
+		if fleet.Faction == in.faction {
+			continue
+		}
+		if claims := claimedDamageSummary(fleet); len(claims) > 0 {
+			add("info", "claims_unverified", fmt.Sprintf("对 %s（%s）的战果声称未经核实（可能夸大或虚报）：%s；派侦察机跟踪或保持目视可逐回合确认", fleet.FleetID, fleet.Coord, strings.Join(claims, "；")))
+		}
+	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].Level != items[j].Level && items[i].Level == "high" })
 	if len(items) > 12 {
 		items = items[:12]

@@ -55,7 +55,10 @@ type AircraftState struct {
 	OpportunityAttack  bool    `json:"opportunity_attack"`
 	// AmmoOut 表示这架战斗机本次出动已经打空弹药：仍随队飞行、仍是敌方目标，
 	// 但开火不再造成命中；本场空战结束就脱离返航，落地整备后才清掉。
-	AmmoOut         bool    `json:"ammo_out,omitempty"`
+	AmmoOut bool `json:"ammo_out,omitempty"`
+	// LossCause 记录算子被摧毁的原因（air 空战与防空击落 / ground 地面被毁 / sunk 随舰损失 / other 缺油与事故），
+	// 只用于终局损失台账拆分，不参与任何结算。
+	LossCause       string  `json:"loss_cause,omitempty"`
 	TrackingFleetID string  `json:"tracking_fleet_id"`
 	Damaged         bool    `json:"damaged"`
 	Maintenance     int     `json:"maintenance"`

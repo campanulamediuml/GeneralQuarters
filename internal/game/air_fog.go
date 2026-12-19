@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 )
@@ -9,9 +10,12 @@ import (
 // —— 空战与防空误报（Phase 2）——
 //
 // 每次空战/防空/对地空袭结算后，双方对己方飞机的损失 100% 准确，但对敌方飞机损失
-// 只能得到飞行员或防空炮手的「声称击落数（未确认）」：真实击落可能重复认领或漏报，
-// 受损/拉烟脱离的敌机容易被误判为击落，恶劣天气、夜间与密集高炮进一步放大误报。
+// 只能得到飞行员或防空炮手的「声称击落数（未确认）」：每次交战摇一个阵营系数
+// （美军 1–2，日军 1–5）乘在击落数上，退出战斗的敌机有一半被当成击落。
 // 声称数累计记入 State.AirClaims，不计入对局中 VP；真实敌机损失只在终局结算揭晓。
+// 对舰空袭同样按系数夸大命中数，没被命中的舰也可能被报"命中"，并给被声称命中的舰
+// 追加虚构战果（火灾、弹药库爆炸、倾斜、沉没）；这些声称挂在观测方对该舰队的情报上，
+// 被侦察机或水面目视连续观测时逐回合核实（见 verifyShipClaims）。
 
 func claimedAirLossText(claimed int) string {
 	return fmt.Sprintf("声称击落%d（未确认）", claimed)
@@ -31,384 +35,377 @@ func claimedByDefenderText(claimed int, hasCAP bool) string {
 	return fmt.Sprintf("我方防空声称击落来袭 %d（未确认）", claimed)
 }
 
-func averageObserverSkillScore(observers []*AirUnit) float64 {
-	if len(observers) == 0 {
-		return 1 // 默认按普通熟练度估算
+// claimMultiplier 为一次交战摇出战果宣称系数：均匀取 [ClaimKillMin, ClaimKillMax]，保留两位小数。
+func claimMultiplier(state *State, rules FactionRules) float64 {
+	lo, hi := rules.ClaimKillMin, rules.ClaimKillMax
+	if lo <= 0 {
+		lo = 1
 	}
-	total := 0.0
-	for _, unit := range observers {
-		if unit == nil {
-			continue
-		}
-		switch NormalizePilotSkill(unit.Skill) {
-		case PilotRookie:
-			total += 0
-		case PilotRegular:
-			total += 1
-		case PilotVeteran:
-			total += 2
-		case PilotAce:
-			total += 3
-		default:
-			total += 1
-		}
+	if hi < lo {
+		hi = lo
 	}
-	return total / float64(len(observers))
+	if state == nil {
+		return hi
+	}
+	return math.Floor((lo+float64(nextUint64(&state.RNGState)%1_000_001)/1_000_000*(hi-lo))*100) / 100
 }
 
-// rollClaimedAirLosses 根据真实击落、真实退出战斗、敌机总数、环境与观测方熟练度，
-// 生成一份带战争迷雾的「声称击落敌机算子数」。
-func rollClaimedAirLosses(state *State, actualDestroyed, actualDisabled, opposingTotal int, engaged bool, coord string, observers []*AirUnit, aaOnly bool) int {
+// rollClaimedAirLosses 生成一次空战里观测方声称击落的敌机算子数。
+//
+// 基数是真实击落加上一半的"退出战斗"（飞行员分不清击落和拉烟脱离），再乘本次交战的阵营系数。
+// 空战击落在对局内没有核实机会，所以声称只受常识约束：不能超过实际参战敌机数的 5 倍。
+func rollClaimedAirLosses(state *State, faction string, actualDestroyed, actualDisabled, opposingTotal int, engaged bool) int {
 	if state == nil || !engaged || opposingTotal <= 0 {
 		return 0
 	}
-	repeatChance := 15.0
-	missChance := 5.0
-	disabledMistake := 35.0
-	falseHit := 8.0
-
-	skill := averageObserverSkillScore(observers)
-	switch {
-	case skill < 0.5: // novice
-		repeatChance += 10
-		disabledMistake += 15
-		falseHit += 4
-	case skill >= 2.5: // ace
-		repeatChance -= 8
-		disabledMistake -= 15
-		falseHit -= 5
-	case skill >= 1.5: // veteran
-		repeatChance -= 5
-		disabledMistake -= 10
-		falseHit -= 3
+	base := float64(actualDestroyed) + float64(actualDisabled)/2
+	if base <= 0 {
+		return 0
 	}
-
-	weather := weatherAt(state.Map, coord)
-	badVisibility := state.Night || weather == "rain" || weather == "storm"
-	if badVisibility {
-		repeatChance += 10
-		disabledMistake += 15
-		falseHit += 6
-	}
-	if aaOnly {
-		disabledMistake += 15
-		falseHit += 5
-	}
-
-	clamp := func(v, lo, hi float64) float64 {
-		if v < lo {
-			return lo
-		}
-		if v > hi {
-			return hi
-		}
-		return v
-	}
-	repeatChance = clamp(repeatChance, 5, 45)
-	disabledMistake = clamp(disabledMistake, 10, 75)
-	falseHit = clamp(falseHit, 2, 30)
-
-	claimed := 0
-	for i := 0; i < actualDestroyed; i++ {
-		roll := probabilityRoll(&state.RNGState)
-		switch {
-		case roll < missChance:
-			// 远距离坠海未目击，漏记
-		case roll >= 100-repeatChance:
-			// 混战重复认领
-			claimed += 2
-		default:
-			claimed++
-		}
-	}
-	for i := 0; i < actualDisabled; i++ {
-		if probabilityRoll(&state.RNGState) < disabledMistake {
-			claimed++
-		}
-	}
-	unscathed := opposingTotal - actualDestroyed - actualDisabled
-	if unscathed < 0 {
-		unscathed = 0
-	}
-	for i := 0; i < unscathed; i++ {
-		if probabilityRoll(&state.RNGState) < falseHit {
-			claimed++
-		}
-	}
-
-	capBase := actualDestroyed
-	if capBase < 1 {
-		capBase = 1
-	}
-	maxClaim := opposingTotal + capBase
-	if claimed > maxClaim {
-		claimed = maxClaim
+	claimed := int(math.Round(base * claimMultiplier(state, rulesFor(*state, faction))))
+	if limit := opposingTotal * 5; claimed > limit {
+		claimed = limit
 	}
 	return claimed
 }
 
-// ShipClaim 是攻击方对舰战果的注水宣称：击沉/重创各多少艘，以及按舰种的明细（CV/CVL/CVE 分别计）。
-type ShipClaim struct {
-	Sunk, Crippled           int
-	SunkTypes, CrippledTypes map[string]int
+// shipClaimTagPool 是虚构战果的条目：被声称命中的敌舰随机追加其中一条。
+var shipClaimTagPool = []string{"small_fire", "burning", "ammo_explosion", "tilt", "sunk"}
+
+var shipClaimTagNames = map[string]string{
+	"small_fire":     "小型火灾",
+	"burning":        "起火燃烧",
+	"ammo_explosion": "弹药库爆炸",
+	"tilt":           "进水倾斜",
 }
 
-// rollClaimedShipResults 生成攻击方对舰战果的注水宣称（击沉/重创敌舰）。
-// 与声称击落同向：真实击沉一定上报且可能重复报功，有效损伤和擦伤都可能被飞行员当成击沉。
-// 夸大程度按阵营取：日军连一发没命中都可能报功，宣称总数可以超过目标舰船的实际数量，
-// 并且偏爱点名航母；美军没命中就不报，宣称最多比目标多 1 艘。宣称不计 VP，需补充侦察核实。
-func rollClaimedShipResults(state *State, faction string, actualSunk, effectiveDamage, strikeHits, bombAttempts, targetShips int, targetTypes []string, coord string, observers []*AirUnit) ShipClaim {
-	if state == nil || targetShips <= 0 {
-		return ShipClaim{}
+// realShipClaimTags 取这艘敌舰此刻肉眼可见的真实战果：被打中后真的起了火、歪了，飞行员会一并报上去。
+func realShipClaimTags(unit *Unit) []string {
+	if unit == nil || unit.Damage == nil {
+		return nil
 	}
-	rules := rulesFor(*state, faction)
-	overrun := rules.ClaimOverrun
-	if overrun < 0 {
-		overrun = 0
+	tags := []string{}
+	switch unit.Damage.Fire {
+	case "burning":
+		tags = append(tags, "burning")
+	case "small":
+		tags = append(tags, "small_fire")
 	}
-	zeroHit := strikeHits <= 0 && actualSunk <= 0
-	if zeroHit && (bombAttempts <= 0 || rules.ClaimZeroHitChance <= 0 || probabilityRoll(&state.RNGState) >= rules.ClaimZeroHitChance) {
-		return ShipClaim{}
+	if unit.Damage.Tilt {
+		tags = append(tags, "tilt")
 	}
-	claim := ShipClaim{}
-	if zeroHit {
-		// 一发没中也照样报功：凭出击前的情报把整支编队"打残"，航母优先，数量可以超过实际舰船数。
-		spread := overrun
-		if spread < 1 {
-			spread = 1
-		}
-		total := 3 + int(nextUint64(&state.RNGState)%uint64(spread))
-		if total > targetShips+overrun {
-			total = targetShips + overrun
-		}
-		claim.Sunk = int(nextUint64(&state.RNGState) % 2)
-		claim.Crippled = total - claim.Sunk
-		claim.SunkTypes, claim.CrippledTypes = claimCarriersFirst(&state.RNGState, claim.Sunk, claim.Crippled, targetTypes, overrun)
-		return claim
-	} else {
-		sunkMistake := 25.0
-		crippleMistake := 60.0
-		grazeSunk := 10.0
-		grazeCripple := 25.0
-		skill := averageObserverSkillScore(observers)
-		switch {
-		case skill < 0.5:
-			sunkMistake += 10
-			grazeSunk += 6
-			grazeCripple += 10
-		case skill >= 2.5:
-			sunkMistake -= 10
-			grazeSunk -= 5
-			grazeCripple -= 10
-		case skill >= 1.5:
-			sunkMistake -= 5
-			grazeSunk -= 3
-			grazeCripple -= 5
-		}
-		if weather := weatherAt(state.Map, coord); state.Night || weather == "rain" || weather == "storm" {
-			sunkMistake += 10
-			grazeSunk += 5
-			grazeCripple += 10
-		}
-		for i := 0; i < actualSunk; i++ {
-			claim.Sunk++
-			if probabilityRoll(&state.RNGState) < 20 {
-				claim.Sunk++ // 同一艘船被两个机组分别报功
-			}
-		}
-		for i := 0; i < effectiveDamage; i++ {
-			if probabilityRoll(&state.RNGState) < sunkMistake {
-				claim.Sunk++
-			}
-			if probabilityRoll(&state.RNGState) < crippleMistake {
-				claim.Crippled++
-			}
-		}
-		// 命中但没打出有效损伤的，也常被记成"可能击沉/重创"。
-		for i := 0; i < strikeHits-effectiveDamage; i++ {
-			if probabilityRoll(&state.RNGState) < grazeSunk {
-				claim.Sunk++
-			}
-			if probabilityRoll(&state.RNGState) < grazeCripple {
-				claim.Crippled++
-			}
-		}
-	}
-	if limit := targetShips + overrun; claim.Sunk > limit {
-		claim.Sunk = limit
-	}
-	if limit := targetShips + overrun; claim.Crippled > limit {
-		claim.Crippled = limit
-	}
-	claim.SunkTypes = claimShipTypes(&state.RNGState, claim.Sunk, targetTypes, rules.ClaimCarrierHype, overrun)
-	claim.CrippledTypes = claimShipTypes(&state.RNGState, claim.Crippled, targetTypes, rules.ClaimCarrierHype, overrun)
-	return claim
+	return tags
 }
 
-// claimCarriersFirst 给零命中的报功挑舰种：先点名航母（目标里的航母 + 最多 overrun 艘根本不存在的），
-// 剩下的名额才分给目标编成里的其他舰船。目标没有航母时不会凭空报航母。
-func claimCarriersFirst(rng *uint64, sunk, crippled int, targetTypes []string, overrun int) (map[string]int, map[string]int) {
-	sunkTypes, crippledTypes := map[string]int{}, map[string]int{}
-	if sunk+crippled <= 0 || len(targetTypes) == 0 {
-		return sunkTypes, crippledTypes
+func addShipClaimTag(claim *ShipClaimState, tag string) bool {
+	for _, existing := range claim.Tags {
+		if existing == tag {
+			return false
+		}
 	}
-	carrierType := ""
-	carriers := 0
-	escorts := []string{}
-	for _, shipType := range targetTypes {
-		if isCarrierShipType(shipType) {
-			if carrierType == "" {
-				carrierType = shipType
+	claim.Tags = append(claim.Tags, tag)
+	return true
+}
+
+// applyStrikeShipClaims 生成攻击方对这次对舰空袭的战果宣称，并写进观测方对该舰队的情报：
+//
+//   - 空袭结算本身走真实数据：真的沉了就一定被报沉，真的命中就按命中数乘本次空袭的阵营系数；
+//   - 没被命中的舰，按 ClaimMissHitChance 被报"命中一发"再乘系数；
+//   - 每艘被声称命中的舰，按 ClaimFakeDamageChance 追加一条虚构战果；
+//   - 已经被报沉的舰不会再报一次（同一艘船只能沉一回），但它在真实结算里仍然浮着，
+//     下一波照常能被瞄准、命中、真沉。
+//
+// 累计声称命中数不能超过本次投弹数。
+func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string, ships []Unit) {
+	if state == nil || report == nil || len(ships) == 0 || report.AttackerFaction == "" {
+		return
+	}
+	rules := rulesFor(*state, report.AttackerFaction)
+	multiplier := claimMultiplier(state, rules)
+	if state.Contacts == nil {
+		state.Contacts = map[string]map[string]*FleetContact{}
+	}
+	if state.Contacts[report.AttackerFaction] == nil {
+		state.Contacts[report.AttackerFaction] = map[string]*FleetContact{}
+	}
+	contact := state.Contacts[report.AttackerFaction][fleetID]
+	if contact == nil {
+		contact = &FleetContact{FleetID: fleetID, Faction: report.DefenderFaction, Level: 1, Coord: ships[0].Coord, DisplayCoord: ships[0].Coord, Count: len(ships)}
+		state.Contacts[report.AttackerFaction][fleetID] = contact
+	}
+	if contact.ShipClaims == nil {
+		contact.ShipClaims = map[string]*ShipClaimState{}
+	}
+	hitsByShip := map[string]int{}
+	for _, allocation := range report.TargetAllocations {
+		hitsByShip[allocation.ShipID] += allocation.Hits
+	}
+	if report.ClaimedSunkTypes == nil {
+		report.ClaimedSunkTypes = map[string]int{}
+	}
+	total := 0
+	for _, ship := range ships {
+		existing := contact.ShipClaims[ship.ID]
+		if existing != nil && existing.Sunk {
+			continue
+		}
+		claim := existing
+		if claim == nil {
+			claim = &ShipClaimState{}
+		}
+		realHits := hitsByShip[ship.ID]
+		claimedHits := 0
+		afloat := false
+		if unit := state.Units[ship.ID]; unit != nil && unit.Strength > 0 {
+			afloat = true
+			if realHits > 0 {
+				claimedHits = int(math.Round(float64(realHits) * multiplier))
+			} else if probabilityRoll(&state.RNGState) < rules.ClaimMissHitChance {
+				claimedHits = int(math.Round(multiplier))
 			}
-			carriers++
+			if claimedHits < 1 && (realHits > 0 || claimedHits > 0) {
+				claimedHits = 1
+			}
 		} else {
-			escorts = append(escorts, shipType)
-		}
-	}
-	carrierSlots := 0
-	if carriers > 0 {
-		carrierSlots = carriers + int(nextUint64(rng)%uint64(overrun+1))
-		if len(escorts) == 0 {
-			// 目标编成里除了航母没有别的船：报出去的全是航母。
-			carrierSlots = sunk + crippled
-		}
-		if carrierSlots > sunk+crippled {
-			carrierSlots = sunk + crippled
-		}
-	}
-	sunkCarriers := min(sunk, carrierSlots)
-	sunkTypes[carrierOrEscort(carrierType, escorts)] += sunkCarriers
-	crippledCarriers := min(crippled, carrierSlots-sunkCarriers)
-	if crippledCarriers > 0 {
-		crippledTypes[carrierOrEscort(carrierType, escorts)] += crippledCarriers
-	}
-	for i := sunk - sunkCarriers; i > 0; i-- {
-		sunkTypes[pickEscort(rng, escorts)]++
-	}
-	for i := crippled - crippledCarriers; i > 0; i-- {
-		crippledTypes[pickEscort(rng, escorts)]++
-	}
-	return sunkTypes, crippledTypes
-}
-
-func carrierOrEscort(carrierType string, escorts []string) string {
-	if carrierType != "" {
-		return carrierType
-	}
-	if len(escorts) > 0 {
-		return escorts[0]
-	}
-	return ""
-}
-
-func pickEscort(rng *uint64, escorts []string) string {
-	if len(escorts) == 0 {
-		return ""
-	}
-	return escorts[int(nextUint64(rng)%uint64(len(escorts)))]
-}
-
-func isCarrierShipType(shipType string) bool {
-	return shipType == "CV" || shipType == "CVL" || shipType == "CVE"
-}
-
-// claimShipTypes 给宣称的舰船挑舰种：按目标编成的比例抽，航母额外加权（夸大战果时最爱报"命中航母"）；
-// 被点名的航母可以比目标里实际的航母数多出 overrun 艘——根本不存在的航母也会被"命中"。
-func claimShipTypes(rng *uint64, count int, targetTypes []string, carrierHype float64, overrun int) map[string]int {
-	types := map[string]int{}
-	if count <= 0 || len(targetTypes) == 0 {
-		return types
-	}
-	weights := map[string]float64{}
-	carriers := 0
-	for _, shipType := range targetTypes {
-		weight := 1.0
-		if isCarrierShipType(shipType) {
-			weight += carrierHype / 20
-			carriers++
-		}
-		weights[shipType] += weight
-	}
-	// 按舰种名排序后再抽：Go 的 map 遍历顺序是随机的，同种子的对局必须可复现。
-	candidates := make([]string, 0, len(weights))
-	for shipType := range weights {
-		candidates = append(candidates, shipType)
-	}
-	sort.Strings(candidates)
-	total := 0.0
-	for _, weight := range weights {
-		total += weight
-	}
-	fallback := ""
-	for _, shipType := range targetTypes {
-		if !isCarrierShipType(shipType) {
-			fallback = shipType
-			break
-		}
-	}
-	carrierCap := carriers + overrun
-	for i := 0; i < count; i++ {
-		shipType := ""
-		for attempt := 0; attempt < 4; attempt++ {
-			roll := float64(nextUint64(rng)%1_000_000) / 1_000_000 * total
-			shipType = ""
-			for _, candidate := range candidates {
-				shipType = candidate
-				if roll < weights[candidate] {
-					break
-				}
-				roll -= weights[candidate]
-			}
-			if !isCarrierShipType(shipType) {
-				break
-			}
-			named := 0
-			for carrierType, n := range types {
-				if isCarrierShipType(carrierType) {
-					named += n
+			// 真沉了：一定被报沉。命中数仍按真实命中乘系数。
+			claim.Sunk = true
+			report.ClaimedSunk++
+			report.ClaimedSunkTypes[ship.Type]++
+			if realHits > 0 {
+				claimedHits = int(math.Round(float64(realHits) * multiplier))
+				if claimedHits < 1 {
+					claimedHits = 1
 				}
 			}
-			if named < carrierCap {
-				break
-			}
-			if fallback != "" {
-				shipType = fallback
-				break
+		}
+		if realHits > 0 {
+			for _, tag := range realShipClaimTags(state.Units[ship.ID]) {
+				if addShipClaimTag(claim, tag) {
+					if report.ClaimedTagCounts == nil {
+						report.ClaimedTagCounts = map[string]int{}
+					}
+					report.ClaimedTagCounts[tag]++
+				}
 			}
 		}
-		types[shipType]++
+		if afloat && claimedHits > 0 && probabilityRoll(&state.RNGState) < rules.ClaimFakeDamageChance {
+			tag := shipClaimTagPool[int(nextUint64(&state.RNGState)%uint64(len(shipClaimTagPool)))]
+			if tag == "sunk" {
+				claim.Sunk = true
+				report.ClaimedSunk++
+				report.ClaimedSunkTypes[ship.Type]++
+			} else if addShipClaimTag(claim, tag) {
+				if report.ClaimedTagCounts == nil {
+					report.ClaimedTagCounts = map[string]int{}
+				}
+				report.ClaimedTagCounts[tag]++
+			}
+		}
+		if claim.Sunk || len(claim.Tags) > 0 || claim.Hits+claimedHits > 0 {
+			claim.Hits += claimedHits
+			// 新的战果报告重新开始核实：上一轮没核完的声称跟着这一轮一起等侦察。
+			claim.ObservedTurns = 0
+			claim.Turn = state.Turn
+			contact.ShipClaims[ship.ID] = claim
+		}
+		total += claimedHits
 	}
-	// 目标里有航母时，宣称至少点一艘航母的名：打航母编队的战报不会一个航母都不提。
-	if carriers > 0 && carriersNamed(types) == 0 {
-		replaced := ""
-		for named, n := range types {
-			if n > 0 && !isCarrierShipType(named) && (replaced == "" || named < replaced) {
-				replaced = named
-			}
-		}
-		if types[replaced] == 1 {
-			delete(types, replaced)
-		} else {
-			types[replaced]--
-		}
-		for _, shipType := range targetTypes {
-			if isCarrierShipType(shipType) {
-				types[shipType]++
-				break
-			}
-		}
+	if report.BombAttempts > 0 && total > report.BombAttempts {
+		total = report.BombAttempts
 	}
-	return types
+	report.ClaimedStrikeHits = total
 }
 
-func carriersNamed(types map[string]int) int {
-	n := 0
-	for shipType, count := range types {
-		if isCarrierShipType(shipType) {
-			n += count
+// rollClaimedHits 生成对地空袭的目击命中估测：真实命中乘本次空袭的阵营系数。
+func rollClaimedHits(state *State, faction string, actualHits int) int {
+	if state == nil || actualHits <= 0 {
+		return 0
+	}
+	return int(math.Round(float64(actualHits) * claimMultiplier(state, rulesFor(*state, faction))))
+}
+
+// applyShipClaimsToUnits 把观测方对这支舰队的声称战果叠到投影上：
+// 被声称击沉的舰不出现在编队里，声称的火灾／倾斜画在对应敌舰上，直到侦察核实。
+func applyShipClaimsToUnits(state State, contact *FleetContact, units []Unit) []Unit {
+	if !bdaFogEnabled(state) || contact == nil || len(contact.ShipClaims) == 0 || len(units) == 0 {
+		return units
+	}
+	out := make([]Unit, 0, len(units))
+	for _, unit := range units {
+		claim := contact.ShipClaims[unit.ID]
+		if claim == nil {
+			out = append(out, unit)
+			continue
+		}
+		if claim.Sunk {
+			continue
+		}
+		if len(claim.Tags) > 0 {
+			damage := unit.Damage
+			if damage == nil {
+				damage = &ShipDamage{}
+			}
+			for _, tag := range claim.Tags {
+				switch tag {
+				case "burning":
+					damage.Fire = "burning"
+				case "small_fire":
+					if damage.Fire == "" {
+						damage.Fire = "small"
+					}
+				case "tilt":
+					damage.Tilt = true
+				}
+			}
+			unit.Damage = damage
+			unit.ClaimedTags = append([]string{}, claim.Tags...)
+			if unit.ObservedDamage == "" || unit.ObservedDamage == "intact" {
+				unit.ObservedDamage = "light"
+			}
+		}
+		unit.ClaimedHits = claim.Hits
+		out = append(out, unit)
+	}
+	return out
+}
+
+// verifyShipClaims 在观测方对敌方舰队完成一次真实观测（侦察跟踪、水面目视）时逐舰核实声称：
+// 每被连续观测一个回合掷一次，成功率 =（基础值 + 每回合增量 × 已观测回合数）× 观测机组熟练度 × 天气天色，
+// 所以不是固定几回合必过；成功后该舰的声称清除、
+// 投影切回真实战损。声称击沉的舰如果真的不在了，顺带确认击沉；还浮着就重新出现在编队里。
+// 生成声称的那一回合不掷（"下一回合"才开始），跟踪断开时 ObservedTurns 由调用方清零。
+func verifyShipClaims(state *State, observer string, contact *FleetContact, members []Unit) []EngineEvent {
+	if state == nil || contact == nil || len(contact.ShipClaims) == 0 {
+		return nil
+	}
+	alive := map[string]Unit{}
+	for _, member := range members {
+		alive[member.ID] = member
+	}
+	ids := make([]string, 0, len(contact.ShipClaims))
+	for id := range contact.ShipClaims {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	events := []EngineEvent{}
+	for _, id := range ids {
+		claim := contact.ShipClaims[id]
+		if state.Turn <= claim.Turn {
+			continue
+		}
+		claim.ObservedTurns++
+		chance := shipClaimVerifyChance(state, observer, contact, claim.ObservedTurns)
+		if probabilityRoll(&state.RNGState) >= chance {
+			continue
+		}
+		delete(contact.ShipClaims, id)
+		unit, afloat := alive[id]
+		if !afloat {
+			name, shipType := "", ""
+			if ledger := state.Losses[contact.Faction]; ledger != nil {
+				for _, loss := range ledger.Ships {
+					if loss.ID == id {
+						name, shipType = loss.Name, loss.Type
+					}
+				}
+			}
+			if shipType != "" {
+				confirmEnemyShipLoss(state, observer, id)
+				events = append(events, EngineEvent{Type: "bda_claim_confirmed", Audience: observer,
+					Text: fmt.Sprintf("补充侦察核实：%s（%s）确认沉没", name, shipType)})
+			}
+			continue
+		}
+		if claim.Sunk {
+			events = append(events, EngineEvent{Type: "bda_claim_corrected", Audience: observer,
+				Text: fmt.Sprintf("补充侦察核实：%s（%s）仍在编队中，此前报告的击沉不实", unit.Name, unit.Type)})
+		} else {
+			events = append(events, EngineEvent{Type: "bda_claim_confirmed", Audience: observer,
+				Text: fmt.Sprintf("补充侦察核实：%s（%s）实际战损：%s", unit.Name, unit.Type, observedDamageLabel(observedDamageGrade(unit)))})
 		}
 	}
-	return n
+	if len(contact.ShipClaims) == 0 {
+		contact.ShipClaims = nil
+	}
+	return events
+}
+
+// shipClaimVerifyChance 计算本回合核实一条声称的成功率（%）：
+//
+//	(基础值 + 每回合增量 × (已观测回合数 - 1)) × 观测机组熟练度 × 天气与天色
+//
+// 美军基础 50%、每回合 +25%；日军基础 25%、每回合 +12.5%。观测机组取头顶跟踪这支舰队的侦察机
+// （只有水面目视时按普通机组算）：新手 ×0.8、普通 ×1、老兵 ×1.25、精锐 ×1.5。
+// 天气按被观测舰队所在格：晴 ×1、多云 ×0.75、雨 ×0.5、风暴 ×0.25；夜间再 ×0.5。
+func shipClaimVerifyChance(state *State, observer string, contact *FleetContact, observedTurns int) float64 {
+	rules := rulesFor(*state, observer)
+	if observedTurns < 1 {
+		observedTurns = 1
+	}
+	skill := PilotRegular
+	best := -1.0
+	ids := make([]string, 0, len(state.Aircraft))
+	for id := range state.Aircraft {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		aircraft := state.Aircraft[id]
+		if aircraft == nil || aircraft.Faction != observer || aircraft.Returning || aircraft.TrackingFleetID != contact.FleetID || !airborne(aircraft) {
+			continue
+		}
+		if score := averagePilotSkillScore(aircraft.Skill); score > best {
+			best, skill = score, aircraft.Skill
+		}
+	}
+	chance := rules.ClaimVerifyBase + rules.ClaimVerifyStep*float64(observedTurns-1)
+	chance *= PilotReconMultiplier(skill)
+	coord := contact.Coord
+	if len(contact.Members) > 0 {
+		coord = contact.Members[0].Coord
+	}
+	switch weatherAt(state.Map, coord) {
+	case "cloud":
+		chance *= 0.75
+	case "rain":
+		chance *= 0.5
+	case "storm":
+		chance *= 0.25
+	}
+	if state.Night {
+		chance *= 0.5
+	}
+	if chance > 100 {
+		chance = 100
+	}
+	return chance
+}
+
+// averagePilotSkillScore 给熟练度排个序，用来挑出观测编队里最好的机组。
+func averagePilotSkillScore(skill string) float64 {
+	switch NormalizePilotSkill(skill) {
+	case PilotRookie:
+		return 0
+	case PilotVeteran:
+		return 2
+	case PilotAce:
+		return 3
+	default:
+		return 1
+	}
+}
+
+// observedDamageLabel 把外部战损档写成中文。
+func observedDamageLabel(grade string) string {
+	switch grade {
+	case "light":
+		return "轻度损伤"
+	case "heavy":
+		return "重度损伤"
+	case "crippled":
+		return "丧失作战能力"
+	}
+	return "完好"
 }
 
 var shipClaimTypeNames = []struct {
@@ -439,41 +436,42 @@ func claimTypeBreakdown(types map[string]int) string {
 	return strings.Join(parts, "、")
 }
 
-func claimedShipResultText(claim ShipClaim) string {
-	if claim.Sunk+claim.Crippled <= 0 {
+// claimedShipResultText 把攻击方的对舰战果宣称写成一句话：击沉数按舰种，其余虚构战果按条目。
+func claimedShipResultText(report *AirCombatReport) string {
+	if report.ClaimedSunk <= 0 && len(report.ClaimedTagCounts) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("宣称击沉敌舰%d艘（%s）、重创%d艘（%s）（未确认，需补充侦察核实）",
-		claim.Sunk, claimTypeBreakdown(claim.SunkTypes), claim.Crippled, claimTypeBreakdown(claim.CrippledTypes))
+	parts := []string{}
+	if report.ClaimedSunk > 0 {
+		parts = append(parts, fmt.Sprintf("宣称击沉敌舰%d艘", report.ClaimedSunk))
+		if breakdown := claimTypeBreakdown(report.ClaimedSunkTypes); breakdown != "" {
+			parts = append(parts, fmt.Sprintf("（%s）", breakdown))
+		}
+	}
+	for _, tag := range shipClaimTagPool {
+		if report.ClaimedTagCounts[tag] > 0 {
+			parts = append(parts, fmt.Sprintf("另称%s%d艘", shipClaimTagNames[tag], report.ClaimedTagCounts[tag]))
+		}
+	}
+	return strings.Join(parts, "") + "（未确认，需补充侦察核实）"
 }
 
 // rollClaimedGroundLosses 生成对地空袭时攻击方声称炸毁/扫毁敌方地面停机的算子数。
-func rollClaimedGroundLosses(state *State, actualKills, actualDamaged, runwayHits, strafeHits int, coord string) int {
+func rollClaimedGroundLosses(state *State, faction string, actualKills, actualDamaged, runwayHits, strafeHits int, coord string) int {
 	if state == nil || (actualKills+actualDamaged+runwayHits+strafeHits) <= 0 {
 		return 0
 	}
-	weather := weatherAt(state.Map, coord)
-	badVisibility := state.Night || weather == "rain" || weather == "storm"
-	repeatChance := 20.0
-	if badVisibility {
-		repeatChance = 30.0
+	// 真实炸毁的地面机一定上报；被打坏的、砸中跑道或扫射却没确认战果的，也可能被报成功。
+	base := float64(actualKills) + float64(actualDamaged)*0.4
+	if actualKills+actualDamaged == 0 && (runwayHits > 0 || strafeHits > 0) && probabilityRoll(&state.RNGState) < 20 {
+		base = 1
 	}
-	claimed := 0
-	for i := 0; i < actualKills; i++ {
-		claimed++
-		if probabilityRoll(&state.RNGState) < repeatChance {
-			claimed++
-		}
+	if base <= 0 {
+		return 0
 	}
-	for i := 0; i < actualDamaged; i++ {
-		if probabilityRoll(&state.RNGState) < 40 {
-			claimed++
-		}
-	}
-	if actualKills+actualDamaged == 0 && (runwayHits > 0 || strafeHits > 0) {
-		if probabilityRoll(&state.RNGState) < 20 {
-			claimed++
-		}
+	claimed := int(math.Round(base * claimMultiplier(state, rulesFor(*state, faction))))
+	if claimed < 1 {
+		claimed = 1
 	}
 	return claimed
 }
@@ -509,32 +507,15 @@ func finalizeAirCombatFog(state *State, report *AirCombatReport, attackers, defe
 	}
 
 	if report.DefenderCount > 0 {
-		report.ClaimedDefenderLosses = rollClaimedAirLosses(
-			state,
-			report.DefenderLosses,
-			report.DefenderDisabled,
-			report.DefenderCount,
-			true,
-			report.Coord,
-			attackers,
-			false,
-		)
+		report.ClaimedDefenderLosses = rollClaimedAirLosses(state, report.AttackerFaction, report.DefenderLosses, report.DefenderDisabled, report.DefenderCount, true)
 	}
 	if report.AttackerCount > 0 && attackerEngagedByDefense {
-		report.ClaimedAttackerLosses = rollClaimedAirLosses(
-			state,
-			report.AttackerLosses,
-			report.AttackerDisabled,
-			report.AttackerCount,
-			true,
-			report.Coord,
-			defenders,
-			report.DefenderCount == 0,
-		)
+		report.ClaimedAttackerLosses = rollClaimedAirLosses(state, report.DefenderFaction, report.AttackerLosses, report.AttackerDisabled, report.AttackerCount, true)
 	}
 	if report.Target == string(StrikeTargetAir) && !report.SupplyStrike {
 		report.ClaimedGroundLosses = rollClaimedGroundLosses(
 			state,
+			report.AttackerFaction,
 			report.GroundLoss,
 			report.GroundDamaged,
 			report.AirfieldRunwayHits,

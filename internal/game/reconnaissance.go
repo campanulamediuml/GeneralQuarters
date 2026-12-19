@@ -986,7 +986,11 @@ func raiseContactToMaxWithSource(state *State, observer, fleetID string, members
 
 // refreshContactMembers 在启用 BDA 迷雾时仅刷新本回合实际被观测或持续盯梢的接触，
 // 未获得新观测的接触冻结在上一次观测快照（不再自动同步敌舰离开后的位移或战斗沉没）。
-func refreshContactMembers(state *State) {
+//
+// 被观测的接触同时逐舰核实飞行员的战果声称：被声称击沉的舰在核实前仍不出现在编队里，
+// 所以编队规模按投影后的艘数记。返回核实产生的战报。
+func refreshContactMembers(state *State) []EngineEvent {
+	events := []EngineEvent{}
 	fog := bdaFogEnabled(*state)
 	for observer, fleets := range state.Contacts {
 		for fleetID, contact := range fleets {
@@ -1001,9 +1005,11 @@ func refreshContactMembers(state *State) {
 			observed := !fog || state.IntelFresh[key] || reconTrackingFleetAtTarget(*state, observer, fleetID) || fleetHasVisualContact(*state, observer, members[0].Coord)
 			if fog && contact.BDAPending && !reconTrackingFleetAtTarget(*state, observer, fleetID) && !fleetHasVisualContact(*state, observer, members[0].Coord) {
 				// 刚被空袭但无跟踪机/水面目视的接触：保持冻结快照等待补充侦察，不泄露本回合空袭后的即时沉船减员。
+				resetShipClaimObservation(contact)
 				continue
 			}
 			if !observed {
+				resetShipClaimObservation(contact)
 				continue
 			}
 			display := intelDisplayCoord(*contact)
@@ -1019,6 +1025,10 @@ func refreshContactMembers(state *State) {
 			}
 			contact.Count = len(members)
 			contact.Members = members
+			if fog {
+				events = append(events, verifyShipClaims(state, observer, contact, members)...)
+				contact.Count = len(applyShipClaimsToUnits(*state, contact, members))
+			}
 			// 打击编队的目标要用"玩家看到的那一格"。情报从 3 级升到 4 级时显示位置会从
 			// 带误差的推定位置跳到真实最后位置，如果编队还写着旧 hex，面板和地图就会对不上
 			// （玩家点的是 2025，任务卡写着 2021）。这里让编队目标跟着情报标记走。
@@ -1040,6 +1050,17 @@ func refreshContactMembers(state *State) {
 				aircraft.TargetCoord = display
 			}
 		}
+	}
+	return events
+}
+
+// resetShipClaimObservation 在跟踪断开时把声称的连续观测回合数清零：核实进度不跨断档累计。
+func resetShipClaimObservation(contact *FleetContact) {
+	if contact == nil {
+		return
+	}
+	for _, claim := range contact.ShipClaims {
+		claim.ObservedTurns = 0
 	}
 }
 
@@ -1075,7 +1096,8 @@ func projectedContactUnitsFor(state State, contact FleetContact) []Unit {
 			units[index].EffectiveSpeed = EffectiveSpeedClass(&units[index])
 			units[index] = maskEnemyUnitForFog(state, units[index])
 		}
-		return units
+		projected := contact
+		return applyShipClaimsToUnits(state, &projected, units)
 	}
 	// 情报等级 < 4 时位置不可靠：按等级给出固定偏移（规则书 144–147 行）。
 	display := intelDisplayCoord(contact)

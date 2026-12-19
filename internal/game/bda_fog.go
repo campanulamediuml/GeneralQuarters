@@ -433,45 +433,6 @@ func maskEnemyUnitForFog(state State, unit Unit) Unit {
 	return unit
 }
 
-// rollClaimedStrikeHits 生成攻击方飞行员回报的目击命中估测（真实命中 ±1 轻微误差，0 命中偶发近失弹误报）。
-func rollClaimedStrikeHits(state *State, actualHits, attempts int, coord string) int {
-	if state == nil || attempts <= 0 {
-		return 0
-	}
-	if !bdaFogEnabled(*state) {
-		return actualHits
-	}
-	weather := weatherAt(state.Map, coord)
-	badVis := state.Night || weather == "rain" || weather == "storm"
-	claimed := actualHits
-	roll := probabilityRoll(&state.RNGState)
-	if actualHits == 0 {
-		falseChance := 12.0
-		if badVis {
-			falseChance = 22.0
-		}
-		if roll < falseChance {
-			claimed = 1
-		}
-	} else {
-		overChance := 25.0
-		underChance := 10.0
-		if badVis {
-			overChance = 35.0
-			underChance = 15.0
-		}
-		if roll < overChance {
-			claimed++
-		} else if roll < overChance+underChance && claimed > 0 {
-			claimed--
-		}
-	}
-	if claimed > attempts {
-		claimed = attempts
-	}
-	return claimed
-}
-
 // defaultEnemyAirfieldSnapshot 生成敌方机场从未被我方侦察时的战前基础快照（仅含已知战略参数，不泄露实时损毁与存货）。
 func defaultEnemyAirfieldSnapshot(airfield *Airfield) AirfieldContact {
 	if airfield == nil {

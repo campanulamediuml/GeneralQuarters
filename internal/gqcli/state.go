@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"generalquarters/internal/game"
@@ -396,6 +397,26 @@ func fleetSummary(fleet game.FleetGroup) map[string]any {
 	}
 }
 
+// claimedDamageSummary 列出我方飞行员对这支敌方舰队的声称战果（未核实）。
+// 被声称击沉的舰不在这支编队的投影里；侦察跟踪或目视会逐回合把声称核实成真实战损。
+func claimedDamageSummary(fleet game.FleetGroup) []string {
+	names := map[string]string{"small_fire": "小型火灾", "burning": "起火燃烧", "ammo_explosion": "弹药库爆炸", "tilt": "进水倾斜"}
+	out := make([]string, 0)
+	for _, member := range fleet.Members {
+		parts := make([]string, 0, len(member.ClaimedTags)+1)
+		if member.ClaimedHits > 0 {
+			parts = append(parts, fmt.Sprintf("声称命中×%d", member.ClaimedHits))
+		}
+		for _, tag := range member.ClaimedTags {
+			parts = append(parts, names[tag])
+		}
+		if len(parts) > 0 {
+			out = append(out, fmt.Sprintf("%s（%s）：%s", member.Name, member.Type, strings.Join(parts, "、")))
+		}
+	}
+	return out
+}
+
 func taskSummaries(tasks []game.AirTask) []map[string]any {
 	result := make([]map[string]any, 0, len(tasks))
 	for _, task := range tasks {
@@ -427,7 +448,11 @@ func (c *Client) contactsLocked() (map[string]any, error) {
 	contacts := make([]map[string]any, 0)
 	for _, fleet := range fleets {
 		if fleet.Faction != you.Faction {
-			contacts = append(contacts, fleetSummary(fleet))
+			summary := fleetSummary(fleet)
+			if claims := claimedDamageSummary(fleet); len(claims) > 0 {
+				summary["claimed_damage_unverified"] = claims
+			}
+			contacts = append(contacts, summary)
 		}
 	}
 	return map[string]any{

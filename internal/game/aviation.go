@@ -2464,6 +2464,7 @@ func advanceSingleCarrierAircraft(state *State, aircraft *AirUnit, processedAtta
 		events = append(events, advanceTransfer(state, aircraft)...)
 	}
 	if state.Aircraft[id] != nil && aircraft.Range() <= -5 {
+		noteAircraftLossCause(state, id, LossCauseOther)
 		events = append(events, EngineEvent{Type: "air_destroyed", Audience: aircraft.Faction, Text: aircraft.Model + "燃油耗尽，航空算子被摧毁"})
 		delete(state.Aircraft, id)
 	}

@@ -1815,8 +1815,9 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 	// 回合结束：脱离接触的情报按昼夜节奏衰减（规则书 587–593 行）。
 	events = append(events, decayContactIntel(state)...)
 	decayWreckages(state)
-	// 刷新本回合获得新观测的接触成员快照（未获新观测的接触保持冻结，等待补充侦察 BDA）。
-	refreshContactMembers(state)
+	// 刷新本回合获得新观测的接触成员快照（未获新观测的接触保持冻结，等待补充侦察 BDA），
+	// 同时逐舰核实飞行员对战果的声称。
+	events = append(events, refreshContactMembers(state)...)
 	// 先结算停留计数，再记录本回合位置：trackFleetSessions 需要拿"上一回合结束时的
 	// FleetStays"和当前位置比较；顺序反了的话 FleetStays 已经被覆盖，移动永远不会清零。
 	trackFleetSessions(state)
@@ -2063,6 +2064,14 @@ func VisibleUnits(state State, faction string) []Unit {
 				copyUnit.ContactLevel = intelMaxLevel
 				copyUnit.ContactStaleTurns = 0
 				copyUnit = maskEnemyUnitForFog(state, copyUnit)
+				// 目视也要等核实：被飞行员声称击沉的舰在核实前不出现，声称的火灾／倾斜照画。
+				if contact := state.Contacts[faction][fleetID]; contact != nil && contact.ShipClaims[copyUnit.ID] != nil {
+					projected := applyShipClaimsToUnits(state, contact, []Unit{copyUnit})
+					if len(projected) == 0 {
+						continue
+					}
+					copyUnit = projected[0]
+				}
 			}
 			copyUnit.FleetID = fleetID
 			visibleFleets[copyUnit.FleetID] = true

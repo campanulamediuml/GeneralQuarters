@@ -1,6 +1,7 @@
 package game
 
 import (
+	"sort"
 	"strings"
 	"testing"
 )
@@ -12,138 +13,71 @@ func claimState(t *testing.T, doctrines map[string]string) State {
 	return state
 }
 
-var claimFleetTypes = []string{"CV", "CV", "CV", "BB", "CA", "CA", "DD", "DD"}
-
-// 中立与美军：没有命中就没有宣称；真实击沉一定上报；宣称受目标规模限制（最多多 1 艘）。
-func TestClaimedShipResultsInflateButStayBounded(t *testing.T) {
-	for _, doctrine := range []string{"", "us"} {
+// 击落声称 = (真实击落 + 退出战斗的一半) × 本次交战的阵营系数：
+// 美军 1–2，日军 1–5；没有击落就没有声称；单次声称不超过参战敌机数的 5 倍。
+func TestClaimedAirLossesFollowFactionMultiplier(t *testing.T) {
+	run := func(doctrine string, destroyed, disabled, opposing int) (lo, hi, total int) {
 		state := claimState(t, map[string]string{"B": doctrine})
-		faction := "B"
-		if doctrine == "" {
-			faction = "C"
-		}
-		for seed := uint64(1); seed <= 200; seed++ {
-			state.RNGState = seed * 9973
-			claim := rollClaimedShipResults(&state, faction, 0, 0, 0, 12, len(claimFleetTypes), claimFleetTypes, "0608", nil)
-			if claim.Sunk != 0 || claim.Crippled != 0 {
-				t.Fatalf("[%s] 零命中不应产生宣称：sunk=%d crippled=%d", doctrine, claim.Sunk, claim.Crippled)
+		lo, hi = 1<<30, -1
+		const trials = 600
+		for i := 0; i < trials; i++ {
+			state.RNGState = uint64(i+1)*2654435761 + 99
+			claimed := rollClaimedAirLosses(&state, "B", destroyed, disabled, opposing, true)
+			if claimed < lo {
+				lo = claimed
 			}
-		}
-		for seed := uint64(1); seed <= 40; seed++ {
-			state.RNGState = seed * 9973
-			claim := rollClaimedShipResults(&state, faction, 2, 0, 2, 12, 5, claimFleetTypes, "0608", nil)
-			if claim.Sunk < 2 {
-				t.Fatalf("[%s] 真实击沉 2 艘时宣称不得少于 2：got=%d", doctrine, claim.Sunk)
+			if claimed > hi {
+				hi = claimed
 			}
+			total += claimed
 		}
-		state.RNGState = 424242
-		claim := rollClaimedShipResults(&state, faction, 10, 10, 10, 12, 3, claimFleetTypes[:3], "0608", nil)
-		if claim.Sunk > 4 || claim.Crippled > 4 {
-			t.Fatalf("[%s] 宣称应受目标规模限制：sunk=%d crippled=%d", doctrine, claim.Sunk, claim.Crippled)
-		}
-		total := 0
-		for seed := uint64(1); seed <= 200; seed++ {
-			state.RNGState = seed * 7919
-			total += rollClaimedShipResults(&state, faction, 0, 6, 10, 12, 8, claimFleetTypes, "0608", nil).Sunk
-		}
-		if total == 0 {
-			t.Fatalf("[%s] 6 次有效损伤在 200 次结算里完全没有被宣称击沉，注水没有生效", doctrine)
-		}
+		return lo, hi, total / trials
 	}
-}
 
-// 日军的战果宣称夸大得更严重：一发没命中也可能报功，报出来的整支编队"被打残"，
-// 而且点名航母——目标只有 3 艘航母，也能报"命中航母四艘"甚至五艘。
-func TestJapaneseClaimsExaggerateBeyondReality(t *testing.T) {
-	state := claimState(t, map[string]string{"B": "japan", "A": "us"})
-
-	// 没投弹就没有战果可吹。
-	for seed := uint64(1); seed <= 100; seed++ {
-		state.RNGState = seed
-		if claim := rollClaimedShipResults(&state, "B", 0, 0, 0, 0, 8, claimFleetTypes, "0608", nil); claim.Sunk+claim.Crippled != 0 {
-			t.Fatalf("没投弹不该报功：%+v", claim)
-		}
+	if lo, _, _ := run("us", 3, 0, 20); lo != 3 {
+		t.Fatalf("美军声称不得低于真实击落：min=%d", lo)
 	}
-	// 美军零命中永远不报。
+	if _, hi, _ := run("us", 3, 0, 20); hi > 6 {
+		t.Fatalf("美军声称不得超过真实击落的 2 倍：max=%d", hi)
+	}
+	if _, _, avg := run("us", 3, 0, 20); avg < 4 || avg > 5 {
+		t.Fatalf("美军声称均值应约 4.5：avg=%d", avg)
+	}
+	if _, hi, avg := run("japan", 3, 0, 20); hi > 15 || avg < 8 || avg > 10 {
+		t.Fatalf("日军声称应落在 3–15 且均值约 9：max=%d avg=%d", hi, avg)
+	}
+	// 退出战斗的敌机一半被当成击落：0 击落、4 架退出 → 美军 2–4。
+	if lo, hi, _ := run("us", 0, 4, 20); lo < 2 || hi > 4 {
+		t.Fatalf("退出战斗的一半应计入声称：min=%d max=%d", lo, hi)
+	}
+	// 没有击落也没有退出就没有声称；未交战同样为 0。
+	state := claimState(t, map[string]string{"B": "japan"})
 	for seed := uint64(1); seed <= 200; seed++ {
 		state.RNGState = seed
-		if claim := rollClaimedShipResults(&state, "A", 0, 0, 0, 12, 8, claimFleetTypes, "0608", nil); claim.Sunk+claim.Crippled != 0 {
-			t.Fatalf("美军零命中不该报功：%+v", claim)
+		if got := rollClaimedAirLosses(&state, "B", 0, 0, 12, true); got != 0 {
+			t.Fatalf("没有击落就不该声称：got=%d", got)
+		}
+		if got := rollClaimedAirLosses(&state, "B", 4, 2, 12, false); got != 0 {
+			t.Fatalf("未交战不该声称：got=%d", got)
 		}
 	}
-
-	claims, bigClaims, overReality := 0, 0, 0
-	for seed := uint64(1); seed <= 1000; seed++ {
-		state.RNGState = seed
-		claim := rollClaimedShipResults(&state, "B", 0, 0, 0, 12, 8, claimFleetTypes, "0608", nil)
-		if claim.Sunk+claim.Crippled == 0 {
-			continue
-		}
-		claims++
-		if claim.Sunk+claim.Crippled < 3 || claim.Sunk+claim.Crippled > 8+3 {
-			t.Fatalf("零命中报功应为 3 到目标数+3 艘：%+v", claim)
-		}
-		if carriersNamed(claim.SunkTypes)+carriersNamed(claim.CrippledTypes) == 0 {
-			t.Fatalf("打航母编队却一艘航母都没点名：%+v", claim)
-		}
-		if carriersNamed(claim.SunkTypes)+carriersNamed(claim.CrippledTypes) >= 4 {
-			bigClaims++
-		}
-		if carriersNamed(claim.SunkTypes)+carriersNamed(claim.CrippledTypes) > 3 {
-			overReality++
-		}
-		for _, group := range []struct {
-			count int
-			types map[string]int
-		}{{claim.Sunk, claim.SunkTypes}, {claim.Crippled, claim.CrippledTypes}} {
-			sum := 0
-			for _, n := range group.types {
-				sum += n
-			}
-			if sum != group.count {
-				t.Fatalf("舰种明细应与宣称数量一致：%d vs %v", group.count, group.types)
-			}
-		}
-	}
-	// 零命中报功的概率是 50%：1000 个种子里 300–700 次；报出来的航母数 3–5 艘。
-	if claims < 300 || claims > 700 {
-		t.Fatalf("日军零命中报功概率应约 50%%，1000 个种子里 %d 次", claims)
-	}
-	if bigClaims < claims*2/5 {
-		t.Fatalf("零命中报功里约一半应是「命中航母四艘以上」，%d 次里只有 %d 次", claims, bigClaims)
-	}
-	if overReality < claims*2/5 {
-		t.Fatalf("目标只有 3 艘航母，日军宣称约一半应超过实际航母数，%d 次里只有 %d 次", claims, overReality)
-	}
-
-	// 目标里没有航母（战列舰编队）时，零命中报功不会凭空点出航母。
-	battleshipFleet := []string{"BB", "BB", "CA", "DD", "DD"}
-	for seed := uint64(1); seed <= 300; seed++ {
-		state.RNGState = seed * 0x9E3779B97F4A7C15
-		claim := rollClaimedShipResults(&state, "B", 0, 0, 0, 12, len(battleshipFleet), battleshipFleet, "0608", nil)
-		if carriersNamed(claim.SunkTypes)+carriersNamed(claim.CrippledTypes) != 0 {
-			t.Fatalf("打战列舰编队不该报命中航母：%+v", claim)
-		}
-	}
-
-	// 有真实战果时，日军的宣称上限也比目标多 3 艘。
-	state.RNGState = 424242
-	claim := rollClaimedShipResults(&state, "B", 10, 10, 10, 12, 3, claimFleetTypes[:3], "0608", nil)
-	if claim.Sunk > 6 || claim.Crippled > 6 {
-		t.Fatalf("日军宣称上限应为目标数+3：%+v", claim)
+	// 常识上限：参战敌机只有 4 架，日军击落 10 架（跨多次交战累计）也最多报 20。
+	if _, hi, _ := run("japan", 10, 0, 4); hi > 20 {
+		t.Fatalf("单次声称不得超过参战敌机数的 5 倍：max=%d", hi)
 	}
 }
 
 func TestClaimedShipResultsTextIsAttackerFavorable(t *testing.T) {
-	text := claimedShipResultText(ShipClaim{Sunk: 3, Crippled: 2})
-	if !strings.Contains(text, "宣称击沉敌舰3艘（）、重创2艘（）（未确认，需补充侦察核实）") {
+	text := claimedShipResultText(&AirCombatReport{ClaimedSunk: 1, ClaimedSunkTypes: map[string]int{"CV": 1},
+		ClaimedTagCounts: map[string]int{"burning": 2, "tilt": 1, "ammo_explosion": 1, "small_fire": 1}})
+	if !strings.Contains(text, "宣称击沉敌舰1艘（航母1）") || !strings.Contains(text, "另称小型火灾1艘") ||
+		!strings.Contains(text, "另称起火燃烧2艘") || !strings.Contains(text, "另称弹药库爆炸1艘") || !strings.Contains(text, "另称进水倾斜1艘") {
 		t.Fatalf("宣称文案不对：%q", text)
 	}
-	text = claimedShipResultText(ShipClaim{Sunk: 1, Crippled: 4, SunkTypes: map[string]int{"CV": 1}, CrippledTypes: map[string]int{"CVL": 3, "CA": 1}})
-	if !strings.Contains(text, "宣称击沉敌舰1艘（航母1）、重创4艘（航母3、重巡洋舰1）") || !strings.Contains(text, "未确认") {
-		t.Fatalf("宣称应按舰种点名航母：%q", text)
+	if !strings.HasSuffix(text, "（未确认，需补充侦察核实）") {
+		t.Fatalf("宣称应标注未确认：%q", text)
 	}
-	if claimedShipResultText(ShipClaim{}) != "" {
+	if claimedShipResultText(&AirCombatReport{}) != "" {
 		t.Fatal("没有宣称就不该生成文案")
 	}
 	if text := claimTypeBreakdown(map[string]int{"DD": 2, "CV": 2, "BB": 1}); !strings.HasPrefix(text, "航母2") || !strings.Contains(text, "战列舰1") || !strings.HasSuffix(text, "驱逐舰2") {
@@ -151,62 +85,344 @@ func TestClaimedShipResultsTextIsAttackerFavorable(t *testing.T) {
 	}
 }
 
-// 走真实的空袭流程：日军空袭一支美军航母编队，一发没命中也可能报「命中航母数艘」；
-// 宣称只出现在日军自己的战报里，美军和观战者看到的仍是真实的 0 命中。
-func TestJapaneseZeroHitStrikeClaimsCarriers(t *testing.T) {
-	found := 0
-	for seed := uint64(1); seed <= 200 && found < 3; seed++ {
+// strikeFleet 让 sandbox 里的 TG-A-CV 整支待在 0608，日军舰艇全部挪到 0101（脱离目视距离），
+// 返回舰队的键和成员。
+func strikeFleet(state *State, t *testing.T) (string, []Unit) {
+	t.Helper()
+	for _, unit := range state.Units {
+		if unit != nil && unit.Faction == "B" {
+			unit.Coord = "0101"
+		}
+	}
+	carrier := state.Units["a2-cv-01"]
+	carrier.Coord = "0608"
+	fleetID := FleetKey(carrier)
+	members := []Unit{}
+	for _, unit := range state.Units {
+		if unit != nil && unit.Faction == "A" && FleetKey(unit) == fleetID {
+			unit.Coord = "0608"
+			members = append(members, *unit)
+		}
+	}
+	sort.Slice(members, func(i, j int) bool { return members[i].ID < members[j].ID })
+	return fleetID, members
+}
+
+func japaneseStrike(task string) map[string]*AirUnit {
+	return map[string]*AirUnit{
+		task + "-a": {AircraftState: AircraftState{ID: task + "-a", Faction: "B", Model: "D3A", Kind: "dive_bomber", Loadout: LoadoutBomb, Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: task, TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12}, CarrierID: "b-cv-01"},
+		task + "-b": {AircraftState: AircraftState{ID: task + "-b", Faction: "B", Model: "B5N", Kind: "torpedo_bomber", Loadout: LoadoutTorpedo, Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: task, TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12}, CarrierID: "b-cv-01"},
+	}
+}
+
+// 走真实空袭流程：日军空袭美军航母编队，声称挂在日军对该舰队的情报上——
+// 真实击沉一定被报沉；没沉的舰每艘最多被报沉一次；声称命中数不超过投弹数；
+// 被报沉的舰在日军眼里消失，但在真实结算里仍然浮着；美军和观战者看不到任何一面之词。
+func TestStrikeClaimsAttachToObserverIntel(t *testing.T) {
+	claimedSunkAfloat, found := 0, 0
+	for seed := uint64(1); seed <= 300 && (found < 6 || claimedSunkAfloat == 0); seed++ {
 		state := sandboxState(t)
 		state.Doctrines = map[string]string{"A": "us", "B": "japan"}
-		state.Aircraft = map[string]*AirUnit{
-			"strike-a": {AircraftState: AircraftState{ID: "strike-a", Faction: "B", Model: "D3A", Kind: "dive_bomber", Loadout: LoadoutBomb, Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12}, CarrierID: "b-cv-01"},
-			"strike-b": {AircraftState: AircraftState{ID: "strike-b", Faction: "B", Model: "B5N", Kind: "torpedo_bomber", Loadout: LoadoutTorpedo, Status: "attack", Strength: 2, AirCombat: 2, AntiShip: 4, TaskID: "strike-a", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 12, MaxRange: 12}, CarrierID: "b-cv-01"},
-		}
-		state.Units["a2-cv-01"].Coord = "0608"
+		fleetID, _ := strikeFleet(&state, t)
+		state.Aircraft = japaneseStrike("strike-a")
 		state.RNGState = seed
 		events := resolveAirStrike(&state, "strike-a", "0608")
-		if len(state.AirCombats) != 1 {
-			t.Fatalf("没有生成空战报告：%+v", events)
-		}
-		raw := state.AirCombats[0]
-		if raw.BombAttempts == 0 {
-			// 被防空压得没能投弹：没有投弹就没有战果可吹。
-			if raw.ClaimedSunk+raw.ClaimedCrippled != 0 {
-				t.Fatalf("没投弹不该报功：%+v", raw.ClaimedSunkTypes)
-			}
+		if len(state.AirCombats) != 1 || state.AirCombats[0].BombAttempts == 0 {
 			continue
 		}
-		if raw.StrikeHits != 0 || raw.ClaimedSunk+raw.ClaimedCrippled == 0 {
+		raw := state.AirCombats[0]
+		contact := state.Contacts["B"][fleetID]
+		if contact == nil || len(contact.ShipClaims) == 0 {
 			continue
 		}
 		found++
-		for _, group := range []map[string]int{raw.ClaimedSunkTypes, raw.ClaimedCrippledTypes} {
-			if group[""] != 0 {
-				t.Fatalf("宣称里出现了没有舰种的舰船：%v", group)
+		if raw.ClaimedStrikeHits > raw.BombAttempts {
+			t.Fatalf("声称命中数不得超过投弹数：hits=%d attempts=%d", raw.ClaimedStrikeHits, raw.BombAttempts)
+		}
+		sunk := 0
+		for shipID, claim := range contact.ShipClaims {
+			if claim.Hits < 1 && !claim.Sunk {
+				t.Fatalf("没有任何声称的舰不该挂在情报上：%s=%+v", shipID, claim)
+			}
+			if !claim.Sunk {
+				continue
+			}
+			sunk++
+			if unit := state.Units[shipID]; unit == nil || unit.Strength <= 0 {
+				continue
+			}
+			claimedSunkAfloat++
+			// 被报沉但实际浮着：日军投影里没有它，美军自己看得到。
+			raiseContactToMax(&state, "B", fleetID, fleetMembers(&state, fleetID))
+			for _, unit := range VisibleUnits(state, "B") {
+				if unit.ID == shipID {
+					t.Fatalf("被声称击沉的舰不应出现在日军的投影里：%s", shipID)
+				}
+			}
+			if state.Units[shipID] == nil {
+				t.Fatalf("声称击沉不得真的移除舰船：%s", shipID)
 			}
 		}
-		if raw.ClaimedStrikeHits < raw.ClaimedSunk+raw.ClaimedCrippled {
-			t.Fatalf("零命中报功时目击命中数应撑得起宣称的舰船数：hits=%d claim=%d", raw.ClaimedStrikeHits, raw.ClaimedSunk+raw.ClaimedCrippled)
+		if sunk != raw.ClaimedSunk {
+			t.Fatalf("报告里的击沉数应等于情报里新报沉的舰数：report=%d intel=%d", raw.ClaimedSunk, sunk)
 		}
 		attackerText := ""
 		for _, event := range events {
 			if event.Type != "air_combat_resolved" {
 				continue
 			}
-			switch event.Audience {
-			case "B":
+			if event.Audience == "B" {
 				attackerText = event.Text
-			case "A", "spectator":
-				if strings.Contains(event.Text, "宣称击沉敌舰") || strings.Contains(event.Text, "目击命中约") {
-					t.Fatalf("日军的一面之词泄露给了 %s：%s", event.Audience, event.Text)
-				}
+			} else if strings.Contains(event.Text, "宣称击沉敌舰") || strings.Contains(event.Text, "另称") {
+				t.Fatalf("日军的一面之词泄露给了 %s：%s", event.Audience, event.Text)
 			}
 		}
-		if !strings.Contains(attackerText, "宣称击沉敌舰") || !strings.Contains(attackerText, "航母") || !strings.Contains(attackerText, "未确认") {
-			t.Fatalf("日军零命中报功的战报应点名航母并标注未确认：%q", attackerText)
+		if !strings.Contains(attackerText, "未确认") || !strings.Contains(attackerText, "目击命中约") {
+			t.Fatalf("日军战报应给出目击命中与未确认的宣称：%q", attackerText)
 		}
 	}
 	if found == 0 {
-		t.Fatal("200 个种子里没有出现日军零命中报功的空袭")
+		t.Fatal("300 个种子里没有出现带战果声称的空袭")
+	}
+	if claimedSunkAfloat == 0 {
+		t.Fatal("300 个种子里日军从未虚报击沉一艘实际浮着的舰")
+	}
+}
+
+// 同一支舰队短时间内挨两次空袭：第二波不会把已经报沉的舰再报一次，虚报不叠虚报；
+// 真实结算照常——第一波被"报沉"的舰第二波仍然会被瞄准、命中、计入真实战果。
+func TestSecondStrikeDoesNotDoubleClaimSunkShips(t *testing.T) {
+	checked := 0
+	for seed := uint64(1); seed <= 400 && checked < 5; seed++ {
+		state := sandboxState(t)
+		state.Doctrines = map[string]string{"A": "us", "B": "japan"}
+		fleetID, members := strikeFleet(&state, t)
+		state.RNGState = seed
+		state.Aircraft = japaneseStrike("strike-a")
+		resolveAirStrike(&state, "strike-a", "0608")
+		contact := state.Contacts["B"][fleetID]
+		if contact == nil {
+			continue
+		}
+		firstSunk := map[string]bool{}
+		for shipID, claim := range contact.ShipClaims {
+			firstSunk[shipID] = claim.Sunk
+		}
+		if len(firstSunk) == 0 {
+			continue
+		}
+		checked++
+		state.Aircraft = japaneseStrike("strike-b")
+		for _, unit := range members {
+			if alive := state.Units[unit.ID]; alive != nil {
+				alive.Coord = "0608"
+			}
+		}
+		raw := len(state.AirCombats)
+		resolveAirStrike(&state, "strike-b", "0608")
+		if len(state.AirCombats) == raw {
+			t.Fatalf("第二波空袭没有生成报告（seed=%d）", seed)
+		}
+		second := state.AirCombats[len(state.AirCombats)-1]
+		secondSunk := 0
+		for shipID, claim := range contact.ShipClaims {
+			if firstSunk[shipID] && !claim.Sunk {
+				t.Fatalf("第一波已报沉的舰在第二波后不应复活：%s", shipID)
+			}
+			if claim.Sunk && !firstSunk[shipID] {
+				secondSunk++
+			}
+		}
+		if secondSunk != second.ClaimedSunk {
+			t.Fatalf("第二波报告的击沉数应只统计新报沉的舰：report=%d new=%d", second.ClaimedSunk, secondSunk)
+		}
+		for _, allocation := range second.TargetAllocations {
+			if allocation.Hits > 0 && state.Units[allocation.ShipID] == nil {
+				t.Fatalf("第二波命中了真实已不存在的舰：%s", allocation.ShipID)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("400 个种子里没有出现带战果声称的第一波空袭")
+	}
+}
+
+// 核实：被连续观测的舰队逐回合掷骰，成功率按阵营逐回合上升（美军 50/75/100，日军 25/50/75/100）；
+// 生成声称的那一回合不掷。核实后声称清除，被虚报击沉的舰重新出现，战报告知"此前报告不实"。
+func TestShipClaimsVerifyUnderObservation(t *testing.T) {
+	run := func(doctrine string, turns int) {
+		state := sandboxState(t)
+		state.Doctrines = map[string]string{"A": "us", "B": doctrine}
+		fleetID, members := strikeFleet(&state, t)
+		observer := "B"
+		state.Turn = 10
+		raiseContactToMax(&state, observer, fleetID, members)
+		contact := state.Contacts[observer][fleetID]
+		contact.ShipClaims = map[string]*ShipClaimState{
+			"a2-cv-01": {Sunk: true, Hits: 3, Turn: state.Turn},
+			members[len(members)-1].ID: {Tags: []string{"burning"}, Hits: 1, Turn: state.Turn},
+		}
+		if got := verifyShipClaims(&state, observer, contact, members); len(got) != 0 || len(contact.ShipClaims) != 2 {
+			t.Fatalf("[%s] 生成声称的回合不应核实", doctrine)
+		}
+		corrected := false
+		for step := 1; step <= 40; step++ {
+			state.Turn = 10 + step
+			events := verifyShipClaims(&state, observer, contact, members)
+			for _, event := range events {
+				if strings.Contains(event.Text, "仍在编队中") {
+					corrected = true
+				}
+			}
+			if len(contact.ShipClaims) == 0 {
+				break
+			}
+		}
+		if len(contact.ShipClaims) != 0 {
+			t.Fatalf("[%s] 连续观测足够回合后声称应全部核实：%v", doctrine, contact.ShipClaims)
+		}
+		if !corrected {
+			t.Fatalf("[%s] 虚报击沉被核实时应发出更正战报", doctrine)
+		}
+		if contact.ShipClaims != nil {
+			t.Fatalf("[%s] 清空的声称表应释放", doctrine)
+		}
+	}
+	run("us", 0)
+	run("japan", 0)
+
+	// 没被观测就不核实：回合推进但从不调用观测，声称原样挂着。
+	state := sandboxState(t)
+	state.Doctrines = map[string]string{"A": "us", "B": "us"}
+	fleetID, members := strikeFleet(&state, t)
+	raiseContactToMax(&state, "B", fleetID, members)
+	contact := state.Contacts["B"][fleetID]
+	contact.ShipClaims = map[string]*ShipClaimState{"a2-cv-01": {Sunk: true, Turn: 1}}
+	// 本回合的"新情报"标记只属于建立接触的那一回合；之后没有侦察机也没有目视。
+	for key := range state.IntelFresh {
+		delete(state.IntelFresh, key)
+	}
+	for turn := 2; turn <= 6; turn++ {
+		state.Turn = turn
+		refreshContactMembers(&state)
+		if contact.ShipClaims["a2-cv-01"] == nil {
+			t.Fatal("没有侦察机或目视时声称不应被核实")
+		}
+	}
+
+	// 侦察中断：核实进度清零，重新跟踪后从第一档概率重新开始。
+	if contact.ShipClaims["a2-cv-01"].ObservedTurns != 0 {
+		t.Fatalf("断开跟踪后核实进度应清零：turns=%d", contact.ShipClaims["a2-cv-01"].ObservedTurns)
+	}
+	contact.ShipClaims["a2-cv-01"].ObservedTurns = 2
+	for key := range state.IntelFresh {
+		delete(state.IntelFresh, key)
+	}
+	state.Turn = 9
+	refreshContactMembers(&state)
+	if got := contact.ShipClaims["a2-cv-01"].ObservedTurns; got != 0 {
+		t.Fatalf("没有观测的回合不应推进核实进度：turns=%d", got)
+	}
+}
+
+// 核实成功率 =（基础 + 每回合增量）× 观测机组熟练度 × 天气天色，不是固定几回合必过。
+func TestShipClaimVerifyChanceAppliesSkillAndWeather(t *testing.T) {
+	state := sandboxState(t)
+	state.Doctrines = map[string]string{"A": "us", "B": "us"}
+	fleetID, members := strikeFleet(&state, t)
+	raiseContactToMax(&state, "B", fleetID, members)
+	contact := state.Contacts["B"][fleetID]
+	// 沙盘没有云：按晴天计。
+	state.Map.Clouds = ""
+	state.Map.Cells = nil
+	if got := shipClaimVerifyChance(&state, "B", contact, 1); got != 50 {
+		t.Fatalf("美军普通机组晴天第一回合应为 50%%：got=%v", got)
+	}
+	if got := shipClaimVerifyChance(&state, "B", contact, 3); got != 100 {
+		t.Fatalf("美军普通机组晴天第三回合应为 100%%：got=%v", got)
+	}
+	// 精锐跟踪机：第一回合 75%。
+	tracker := &AirUnit{AircraftState: AircraftState{ID: "tracker", Faction: "B", Model: "F6F", Kind: "fighter", Status: "recon", Skill: PilotAce, Strength: 2, TrackingFleetID: fleetID, Coord: members[0].Coord}, Launched: true}
+	state.Aircraft["tracker"] = tracker
+	if got := shipClaimVerifyChance(&state, "B", contact, 1); got != 75 {
+		t.Fatalf("精锐机组第一回合应为 75%%：got=%v", got)
+	}
+	tracker.Skill = PilotRookie
+	if got := shipClaimVerifyChance(&state, "B", contact, 1); got != 40 {
+		t.Fatalf("新手机组第一回合应为 40%%：got=%v", got)
+	}
+	tracker.Skill = PilotRegular
+	// 雨 ×0.5，夜间再 ×0.5。
+	state.Map.Cells = []MapCell{{Coord: members[0].Coord, Weather: "rain"}}
+	state.Night = true
+	if got := shipClaimVerifyChance(&state, "B", contact, 1); got != 12.5 {
+		t.Fatalf("雨夜第一回合应为 12.5%%：got=%v", got)
+	}
+	state.Night = false
+	state.Doctrines["B"] = "japan"
+	if got := shipClaimVerifyChance(&state, "B", contact, 1); got != 12.5 {
+		t.Fatalf("日军雨中第一回合应为 12.5%%：got=%v", got)
+	}
+	state.Map.Cells = nil
+	if got := shipClaimVerifyChance(&state, "B", contact, 2); got != 37.5 {
+		t.Fatalf("日军晴天第二回合应为 37.5%%：got=%v", got)
+	}
+}
+
+// 被声称击沉的舰在观测方投影里消失，编队规模同步缩减；声称的火灾／倾斜画在对应敌舰上。
+func TestShipClaimsProjectOntoEnemyFleet(t *testing.T) {
+	state := sandboxState(t)
+	fleetID, members := strikeFleet(&state, t)
+	raiseContactToMax(&state, "B", fleetID, members)
+	contact := state.Contacts["B"][fleetID]
+	sunkID, burningID := members[0].ID, members[len(members)-1].ID
+	contact.ShipClaims = map[string]*ShipClaimState{
+		sunkID:    {Sunk: true, Hits: 2, Turn: 1},
+		burningID: {Tags: []string{"burning", "ammo_explosion"}, Hits: 4, Turn: 1},
+	}
+	state.Turn = 2
+	refreshContactMembers(&state)
+	if contact.Count != len(members)-1 {
+		t.Fatalf("编队规模应按投影后的艘数记：count=%d want=%d", contact.Count, len(members)-1)
+	}
+	units := projectedContactUnitsFor(state, *contact)
+	if len(units) != len(members)-1 {
+		t.Fatalf("投影里不应出现被声称击沉的舰：got=%d want=%d", len(units), len(members)-1)
+	}
+	for _, unit := range units {
+		if unit.ID == sunkID {
+			t.Fatalf("被声称击沉的舰不应出现在投影里：%s", sunkID)
+		}
+		if unit.ID == burningID {
+			if unit.Damage == nil || unit.Damage.Fire != "burning" || len(unit.ClaimedTags) != 2 || unit.ClaimedHits != 4 {
+				t.Fatalf("声称的战果应画在敌舰投影上：%+v", unit.Damage)
+			}
+		} else if unit.ClaimedHits != 0 || len(unit.ClaimedTags) != 0 {
+			t.Fatalf("没有声称的舰不应带声称标记：%s", unit.ID)
+		}
+	}
+}
+
+// 损失台账按原因拆分；对局结束前敌方的原因明细不下发，终局后公开。
+func TestAircraftLossLedgerSplitsByCause(t *testing.T) {
+	state := sandboxState(t)
+	state.AircraftRoster = map[string]AirUnit{
+		"shot": {AircraftState: AircraftState{ID: "shot", Faction: "A", Model: "F6F", Kind: "fighter"}},
+	}
+	noteAircraftLossCause(&state, "shot", LossCauseAir)
+	delete(state.Aircraft, "shot")
+	settleAircraftLosses(&state)
+	byCause := func(faction string) map[string]int {
+		return VisibleLosses(state, faction)["A"].AircraftByCause
+	}
+	if got := byCause("A"); got[LossCauseAir] != 1 || got[LossCauseOther] != 0 {
+		t.Fatalf("己方台账应按原因拆分：%v", got)
+	}
+	if got := byCause("B"); len(got) != 0 {
+		t.Fatalf("对局结束前敌方损失原因不应下发：%v", got)
+	}
+	state.Outcome = &GameOutcome{Winner: "A", Reason: "test"}
+	if got := byCause("B"); got[LossCauseAir] != 1 {
+		t.Fatalf("终局后敌方损失原因应公开：%v", got)
 	}
 }

@@ -95,6 +95,9 @@ type LossLedger struct {
 	Crippled      []CrippledCarrier `json:"crippled"`
 	ShipTotal     int               `json:"ship_total"`
 	AircraftTotal int               `json:"aircraft_total"`
+	// AircraftByCause 按损失原因拆分（air 空战与防空击落 / ground 地面被毁 / sunk 随舰损失 / other 缺油与事故）。
+	// 终局面板用它把"我方声称击落"和可归因于空战的敌方损失放在一起对照。
+	AircraftByCause map[string]int `json:"aircraft_by_cause,omitempty"`
 	// ClaimedAircraft 仅在观测敌方台账时填充：表示己方累计声称击落的敌方航空算子数（未确认，不计入对局中 VP）。
 	// 终局后会与真实的 AircraftTotal 并列展示，便于复盘对照。
 	ClaimedAircraft int `json:"claimed_aircraft,omitempty"`
@@ -157,11 +160,38 @@ func RecordCrippledCarrier(state *State, unit *Unit, reason string) bool {
 }
 
 // recordAircraftLossEntry 按机型累加一架损失。
+// 损失原因：只用于终局台账拆分，不参与结算。未标注的算子按缺油与事故记。
+const (
+	LossCauseAir    = "air"
+	LossCauseGround = "ground"
+	LossCauseSunk   = "sunk"
+	LossCauseOther  = "other"
+)
+
+// noteAircraftLossCause 在算子被移除前记下原因；花名册里没有这个算子（转场清理、部署重排）时不做任何事。
+func noteAircraftLossCause(state *State, id, cause string) {
+	if state == nil || id == "" || state.AircraftRoster == nil {
+		return
+	}
+	if entry, ok := state.AircraftRoster[id]; ok && entry.LossCause == "" {
+		entry.LossCause = cause
+		state.AircraftRoster[id] = entry
+	}
+}
+
 func recordAircraftLossEntry(state *State, aircraft *AirUnit) {
 	if state == nil || aircraft == nil {
 		return
 	}
 	ledger := ledgerFor(state, aircraft.Faction)
+	cause := aircraft.LossCause
+	if cause == "" {
+		cause = LossCauseOther
+	}
+	if ledger.AircraftByCause == nil {
+		ledger.AircraftByCause = map[string]int{}
+	}
+	ledger.AircraftByCause[cause]++
 	for index := range ledger.Aircraft {
 		if ledger.Aircraft[index].Model == aircraft.Model && ledger.Aircraft[index].Kind == aircraft.Kind {
 			ledger.Aircraft[index].Count++
@@ -245,6 +275,14 @@ func VisibleLosses(state State, faction string) map[string]LossLedger {
 		copied.Ships = append(copied.Ships, ledger.Ships...)
 		copied.Aircraft = append(copied.Aircraft, ledger.Aircraft...)
 		copied.Crippled = append(copied.Crippled, ledger.Crippled...)
+		if finished || side == faction {
+			for cause, count := range ledger.AircraftByCause {
+				if copied.AircraftByCause == nil {
+					copied.AircraftByCause = map[string]int{}
+				}
+				copied.AircraftByCause[cause] = count
+			}
+		}
 		if side != faction {
 			copied.ClaimedAircraft = state.AirClaims[faction]
 			if !finished {
@@ -302,6 +340,12 @@ func SpectatorLosses(state State) map[string]LossLedger {
 			copied.Ships = append(copied.Ships, ledger.Ships...)
 			copied.Aircraft = append(copied.Aircraft, ledger.Aircraft...)
 			copied.Crippled = append(copied.Crippled, ledger.Crippled...)
+			for cause, count := range ledger.AircraftByCause {
+				if copied.AircraftByCause == nil {
+					copied.AircraftByCause = map[string]int{}
+				}
+				copied.AircraftByCause[cause] = count
+			}
 			sort.SliceStable(copied.Aircraft, func(i, j int) bool {
 				if copied.Aircraft[i].Count == copied.Aircraft[j].Count {
 					return copied.Aircraft[i].Model < copied.Aircraft[j].Model

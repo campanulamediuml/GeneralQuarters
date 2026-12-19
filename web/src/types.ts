@@ -127,6 +127,10 @@ export interface Unit {
   observed_damage?: 'intact' | 'light' | 'heavy' | 'crippled'
   /** true 表示内部精确生命值与损管已脱敏 */
   damage_masked?: boolean
+  /** 我方飞行员对这艘敌舰的声称战果（small_fire / burning / ammo_explosion / tilt），侦察核实前显示；被声称击沉的舰不在列表里。 */
+  claimed_tags?: string[]
+  /** 对这艘敌舰的累计声称命中发数（未核实）。 */
+  claimed_hits?: number
   contact_stale_turns?: number
 }
 
@@ -468,6 +472,8 @@ export interface AirCombatReport {
   claimed_defender_losses?: number
   claimed_ground_losses?: number
   claimed_strike_hits?: number
+  /** 本次空袭新追加的声称战果条目数（small_fire / burning / ammo_explosion / tilt），仅攻击方视角。 */
+  claimed_tag_counts?: Record<string, number>
   enemy_losses_estimated?: boolean
   bda_pending?: boolean
   lost_contact?: boolean
@@ -814,6 +820,8 @@ export interface FactionLosses {
   ship_total?: number
   aircraft_total?: number
   claimed_aircraft?: number
+  /** 按原因拆分的飞机损失：air 空战与防空击落 / ground 地面被毁 / sunk 随舰损失 / other 缺油与事故。敌方明细终局后公开。 */
+  aircraft_by_cause?: Record<string, number>
 }
 
 export interface EnemyAirContact {

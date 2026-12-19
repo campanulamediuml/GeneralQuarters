@@ -81,54 +81,30 @@ func TestConfirmedVPHidesEnemyAircraftUntilFinished(t *testing.T) {
 }
 
 func TestAirCombatFogClaimDistributionAndSkillBias(t *testing.T) {
-	base := State{
-		Map:      MapDefinition{Rows: 10, Cols: 10},
-		RNGState: 101,
-	}
-	if got := rollClaimedAirLosses(&base, 2, 1, 0, true, "0101", nil, false); got != 0 {
+	state := State{Map: MapDefinition{Rows: 10, Cols: 10}, RNGState: 101, Doctrines: map[string]string{"B": "japan"}}
+	if got := rollClaimedAirLosses(&state, "B", 2, 1, 0, true); got != 0 {
 		t.Fatalf("对手为 0 架时声称击落必为 0，实际 %d", got)
 	}
-	if got := rollClaimedAirLosses(&base, 2, 1, 5, false, "0101", nil, false); got != 0 {
+	if got := rollClaimedAirLosses(&state, "B", 2, 1, 5, false); got != 0 {
 		t.Fatalf("未交战时声称击落必为 0，实际 %d", got)
 	}
-
-	runAvg := func(skill string, night, aaOnly bool) (avg float64, sawDiff bool) {
-		total := 0
-		const trials = 500
-		observers := []*AirUnit{{AircraftState: AircraftState{Skill: skill}}}
-		if aaOnly {
-			observers = nil
+	// 实际击落 1、打伤/驱散 3：基数 2.5，日军系数 1–5 → 声称 3–13，且必须有波动。
+	total, variants := 0, map[int]bool{}
+	const trials = 500
+	for i := 0; i < trials; i++ {
+		st := State{Map: MapDefinition{Rows: 10, Cols: 10}, Night: i%2 == 0, RNGState: uint64(i+1)*2654435761 + 99, Doctrines: map[string]string{"B": "japan"}}
+		claimed := rollClaimedAirLosses(&st, "B", 1, 3, 6, true)
+		if claimed < 3 || claimed > 13 {
+			t.Fatalf("声称击落应落在 3–13：got=%d", claimed)
 		}
-		for i := 0; i < trials; i++ {
-			st := State{
-				Map:      MapDefinition{Rows: 10, Cols: 10},
-				Night:    night,
-				RNGState: uint64(i+1)*2654435761 + 99,
-			}
-			// 实际击落 1、打伤/驱散 3、对手总计 6 架
-			claimed := rollClaimedAirLosses(&st, 1, 3, 6, true, "0101", observers, aaOnly)
-			if claimed > 7 {
-				t.Fatalf("声称击落超过上限 opposingTotal+max(1,destroyed)=7：got=%d", claimed)
-			}
-			if claimed != 1 {
-				sawDiff = true
-			}
-			total += claimed
-		}
-		return float64(total) / trials, sawDiff
+		variants[claimed] = true
+		total += claimed
 	}
-
-	rookieAvg, rookieDiff := runAvg(PilotRookie, false, false)
-	aceAvg, aceDiff := runAvg(PilotAce, false, false)
-	nightAAAvg, _ := runAvg(PilotRegular, true, true)
-	if !rookieDiff || !aceDiff {
-		t.Fatalf("空战声称应存在误报波动：rookieDiff=%v aceDiff=%v", rookieDiff, aceDiff)
+	if len(variants) < 5 {
+		t.Fatalf("空战声称应存在波动：variants=%v", variants)
 	}
-	if rookieAvg <= aceAvg {
-		t.Fatalf("新手误报率应高于精锐王牌：rookieAvg=%.2f aceAvg=%.2f", rookieAvg, aceAvg)
-	}
-	if nightAAAvg <= aceAvg {
-		t.Fatalf("夜间纯防空误报率应高于晴天精锐空战：nightAAAvg=%.2f aceAvg=%.2f", nightAAAvg, aceAvg)
+	if avg := float64(total) / trials; avg < 6 || avg > 10 {
+		t.Fatalf("日军声称均值应约 8：avg=%.2f", avg)
 	}
 }
 

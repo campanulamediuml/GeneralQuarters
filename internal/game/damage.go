@@ -138,6 +138,7 @@ func sinkUnit(state *State, unit *Unit) []EngineEvent {
 			aircraft.Returning = true
 			continue
 		}
+		noteAircraftLossCause(state, id, LossCauseSunk)
 		delete(state.Aircraft, id)
 	}
 	delete(state.Units, unit.ID)
@@ -447,6 +448,7 @@ func applySevereDamageResult(state *State, unit *Unit, result string) []EngineEv
 		sort.Strings(ids)
 		for index := 0; index < 2 && len(ids) > 0; index++ {
 			selected := nextUint64(&state.RNGState) % uint64(len(ids))
+			noteAircraftLossCause(state, ids[selected], LossCauseSunk)
 			delete(state.Aircraft, ids[selected])
 			unit.Card.Aircraft--
 			ids = append(ids[:selected], ids[selected+1:]...)
@@ -510,6 +512,7 @@ func destroyAircraftGroup(state *State, carrier *Unit, group []*AirUnit, count i
 		victim := remaining[pick]
 		names = append(names, victim.Model)
 		carrier.Card.Aircraft--
+		noteAircraftLossCause(state, victim.ID, LossCauseSunk)
 		delete(state.Aircraft, victim.ID)
 		remaining = append(remaining[:pick], remaining[pick+1:]...)
 	}

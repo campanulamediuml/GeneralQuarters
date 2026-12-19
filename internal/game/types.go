@@ -688,6 +688,10 @@ type Unit struct {
 	// DamageMasked 为 true 时表示内部精确生命值与损管细节已脱敏。
 	ObservedDamage string `json:"observed_damage,omitempty"`
 	DamageMasked   bool   `json:"damage_masked,omitempty"`
+	// ClaimedTags / ClaimedHits 是观测方飞行员对这艘敌舰的声称战果（small_fire / burning / ammo_explosion / tilt）
+	// 与累计声称命中发数，核实前叠在敌舰投影上；己方与观战视角不带。
+	ClaimedTags  []string `json:"claimed_tags,omitempty"`
+	ClaimedHits int      `json:"claimed_hits,omitempty"`
 }
 
 type DistanceHex struct {
@@ -938,6 +942,20 @@ type FleetContact struct {
 	LastObserverTurn int      `json:"last_observer_turn,omitempty"`
 	IsPhantom        bool     `json:"is_phantom,omitempty"`
 	ExpiresTurn      int      `json:"expires_turn,omitempty"`
+	// ShipClaims 是观测方对编队内各舰的声称战果（按舰船 ID），由空袭生成，侦察核实后清除。
+	ShipClaims map[string]*ShipClaimState `json:"ship_claims,omitempty"`
+}
+
+// ShipClaimState 是观测方对一艘敌舰的"飞行员战果报告"：真实可见战果与虚报混在一起，
+// 被连续观测时按阵营逐回合核实，核实前叠在该舰的投影上。
+type ShipClaimState struct {
+	Sunk bool     `json:"sunk,omitempty"`
+	Tags []string `json:"tags,omitempty"`
+	// Hits 是历次空袭累计的声称命中发数。
+	Hits int `json:"hits,omitempty"`
+	// ObservedTurns 是生成或追加声称以来被连续观测的回合数；跟踪断开时清零。
+	ObservedTurns int `json:"observed_turns,omitempty"`
+	Turn          int `json:"turn,omitempty"`
 }
 
 // StrikeTarget 是本次空袭的目标类型：舰船（对舰攻击）或机场（对地攻击）。
@@ -1048,13 +1066,13 @@ type AirCombatReport struct {
 	ClaimedDefenderLosses int            `json:"claimed_defender_losses,omitempty"`
 	ClaimedGroundLosses   int            `json:"claimed_ground_losses,omitempty"`
 	ClaimedStrikeHits     int            `json:"claimed_strike_hits,omitempty"`
-	// ClaimedSunk / ClaimedCrippled 是攻击方对舰战果的注水宣称：只出现在攻击方摘要里，
-	// 不计 VP，真实击沉仍走残骸与 4 级复查的确认链路。防守方与观战视角清零。
-	ClaimedSunk           int            `json:"claimed_sunk,omitempty"`
-	ClaimedCrippled       int            `json:"claimed_crippled,omitempty"`
-	// ClaimedSunkTypes / ClaimedCrippledTypes 是宣称里按舰种的明细（CV/CVL/CVE 分别计），只出现在攻击方视角。
-	ClaimedSunkTypes      map[string]int `json:"claimed_sunk_types,omitempty"`
-	ClaimedCrippledTypes  map[string]int `json:"claimed_crippled_types,omitempty"`
+	// ClaimedSunk 是攻击方对舰战果的注水宣称里"击沉"的舰数：只出现在攻击方摘要里，
+	// 不计 VP，真实击沉仍走残骸与核实确认链路。防守方与观战视角清零。
+	ClaimedSunk int `json:"claimed_sunk,omitempty"`
+	// ClaimedSunkTypes 是宣称击沉里按舰种的明细（CV/CVL/CVE 分别计），只出现在攻击方视角。
+	ClaimedSunkTypes map[string]int `json:"claimed_sunk_types,omitempty"`
+	// ClaimedTagCounts 是本次空袭新追加的声称战果条目数（小型火灾 / 起火燃烧 / 弹药库爆炸 / 进水倾斜），只出现在攻击方视角。
+	ClaimedTagCounts map[string]int `json:"claimed_tag_counts,omitempty"`
 	EnemyLossesEstimated  bool           `json:"enemy_losses_estimated,omitempty"`
 	BDAPending            bool           `json:"bda_pending,omitempty"`
 	LostContact           bool           `json:"lost_contact,omitempty"`

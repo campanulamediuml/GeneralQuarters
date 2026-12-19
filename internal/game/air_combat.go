@@ -211,6 +211,7 @@ func applyAircraftHit(state *State, aircraft Aircraft) (string, []EngineEvent) {
 		lightLoad := probabilityRoll(&state.RNGState) >= rulesFor(*state, core.Faction).DamagedNoLightLoadChance
 		events = append(events, jettisonAircraftLoadout(aircraft, lightLoad)...)
 	case "摧毁":
+		noteAircraftLossCause(state, core.ID, LossCauseAir)
 		switch aircraft.(type) {
 		case *AirUnit:
 			delete(state.Aircraft, core.ID)
@@ -1347,15 +1348,8 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 		}
 	}
 	report.ShipsHit = fleetHits
-	report.ClaimedStrikeHits = rollClaimedStrikeHits(state, report.StrikeHits, report.BombAttempts, coord)
 	if bdaFogEnabled(*state) && !report.SupplyStrike {
-		sunkShips := 0
-		for _, unit := range ships {
-			if current := state.Units[unit.ID]; current == nil || current.Strength <= 0 {
-				sunkShips++
-			}
-		}
-		applyClaimedShipResults(state, &report, sunkShips, ships, coord, attackers)
+		applyStrikeShipClaims(state, &report, fleetID, ships)
 	}
 	lostContact := bdaFogEnabled(*state) && survivingAttackers(state, attackers) == 0 && !reconTrackingFleetAtTarget(*state, faction, fleetID)
 	report.LostContact = lostContact
@@ -1374,8 +1368,8 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 	finalizeAirCombatFog(state, &report, attackers, defenders, true, func(r *AirCombatReport) (string, string) {
 		var atkText, defText string
 		shipClaim := ""
-		if bdaFogEnabled(*state) && r.Target != string(StrikeTargetAir) && !r.SupplyStrike && (r.BombAttempts > 0 || r.ClaimedSunk > 0 || r.ClaimedCrippled > 0) {
-			shipClaim = "，" + claimedShipResultText(ShipClaim{Sunk: r.ClaimedSunk, Crippled: r.ClaimedCrippled, SunkTypes: r.ClaimedSunkTypes, CrippledTypes: r.ClaimedCrippledTypes})
+		if bdaFogEnabled(*state) && r.Target != string(StrikeTargetAir) && !r.SupplyStrike && r.BombAttempts > 0 {
+			shipClaim = "，" + claimedShipResultText(r)
 		}
 		if r.LostContact {
 			atkText = fmt.Sprintf("%s空袭%s：攻击编队全部失联，未能传回空袭战果报告（攻击方%s）", coord, r.TargetName, airLossText(r, true))
@@ -1578,15 +1572,8 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 		}
 	}
 	report.ShipsHit = fleetHits
-	report.ClaimedStrikeHits = rollClaimedStrikeHits(state, report.StrikeHits, report.BombAttempts, coord)
 	if bdaFogEnabled(*state) && !report.SupplyStrike {
-		sunkShips := 0
-		for _, unit := range ships {
-			if current := state.Units[unit.ID]; current == nil || current.Strength <= 0 {
-				sunkShips++
-			}
-		}
-		applyClaimedShipResults(state, &report, sunkShips, ships, coord, attackers)
+		applyStrikeShipClaims(state, &report, fleetID, ships)
 	}
 	report.LostContact = bdaFogEnabled(*state) && survivingAttackers(state, attackers) == 0 && !reconTrackingFleetAtTarget(*state, aircraft.Faction, fleetID)
 	if bdaFogEnabled(*state) && report.BombAttempts > 0 {
@@ -1603,8 +1590,8 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 	finalizeAirCombatFog(state, &report, attackers, defenders, true, func(r *AirCombatReport) (string, string) {
 		var atkText, defText string
 		shipClaim := ""
-		if bdaFogEnabled(*state) && r.Target != string(StrikeTargetAir) && !r.SupplyStrike && (r.BombAttempts > 0 || r.ClaimedSunk > 0 || r.ClaimedCrippled > 0) {
-			shipClaim = "，" + claimedShipResultText(ShipClaim{Sunk: r.ClaimedSunk, Crippled: r.ClaimedCrippled, SunkTypes: r.ClaimedSunkTypes, CrippledTypes: r.ClaimedCrippledTypes})
+		if bdaFogEnabled(*state) && r.Target != string(StrikeTargetAir) && !r.SupplyStrike && r.BombAttempts > 0 {
+			shipClaim = "，" + claimedShipResultText(r)
 		}
 		if r.LostContact {
 			atkText = fmt.Sprintf("%s带弹侦察突袭%s：侦察机失联，未能传回战果报告（攻击方%s）", coord, r.TargetName, airLossText(r, true))
@@ -1704,6 +1691,7 @@ func triggerDeckCrashAccident(state *State, carrier *Unit) []EngineEvent {
 			pick := int(nextUint64(&state.RNGState) % uint64(len(onDeck)))
 			victimID := onDeck[pick]
 			onDeck = append(onDeck[:pick], onDeck[pick+1:]...)
+			noteAircraftLossCause(state, victimID, LossCauseAir)
 			delete(state.Aircraft, victimID)
 			destroyed++
 		}
@@ -1734,6 +1722,7 @@ func resolveLandingRisk(state *State, aircraft *AirUnit, host *Unit) (bool, []En
 	}
 	// 摔毁的算子从来没有真正上舰：它在放飞时就已经从 Card.Aircraft 里扣掉了，
 	// 这里再加回去等于凭空多出一架，机库计数会一路涨到"21/18"，还会挡住后续转场和回收。
+	noteAircraftLossCause(state, aircraft.ID, LossCauseOther)
 	delete(state.Aircraft, aircraft.ID)
 	events := []EngineEvent{{Type: "air_landing_crash", Audience: aircraft.Faction, Text: fmt.Sprintf("%s备用油透支（剩余%d），着舰失败，算子损毁", model, reserve)}}
 	if host != nil && IsCarrier(host) && !aircraft.Seaplane && reserve <= -2 {
@@ -1845,6 +1834,7 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 		if aircraft.Range() > 0 {
 			return []EngineEvent{{Type: "air_loiter", Audience: aircraft.Faction, Text: fmt.Sprintf("%s失去母舰且无可用甲板，在空中盘旋（剩余航程%d）", aircraft.Model, aircraft.Range())}}
 		}
+		noteAircraftLossCause(state, aircraft.ID, LossCauseOther)
 		delete(state.Aircraft, aircraft.ID)
 		return []EngineEvent{{Type: "air_destroyed", Audience: aircraft.Faction, Text: aircraft.Model + "失去母舰且无可用甲板或机场，燃油耗尽，航空算子被摧毁"}}
 	}
@@ -1897,6 +1887,7 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 	}
 	if aircraft.Faction == "B" && aircraft.Damaged && host.ID != aircraft.OriginCarrierID {
 		model := aircraft.Model
+		noteAircraftLossCause(state, aircraft.ID, LossCauseOther)
 		delete(state.Aircraft, aircraft.ID)
 		return append(emergencyEvents, EngineEvent{Type: "damaged_diversion_crash", Audience: aircraft.Faction, Text: fmt.Sprintf("%s受损，备降非出击母舰%s时因舰务协同失败坠毁", model, host.Name)})
 	}
@@ -1909,6 +1900,7 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 	// 舰队自带的水上飞机也走这条；水上飞机基地的回场由 landAtAirfield 单独处理。
 	if state.Night && probabilityRoll(&state.RNGState) < 70 {
 		model := aircraft.Model
+		noteAircraftLossCause(state, aircraft.ID, LossCauseOther)
 		delete(state.Aircraft, aircraft.ID)
 		return append(append(emergencyEvents, riskEvents...), EngineEvent{Type: "night_landing_crash", Audience: aircraft.Faction, Text: model + "夜间降落失败，撞上甲板"})
 	}
@@ -2018,9 +2010,8 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 			report.ClaimedDefenderLosses = 0
 			report.ClaimedGroundLosses = 0
 			report.ClaimedSunk = 0
-			report.ClaimedCrippled = 0
 			report.ClaimedSunkTypes = nil
-			report.ClaimedCrippledTypes = nil
+			report.ClaimedTagCounts = nil
 			if report.DefenderSummary != "" {
 				report.Summary = report.DefenderSummary
 			}
@@ -2030,22 +2021,4 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 		return report
 	}
 	return report
-}
-
-// applyClaimedShipResults 给对舰空袭报告填入攻击方的注水宣称：击沉/重创数与按舰种的明细；
-// 一发都没命中却仍然报功时，目击命中估测至少要撑得起宣称的舰船数。
-func applyClaimedShipResults(state *State, report *AirCombatReport, sunkShips int, ships []Unit, coord string, attackers []*AirUnit) {
-	targetTypes := make([]string, 0, len(ships))
-	for _, ship := range ships {
-		targetTypes = append(targetTypes, ship.Type)
-	}
-	claim := rollClaimedShipResults(state, report.AttackerFaction, sunkShips, report.DamageHits, report.StrikeHits, report.BombAttempts, len(ships), targetTypes, coord, attackers)
-	if claim.Sunk+claim.Crippled <= 0 {
-		return
-	}
-	report.ClaimedSunk, report.ClaimedCrippled = claim.Sunk, claim.Crippled
-	report.ClaimedSunkTypes, report.ClaimedCrippledTypes = claim.SunkTypes, claim.CrippledTypes
-	if report.StrikeHits == 0 && report.ClaimedStrikeHits < claim.Sunk+claim.Crippled {
-		report.ClaimedStrikeHits = min(claim.Sunk+claim.Crippled, max(report.BombAttempts, 1))
-	}
 }

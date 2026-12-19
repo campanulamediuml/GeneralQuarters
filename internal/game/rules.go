@@ -89,13 +89,17 @@ type FactionRules struct {
 	SurpriseYearBonus    int
 	// FailedSurpriseTorpedoChance：夜间日军雷击队突袭失败后仍抢先齐射一轮鱼雷的概率（%）。
 	FailedSurpriseTorpedoChance float64
-	// 对舰战果宣称的夸大程度（战果迷雾）：
-	// ClaimZeroHitChance 是一发都没命中时仍然报功的概率（%）；
-	// ClaimOverrun 是宣称总数允许超过目标舰船实际数量的幅度（也是"被命中"的航母可以多出几艘）；
-	// ClaimCarrierHype 越高，宣称里越爱点名航母。
-	ClaimZeroHitChance float64
-	ClaimOverrun       int
-	ClaimCarrierHype   float64
+	// 战果宣称的夸大程度（战果迷雾）。每次空战、每次空袭各摇一个 [ClaimKillMin, ClaimKillMax] 的系数，
+	// 乘在击落数或命中数上；ClaimMissHitChance 是没被命中的目标舰仍被报"命中"的概率（%）；
+	// ClaimFakeDamageChance 是每艘被声称命中的舰被追加一条虚构战果（火灾/弹药爆炸/倾斜/沉没）的概率（%）；
+	// ClaimVerifyBase / ClaimVerifyStep 是被侦察机或水面目视连续观测时，声称被核实为真实战果的基础概率（%）
+	// 与每多观测一回合的增量（%）；最终成功率再乘观测机组的熟练度和目标所在格的天气、天色系数。
+	ClaimKillMin          float64
+	ClaimKillMax          float64
+	ClaimMissHitChance    float64
+	ClaimFakeDamageChance float64
+	ClaimVerifyBase       float64
+	ClaimVerifyStep       float64
 }
 
 // opposingFaction 返回对手阵营。规则里"敌方雷达/敌方 CAP"都得靠它，
@@ -141,8 +145,12 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		DeckDestroyChance:         1,
 		HeavyAADivisor:            2,
 		RadarCAPChance:            100,
-		ClaimOverrun:              1,
-		ClaimCarrierHype:          25,
+		ClaimKillMin:              1,
+		ClaimKillMax:              1.5,
+		ClaimMissHitChance:        20,
+		ClaimFakeDamageChance:     25,
+		ClaimVerifyBase:           50,
+		ClaimVerifyStep:           25,
 	}
 	switch doctrine {
 	case DoctrineJapan:
@@ -158,10 +166,14 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.FailedSurpriseTorpedoChance = 25
 		rules.HeavyAADivisor = 4
 		rules.OxygenTorpedo = true
-		// 日军飞行队的战果宣称夸大得更严重：没命中也可能报"命中敌航母数艘"，宣称可以超过目标实际舰船数。
-		rules.ClaimZeroHitChance = 50
-		rules.ClaimOverrun = 3
-		rules.ClaimCarrierHype = 70
+		// 日军飞行队的战果宣称夸大得更严重：一夜之间能"击沉"几十艘航母，第二天还能再报几十艘；
+		// 判读能力弱，战果核实也更慢。
+		rules.ClaimKillMin = 1
+		rules.ClaimKillMax = 5
+		rules.ClaimMissHitChance = 50
+		rules.ClaimFakeDamageChance = 50
+		rules.ClaimVerifyBase = 25
+		rules.ClaimVerifyStep = 12.5
 		if night {
 			rules.SurpriseNightBonus = 1
 		}
@@ -184,6 +196,10 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.DeckCycle = true
 		rules.ArmedDiveBomberRecon = true
 		rules.SurpriseRadarBonus = 1
+		rules.ClaimKillMin = 1
+		rules.ClaimKillMax = 2
+		rules.ClaimMissHitChance = 10
+		rules.ClaimFakeDamageChance = 10
 		if year > 0 && year < 1944 {
 			rules.EarlyRadarPenalty = 20
 		}
