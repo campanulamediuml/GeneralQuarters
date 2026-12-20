@@ -478,20 +478,33 @@ func isCAPStatus(status string) bool {
 	return status == "cap" || status == "cover"
 }
 
-// capCoord 是 CAP 当前实际所在空域：前出中优先用前出点，其次是巡逻点，最后回落到母舰。
+// capCoord 是 CAP 当前实际所在空域：前出中优先用前出点；空中掩护真实逐格飞到掩护点，
+// 在哪就在哪参战（以前也回落到母舰坐标，掩护别支舰队时它永远够不着目标，母舰被炸时反而隔空参战）；
+// 其余回落到岗位。
 func capCoord(state State, aircraft Aircraft) string {
-	core := aircraft.Core()
-	// CAP 待命永远守在母舰头上（覆盖周围 1 hex）：舰队机动后巡逻空域跟着走，
-	// 否则舰队开出去几格，CAP 还留在放飞时的旧位置，等于舰队裸奔。
-	// 只有雷达引导前出拦截（ForwardCoord）才会离开本队上空。
 	if unit, ok := aircraft.(*AirUnit); ok {
 		if unit.ForwardCoord != "" {
 			return unit.ForwardCoord
 		}
-		// 空中掩护是真实逐格飞到掩护点的远程 CAP：它在哪就在哪参战，不跟母舰走。
-		// 以前也回落到母舰坐标，掩护别支舰队时它永远够不着目标，母舰被炸时反而隔空参战。
 		if unit.Status == "cover" {
 			return unit.Coord
+		}
+	}
+	return capPatrolCoord(state, aircraft)
+}
+
+// capPatrolCoord 是 CAP 的空中岗位：前出接敌后要回到的那一格。
+// 舰载 CAP 待命永远守在母舰头上（覆盖周围 1 hex）：舰队机动后巡逻空域跟着走，
+// 否则舰队开出去几格，CAP 还留在放飞时旧位置，等于舰队裸奔。
+// 空中掩护是真实逐格飞到掩护点的远程 CAP：岗位是掩护点，不跟母舰走。
+// 机场 CAP／掩护的岗位是任务指定的目标空域（陆基投影的 CarrierID 是机场 ID，Units 里查不到）。
+func capPatrolCoord(state State, aircraft Aircraft) string {
+	core := aircraft.Core()
+	if unit, ok := aircraft.(*AirUnit); ok {
+		if unit.Status == "cover" || state.Units[unit.CarrierID] == nil {
+			if unit.TargetCoord != "" {
+				return unit.TargetCoord
+			}
 		}
 		if carrier := state.Units[unit.CarrierID]; carrier != nil {
 			return carrier.Coord
@@ -501,6 +514,25 @@ func capCoord(state State, aircraft Aircraft) string {
 		return core.PatrolCoord
 	}
 	return core.Coord
+}
+
+// capForwardInterceptNeed 返回 CAP 前出到 coord 接敌、再飞回岗位、之后照常回家所需的主油航程。
+// 去程从算子当前实际空域起算：上一波拦截还没飞回岗位的 CAP 再接一次，不能按岗位重复计费。
+func capForwardInterceptNeed(state State, aircraft *AirUnit, coord string) int {
+	outbound := Distance(capCoord(state, aircraft), coord)
+	back := Distance(coord, capPatrolCoord(state, aircraft))
+	home := 0
+	if hasRTBDestination(state, aircraft) {
+		home = rtbDistanceFrom(state, aircraft, capPatrolCoord(state, aircraft))
+	}
+	return outbound + back + home
+}
+
+// canForwardIntercept 判断 CAP 是否还烧得起一趟前出拦截（规则书 210 行）。
+// 普通 CAP 巡逻在主油只够回家时就自动回收；雷达前出不能绕过这条线把已经该回家的
+// 战斗机再派出去两格——去程、回程和回到岗位后的返航都要由主油覆盖，不能动用备用油。
+func canForwardIntercept(state State, aircraft *AirUnit, coord string) bool {
+	return aircraft.AvailableRange() >= capForwardInterceptNeed(state, aircraft, coord)
 }
 
 // capUnavailableReason 解释目标上空为什么没有可作战 CAP。

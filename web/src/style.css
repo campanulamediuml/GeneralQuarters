@@ -706,3 +706,33 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
 .map-wreckage .wreck-cross{stroke:#e3a857;stroke-width:1.6;stroke-linecap:round}
 .map-wreckage .wreck-count{fill:#ffd87a;font:700 8px 'Rajdhani',sans-serif}
 .masked-note{display:block;margin-top:2px;color:#93aba7;font-size:11px}
+
+/* 昼夜海面：白天浅色、夜里深色，地图本身就能看出现在是不是夜间 */
+.hex-map .hex-cell polygon{fill:#2b5d6c;stroke:#51889a}
+.hex-map .hex-cell:hover polygon{fill:#38778a}
+.hex-map .hex-cell.terrain-island polygon{fill:#4b5d45;stroke:#8a9d72}
+.hex-map .hex-cell.terrain-shoal polygon{fill:#3d727f;stroke:#7fb3b9;stroke-dasharray:3 2}
+.hex-map .hex-cell.legal polygon{fill:#2a6b55;stroke:#a3f0c4}
+.hex-map .hex-cell.legal:hover polygon{fill:#35856a}
+.hex-map .hex-cell.drop-hover polygon{fill:#3a8f6c;stroke:#c5f5d8}
+.hex-map .coord-label{fill:#1c3d48}
+.hex-map .terrain-label{fill:#d2dfc6}
+.hex-map .hex-wind{stroke:#10333d;opacity:.5}
+.hex-map .wx-icon{fill:#f2f8fb;fill-opacity:.62}
+.hex-map .wx-icon[data-weather="2"]{fill-opacity:.72}
+.hex-map .wx-icon[data-weather="3"]{fill-opacity:.78}
+.map-canvas{background-color:#1f4b58;background-image:radial-gradient(#0e2a3355 .7px,transparent .7px)}
+.hex-map.night .hex-cell polygon{fill:#0a1720;stroke:#203744}
+.hex-map.night .hex-cell:hover polygon{fill:#122530}
+.hex-map.night .hex-cell.terrain-island polygon{fill:#27352f;stroke:#4f6150}
+.hex-map.night .hex-cell.terrain-shoal polygon{fill:#11262e;stroke:#2d4b54}
+.hex-map.night .hex-cell.legal polygon{fill:#1e4a42;stroke:#7ad5a4}
+.hex-map.night .hex-cell.legal:hover polygon{fill:#2c6653}
+.hex-map.night .hex-cell.drop-hover polygon{fill:#32775b;stroke:#b0efc6}
+.hex-map.night .coord-label{fill:#405c66}
+.hex-map.night .terrain-label{fill:#91a398}
+.hex-map.night .hex-wind{stroke:#7fa6b0;opacity:.6}
+.hex-map.night .wx-icon{fill:#cfe0e8;fill-opacity:.40}
+.hex-map.night .wx-icon[data-weather="2"]{fill-opacity:.52}
+.hex-map.night .wx-icon[data-weather="3"]{fill-opacity:.58}
+.map-canvas.night{background-color:#060e13;background-image:radial-gradient(#26434b44 .7px,transparent .7px)}

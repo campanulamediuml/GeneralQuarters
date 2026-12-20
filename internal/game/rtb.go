@@ -56,6 +56,22 @@ func rtbDistance(state State, aircraft *AirUnit) int {
 	return Distance(aircraft.Coord, dest)
 }
 
+// rtbDistanceFrom 返回从指定空域（而不是算子当前坐标）回到返航目的地所需的航程。
+// CAP 前出拦截前要算"飞回巡逻点之后还够不够回家"，这时算子还停在巡逻点上。
+func rtbDistanceFrom(state State, aircraft *AirUnit, from string) int {
+	dest := rtbDestination(state, aircraft)
+	if dest == "" || aircraft == nil || from == "" {
+		return 0
+	}
+	if from == dest {
+		return 0
+	}
+	if steps, ok := flightPathLength(state, aircraft, from, dest); ok {
+		return steps
+	}
+	return Distance(from, dest)
+}
+
 // hostageAirfieldRtb 是机场飞机版本的返航距离。
 func airfieldRtbDistance(state State, aircraft *AirfieldAirUnit) int {
 	if aircraft == nil {

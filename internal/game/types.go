@@ -499,6 +499,8 @@ const runwaySortiesPerTurn = 12
 type AirfieldAirUnit struct {
 	AircraftState
 	AirfieldID string `json:"airfield_id"`
+	// ForwardCoord 是雷达引导前出的接敌点：拦截结算时记下，下一回合从这里逐格飞回岗位。
+	ForwardCoord string `json:"forward_coord,omitempty"`
 	// DeckService 表示美军循环侦察机正在跑道原地热加油整备。
 	DeckService bool `json:"deck_service"`
 }

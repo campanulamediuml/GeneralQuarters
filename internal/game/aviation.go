@@ -2447,19 +2447,30 @@ func advanceSingleCarrierAircraft(state *State, aircraft *AirUnit, processedAtta
 			events = append(events, EngineEvent{Type: "cap_diversion", Audience: aircraft.Faction, Text: aircraft.Model + "失去母舰，转向最近的可用甲板或机场"})
 			break
 		}
-		// 前出拦截的 CAP：拦截结束后飞回巡逻点（来回距离实际消耗航程）
+		// 前出拦截的 CAP：拦截结束后飞回岗位（来回距离实际消耗航程）
 		if aircraft.ForwardCoord != "" {
-			patrol := aircraft.PatrolCoord
-			if patrol == "" {
-				patrol = state.Units[aircraft.CarrierID].Coord
+			patrol := capPatrolCoord(*state, aircraft)
+			back := Distance(aircraft.ForwardCoord, patrol)
+			// 回到岗位后还得留够回家的主油（母舰可能已经开远）：不够就从接敌点直接返航，
+			// 和巡逻时"主油只够回家就自动回收"是同一条线，不能靠烧备用油硬撑回岗位。
+			if hasRTBDestination(*state, aircraft) && aircraft.AvailableRange()-back <= rtbDistanceFrom(*state, aircraft, patrol) {
+				aircraft.Coord = aircraft.ForwardCoord
+				aircraft.ForwardCoord = ""
+				aircraft.Returning = true
+				events = append(events, EngineEvent{Type: "cap_rtb", Audience: aircraft.Faction, Text: fmt.Sprintf("%s完成前出拦截，剩余航程%d不够先回%s再返航，从接敌点直接返航", aircraft.Model, aircraft.AvailableRange(), patrol)})
+				events = append(events, advanceAircraftReturn(state, aircraft)...)
+				break
 			}
-			if Distance(aircraft.ForwardCoord, patrol) <= 2 {
-				aircraft.Spend(Distance(aircraft.ForwardCoord, patrol))
+			if back <= 2 {
+				aircraft.Spend(back)
 				aircraft.ForwardCoord = ""
 				events = append(events, EngineEvent{Type: "cap_return_patrol", Audience: aircraft.Faction, Text: aircraft.Model + "完成前出拦截，返回" + patrol + "巡逻"})
 			} else {
-				// 超出一个回合的返程距离时按 1 格/回合推进，最后落在巡逻点上
-				aircraft.ForwardCoord = nextFlightCoord(*state, aircraft, patrol)
+				// 超出一个回合的返程距离时按 1 格/回合推进，最后落在岗位上；
+				// 航线要从前出点起算，按算子自己的 Coord（母舰格）算是从终点往终点走。
+				step := *aircraft
+				step.Coord = aircraft.ForwardCoord
+				aircraft.ForwardCoord = nextFlightCoord(*state, &step, patrol)
 				aircraft.Spend(1)
 			}
 		} else {

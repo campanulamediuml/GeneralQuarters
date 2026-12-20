@@ -50,6 +50,8 @@ const props = defineProps<{
   /** 已确认的海面沉船残骸记录 */
   wreckages?: Wreckage[]
   turn?: number
+  /** 夜间：海面换成深色，和白天浅色海面形成昼夜对比 */
+  night?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -1092,7 +1094,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
   </div>
   <!-- 摄像机层：+ / − 只改 viewBox，拖动地图改 viewBox 原点；滚轮不再改变缩放。 -->
   <div class="map-scroll">
-  <svg ref="mapElement" class="hex-map" :class="{ panning: mapPanning }" :viewBox="viewBox" :data-zoom="zoom.toFixed(1)" role="img" aria-label="沙盒海图" @pointerdown="startMapPan" @click.capture="onMapClickCapture">
+  <svg ref="mapElement" class="hex-map" :class="{ panning: mapPanning, night: props.night }" :viewBox="viewBox" :data-zoom="zoom.toFixed(1)" role="img" aria-label="沙盒海图" @pointerdown="startMapPan" @click.capture="onMapClickCapture">
   <defs>
     <!-- 天气图案符号：云朵 / 水滴 / 闪电。按 hex 半径 17 的坐标系画，使用时整体缩放。 -->
     <symbol id="wx-cloud" overflow="visible">

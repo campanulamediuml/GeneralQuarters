@@ -383,7 +383,7 @@ onUnmounted(() => {
     <p v-if="problem" class="watch-problem" :class="{ fatal: status === 'error' }">{{ problem }}</p>
 
     <main v-if="state" class="watch-body">
-      <section class="watch-map">
+      <section class="watch-map" :class="{ night: state.clock?.night }">
         <HexMap
           :map="state.map"
           :fleets="fleets"
@@ -407,6 +407,7 @@ onUnmounted(() => {
           :sub-battles="state.sub_battles || []"
           :wreckages="state.wreckages || []"
           :turn="state.turn"
+          :night="Boolean(state.clock?.night)"
           @select-unit="selectUnit"
           @select-airfield="selectAirfield"
           @inspect-airfield="selectAirfield"
@@ -656,7 +657,8 @@ onUnmounted(() => {
 .watch-problem { margin: 10px 18px 0; color: #e6b35c; font-size: 13px; }
 .watch-problem.fatal { color: #f08a7c; }
 .watch-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; padding: 12px; min-height: 0; }
-.watch-map { position: relative; min-height: 60vh; border: 1px solid rgba(255,255,255,.07); border-radius: 10px; overflow: hidden; background: #0b1c22; }
+.watch-map { position: relative; min-height: 60vh; border: 1px solid rgba(255,255,255,.07); border-radius: 10px; overflow: hidden; background: #1f4b58; }
+.watch-map.night { background: #060e13; }
 .watch-detail { position: absolute; top: 52px; right: 12px; width: min(300px, 36%); max-height: calc(100% - 64px); overflow: auto; background: rgba(9, 22, 27, .97); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 8px 10px; box-shadow: 0 18px 40px rgba(0,0,0,.45); }
 .watch-detail > header { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .watch-detail h2 { margin: 3px 0 0; font-size: 14px; }

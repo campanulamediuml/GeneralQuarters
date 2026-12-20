@@ -2591,6 +2591,9 @@ func projectGroundTaskIntoAircraft(state *State, taskID string) func() {
 			original.Loadout = unit.Loadout
 			original.Fuel = unit.Fuel
 			original.RemainingRange = unit.ReportedRange()
+			// 雷达前出点也要写回：去程的油已经扣了，下一回合必须从前出点逐格飞回岗位再扣回程，
+			// 以前丢掉这一位，机场 CAP 前出拦截只花去程的油、人却从没离开过机场上空。
+			original.ForwardCoord = unit.ForwardCoord
 			delete(state.Aircraft, unit.ID)
 		}
 		for id, snap := range snapshot {
@@ -2753,6 +2756,11 @@ func advanceGroundPatrol(state *State, aircraft *AirfieldAirUnit, kind string) [
 	for _, member := range members {
 		if member.Returning {
 			continue
+		}
+		// 雷达前出拦截后先落到前出点，再照常逐格飞回岗位、逐格扣油（去程的油在拦截时已经扣）。
+		if member.ForwardCoord != "" {
+			member.Coord = member.ForwardCoord
+			member.ForwardCoord = ""
 		}
 		// 空中掩护跟着被掩护的舰队走：舰队移动后把掩护点更新到它当前位置。
 		if kind == "cover" {
@@ -3459,7 +3467,9 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 		DeckCycle: aircraft.DeckCycle,
 		// WarnedIntercept 也要投影：路上被雷达截获的陆基编队，空袭结算时才认得出"已被提前发现"。
 		CycleOptOut: aircraft.CycleOptOut, WarnedIntercept: aircraft.WarnedIntercept}, CarrierID: aircraft.AirfieldID,
-		DeckService: aircraft.DeckService,
+		// 前出点也要带进投影：同一回合第二波来袭时 CAP 会重新投影，丢了这一位就会按岗位再扣一次去程油。
+		ForwardCoord: aircraft.ForwardCoord,
+		DeckService:  aircraft.DeckService,
 
 		Confusion: aircraft.Damaged,
 	}
@@ -3524,9 +3534,13 @@ func forwardIntercept(state *State, faction, coord string, attackers []*AirUnit,
 	}
 	restoreDefenders := projectDefendingGroundAir(state, defender, coord, 2)
 	defer restoreDefenders()
-	groups := capGroupsWithin(*state, defender, coord, 2)
+	events := []EngineEvent{}
+	groups, held := capGroupsAbleToIntercept(*state, capGroupsWithin(*state, defender, coord, 2), coord)
+	if held > 0 {
+		events = append(events, EngineEvent{Type: "cap_fuel_held", Audience: defender, Text: fmt.Sprintf("雷达已截获来袭编队，但 %d 个 CAP 算子主油不够前出往返，留在巡逻点待命", held)})
+	}
 	if len(groups) == 0 {
-		return nil
+		return events
 	}
 	report := AirCombatReport{
 		ID:               fmt.Sprintf("air-intercept-%x", nextUint64(&state.RNGState)),
@@ -3548,7 +3562,6 @@ func forwardIntercept(state *State, faction, coord string, attackers []*AirUnit,
 	if len(defenders) > 0 {
 		recordCAPAirEngagement(state, defender, attackers, coord)
 	}
-	events := []EngineEvent{}
 	for _, group := range groups {
 		events = append(events, resolveDogfight(state, attackers, group, &report)...)
 	}
@@ -3583,23 +3596,20 @@ func forwardIntercept(state *State, faction, coord string, attackers []*AirUnit,
 		state.AirCombats = state.AirCombats[len(state.AirCombats)-20:]
 	}
 	events = append(events, airCombatResolvedEvents(*state, report)...)
-	// CAP 自动前出：记录前出点（最多 2 hex），覆盖原来的巡逻点；前出+返回都按实际距离扣航程。
-	// 被击中或弹药耗尽自动返航的 CAP 已由 resolveDogfight 置 Returning，这里不再改动；
-	// 剩余航程不够返航的也直接返航。
+	// CAP 自动前出：记录前出点（最多 2 hex），覆盖原来的岗位；前出+返回都按实际距离扣航程。
+	// 被击中或弹药耗尽自动返航的 CAP 已由 resolveDogfight 置 Returning，回程走返航流程。
 	for _, group := range groups {
 		for _, aircraft := range group {
 			if state.Aircraft[aircraft.ID] == nil {
 				continue
 			}
-			patrol := aircraft.PatrolCoord
-			if patrol == "" {
-				patrol = capCoord(*state, aircraft)
-			}
 			// 只扣去程：回程由下一回合 CAP 分支按实际距离扣，之前这里一次扣了往返(2d)，
 			// 下一回合回巡逻点又扣一次 d，同一趟拦截被收了 3d 的油。
-			aircraft.Spend(Distance(patrol, coord))
+			// 去程从算子当前实际空域算：上一波还没飞回岗位就再接一次的 CAP，不能按岗位重复计费。
+			outbound := Distance(capCoord(*state, aircraft), coord)
+			aircraft.Spend(outbound)
 			aircraft.ForwardCoord = coord
-			if Distance(patrol, coord) > 0 {
+			if outbound > 0 {
 				// 真的挪了位置才算"本回合已前出"，回程由下一回合扣油；
 				// 本来就在目标上空的 CAP 不标记，正常参与这一轮空袭的 CAP 结算。
 				aircraft.InterceptedThisTurn = true
@@ -3612,6 +3622,27 @@ func forwardIntercept(state *State, faction, coord string, attackers []*AirUnit,
 	}
 	events = append(events, airCombatViewEvents(*state, "cap_intercepted", report)...)
 	return events
+}
+
+// capGroupsAbleToIntercept 从拦截范围内的 CAP 里只留下烧得起一趟往返的算子，返回可派出的编组和被留下的算子数。
+// 以前只看距离：主油只剩一点、下一回合就该自动回收的 CAP 也会被派出去两格，回程只能烧备用油。
+func capGroupsAbleToIntercept(state State, groups [][]*AirUnit, coord string) ([][]*AirUnit, int) {
+	ready := [][]*AirUnit{}
+	held := 0
+	for _, group := range groups {
+		able := make([]*AirUnit, 0, len(group))
+		for _, aircraft := range group {
+			if canForwardIntercept(state, aircraft, coord) {
+				able = append(able, aircraft)
+				continue
+			}
+			held++
+		}
+		if len(able) > 0 {
+			ready = append(ready, able)
+		}
+	}
+	return ready, held
 }
 
 // —— 岸轰（规则书 499–516 行）——

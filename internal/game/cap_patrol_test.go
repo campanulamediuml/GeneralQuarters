@@ -1,6 +1,9 @@
 package game
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestCAPProtectsSevenHexesAroundPatrol 规则：CAP 掩护自己所在 hex 及周围 1 hex（共 7 格），判定按巡逻点。
 func TestCAPProtectsSevenHexesAroundPatrol(t *testing.T) {
@@ -104,6 +107,218 @@ func TestCAPReturnsToPatrol(t *testing.T) {
 	AdvanceAviation(&state)
 	if cap.ForwardCoord != "" {
 		t.Fatalf("前出 1 hex 应一回合内返回巡逻点：%s", cap.ForwardCoord)
+	}
+}
+
+// TestForwardInterceptNeedsRoundTripFuel 前出拦截的油量门槛：去程 + 回程 + 回到岗位后返航都要由主油覆盖。
+// 舰载 CAP 守在母舰上空（回家距离 0），门槛就是往返；空中掩护还要留够从掩护点回母舰的油。
+func TestForwardInterceptNeedsRoundTripFuel(t *testing.T) {
+	state := sandboxState(t)
+	state.Units["b-cv-01"].Coord = "0608"
+	far := coordAtDistance(t, state, "0608", 2)
+	cap := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
+		Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", RemainingRange: 4, MaxRange: 13,
+		PatrolCoord: "0608"}, CarrierID: "b-cv-01"}
+	if !canForwardIntercept(state, cap, far) {
+		t.Fatal("主油正好够往返的前出应放行")
+	}
+	cap.SetRange(3)
+	if canForwardIntercept(state, cap, far) {
+		t.Fatal("主油不够往返的前出应留在巡逻点")
+	}
+	// 上一波还没飞回岗位就再接一次：去程从前出点算，不再按岗位重复计费
+	cap.ForwardCoord = far
+	cap.SetRange(2)
+	if !canForwardIntercept(state, cap, far) {
+		t.Fatalf("已在前出点的 CAP 再接敌只需回程 2 格，主油 %d 应放行", cap.AvailableRange())
+	}
+	cap.SetRange(1)
+	if canForwardIntercept(state, cap, far) {
+		t.Fatal("前出点上主油不够回程的不应再接敌")
+	}
+	cap.ForwardCoord = ""
+	// 空中掩护的岗位离母舰 2 格：回到掩护点后还得留够回母舰的油，门槛 = 去程 + 回程 + 2
+	coverPoint := coordAtDistance(t, state, "0608", 1)
+	cap.Status = "cover"
+	cap.Coord = coverPoint
+	cap.TargetCoord = coverPoint
+	near := Neighbors(coverPoint)[0]
+	cap.SetRange(2)
+	if canForwardIntercept(state, cap, near) {
+		t.Fatal("掩护机回到掩护点后不够回母舰的前出应拒绝")
+	}
+	cap.SetRange(3)
+	if !canForwardIntercept(state, cap, near) {
+		t.Fatal("掩护机主油够去程、回程和返航的前出应放行")
+	}
+	// 机场 CAP 的岗位是机场上空，投影后门槛同样是往返
+	ground := &AirfieldAirUnit{AircraftState: AircraftState{ID: "g-cap", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
+		Strength: 2, TaskID: "g-cap", TaskKind: "cap", Coord: "0608", TargetCoord: "0608", OriginCoord: "0608", RemainingRange: 3, MaxRange: 13},
+		AirfieldID: "tst-af"}
+	projected := groundAirUnit(state, ground)
+	if canForwardIntercept(state, &projected, far) {
+		t.Fatal("机场 CAP 主油不够往返的前出应留在机场上空")
+	}
+	projected.SetRange(4)
+	if !canForwardIntercept(state, &projected, far) {
+		t.Fatal("机场 CAP 主油够往返的前出应放行")
+	}
+}
+
+// TestRadarContactHoldsCAPShortOfFuel 回归：雷达截获、引导也成功，但主油不够前出往返的 CAP 留在巡逻点，
+// 不扣油、不接战；"已被提前发现"照常生效。
+func TestRadarContactHoldsCAPShortOfFuel(t *testing.T) {
+	for seed := uint64(1); seed <= 200; seed++ {
+		state := sandboxState(t)
+		state.Year = 1944
+		state.Doctrines["B"] = DoctrineUS
+		state.Units["b-cv-01"].Coord = "0608"
+		far := coordAtDistance(t, state, "0608", 2)
+		attacker := &AirUnit{AircraftState: AircraftState{ID: "atk", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+			Strength: 2, AirCombat: 1, AntiShip: 4, TaskID: "atk", TaskKind: "attack", Coord: far, TargetCoord: "0608", RemainingRange: 10, MaxRange: 12}, CarrierID: "a2-cv-01"}
+		cap := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
+			Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", RemainingRange: 3, MaxRange: 13,
+			PatrolCoord: "0608"}, CarrierID: "b-cv-01"}
+		state.Aircraft = map[string]*AirUnit{attacker.ID: attacker, cap.ID: cap}
+		state.RNGState = seed
+		events := interceptIncoming(&state, "A", far, []*AirUnit{attacker}, "B")
+		if !hasEventType(events, "radar_contact") {
+			continue
+		}
+		if hasEventType(events, "cap_intercepted") || len(state.AirCombats) != 0 {
+			t.Fatalf("油不够的 CAP 不应被派出接敌：seed=%d events=%v", seed, events)
+		}
+		if !hasEventType(events, "cap_fuel_held") {
+			t.Fatalf("应提示 CAP 因油量不足留在巡逻点：%v", events)
+		}
+		if cap.ForwardCoord != "" || cap.AvailableRange() != 3 {
+			t.Fatalf("未前出的 CAP 不应被扣油或挪位：forward=%s range=%d", cap.ForwardCoord, cap.AvailableRange())
+		}
+		if !attacker.WarnedIntercept {
+			t.Fatal("截获成功仍应标记\"已被提前发现\"")
+		}
+		return
+	}
+	t.Fatal("200 个种子里没有出现雷达截获 + 引导都通过的结算，用例前提不成立")
+}
+
+// TestRadarContactForwardsCAPWithRoundTripFuel 主油够往返的 CAP 照常前出：去程只扣去程的油，
+// 回程下一回合补扣，回到巡逻点后主油耗尽才自动回收。
+func TestRadarContactForwardsCAPWithRoundTripFuel(t *testing.T) {
+	for seed := uint64(1); seed <= 400; seed++ {
+		state := sandboxState(t)
+		state.Year = 1944
+		state.Doctrines["B"] = DoctrineUS
+		state.Units["b-cv-01"].Coord = "0608"
+		far := coordAtDistance(t, state, "0608", 2)
+		attacker := &AirUnit{AircraftState: AircraftState{ID: "atk", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack",
+			Strength: 1, AirCombat: 1, AntiShip: 4, TaskID: "atk", TaskKind: "attack", Coord: far, TargetCoord: "0608", RemainingRange: 10, MaxRange: 12}, CarrierID: "a2-cv-01"}
+		cap := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
+			Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", RemainingRange: 5, MaxRange: 13,
+			PatrolCoord: "0608"}, CarrierID: "b-cv-01"}
+		state.Aircraft = map[string]*AirUnit{attacker.ID: attacker, cap.ID: cap}
+		state.RNGState = seed
+		events := interceptIncoming(&state, "A", far, []*AirUnit{attacker}, "B")
+		if !hasEventType(events, "cap_intercepted") {
+			continue
+		}
+		if state.Aircraft[cap.ID] == nil || cap.Returning {
+			continue // 被击落或被打回的另算，换一个种子
+		}
+		if cap.AvailableRange() != 3 || cap.ForwardCoord != far {
+			t.Fatalf("前出 2 格应只扣去程：range=%d forward=%s", cap.AvailableRange(), cap.ForwardCoord)
+		}
+		delete(state.Aircraft, attacker.ID)
+		events = AdvanceAviation(&state)
+		if cap.Returning || cap.ForwardCoord != "" || cap.AvailableRange() != 1 {
+			t.Fatalf("回程 2 格应一回合飞回巡逻点并扣回程的油：returning=%v forward=%s range=%d events=%v", cap.Returning, cap.ForwardCoord, cap.AvailableRange(), events)
+		}
+		AdvanceAviation(&state)
+		if cap.AvailableRange() != 0 {
+			t.Fatalf("巡逻一回合应扣 1：range=%d", cap.AvailableRange())
+		}
+		events = AdvanceAviation(&state)
+		if !hasEventType(events, "cap_rtb") {
+			t.Fatalf("主油耗尽后应自动回收：%v", events)
+		}
+		return
+	}
+	t.Fatal("400 个种子里没有出现雷达引导成功且 CAP 完好前出的结算，用例前提不成立")
+}
+
+// TestForwardedCAPRTBsWhenCarrierMovedAway 母舰在前出拦截期间开远：回到岗位后主油不够回家，
+// 直接从接敌点返航，而不是烧备用油先绕回岗位。
+func TestForwardedCAPRTBsWhenCarrierMovedAway(t *testing.T) {
+	state := sandboxState(t)
+	carrier := state.Units["b-cv-01"]
+	carrier.Coord = "0608"
+	far := coordAtDistance(t, state, "0608", 2)
+	cap := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
+		Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", Coord: "0608", RemainingRange: 3, MaxRange: 13,
+		PatrolCoord: "0608"}, CarrierID: "b-cv-01", ForwardCoord: far}
+	state.Aircraft = map[string]*AirUnit{cap.ID: cap}
+	// 母舰开到离接敌点 4 格处：主油 3 不够先回岗位再回家
+	carrier.Coord = coordAtDistance(t, state, far, 4)
+	events := AdvanceAviation(&state)
+	if !cap.Returning || cap.ForwardCoord != "" {
+		t.Fatalf("母舰开远后应从前出点直接返航：returning=%v forward=%s", cap.Returning, cap.ForwardCoord)
+	}
+	if Distance(cap.Coord, carrier.Coord) >= 4 {
+		t.Fatalf("返航应从接敌点朝母舰飞：coord=%s carrier=%s", cap.Coord, carrier.Coord)
+	}
+	found := false
+	for _, event := range events {
+		if event.Type == "cap_rtb" && strings.Contains(event.Text, "从接敌点直接返航") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("应报“从接敌点直接返航”：%v", events)
+	}
+}
+
+// TestForwardedCAPReturnsStepByStepWhenCarrierMovedFar 母舰开远但油还够：回程逐格飞向前出点朝母舰的方向，
+// 航线从前出点起算，而不是按算子自己的（母舰格）坐标原地打转。
+func TestForwardedCAPReturnsStepByStepWhenCarrierMovedFar(t *testing.T) {
+	state := sandboxState(t)
+	carrier := state.Units["b-cv-01"]
+	carrier.Coord = "0608"
+	far := coordAtDistance(t, state, "0608", 2)
+	cap := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
+		Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", Coord: "0608", RemainingRange: 20, MaxRange: 20,
+		PatrolCoord: "0608"}, CarrierID: "b-cv-01", ForwardCoord: far}
+	state.Aircraft = map[string]*AirUnit{cap.ID: cap}
+	carrier.Coord = coordAtDistance(t, state, far, 4)
+	AdvanceAviation(&state)
+	if cap.Returning || cap.ForwardCoord == "" {
+		t.Fatalf("油够时应逐格飞回岗位：returning=%v forward=%s", cap.Returning, cap.ForwardCoord)
+	}
+	if Distance(cap.ForwardCoord, carrier.Coord) != 3 || cap.AvailableRange() != 19 {
+		t.Fatalf("回程应朝母舰推进 1 格并扣 1：forward=%s range=%d", cap.ForwardCoord, cap.AvailableRange())
+	}
+}
+
+// TestGroundCAPReturnsFromForwardIntercept 机场 CAP 前出拦截后，前出点和去程油量要写回机场算子，
+// 下一回合从前出点飞回机场上空并扣回程的油。
+func TestGroundCAPReturnsFromForwardIntercept(t *testing.T) {
+	state := sandboxState(t)
+	state.Airfields["tst-af"] = &Airfield{ID: "tst-af", Faction: "B", Name: "测试机场", Type: AirfieldMedium,
+		Coord: "0608", Strength: 20, MaxStrength: 20, Runways: 2}
+	cap := &AirfieldAirUnit{AircraftState: AircraftState{ID: "g-cap", Faction: "B", Kind: "fighter", Model: "A6M", Status: "cap",
+		Strength: 2, AirCombat: 5, TaskID: "g-cap", TaskKind: "cap", Coord: "0608", TargetCoord: "0608", OriginCoord: "0608",
+		RemainingRange: 10, MaxRange: 13}, AirfieldID: "tst-af"}
+	state.GroundAir = map[string]*AirfieldAirUnit{cap.ID: cap}
+	restore := projectGroundTaskIntoAircraft(&state, "g-cap")
+	projected := state.Aircraft["g-cap"]
+	projected.ForwardCoord = "0609"
+	projected.Spend(1)
+	restore()
+	if cap.ForwardCoord != "0609" || cap.AvailableRange() != 9 {
+		t.Fatalf("前出点和去程油量应写回机场算子：forward=%s range=%d", cap.ForwardCoord, cap.AvailableRange())
+	}
+	events := advanceGroundPatrol(&state, cap, "cap")
+	if cap.Coord != "0608" || cap.ForwardCoord != "" || cap.AvailableRange() != 8 {
+		t.Fatalf("机场 CAP 应从前出点飞回机场上空并扣回程：coord=%s forward=%s range=%d events=%v", cap.Coord, cap.ForwardCoord, cap.AvailableRange(), events)
 	}
 }
 
