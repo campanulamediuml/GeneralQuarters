@@ -184,7 +184,7 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 		{"af-a-pby-3727", "af-b-h6k-0414"},
 		{"af-a-pby-2737", "af-b-h6k-1404"},
 	}
-	// 中央两个相邻的投送点：2020 只收日军的货，2121 只收美军的货，互为中心对称。
+	// 中央两个相邻的投送点：2021 只收日军的货，2120 只收美军的货，互为中心对称。
 	depots := state.Airfields
 	if depots["af-b-central-depot"] == nil || depots["af-a-central-depot"] == nil {
 		t.Fatalf("缺少中央投送点：%v", depots)
