@@ -707,32 +707,26 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
 .map-wreckage .wreck-count{fill:#ffd87a;font:700 8px 'Rajdhani',sans-serif}
 .masked-note{display:block;margin-top:2px;color:#93aba7;font-size:11px}
 
-/* 昼夜只让海格略微明暗变化；地图容器保持暗色，侦察扇面沿用同一透明度。
+/* 白天沿用默认配色，夜间只把地形压暗一档；坐标和风向昼夜统一浅色。
    只能选中地块底板 .hex-fill：侦察扇面 .recon-tint 也是格内 polygon，写成 .hex-cell polygon 会把扇面一起涂成海面色。 */
-.hex-map .hex-fill{fill:#234651;stroke:#3d6875}
-.hex-map .hex-cell:hover .hex-fill{fill:#2c5965}
-.hex-map .hex-cell.terrain-island .hex-fill{fill:#3b4d40;stroke:#71836a}
-.hex-map .hex-cell.terrain-shoal .hex-fill{fill:#315762;stroke:#63939d;stroke-dasharray:3 2}
+.hex-map .hex-fill{fill:#102830;stroke:#34505a}
+.hex-map .hex-cell:hover .hex-fill{fill:#183942}
+.hex-map .hex-cell.terrain-island .hex-fill{fill:#34463e;stroke:#6b8066}
+.hex-map .hex-cell.terrain-shoal .hex-fill{fill:#173c42;stroke:#4b7775;stroke-dasharray:3 2}
 .hex-map .hex-cell.legal .hex-fill{fill:#2a6b55;stroke:#a3f0c4}
 .hex-map .hex-cell.legal:hover .hex-fill{fill:#35856a}
 .hex-map .hex-cell.drop-hover .hex-fill{fill:#3a8f6c;stroke:#c5f5d8}
-.hex-map .coord-label{fill:#17333d}
-.hex-map .terrain-label{fill:#c7d5bd}
-.hex-map .hex-wind{stroke:#10333d;opacity:.5}
-.hex-map .wx-icon{fill:#e2edf0;fill-opacity:.55}
-.hex-map .wx-icon[data-weather="2"]{fill-opacity:.65}
-.hex-map .wx-icon[data-weather="3"]{fill-opacity:.72}
+.hex-map .coord-label{fill:#dce7e3}
+.hex-map .terrain-label{fill:#91a398}
+.hex-map .hex-wind{stroke:#d4e2de;opacity:.65}
 .map-canvas,.map-canvas.night{background-color:#0b1b20;background-image:radial-gradient(#26434b44 .7px,transparent .7px)}
-.hex-map.night .hex-fill{fill:#142c36;stroke:#2b4854}
-.hex-map.night .hex-cell:hover .hex-fill{fill:#1b3843}
-.hex-map.night .hex-cell.terrain-island .hex-fill{fill:#2b3a33;stroke:#4f6150}
-.hex-map.night .hex-cell.terrain-shoal .hex-fill{fill:#1d3943;stroke:#3d626d;stroke-dasharray:3 2}
+.hex-map.night .hex-fill{fill:#0c2029;stroke:#2b4854}
+.hex-map.night .hex-cell:hover .hex-fill{fill:#112a33}
+.hex-map.night .hex-cell.terrain-island .hex-fill{fill:#28372f;stroke:#4f6150}
+.hex-map.night .hex-cell.terrain-shoal .hex-fill{fill:#112f35;stroke:#3d626d;stroke-dasharray:3 2}
 .hex-map.night .hex-cell.legal .hex-fill{fill:#1e4a42;stroke:#7ad5a4}
 .hex-map.night .hex-cell.legal:hover .hex-fill{fill:#2c6653}
 .hex-map.night .hex-cell.drop-hover .hex-fill{fill:#32775b;stroke:#b0efc6}
-.hex-map.night .coord-label{fill:#55717b}
-.hex-map.night .terrain-label{fill:#a7b5aa}
-.hex-map.night .hex-wind{stroke:#7fa6b0;opacity:.6}
-.hex-map.night .wx-icon{fill:#cfe0e8;fill-opacity:.45}
-.hex-map.night .wx-icon[data-weather="2"]{fill-opacity:.55}
-.hex-map.night .wx-icon[data-weather="3"]{fill-opacity:.65}
+.hex-map.night .coord-label{fill:#dce7e3}
+.hex-map.night .terrain-label{fill:#91a398}
+.hex-map.night .hex-wind{stroke:#d4e2de;opacity:.65}
