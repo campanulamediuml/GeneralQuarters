@@ -1,6 +1,8 @@
 import { label } from './display'
 import type { DistanceReference, Order, Unit } from './types'
 
+const shipTypeOrder = ['CV', 'CVL', 'CVE', 'BB', 'BC', 'CA', 'CL', 'DD', 'TRS']
+
 export interface FleetGroup extends Unit {
   fleet_id: string
   members: Unit[]
@@ -41,14 +43,22 @@ export function contactCapitalsLabel(capitals?: string[]) {
   return (capitals || []).map((key) => label('contact_capital', key)).join('/')
 }
 
+export function fleetTypeLabel(fleet: { members?: { type: string }[]; type?: string }) {
+  const present = new Set((fleet.members || []).map((member) => member.type))
+  if (!present.size && fleet.type) present.add(fleet.type)
+  const known = shipTypeOrder.filter((type) => present.has(type))
+  const other = [...present].filter((type) => !shipTypeOrder.includes(type)).sort()
+  return [...known, ...other].join(' ')
+}
+
 /** 地图标签 / 敌军面板标题共用的一行情报摘要。 */
-export function contactIntelLabel(fleet: { contact_level?: number; contact_size?: string; contact_capitals?: string[]; name?: string }) {
+export function contactIntelLabel(fleet: { contact_level?: number; contact_size?: string; contact_capitals?: string[]; members?: { type: string }[]; type?: string }) {
   const level = fleet.contact_level || 0
   if (level <= 0) return ''
   if (level === 1) return label('contact_level', '1')
   const size = contactSizeLabel(fleet.contact_size)
   if (level === 2) return size
-  if (level >= 4) return fleet.name || ''
+  if (level >= 4) return fleetTypeLabel(fleet)
   const capitals = contactCapitalsLabel(fleet.contact_capitals)
   return capitals ? `${size} · ${capitals}` : size
 }
@@ -66,9 +76,8 @@ export function groupFleets(units: Unit[], orders: Order[]) {
   }
   const fleets: FleetGroup[] = []
   for (const [id, members] of groups) {
-    const typeOrder = ['CV', 'CVL', 'CVE', 'BB', 'BC', 'CA', 'CL', 'DD', 'TRS']
     members.sort((a, b) => {
-      const typeRank = typeOrder.indexOf(a.type) - typeOrder.indexOf(b.type)
+      const typeRank = shipTypeOrder.indexOf(a.type) - shipTypeOrder.indexOf(b.type)
       return typeRank || a.id.localeCompare(b.id)
     })
     const leader = members[0]

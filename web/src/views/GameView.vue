@@ -111,7 +111,7 @@ const strikeTargets = computed<StrikeTarget[]>(() => {
   const fleets_ = fleets.value.filter((fleet) => fleet.faction !== state.value?.you.faction).map((fleet) => ({
     coord: fleet.coord,
     fleet_id: fleet.fleet_id,
-    label: `${fleet.fleet_name || fleet.name} · ${fleet.count}艘 · ${fleet.coord}${fleet.contact_level ? ` · 情报${fleet.contact_level}` : ''}`,
+    label: `${contactIntelLabel(fleet) || '敌方舰队'} · ${fleet.count}艘 · ${fleet.coord}${fleet.contact_level ? ` · 情报${fleet.contact_level}` : ''}`,
     count: fleet.count,
     contact_level: fleet.contact_level,
   }))
@@ -137,9 +137,8 @@ const selectedFleet = computed(() => ownFleets.value.find((fleet) => fleet.id ==
 // 舰队里的货：运输船，以及带上了物资的其他舰船（比如执行运输任务的驱逐舰）。
 const selectedFleetTransports = computed(() => selectedFleet.value?.members.filter((member) => member.type === 'TRS' || member.card.cargo > 0) || [])
 const selectedFleetCargo = computed(() => selectedFleetTransports.value.reduce((sum, member) => sum + (member.card.cargo || 0), 0))
-// 敌方舰队只读查看：情报到 4 级时 members 里有完整编成，点开应该能看见具体舰船和状态，
-// 之前这里只在自己舰队里找，点敌方等于什么都没选中。
-// 敌军面板里 1–3 级用一句话解释"现在能确认什么"，4 级才铺开兵牌。
+// 敌方舰队只读查看：情报到 4 级时 members 里有完整编成，可以查看舰种和外部状态；
+// 具体舰名不进入玩家侧展示。敌军面板里 1–3 级用一句话解释"现在能确认什么"，4 级才铺开兵牌。
 function enemyIntelNote(fleet: FleetGroup) {
   const level = fleet.contact_level || 0
   const verify = fleet.contact_confirmed ? '（已复核）' : '（单机初报·未证实，舰数/舰种可能存在误差，建议补充侦察复核）'
@@ -334,7 +333,24 @@ const draftEscortShortfall = computed(() => {
   return result
 })
 const draftInvalid = computed(() => Object.keys(draftEscortShortfall.value).length > 0)
-const orderedEvents = computed(() => [...(state.value?.events || [])].reverse())
+function displayEventText(text: string) {
+  const faction = state.value?.you?.faction
+  if (!faction) return text
+  const enemy = faction === 'A' ? 'B' : 'A'
+  const identities = new Map<string, string>()
+  for (const unit of state.value?.units || []) {
+    if (unit.faction === enemy) identities.set(unit.name, unit.type)
+  }
+  const losses = state.value?.losses?.[enemy]
+  for (const ship of [...(losses?.ships || []), ...(losses?.crippled || [])]) identities.set(ship.name, ship.type)
+  for (const wreck of state.value?.wreckages || []) {
+    if (wreck.faction === enemy) identities.set(wreck.ship_name, wreck.ship_type)
+  }
+  return [...identities.entries()]
+    .sort(([left], [right]) => right.length - left.length)
+    .reduce((result, [name, type]) => name ? result.split(name).join(type) : result, text)
+}
+const orderedEvents = computed(() => [...(state.value?.events || [])].reverse().map((event) => ({ ...event, text: displayEventText(event.text) })))
 // 新事件里出现"挂载不适合这个任务"就弹一条浮动提示：这类命令服务端照收，只是干不了活。
 const lastLoadoutHintID = ref(0)
 watch(() => state.value?.events?.at(-1), (event) => {
@@ -349,7 +365,7 @@ const entryNotice = computed(() => {
   try {
     if (sessionStorage.getItem(entryNoticeSeenKey) === String(event.id)) return ''
   } catch { /* 隐私模式下仅按当前页面的关闭状态去重 */ }
-  return event.text
+  return displayEventText(event.text)
 })
 function dismissEntryNotice() {
   const event = latestEntryNotice.value
@@ -1578,10 +1594,10 @@ const aircraftScoreRule = computed(() => {
               </section>
               <section v-if="inspectedFleet" class="fleet-workbench enemy-fleet-workbench" :data-fleet-id="inspectedFleet.fleet_id">
                 <header><div><span class="section-kicker">ENEMY CONTACT · {{ inspectedFleet.coord }}</span><h2>{{ contactIntelLabel(inspectedFleet) }}</h2><small>情报{{ inspectedFleet.contact_level || 0 }}级{{ (inspectedFleet.contact_level || 0) >= 4 ? (enemyDamageOpen ? ' · 外部目视战损 · 点击一行查看角色卡' : ' · 编成已判明 · 点击舰船查看角色卡') : (inspectedFleet.contact_confirmed ? ' · 已复核' : ' · 初报待核实') }}<template v-if="inspectedFleet.contact_bda_pending"> · 战损待补充侦察核实（BDA）</template><template v-if="inspectedFleet.contact_observed_turn"> · 上次观测 T{{ inspectedFleet.contact_observed_turn }}</template><template v-if="inspectedFleet.move_knots"> · 估计航速 约{{ inspectedFleet.move_knots }}节</template></small></div><div class="fleet-workbench-actions"><button v-if="(inspectedFleet.contact_level || 0) >= 4" class="enemy-damage-toggle" :aria-pressed="enemyDamageOpen" @click="enemyDamageOpen = !enemyDamageOpen">{{ enemyDamageOpen ? '查看编成' : '查看损伤' }}</button><button v-if="(inspectedFleet.contact_level || 0) >= 4 && !enemyDamageOpen" @click="counterSide = counterSide === 'front' ? 'back' : 'front'">{{ counterSide === 'front' ? '查看兵牌背面' : '查看兵牌正面' }}</button><button aria-label="关闭" @click="selectedID = ''">×</button></div></header>
-                <div v-if="(inspectedFleet.contact_level || 0) >= 4 && !enemyDamageOpen" class="fleet-counter-grid"><button v-for="member in inspectedFleet.members" :key="member.id" class="fleet-counter-button" :class="{ active: selectedUnit?.id === member.id }" :data-ship-id="member.id" @click="selectFleetMember(member)"><ShipCounter :unit="member" :side="counterSide" /></button></div>
+                <div v-if="(inspectedFleet.contact_level || 0) >= 4 && !enemyDamageOpen" class="fleet-counter-grid"><button v-for="member in inspectedFleet.members" :key="member.id" class="fleet-counter-button" :class="{ active: selectedUnit?.id === member.id }" :data-ship-id="member.id" @click="selectFleetMember(member)"><ShipCounter :unit="member" :side="counterSide" mask-name /></button></div>
                 <div v-else-if="(inspectedFleet.contact_level || 0) >= 4" class="enemy-damage-list">
                   <button v-for="row in enemyDamageRows" :key="row.member.id" class="enemy-damage-row" :class="{ active: selectedUnit?.id === row.member.id, wrecked: !row.member.damage_masked && row.member.strength <= 0 }" :data-ship-id="row.member.id" :title="[...row.details, ...row.hits].join('、') || '外部目视无明显损伤'" @click="selectFleetMember(row.member)">
-                    <span class="enemy-damage-name"><b>{{ row.member.name }}</b><code>{{ row.member.type }}</code></span>
+                    <span class="enemy-damage-name"><b>{{ row.member.type }}</b></span>
                     <template v-if="row.member.damage_masked">
                       <strong class="enemy-damage-value">{{ observedDamageText(row.member.observed_damage) }}</strong>
                     </template>
@@ -1621,7 +1637,7 @@ const aircraftScoreRule = computed(() => {
               </section>
               <aside v-if="selectedUnit && shipDetailOpen" class="side-card selection-card map-selection-card">
                 <div class="side-card-head"><span class="section-kicker">SHIP DETAIL</span><button aria-label="关闭舰船详情" @click="shipDetailOpen = false">×</button></div>
-                <div class="selected-detail"><ShipCard :key="selectedUnit.id" :unit="selectedUnit" /></div>
+                <div class="selected-detail"><ShipCard :key="selectedUnit.id" :unit="selectedUnit" :mask-name="selectedUnit.faction !== state.you.faction" /></div>
               </aside>
               <details class="map-lobby-panel">
                 <summary><span>战局 / 房间</span><b>{{ readyCount }} / {{ state.players.length }} 就绪</b></summary>
@@ -1756,7 +1772,7 @@ const aircraftScoreRule = computed(() => {
             <ul v-else class="score-lines">
               <li v-for="(line, index) in scoreDetail.mineRows" :key="line.kind + '-' + index">
                 <span class="score-line-tag">{{ scoreLineTag(line) }}</span>
-                <p>{{ line.text }}<small v-if="line.turn">（T{{ line.turn }}）</small></p>
+                <p>{{ displayEventText(line.text) }}<small v-if="line.turn">（T{{ line.turn }}）</small></p>
                 <b>+{{ formatVP(line.points) }}</b>
               </li>
             </ul>
@@ -1767,7 +1783,7 @@ const aircraftScoreRule = computed(() => {
             <ul v-else class="score-lines">
               <li v-for="(line, index) in scoreDetail.enemyRows" :key="line.kind + '-' + index">
                 <span class="score-line-tag">{{ scoreLineTag(line) }}</span>
-                <p>{{ line.text }}<small v-if="line.turn">（T{{ line.turn }}）</small></p>
+                <p>{{ displayEventText(line.text) }}<small v-if="line.turn">（T{{ line.turn }}）</small></p>
                 <b>+{{ formatVP(line.points) }}</b>
               </li>
             </ul>

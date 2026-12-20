@@ -29,9 +29,7 @@ function factionName(faction?: string) {
 }
 
 function fleetTitle(fleet: FleetGroup) {
-  // 情报没到 4 级时连名字都不能写：按情报标签说"有敌舰/中型舰队"。
-  const level = fleet.contact_level || 0
-  if (level > 0 && level < 4) return contactIntelLabel(fleet) || '敌方舰队'
+  if (!props.spectate && fleet.faction !== props.playerFaction) return contactIntelLabel(fleet) || '敌方舰队'
   return fleet.name || fleet.fleet_name || fleet.fleet_id
 }
 

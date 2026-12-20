@@ -6,7 +6,8 @@ import { label } from '../display'
 import { shipDamageBadges, shipDamageDetailLabels, shipHitRecordLabels } from '../shipDamage'
 import { cycleKnots, formatNumber, speedKnots } from '../format'
 
-const props = defineProps<{ unit: Unit }>()
+const props = withDefaults(defineProps<{ unit: Unit; maskName?: boolean }>(), { maskName: false })
+const displayName = computed(() => props.maskName ? props.unit.type : props.unit.name)
 // 兵牌、详情卡、敌军损伤清单共用同一套损伤标记，避免"图标上看得见、点开卡片反而没有"。
 const badgeList = computed(() => shipDamageBadges(props.unit))
 // 雷达一栏写的是装备，不是状态；损坏以后必须在这里标出来，否则"雷达 对海/对空"看起来跟完好一样。
@@ -69,7 +70,7 @@ function number(value: number) {
 <template>
   <article class="ship-card" :data-definition-id="unit.definition_id">
     <header class="ship-card-head">
-      <div><span class="section-kicker">SHIP CHARACTER CARD</span><h3>{{ unit.name }}</h3></div>
+      <div><span class="section-kicker">SHIP CHARACTER CARD</span><h3>{{ displayName }}</h3></div>
       <span class="ship-class">{{ unit.type }}</span>
     </header>
 
@@ -115,6 +116,6 @@ function number(value: number) {
       <div><b>装甲航母</b><strong>{{ unit.card.armored_carrier ? '是' : '否' }}</strong></div>
     </div>
     <p v-if="unit.card.historical_loss" class="ship-history">历史沉没：{{ unit.card.historical_loss }}</p>
-    <footer><span>沙盒通用舰型 · 测试参数</span><code>{{ unit.definition_id }}</code></footer>
+    <footer><span>沙盒通用舰型 · 测试参数</span><code v-if="!maskName">{{ unit.definition_id }}</code></footer>
   </article>
 </template>

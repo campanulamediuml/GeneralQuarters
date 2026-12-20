@@ -6,7 +6,8 @@ import { counterDamageClass, damageTitles, shipDamageMarkers } from '../shipDama
 import { cycleActionTurns, cycleKnots, formatNumber, speedActionTurns, speedKnots } from '../format'
 import { label } from '../display'
 
-const props = withDefaults(defineProps<{ unit: Unit; side?: 'front' | 'back' }>(), { side: 'front' })
+const props = withDefaults(defineProps<{ unit: Unit; side?: 'front' | 'back'; maskName?: boolean }>(), { side: 'front', maskName: false })
+const displayName = computed(() => props.maskName ? props.unit.type : props.unit.name)
 const markers = computed(() => shipDamageMarkers(props.unit))
 const damageClasses = computed(() => counterDamageClass(props.unit))
 const damageTitle = computed(() => damageTitles(props.unit).join(' / '))
@@ -75,7 +76,7 @@ const maskedStrengthText = computed(() => {
 </script>
 
 <template>
-  <figure class="ship-counter" :class="[`counter-${unit.faction.toLowerCase()}`, unit.card.nation ? `counter-${unit.card.nation}` : '', damageClasses, { armored: unit.card.armored_carrier }]" :data-definition-id="unit.definition_id" :data-side="side" :data-damage="damageTitle || undefined" :title="damageTitle || undefined" :aria-label="`${unit.name}兵牌${side === 'front' ? '正面' : '背面'}${damageTitle ? '，' + damageTitle : ''}`">
+  <figure class="ship-counter" :class="[`counter-${unit.faction.toLowerCase()}`, unit.card.nation ? `counter-${unit.card.nation}` : '', damageClasses, { armored: unit.card.armored_carrier }]" :data-definition-id="unit.definition_id" :data-side="side" :data-damage="damageTitle || undefined" :title="damageTitle || undefined" :aria-label="`${displayName}兵牌${side === 'front' ? '正面' : '背面'}${damageTitle ? '，' + damageTitle : ''}`">
     <div v-if="side === 'front'" class="counter-face counter-front">
       <header class="counter-top">
         <strong>{{ unit.type }}</strong>
@@ -89,7 +90,7 @@ const maskedStrengthText = computed(() => {
         <!-- 损伤标记：橙条=失去动力、白条=推进器受损，垫在剪影后面，和实体卡牌一个画法 -->
         <i v-if="markers.disabled" class="counter-band counter-band-disabled" title="失去动力"></i>
         <i v-else-if="markers.slow" class="counter-band counter-band-slow" :title="fuelExhausted ? '燃料耗尽（极慢）' : markers.slowLabel"></i>
-        <span class="counter-silhouette" :class="{ tilted: markers.tilt, sunk: markers.sunk }" :title="unit.name"><ShipSilhouette :picture="unit.card?.picture" /></span>
+        <span class="counter-silhouette" :class="{ tilted: markers.tilt, sunk: markers.sunk }" :title="displayName"><ShipSilhouette :picture="unit.card?.picture" /></span>
         <!-- 红圈横杠：甲板损伤/摧毁、进水倾斜 -->
         <span v-if="markers.deck || markers.tilt" class="counter-deny" :class="{ destroyed: markers.deckDestroyed }" :title="markers.deck ? (markers.deckDestroyed ? '飞行甲板摧毁' : '飞行甲板损伤') : '进水倾斜'"></span>
         <!-- 起火：烟 + 火焰 -->
@@ -128,6 +129,6 @@ const maskedStrengthText = computed(() => {
         <span v-else></span>
       </footer>
     </div>
-    <figcaption>{{ unit.name }}</figcaption>
+    <figcaption>{{ displayName }}</figcaption>
   </figure>
 </template>

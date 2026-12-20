@@ -3,6 +3,7 @@ import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import type { AirCombatReport } from '../types'
 import { aircraftPictureURL } from '../silhouette-masks'
 import ShipSilhouette from './ShipSilhouette.vue'
+import { fleetTypeLabel } from '../fleet'
 
 // 动画里的算子只用服务端下发的机型图片（content/misc/image/aircraft/*.png）：
 // 战报自带 attacker_pictures / defender_pictures，前端不再按机型名猜剪影。
@@ -77,7 +78,14 @@ const showCAPScene = computed(() => hasCAP.value && !showStrikeScene.value)
 const isStrike = computed(() => showStrikeScene.value && phase.value !== 'resolved')
 const title = computed(() => (isSupplyStrike.value ? '清滩空袭' : isGround.value ? '对地攻击' : '对舰攻击'))
 const subtitle = computed(() => (isSupplyStrike.value ? 'BEACH SUPPLY STRIKE' : isGround.value ? 'AIRFIELD STRIKE' : 'ANTI-SHIP STRIKE'))
-const targetLabel = computed(() => props.report.target_name || (isGround.value ? '敌方机场' : '敌方舰队'))
+const maskShipNames = computed(() => !isGround.value && !isInterceptReport.value && Boolean(props.viewerFaction && props.viewerFaction !== props.report.defender_faction))
+const targetLabel = computed(() => {
+  if (maskShipNames.value) return fleetTypeLabel({ members: props.report.ships || [] }) || '敌方舰队'
+  return props.report.target_name || (isGround.value ? '敌方机场' : '敌方舰队')
+})
+function shipDisplayName(ship: { name: string; type: string }) {
+  return maskShipNames.value ? ship.type : ship.name
+}
 const defenderTitle = computed(() => {
   if (isSupplyStrike.value) return `敌方滩头物资 · ${props.report.defender_faction}`
   if (hasCAP.value) return `CAP 防御 · ${props.report.defender_faction}`
@@ -134,9 +142,11 @@ function bomberLane(index: number) {
   const bomber = (props.report.bombers || [])[index]
   const allocation = props.report.target_allocations?.find((item) => item.attacker === bomber?.attacker)
   const shipIndex = allocation ? fleetShips.value.findIndex((ship) => ship.id === allocation.ship_id) : -1
+  const targetShip = shipIndex >= 0 ? fleetShips.value[shipIndex] : undefined
   const total = Math.max(fleetShips.value.length, 1)
   const lane = shipIndex >= 0 ? (shipIndex + 0.5) / total : (index + 0.5) / Math.max(attacker.value.length, 1)
-  return { left: `${(6 + lane * 78).toFixed(2)}%`, delay: `${(index * 0.12).toFixed(2)}s`, target: allocation?.ship_name || '' }
+  const target = maskShipNames.value ? targetShip?.type || '敌舰' : allocation?.ship_name || ''
+  return { left: `${(6 + lane * 78).toFixed(2)}%`, delay: `${(index * 0.12).toFixed(2)}s`, target }
 }
 </script>
 
@@ -202,8 +212,8 @@ function bomberLane(index: number) {
             <!-- 用和地图兵牌同一套素材画剪影。以前这里套了一层 <svg viewBox>，
                  ShipSilhouette 的蒙版元素在 SVG 命名空间里画不出来，只能退成手绘剪影，
                  看起来和地图上的船牌完全不是一套资源。 -->
-            <span class="fleet-ship-art"><ShipSilhouette :type="ship.type" :name="ship.name" :picture="ship.picture" /></span>
-            <b>{{ ship.name }}</b>
+            <span class="fleet-ship-art"><ShipSilhouette :type="ship.type" :name="shipDisplayName(ship)" :picture="ship.picture" /></span>
+            <b>{{ shipDisplayName(ship) }}</b>
             <small v-if="ship.hits > 0" :key="flashes[ship.id] || 0">{{ ship.attackers.join('/') }} 命中 {{ ship.hits }}</small>
             <small v-else>未受攻击</small>
             <span v-for="hit in ship.hits" :key="'h' + hit" class="hit-flash" :style="{ animationDelay: (hit * 0.14) + 's' }"></span>

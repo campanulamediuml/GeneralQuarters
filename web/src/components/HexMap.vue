@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import type { AirTask, DistanceReference, EnemyAirContact, GameMap, Order, ReconSector, Submarine, SubmarineBattle, Unit, Wreckage } from '../types'
-import { contactCapitalsLabel, contactSizeLabel, fleetOrder, type FleetGroup } from '../fleet'
+import { contactCapitalsLabel, contactSizeLabel, fleetOrder, fleetTypeLabel, type FleetGroup } from '../fleet'
 import { aircraftPictureURL, shipMaskURL } from '../silhouette-masks'
 import { airfieldContactStatus } from '../airfields'
 import { airTaskSpeedLabel } from '../airFormation'
@@ -784,7 +784,10 @@ const wreckageStacks = computed(() => {
   return [...groups.entries()].map(([coord, items]) => ({
     coord,
     items,
-    summary: items.map((w) => `${w.ship_name}（${w.ship_type} · T${w.turn}沉没）`).join('、'),
+    summary: items.map((w) => {
+      const identity = !props.spectate && w.faction !== props.playerFaction ? w.ship_type : `${w.ship_name}（${w.ship_type}）`
+      return `${identity} · T${w.turn}沉没`
+    }).join('、'),
   }))
 })
 function submarineEngaged(unit: FleetGroup) {
@@ -1059,6 +1062,12 @@ onUnmounted(() => {
   endMapPan()
 })
 
+function mapFleetLabel(unit: FleetGroup) {
+  if (unit.contact_level && unit.contact_level < 4) return `情报${unit.contact_level}`
+  if (!props.spectate && unit.faction !== props.playerFaction) return fleetTypeLabel(unit)
+  return unit.name
+}
+
 // 地图上的舰队算子：用服务端下发的舰船卡素材（旗舰 + 次舰），没有素材就不画剪影。
 function leadMasks(unit: FleetGroup) {
   const members = unit.members?.length ? unit.members : [unit as unknown as Unit]
@@ -1213,7 +1222,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
         <path v-if="submarineEngaged(unit)" class="unit-submarine-stripe" d="M-26 14.5h52V18h-52z" />
         <template v-if="unit.contact_level && unit.contact_level < 4">
           <!-- 情报分级：1 级"有敌舰"；2 级只给规模；3 级再加"存在航母/战列舰/重巡"。
-               4 级才画真实剪影和舰名（下面的 unit-name 分支）。 -->
+               4 级画舰船剪影，但玩家视角的敌方标签仍只写舰种。 -->
           <text class="contact-size-label" text-anchor="middle" :y="unit.contact_level >= 3 && unit.contact_capitals?.length ? -1 : 5">{{ unit.contact_level <= 1 ? label('contact_level', '1') : contactSizeLabel(unit.contact_size) }}</text>
           <text v-if="unit.contact_level >= 3 && unit.contact_capitals?.length" class="contact-size-label contact-capitals" text-anchor="middle" y="10">{{ contactCapitalsLabel(unit.contact_capitals) }}</text>
         </template>
@@ -1245,8 +1254,8 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
           <text text-anchor="middle" y="3">BDA?</text>
           <title>曾遭攻击，战损待补充侦察核实</title>
         </g>
-        <!-- 情报 4 级时编成已知，标记上直接写舰队/旗舰名，别再写"情报4"这种没信息量的字。 -->
-        <text class="unit-name" :text-anchor="stackedAt(coord) ? (index === 0 ? 'end' : 'start') : 'middle'" :x="stackedAt(coord) ? (index === 0 ? -10 : 10) : 0" y="34">{{ unit.contact_level && unit.contact_level < 4 ? `情报${unit.contact_level}` : unit.name }}</text>
+        <!-- 情报 4 级显示编成舰种；具体舰名只在己方与全知观战视图出现。 -->
+        <text class="unit-name" :text-anchor="stackedAt(coord) ? (index === 0 ? 'end' : 'start') : 'middle'" :x="stackedAt(coord) ? (index === 0 ? -10 : 10) : 0" y="34">{{ mapFleetLabel(unit) }}</text>
         <text v-if="unit.contact_level && unit.contact_level < 4" class="unit-order" text-anchor="middle" y="48">{{ unit.contact_confirmed ? '已复核' : '初报·待核实' }}</text>
         <text v-else-if="!spectate && unit.faction !== playerFaction && unit.contact_bda_pending" class="unit-order" text-anchor="middle" y="48">战损待核实</text>
         <text v-else-if="moveOrder(unit)" class="unit-order" text-anchor="middle" y="48">预定 → {{ moveOrder(unit)?.coord }}</text>

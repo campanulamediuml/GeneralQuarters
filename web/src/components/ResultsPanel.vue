@@ -103,6 +103,7 @@ const verdictTitle = computed(() => {
                   },
                   damage: {},
                 }"
+                :mask-name="!side.own && !verdict"
               />
               <span class="lost-turn">T{{ ship.turn }} · 沉没</span>
               <span v-if="hitLabels(ship).length" class="lost-hits">{{ hitLabels(ship).join(' · ') }}</span>
@@ -117,7 +118,7 @@ const verdictTitle = computed(() => {
           <p v-if="!side.crippled.length" class="results-empty">无</p>
           <ul v-else class="lost-air-list">
             <li v-for="ship in side.crippled" :key="ship.id || ship.name">
-              <span class="lost-air-model">{{ ship.name }}</span>
+              <span class="lost-air-model">{{ !side.own && !verdict ? ship.type : ship.name }}</span>
               <span class="lost-air-count">T{{ ship.turn }} · {{ ship.reason }}</span>
             </li>
           </ul>
