@@ -482,7 +482,6 @@ export interface AirCombatReport {
   claimed_strike_hits?: number
   /** 本次空袭新追加的声称战果条目数（small_fire / burning / ammo_explosion / tilt），仅攻击方视角。 */
   claimed_tag_counts?: Record<string, number>
-  enemy_losses_estimated?: boolean
   bda_pending?: boolean
   lost_contact?: boolean
   winner: Player['faction'] | 'draw'
@@ -766,13 +765,13 @@ export interface GameView {
   enemy_air?: EnemyAirContact[]
   /** 战果台账：按阵营（A/B）分组的沉没舰船与飞机损失 */
   losses?: Record<string, FactionLosses>
-  /** 战果分：对局中为声称制（飞行员报沉的敌舰、声称击落的敌机都已计入，核实不实才回退），终局后为 100% 真实最终 VP */
+  /** 战果分：对局中按玩家战报累计击沉、重创与击落，终局后为 100% 真实最终 VP */
   scores?: Record<string, number>
   /** 战果分明细：得分阵营 → 逐条来源，加起来就是 scores */
   score_breakdown?: Record<string, ScoreLine[]>
   /** true 表示对局已结束、scores 已 100% 确认（含真实敌机损失与阻止分） */
   scores_final?: boolean
-  /** 对局中提示「击沉与击落按己方战报计入（未确认）；投送分为实时真实值」；终局后为空 */
+  /** 对局中提示击沉、重创与击落按己方战报计入，投送分为实时真实值；终局后为空 */
   scores_note?: string
   /** 对局结果：存在即表示已经结束。level 是 VP 比值给出的等级。 */
   outcome?: { winner?: string; level?: 'draw' | 'tactical' | 'strategic'; reason: string; scores: Record<string, number>; turn: number; turn_cap?: boolean }

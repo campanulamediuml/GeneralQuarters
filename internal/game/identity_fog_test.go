@@ -68,10 +68,11 @@ func TestAirCombatAndScoreTextMaskEnemyShipIdentity(t *testing.T) {
 	if report.TargetName != "CV" || report.Ships[0].Name != "CV" || report.TargetAllocations[0].ShipName != "CV" {
 		t.Fatalf("空战结构化舰名未脱敏：%+v", report)
 	}
-	for _, text := range []string{report.Summary, report.AttackerSummary, report.DefenderSummary} {
-		if strings.Contains(text, "赤城") || !strings.Contains(text, "CV") {
-			t.Fatalf("空战文本未脱敏：%s", text)
-		}
+	if strings.Contains(report.Summary, "赤城") || !strings.Contains(report.Summary, "CV") {
+		t.Fatalf("空战文本未脱敏：%s", report.Summary)
+	}
+	if report.AttackerSummary != "" || report.DefenderSummary != "" {
+		t.Fatalf("玩家投影不应附带其他视角的原始战报：%+v", report)
 	}
 	if state.AirCombats[0].Ships[0].Name != "赤城" || state.AirCombats[0].TargetAllocations[0].ShipName != "赤城" {
 		t.Fatal("空战投影写回了真实报告")

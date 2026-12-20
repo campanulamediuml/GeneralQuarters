@@ -42,15 +42,34 @@ func symmetricJapanSnapshot(faction string) *Snapshot {
 	}
 }
 
-func TestSymmetricJapanDeploymentKeepsRequiredCarrierScreens(t *testing.T) {
+func TestSymmetricJapanDeploymentSplitsSurfaceEscortsAndKeepsCarrierScreens(t *testing.T) {
 	state := symmetricJapanState(t)
 	strategy := symmetricJapanStrategy(t)
 	orders := strategy.Plan(snapshotFromEngineState(state, "B"), symmetricJapanMemory())
-	if splits := ordersOfType(orders, "SPLIT_FLEET"); len(splits) != 0 {
-		t.Fatalf("四艘航母只有三艘护航舰时不应再拆出战巡：%+v", splits)
+	splits := ordersOfType(orders, "SPLIT_FLEET")
+	if len(splits) != 2 {
+		t.Fatalf("两支航母编队应各拆出六艘主力舰／重巡和两艘驱逐舰：%+v", splits)
+	}
+	units := map[string]*game.Unit{}
+	for _, unit := range state.Units {
+		units[unit.ID] = unit
+	}
+	for _, split := range splits {
+		capitals, destroyers := 0, 0
+		for _, id := range split.SplitIDs {
+			switch units[id].Type {
+			case "BB", "BC", "CA":
+				capitals++
+			case "DD":
+				destroyers++
+			}
+		}
+		if len(split.SplitIDs) != 8 || capitals != 6 || destroyers != 2 {
+			t.Errorf("%s 应拆出 2 艘战巡＋4 艘重巡＋2 艘驱逐舰，实际 %+v", split.UnitID, split.SplitIDs)
+		}
 	}
 	fleets := snapshotFromEngineState(state, "B").OwnFleets()
-	for fleetID, expected := range map[string]int{"B-CV1": 9, "B-CV2": 9, "B-SF": 8, "B-TORP": 9} {
+	for fleetID, expected := range map[string]int{"B-CV1": 16, "B-CV2": 16, "B-SF": 14, "B-TORP": 8, "B-TORP2": 8} {
 		found := false
 		for _, group := range fleets {
 			if group.FleetID == fleetID {

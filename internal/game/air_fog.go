@@ -10,29 +10,29 @@ import (
 // —— 空战与防空误报（Phase 2）——
 //
 // 每次空战/防空/对地空袭结算后，双方对己方飞机的损失 100% 准确，但对敌方飞机损失
-// 只能得到飞行员或防空炮手的「声称击落数（未确认）」：每次交战摇一个阵营系数
+// 只能得到飞行员或防空炮手的击落报告：每次交战摇一个阵营系数
 // （美军 1–2，日军 1–5）乘在击落数上，退出战斗的敌机有一半被当成击落，另外按参战规模追加一层虚报。
-// 声称数累计记入 State.AirClaims，不计入对局中 VP；真实敌机损失只在终局结算揭晓。
+// 报告数累计记入 State.AirClaims 并计入对局中 VP；真实敌机损失只在观战与终局结算揭晓。
 // 对舰空袭同样按系数夸大命中数，没被命中的舰也可能被报"命中"，并给被声称命中的舰
 // 追加虚构战果（火灾、弹药库爆炸、倾斜、沉没）；这些声称挂在观测方对该舰队的情报上，
 // 被侦察机或水面目视连续观测时逐回合核实（见 verifyShipClaims）。
 
 func claimedAirLossText(claimed int) string {
-	return fmt.Sprintf("击落%d（未确认）", claimed)
+	return fmt.Sprintf("击落%d", claimed)
 }
 
 // 声称击落的主语必须是"我方"：ClaimedDefenderLosses 是攻击方声称击落防守方 CAP，
 // ClaimedAttackerLosses 是防守方（CAP/防空）声称击落来袭攻击机。
 // 之前摘要把它写成"CAP声称击落X"/"攻击方声称击落X"，读起来恰好成了对方的战果。
 func claimedByAttackerText(claimed int) string {
-	return fmt.Sprintf("我方击落CAP %d（未确认）", claimed)
+	return fmt.Sprintf("我方击落CAP %d", claimed)
 }
 
 func claimedByDefenderText(claimed int, hasCAP bool) string {
 	if hasCAP {
-		return fmt.Sprintf("我方CAP击落来袭 %d（未确认）", claimed)
+		return fmt.Sprintf("我方CAP击落来袭 %d", claimed)
 	}
-	return fmt.Sprintf("我方防空击落来袭 %d（未确认）", claimed)
+	return fmt.Sprintf("我方防空击落来袭 %d", claimed)
 }
 
 // claimMultiplier 为一次交战摇出战果宣称系数：均匀取 [ClaimKillMin, ClaimKillMax]，保留两位小数。
@@ -658,7 +658,7 @@ func claimedShipResultText(report *AirCombatReport) string {
 			parts = append(parts, fmt.Sprintf("另有%s%d艘", shipClaimTagNames[tag], report.ClaimedTagCounts[tag]))
 		}
 	}
-	return strings.Join(parts, "") + "（未确认，需补充侦察核实）"
+	return strings.Join(parts, "")
 }
 
 // rollClaimedGroundLosses 生成对地空袭时攻击方声称炸毁/扫毁敌方地面停机的算子数。

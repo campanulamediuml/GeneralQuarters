@@ -1082,20 +1082,20 @@ type AirCombatReport struct {
 	ClaimedDefenderLosses int            `json:"claimed_defender_losses,omitempty"`
 	ClaimedGroundLosses   int            `json:"claimed_ground_losses,omitempty"`
 	ClaimedStrikeHits     int            `json:"claimed_strike_hits,omitempty"`
-	// ClaimedSunk 是攻击方对舰战果的注水宣称里"击沉"的舰数：只出现在攻击方摘要里，
-	// 不计 VP，真实击沉仍走残骸与核实确认链路。防守方与观战视角清零。
+	// ClaimedSunk 是内部报告里攻击方报沉的舰数，用于生成玩家视角的击沉结果与战果分；
+	// 玩家结构化投影会清零，观战保留原始报告。
 	ClaimedSunk int `json:"claimed_sunk,omitempty"`
-	// ClaimedSunkTypes 是宣称击沉里按舰种的明细（CV/CVL/CVE 分别计），只出现在攻击方视角。
+	// ClaimedSunkTypes 是内部报告里报沉舰船按舰种的明细（CV/CVL/CVE 分别计）。
 	ClaimedSunkTypes map[string]int `json:"claimed_sunk_types,omitempty"`
-	// ClaimedTagCounts 是本次空袭新追加的声称战果条目数（小型火灾 / 起火燃烧 / 弹药库爆炸 / 进水倾斜），只出现在攻击方视角。
-	ClaimedTagCounts map[string]int `json:"claimed_tag_counts,omitempty"`
-	EnemyLossesEstimated  bool           `json:"enemy_losses_estimated,omitempty"`
-	BDAPending            bool           `json:"bda_pending,omitempty"`
-	LostContact           bool           `json:"lost_contact,omitempty"`
-	AttackerSummary       string         `json:"attacker_summary,omitempty"`
-	DefenderSummary       string         `json:"defender_summary,omitempty"`
-	Winner                string         `json:"winner"`
-	Summary               string         `json:"summary"`
+	// ClaimedTagCounts 是内部报告里本次空袭新追加的战果条目数（小型火灾 / 起火燃烧 / 弹药库爆炸 / 进水倾斜）。
+	ClaimedTagCounts     map[string]int `json:"claimed_tag_counts,omitempty"`
+	EnemyLossesEstimated bool           `json:"enemy_losses_estimated,omitempty"`
+	BDAPending           bool           `json:"bda_pending,omitempty"`
+	LostContact          bool           `json:"lost_contact,omitempty"`
+	AttackerSummary      string         `json:"attacker_summary,omitempty"`
+	DefenderSummary      string         `json:"defender_summary,omitempty"`
+	Winner               string         `json:"winner"`
+	Summary              string         `json:"summary"`
 }
 
 // FogConfig 是后台内部迷雾特性开关（不向玩家暴露模式切换）。

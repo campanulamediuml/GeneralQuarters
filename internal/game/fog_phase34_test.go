@@ -229,9 +229,9 @@ func TestPhase3AirfieldBDASnapshotFreezesUntilRecon(t *testing.T) {
 
 	// 攻击方看到的空战报告也应隐藏精确跑道扣血。
 	atkReports := VisibleAirCombats(state, "A")
-	if len(atkReports) != 1 || !atkReports[0].BDAPending || atkReports[0].AirfieldBefore != 0 || atkReports[0].AirfieldAfter != 0 ||
+	if len(atkReports) != 1 || atkReports[0].BDAPending || atkReports[0].ClaimedStrikeHits != 0 || atkReports[0].AirfieldBefore != 0 || atkReports[0].AirfieldAfter != 0 ||
 		atkReports[0].AirfieldHeavyAA != 0 || atkReports[0].AirfieldLightAA != 0 {
-		t.Fatalf("攻击方对地报告应隐藏精确机场设施毁伤并标 BDAPending：%+v", atkReports)
+		t.Fatalf("攻击方对地报告应隐藏精确设施毁伤，直接显示战果且不带另一套声称字段：%+v", atkReports)
 	}
 
 	// 补充侦察复查后刷新为真实损毁，清除 BDAPending。

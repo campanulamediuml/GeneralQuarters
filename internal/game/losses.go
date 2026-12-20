@@ -108,8 +108,8 @@ type LossLedger struct {
 	// AircraftByCause 按损失原因拆分（air 空战与防空击落 / ground 地面被毁 / sunk 随舰损失 / other 缺油与事故）。
 	// 终局面板用它把"我方声称击落"和可归因于空战的敌方损失放在一起对照。
 	AircraftByCause map[string]int `json:"aircraft_by_cause,omitempty"`
-	// ClaimedAircraft 仅在观测敌方台账时填充：表示己方累计声称击落的敌方航空算子数（未确认，不计入对局中 VP）。
-	// 终局后会与真实的 AircraftTotal 并列展示，便于复盘对照。
+	// ClaimedAircraft 仅在终局后的观测敌方台账时填充，与真实的 AircraftTotal 并列复盘。
+	// 对局中的敌方 AircraftTotal 已按玩家视角换成击落报告数，不再另发一套声称字段。
 	ClaimedAircraft int `json:"claimed_aircraft,omitempty"`
 	// OpponentClaimedAircraft 仅在终局后的己方台账上填充：敌方战报累计声称击落我方的航空算子数，
 	// 与我方真实 AircraftTotal 并列复盘。
@@ -275,8 +275,8 @@ func settleAircraftLosses(state *State) {
 }
 
 // VisibleLosses 返回按阵营分组的损失台账：
-// 己方损失完整公开；敌方飞机真实损失在对局结束前始终隐藏（改为展示己方声称击落数），
-// 终局结算时才公开敌方真实损机并与声称数并列对照。
+// 己方损失完整公开；对局中的敌方 AircraftTotal 是玩家视角的击落报告数，
+// 终局结算时才公开敌方真实损机并与对局中的报告数并列对照。
 func VisibleLosses(state State, faction string) map[string]LossLedger {
 	out := map[string]LossLedger{}
 	finished := state.Outcome != nil
@@ -307,10 +307,11 @@ func VisibleLosses(state State, faction string) map[string]LossLedger {
 			}
 		}
 		if side != faction {
-			copied.ClaimedAircraft = state.AirClaims[faction]
-			if !finished {
+			if finished {
+				copied.ClaimedAircraft = state.AirClaims[faction]
+			} else {
 				copied.Aircraft = nil
-				copied.AircraftTotal = 0
+				copied.AircraftTotal = state.AirClaims[faction]
 				if bdaFogEnabled(state) {
 					confirmedShips := make([]ShipLoss, 0, len(copied.Ships))
 					for _, s := range copied.Ships {
@@ -366,7 +367,11 @@ func VisibleLosses(state State, faction string) map[string]LossLedger {
 		if _, ok := out[side]; !ok {
 			empty := LossLedger{}
 			if side != faction {
-				empty.ClaimedAircraft = state.AirClaims[faction]
+				if finished {
+					empty.ClaimedAircraft = state.AirClaims[faction]
+				} else {
+					empty.AircraftTotal = state.AirClaims[faction]
+				}
 			}
 			out[side] = empty
 		}

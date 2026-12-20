@@ -1436,14 +1436,14 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 			atkText = fmt.Sprintf("%s空袭%s：攻击编队全部失联，未能传回空袭战果报告（攻击方%s）", coord, r.TargetName, airLossText(r, true))
 		} else if r.DefenderCount > 0 {
 			if bdaFogEnabled(*state) {
-				atkText = fmt.Sprintf("%s空战：攻击方%s，%s；防空命中%d，目击投弹命中约%d次（战损待侦察核实）%s", coord, airLossText(r, true), claimedByAttackerText(r.ClaimedDefenderLosses), r.AAHits, r.ClaimedStrikeHits, shipClaim)
+				atkText = fmt.Sprintf("%s空战：攻击方%s，%s；防空命中%d，投弹命中%d次%s", coord, airLossText(r, true), claimedByAttackerText(r.ClaimedDefenderLosses), r.AAHits, r.ClaimedStrikeHits, shipClaim)
 			} else {
 				atkText = fmt.Sprintf("%s空战：攻击方%s，%s；防空命中%d，投弹命中%d%s", coord, airLossText(r, true), claimedByAttackerText(r.ClaimedDefenderLosses), r.AAHits, r.StrikeHits, shipClaim)
 			}
 		} else if r.BombAttempts == 0 {
 			atkText = fmt.Sprintf("%s空袭%s：防空命中%d，攻击机全部被压制未投弹，攻击方%s", coord, r.TargetName, r.AAHits, airLossText(r, true))
 		} else if bdaFogEnabled(*state) {
-			atkText = fmt.Sprintf("%s空袭%s：防空命中%d，投弹%d次，目击命中约%d次（实际战损待补充侦察核实）%s，攻击方%s", coord, r.TargetName, r.AAHits, r.BombAttempts, r.ClaimedStrikeHits, shipClaim, airLossText(r, true))
+			atkText = fmt.Sprintf("%s空袭%s：防空命中%d，投弹%d次，命中%d次%s，攻击方%s", coord, r.TargetName, r.AAHits, r.BombAttempts, r.ClaimedStrikeHits, shipClaim, airLossText(r, true))
 		} else {
 			atkText = fmt.Sprintf("%s空袭%s：防空命中%d，投弹%d次命中%d次、其中有效损伤%d次（%d艘舰掉强度），攻击方%s", coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, r.DamageHits, fleetHits, airLossText(r, true))
 		}
@@ -1473,7 +1473,7 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 		defMsg = fmt.Sprintf("%s空袭结算完成：防空命中%d，投弹命中%d，幸存攻击机开始返航", coord, report.AAHits, report.StrikeHits)
 	}
 	if bdaFogEnabled(*state) {
-		atkMsg := fmt.Sprintf("%s空袭结算完成：防空命中%d，目击投弹命中约%d次（战损待侦察核实），幸存攻击机开始返航", coord, report.AAHits, report.ClaimedStrikeHits)
+		atkMsg := fmt.Sprintf("%s空袭结算完成：防空命中%d，投弹命中%d次，幸存攻击机开始返航", coord, report.AAHits, report.ClaimedStrikeHits)
 		if report.LostContact {
 			atkMsg = fmt.Sprintf("%s空袭编队全部失联，未能传回战果报告", coord)
 		}
@@ -1670,14 +1670,14 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 			atkText = fmt.Sprintf("%s带弹侦察突袭%s：侦察机失联，未能传回战果报告（攻击方%s）", coord, r.TargetName, airLossText(r, true))
 		} else if r.DefenderCount > 0 {
 			if bdaFogEnabled(*state) {
-				atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次目击命中约%d次（战损待复查）%s，撤离遭单机CAP劣势截击（攻击方%s，%s）",
+				atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次%s，撤离遭单机CAP劣势截击（攻击方%s，%s）",
 					coord, r.TargetName, r.AAHits, r.BombAttempts, r.ClaimedStrikeHits, shipClaim, airLossText(r, true), claimedByAttackerText(r.ClaimedDefenderLosses))
 			} else {
 				atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），撤离遭单机CAP劣势截击（攻击方%s，%s）",
 					coord, r.TargetName, r.AAHits, r.BombAttempts, r.StrikeHits, fleetHits, airLossText(r, true), claimedByAttackerText(r.ClaimedDefenderLosses))
 			}
 		} else if bdaFogEnabled(*state) {
-			atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次目击命中约%d次（战损待复查）%s，攻击方%s",
+			atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次%s，攻击方%s",
 				coord, r.TargetName, r.AAHits, r.BombAttempts, r.ClaimedStrikeHits, shipClaim, airLossText(r, true))
 		} else {
 			atkText = fmt.Sprintf("%s带弹侦察突袭%s：轻防空命中%d，投弹%d次命中%d次（%d艘舰掉强度），攻击方%s",
@@ -2002,13 +2002,28 @@ func VisibleAirCombats(state State, faction string) []AirCombatReport {
 	return reports
 }
 
+// playerCombatReportProjection 只保留玩家视角已经换算完成的战果，不在投影里并列另一套声称／核实口径。
+func playerCombatReportProjection(report AirCombatReport) AirCombatReport {
+	report.ClaimedAttackerLosses = 0
+	report.ClaimedDefenderLosses = 0
+	report.ClaimedGroundLosses = 0
+	report.ClaimedStrikeHits = 0
+	report.ClaimedSunk = 0
+	report.ClaimedSunkTypes = nil
+	report.ClaimedTagCounts = nil
+	report.EnemyLossesEstimated = false
+	report.BDAPending = false
+	report.AttackerSummary = ""
+	report.DefenderSummary = ""
+	return report
+}
+
 // filterReportFor 按视角投影空战报告：
-// 双方都只看到己方真实损机，对敌方飞机损失（含 CAP 与机场地面驻机）替换为带误报的声称击落数；
+// 双方都只看到己方真实损机，对敌方飞机损失（含 CAP 与机场地面驻机）替换为玩家视角的击落数；
 // Phase 3 BDA 迷雾开启时，进一步隐藏敌舰精确扣血/剩余血量与敌方机场精确跑道/岸炮/存货变化。
 func filterReportFor(state State, report AirCombatReport, faction string) AirCombatReport {
 	if report.AttackerFaction == faction && report.DefenderFaction != faction {
 		if !state.Fog.DisableAirCombatFog {
-			hasEnemyAir := report.DefenderCount > 0 || (report.Target == string(StrikeTargetAir) && !report.SupplyStrike)
 			if report.DefenderCount > 0 {
 				report.DefenderLosses = report.ClaimedDefenderLosses
 				report.DefenderDisabled = 0
@@ -2017,7 +2032,6 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 				report.GroundLoss = report.ClaimedGroundLosses
 				report.GroundDamaged = 0
 			}
-			report.EnemyLossesEstimated = hasEnemyAir
 			report.ClaimedAttackerLosses = 0
 		}
 		if bdaFogEnabled(state) && !report.SupplyStrike {
@@ -2069,7 +2083,7 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 		if (!state.Fog.DisableAirCombatFog || bdaFogEnabled(state)) && report.AttackerSummary != "" {
 			report.Summary = report.AttackerSummary
 		}
-		return report
+		return playerCombatReportProjection(report)
 	}
 	if report.DefenderFaction == faction && report.AttackerFaction != faction {
 		report.TargetAllocations = nil
@@ -2078,11 +2092,10 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 			if !report.SupplyStrike {
 				report.AttackerLosses = report.ClaimedAttackerLosses
 				report.AttackerDisabled = 0
-				// 防守方不看真实防空命中与重/轻防空击落明细，只拿声称击落；否则拿命中数一对照就穿帮。
+				// 防守方不看真实防空命中与重/轻防空击落明细，只拿玩家视角的击落数；否则拿命中数一对照就穿帮。
 				report.AAHits = 0
 				report.AirfieldHeavyAA = 0
 				report.AirfieldLightAA = 0
-				report.EnemyLossesEstimated = report.AttackerCount > 0
 			}
 			report.ClaimedDefenderLosses = 0
 			report.ClaimedGroundLosses = 0
@@ -2095,7 +2108,7 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 		}
 		report.BDAPending = false
 		report.LostContact = false
-		return report
+		return playerCombatReportProjection(report)
 	}
 	return report
 }

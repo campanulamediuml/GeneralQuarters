@@ -1436,7 +1436,7 @@ const aircraftScoreRule = computed(() => {
         <small>{{ clockWindowLabel }}</small>
       </div>
       <div v-if="hasScoreObjective" class="rail-vp">
-        <span>{{ state?.scores_final ? '最终 VP' : 'VP' }}</span><strong>{{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}</strong><small>我方 : 敌方 · {{ state?.scores_final ? '已结算' : '战果未确认 · 投送实时' }}</small>
+        <span>{{ state?.scores_final ? '最终 VP' : 'VP' }}</span><strong>{{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}</strong><small>我方 : 敌方 · {{ state?.scores_final ? '已结算' : '战报累计 · 投送实时' }}</small>
         <button class="rail-vp-detail" title="看看这些分是怎么来的" @click="scoreDetailOpen = true">得分明细</button>
       </div>
       <div v-else class="rail-vp"><span>当前 VP</span><strong>0 : 0</strong><small>本剧本不计分</small></div>
@@ -1764,7 +1764,7 @@ const aircraftScoreRule = computed(() => {
       <section class="fleet-modal score-modal" role="dialog" aria-modal="true" aria-label="战果分明细">
         <header><div><span class="section-kicker">{{ state?.scores_final ? 'VICTORY POINTS · FINAL' : 'VICTORY POINTS' }}</span><h2>{{ state?.scores_final ? '最终得分明细' : '得分明细' }}</h2></div><button aria-label="关闭" @click="scoreDetailOpen = false">×</button></header>
         <p class="score-intro" v-if="state?.scores_final">最终确认比分 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}（已计入全部真实敌机损失与投送目标结算）。</p>
-        <p class="score-intro" v-else>当前比分 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }} —— 击沉与击落按己方战报计入（未确认，终局按真实损失结算）；投送分为实时真实值。</p>
+        <p class="score-intro" v-else>当前比分 {{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }} —— 击沉、重创与击落按己方战报计入；投送分为实时真实值，终局按真实损失结算。</p>
         <div class="score-columns">
           <article class="score-column">
             <header><span>我方得分</span><strong>{{ formatVP(scoreBoard.mine) }}</strong></header>

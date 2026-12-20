@@ -147,7 +147,7 @@ type ScoreLine struct {
 }
 
 // ScoreBreakdown 返回客观真实的 得分阵营 → 逐条明细（用于观战视角与终局对账）。
-// 玩家在对局中只能看到 ConfirmedScoreBreakdown，未确认的敌机损失不计入实时 VP。
+// 玩家在对局中看到 ReportedScoreBreakdown，按己方战报累计击沉、重创与击落。
 func ScoreBreakdown(state State) map[string][]ScoreLine {
 	lines := map[string][]ScoreLine{"A": {}, "B": {}}
 	// 固定按 A、B 遍历：明细要参与"逐字节判重"的推送，不能带 map 随机序。
@@ -325,7 +325,7 @@ func reportedScoreBreakdown(state State, observer string) map[string][]ScoreLine
 	for _, line := range tally {
 		text := fmt.Sprintf("击沉「%s」（%s）", line.ShipName, line.ShipType)
 		if line.Kind == "crippled" {
-			text = fmt.Sprintf("「%s」丧失作战能力（战报：甲板摧毁）", line.ShipName)
+			text = fmt.Sprintf("「%s」丧失作战能力（甲板摧毁）", line.ShipName)
 		}
 		out[observer] = append(out[observer], ScoreLine{
 			Kind: line.Kind, Faction: enemy, Turn: line.Turn, ShipID: line.ShipID, Type: line.ShipType,
@@ -336,9 +336,9 @@ func reportedScoreBreakdown(state State, observer string) map[string][]ScoreLine
 	// 敌机：按我方声称击落累计数计分。
 	if kills := state.AirClaims[observer]; kills > 0 {
 		perAircraft := AircraftLossVictoryPoints(state, enemy)
-		text := fmt.Sprintf("航空算子损失 %d 个", kills)
+		text := fmt.Sprintf("击落敌机 %d 个算子", kills)
 		if perAircraft != scorePerAircraft {
-			text = fmt.Sprintf("航空算子损失 %d 个（每算子 %s 分）", kills, formatVPScore(perAircraft))
+			text = fmt.Sprintf("击落敌机 %d 个算子（每算子 %s 分）", kills, formatVPScore(perAircraft))
 		}
 		out[observer] = append(out[observer], ScoreLine{Kind: "aircraft", Faction: enemy, Count: kills, Text: text, Points: perAircraft * float64(kills)})
 	}
@@ -350,7 +350,7 @@ func ReportedScoreNote(state State) string {
 	if state.Outcome != nil || state.Fog.DisableConfirmedVP {
 		return ""
 	}
-	return "击沉与击落按己方战报累计计入（核实不扣回，终局按真实损失结算）；投送分为实时真实值"
+	return "击沉、重创与击落按己方战报累计计入；投送分为实时真实值，终局按真实损失结算"
 }
 
 // ReportedVictoryPoints 是 ReportedScoreBreakdown 的逐项求和，供对局中玩家侧显示。

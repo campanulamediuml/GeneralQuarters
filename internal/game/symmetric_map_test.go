@@ -121,16 +121,17 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 		trs     int
 		coord   string
 	}{
-		"B-CV1":  {faction: "B", name: "机动部队（甲）", cv: 4, bb: 2, dd: 3},
-		"B-CV2":  {faction: "B", name: "机动部队（乙）", cv: 4, bb: 2, dd: 3},
-		"B-SF":   {faction: "B", name: "水面炮击舰队", bb: 4, dd: 4},
-		"B-TORP": {faction: "B", name: "雷击队", ca: 3, dd: 6},
-		"A-CV1":  {faction: "A", name: "第1特混大队", cv: 3, bb: 2, ca: 3, cl: 3, dd: 6},
-		"A-CV2":  {faction: "A", name: "第2特混大队", cv: 3, bb: 2, ca: 3, cl: 3, dd: 6},
-		"B-TR1":  {faction: "B", name: "外海运输船队", dd: 6, trs: 6, coord: "0101"},
-		"B-TR2":  {faction: "B", name: "前卫运输船队", dd: 6, trs: 6, coord: "1616"},
-		"A-TR1":  {faction: "A", name: "外海运输船队", dd: 6, trs: 6, coord: "4040"},
-		"A-TR2":  {faction: "A", name: "前卫运输船队", dd: 6, trs: 6, coord: "2525"},
+		"B-CV1":   {faction: "B", name: "机动部队（甲）", cv: 4, bb: 2, ca: 4, dd: 6},
+		"B-CV2":   {faction: "B", name: "机动部队（乙）", cv: 4, bb: 2, ca: 4, dd: 6},
+		"B-SF":    {faction: "B", name: "水面炮击舰队", bb: 4, ca: 4, dd: 6},
+		"B-TORP":  {faction: "B", name: "第一水雷战队", ca: 4, dd: 4},
+		"B-TORP2": {faction: "B", name: "第二水雷战队", ca: 4, dd: 4},
+		"A-CV1":   {faction: "A", name: "第1特混大队", cv: 3, bb: 2, ca: 3, cl: 3, dd: 6},
+		"A-CV2":   {faction: "A", name: "第2特混大队", cv: 3, bb: 2, ca: 3, cl: 3, dd: 6},
+		"B-TR1":   {faction: "B", name: "外海运输船队", dd: 6, trs: 6, coord: "0101"},
+		"B-TR2":   {faction: "B", name: "前卫运输船队", dd: 6, trs: 6, coord: "1616"},
+		"A-TR1":   {faction: "A", name: "外海运输船队", dd: 6, trs: 6, coord: "4040"},
+		"A-TR2":   {faction: "A", name: "前卫运输船队", dd: 6, trs: 6, coord: "2525"},
 	}
 	fleetCoord := map[string]string{}
 	counts := map[string]map[string]int{}
@@ -149,8 +150,8 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 			t.Errorf("%s 的阵营为 %s，期望 %s", unit.Name, unit.Faction, fleets[unit.FleetID].faction)
 		}
 	}
-	if len(counts) != len(fleets) || len(state.Units) != 117 {
-		t.Fatalf("应为日军 4 支战斗编队、美军 2 支战斗编队及双方各 2 支运输船队，共 117 艘舰船，实际 %d 支 %d 艘", len(counts), len(state.Units))
+	if len(counts) != len(fleets) || len(state.Units) != 144 {
+		t.Fatalf("应为日军 5 支战斗编队、美军 2 支战斗编队及双方各 2 支运输船队，共 144 艘舰船，实际 %d 支 %d 艘", len(counts), len(state.Units))
 	}
 	for fleetID, expected := range fleets {
 		got := counts[fleetID]
@@ -179,6 +180,39 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 		if Distance(fleetCoord[fleetID], zone.Anchor) > zone.Radius {
 			t.Errorf("舰队 %s 的出生点 %s 距部署区锚点 %s 超过半径 %d", expected.name, fleetCoord[fleetID], zone.Anchor, zone.Radius)
 		}
+	}
+
+	expectedCAs := map[string]struct {
+		class   string
+		picture string
+	}{
+		"sym-b-ca-07": {class: "高雄级", picture: "misc/image/ship/library/JAP_CA2_ship.png"},
+		"sym-b-ca-08": {class: "妙高级", picture: "misc/image/ship/library/JAP_CA1_ship.png"},
+		"sym-b-ca-09": {class: "妙高级", picture: "misc/image/ship/library/JAP_CA1_ship.png"},
+		"sym-b-ca-10": {class: "妙高级", picture: "misc/image/ship/library/JAP_CA1_ship.png"},
+		"sym-b-ca-11": {class: "妙高级", picture: "misc/image/ship/library/JAP_CA1_ship.png"},
+		"sym-b-ca-12": {class: "古鹰级", picture: "misc/image/ship/library/JAP_CA1_ship.png"},
+		"sym-b-ca-13": {class: "青叶级", picture: "misc/image/ship/library/JAP_CA1_ship.png"},
+		"sym-b-ca-16": {class: "古鹰级", picture: "misc/image/ship/library/JAP_CA1_ship.png"},
+		"sym-b-ca-17": {class: "青叶级", picture: "misc/image/ship/library/JAP_CA1_ship.png"},
+		"sym-b-ca-20": {class: "最上级", picture: "misc/image/ship/library/JAP_CA3_ship.png"},
+		"sym-b-ca-21": {class: "最上级", picture: "misc/image/ship/library/JAP_CA3_ship.png"},
+		"sym-b-ca-22": {class: "最上级", picture: "misc/image/ship/library/JAP_CA3_ship.png"},
+		"sym-b-ca-23": {class: "最上级", picture: "misc/image/ship/library/JAP_CA3_ship.png"},
+	}
+	checkedCAs := 0
+	for _, definition := range catalog.Units {
+		expected, ok := expectedCAs[definition.ID]
+		if !ok {
+			continue
+		}
+		checkedCAs++
+		if definition.Type != "CA" || definition.Card.Class != expected.class || definition.Picture != expected.picture {
+			t.Errorf("%s 应为 %s CA 且兵牌为 %s，实际类型=%s 舰级=%s 兵牌=%s", definition.Name, expected.class, expected.picture, definition.Type, definition.Card.Class, definition.Picture)
+		}
+	}
+	if checkedCAs != len(expectedCAs) {
+		t.Fatalf("新增重巡定义应有 %d 艘，实际 %d 艘", len(expectedCAs), checkedCAs)
 	}
 
 	airfieldPairs := [][2]string{
@@ -298,22 +332,27 @@ func TestSymmetricAirGroups(t *testing.T) {
 			t.Errorf("舰载水侦机型不符：%s", aircraft.Model)
 		}
 	}
-	if len(state.Aircraft) != 326 {
-		t.Fatalf("舰载机与舰载水侦总数为 %d（运输船队不带飞机），期望 326", len(state.Aircraft))
+	if len(state.Aircraft) != 360 {
+		t.Fatalf("舰载机与舰载水侦总数为 %d（运输船队不带飞机），期望 360", len(state.Aircraft))
 	}
-	if scouts["A"] != 16 || scouts["B"] != 22 {
-		t.Errorf("舰载水侦应为美军 16、日军 22，实际 %v", scouts)
+	if scouts["A"] != 16 || scouts["B"] != 56 {
+		t.Errorf("舰载水侦应为美军 16、日军 56，实际 %v", scouts)
 	}
-	names := map[string]bool{}
-	for _, name := range strings.Fields("翔鹤 瑞鹤 天鹤 海鹤 大鹤 青鹤 飞鹤 云鹤 金刚 榛名 雾岛 比叡 大和 武藏 长门 陆奥 高雄 爱宕 鸟海 朝云 矶风 浦风 秋月 初月 若月 岚 野分 时雨 舞风 春雨 凉风 岛风 白露 海风 山风 阳炎 不知火 早潮 初风 黑潮 亲潮 夏潮 雪风 天津风 时津风 矶波 浦波 崎户丸 大福丸 山浦丸 山月丸 日枝丸 玉津丸 山雾丸 金龙丸 高阳丸 爱国丸 佐仓丸 神州丸 约克城 企业 大黄蜂 埃塞克斯 邦克山 无畏 衣阿华 北卡罗来纳 威斯康星 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 昆西 文森斯 圣胡安 哥伦比亚 蒙彼利埃 圣菲 莫比尔 丹佛 贝尔 博伊德 布拉德福德 安东尼 康尼 霍普韦尔 布朗 伯恩斯 沙雷特 希格斯比 瓦兹沃思 史蒂文 弗莱彻 拉德纳 詹金斯 拉福莱特 查尔斯·奥斯本 康沃斯 奥班农 索夫利 沃勒 泰勒 斯宾塞 塞尔弗里奇 伦纳德伍德 巴尼特 海伍德 迪克曼 费兰 富勒 麦考利 内维尔 多延 比德尔 哈里斯 泽林") {
-		names[name] = true
+	names := map[string]int{}
+	for _, name := range strings.Fields("翔鹤 瑞鹤 天鹤 海鹤 大鹤 青鹤 飞鹤 云鹤 金刚 榛名 雾岛 比叡 大和 武藏 长门 陆奥 妙高 那智 足柄 羽黑 高雄 爱宕 摩耶 鸟海 古鹰 青叶 足柄 羽黑 加古 衣笠 妙高 那智 最上 三隈 铃谷 熊野 朝云 矶风 浦风 秋月 初月 若月 凉月 霜月 照月 朝霜 清霜 谷风 浜风 风云 岚 野分 时雨 舞风 春雨 凉风 岛风 白露 满潮 荒潮 朝潮 大潮 阳炎 不知火 早潮 初风 黑潮 亲潮 夏潮 雪风 天津风 时津风 矶波 浦波 崎户丸 大福丸 山浦丸 山月丸 日枝丸 玉津丸 山雾丸 金龙丸 高阳丸 爱国丸 佐仓丸 神州丸 约克城 企业 大黄蜂 埃塞克斯 邦克山 无畏 衣阿华 北卡罗来纳 威斯康星 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 昆西 文森斯 圣胡安 哥伦比亚 蒙彼利埃 圣菲 莫比尔 丹佛 贝尔 博伊德 布拉德福德 安东尼 康尼 霍普韦尔 布朗 伯恩斯 沙雷特 希格斯比 瓦兹沃思 史蒂文 弗莱彻 拉德纳 詹金斯 拉福莱特 查尔斯·奥斯本 康沃斯 奥班农 索夫利 沃勒 泰勒 斯宾塞 塞尔弗里奇 伦纳德伍德 巴尼特 海伍德 迪克曼 费兰 富勒 麦考利 内维尔 多延 比德尔 哈里斯 泽林") {
+		names[name]++
 	}
-	seenNames := map[string]bool{}
+	seenNames := map[string]int{}
 	for _, unit := range state.Units {
-		if !names[unit.Name] || seenNames[unit.Name] {
-			t.Errorf("编成里出现了名单之外或重复的舰名：%s", unit.Name)
+		if names[unit.Name] == 0 {
+			t.Errorf("编成里出现了名单之外的舰名：%s", unit.Name)
 		}
-		seenNames[unit.Name] = true
+		seenNames[unit.Name]++
+	}
+	for name, want := range names {
+		if seenNames[name] != want {
+			t.Errorf("舰名 %s 应出现 %d 次，实际 %d 次", name, want, seenNames[name])
+		}
 	}
 	for ship, want := range map[string]struct {
 		shipType string

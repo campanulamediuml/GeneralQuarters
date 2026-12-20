@@ -1102,7 +1102,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 		if r.LostContact {
 			atkText = fmt.Sprintf("%s对机场%s空袭：攻击编队全部失联，未能传回战果报告（攻击方%s）", coord, airfield.Name, airLossText(r, true))
 		} else if bdaFogEnabled(*state) {
-			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，目击投弹命中约%d次、毁地面机%d（具体设施与物资毁伤待补充侦察核实），攻击方%s%s",
+			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹命中%d次、毁地面机%d，攻击方%s%s",
 				coord, airfield.Name, r.AAHits, r.ClaimedStrikeHits, r.ClaimedGroundLosses, airLossText(r, true), capAtkText)
 		} else {
 			atkText = fmt.Sprintf("%s对机场%s空袭：防空命中%d，投弹%d次命中%d次（落跑道%d、岸炮-%d%s%s%s、毁地面机%d），机场生命值%s→%s（跑道%d条），攻击方%s%s",
@@ -4068,7 +4068,7 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 	fullText := fmt.Sprintf("%s在%s对%s岸轰：命中%d次（机场生命值-%d，摧毁地面飞机%d%s%s%s），舰队混乱+4", leaderName, airfield.Coord, airfield.Name, gunneryHits, airfieldDamage, groundLoss, supText, coastalText, aaText)
 	if !clearingBeach && bdaFogEnabled(*state) && attackerFaction != "" && attackerFaction != airfield.Faction {
 		markAirfieldBDAPending(state, attackerFaction, airfield)
-		events = append(events, EngineEvent{Type: "shore_bombardment", Audience: attackerFaction, Text: fmt.Sprintf("%s在%s对%s岸轰：主炮命中%d次，目击岸上起火爆炸（具体毁伤待侦察核实），舰队混乱+4", leaderName, airfield.Coord, airfield.Name, gunneryHits)})
+		events = append(events, EngineEvent{Type: "shore_bombardment", Audience: attackerFaction, Text: fmt.Sprintf("%s在%s对%s岸轰：主炮命中%d次，岸上起火爆炸，舰队混乱+4", leaderName, airfield.Coord, airfield.Name, gunneryHits)})
 		events = append(events, victimAndSpectatorEvents(*state, "shore_bombardment", airfield.Faction, fullText)...)
 	} else {
 		events = append(events, EngineEvent{Type: "shore_bombardment", Audience: "all", Text: fullText})

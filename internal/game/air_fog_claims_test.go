@@ -75,7 +75,7 @@ func TestClaimedAirLossPaddingScalesWithEngagement(t *testing.T) {
 		state := claimState(t, map[string]string{"B": doctrine})
 		min = 1 << 30
 		for seed := uint64(1); seed <= 2000; seed++ {
-			state.RNGState = seed * 7919 + 13
+			state.RNGState = seed*7919 + 13
 			got := rollClaimedAirLosses(&state, "B", 0, 0, opposing, true)
 			total += got
 			if got == 0 {
@@ -108,8 +108,8 @@ func TestClaimedShipResultsTextIsAttackerFavorable(t *testing.T) {
 		!strings.Contains(text, "另有起火燃烧2艘") || !strings.Contains(text, "另有弹药库爆炸1艘") || !strings.Contains(text, "另有进水倾斜1艘") {
 		t.Fatalf("宣称文案不对：%q", text)
 	}
-	if !strings.HasSuffix(text, "（未确认，需补充侦察核实）") {
-		t.Fatalf("宣称应标注未确认：%q", text)
+	if strings.Contains(text, "未确认") || strings.Contains(text, "待核实") {
+		t.Fatalf("玩家战果文案不应标注未确认或待核实：%q", text)
 	}
 	if claimedShipResultText(&AirCombatReport{}) != "" {
 		t.Fatal("没有宣称就不该生成文案")
@@ -211,8 +211,8 @@ func TestStrikeClaimsAttachToObserverIntel(t *testing.T) {
 				t.Fatalf("日军的一面之词泄露给了 %s：%s", event.Audience, event.Text)
 			}
 		}
-		if !strings.Contains(attackerText, "未确认") || !strings.Contains(attackerText, "目击命中约") {
-			t.Fatalf("日军战报应给出目击命中与未确认的宣称：%q", attackerText)
+		if strings.Contains(attackerText, "未确认") || strings.Contains(attackerText, "待核实") || !strings.Contains(attackerText, "命中") {
+			t.Fatalf("日军战报应直接给出玩家视角的命中与战果：%q", attackerText)
 		}
 	}
 	if found == 0 {
@@ -382,7 +382,7 @@ func TestShipClaimsVerifyUnderObservation(t *testing.T) {
 		raiseContactToMax(&state, observer, fleetID, members)
 		contact := state.Contacts[observer][fleetID]
 		contact.ShipClaims = map[string]*ShipClaimState{
-			"a2-cv-01": {Sunk: true, Hits: 3, Turn: state.Turn},
+			"a2-cv-01":                 {Sunk: true, Hits: 3, Turn: state.Turn},
 			members[len(members)-1].ID: {Tags: []string{"burning"}, Hits: 1, Turn: state.Turn},
 		}
 		if got := verifyShipClaims(&state, observer, contact, members); len(got) != 0 || len(contact.ShipClaims) != 2 {

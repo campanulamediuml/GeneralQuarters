@@ -52,8 +52,8 @@ func TestDefenderNeverSeesRealAAHits(t *testing.T) {
 	if len(defView) == 0 || defView[0].AAHits != 0 || defView[0].AirfieldHeavyAA != 0 || defView[0].AirfieldLightAA != 0 {
 		t.Fatalf("防守方报告不应带真实防空数据：%+v", defView)
 	}
-	if defView[0].AttackerLosses != raw.ClaimedAttackerLosses || !defView[0].EnemyLossesEstimated {
-		t.Fatalf("防守方应只看到声称击落：%+v", defView[0])
+	if defView[0].AttackerLosses != raw.ClaimedAttackerLosses || defView[0].EnemyLossesEstimated || defView[0].ClaimedAttackerLosses != 0 {
+		t.Fatalf("防守方应只收到直接的击落数，不带估计标记或另一套声称字段：%+v", defView[0])
 	}
 	atkView := VisibleAirCombats(state, "B")
 	if len(atkView) == 0 || atkView[0].AAHits != raw.AAHits {

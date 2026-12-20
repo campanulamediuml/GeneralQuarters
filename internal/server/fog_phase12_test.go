@@ -48,11 +48,11 @@ func TestFogPhase12PlayerVsSpectatorSnapshots(t *testing.T) {
 	joinTestRoom(t, b, created, "B")
 
 	type fogView struct {
-		Scores         map[string]float64           `json:"scores"`
-		ScoresFinal    bool                         `json:"scores_final"`
-		ScoreBreakdown map[string][]game.ScoreLine  `json:"score_breakdown"`
-		Losses         map[string]game.LossLedger   `json:"losses"`
-		AirCombats     []game.AirCombatReport       `json:"air_combats"`
+		Scores         map[string]float64          `json:"scores"`
+		ScoresFinal    bool                        `json:"scores_final"`
+		ScoreBreakdown map[string][]game.ScoreLine `json:"score_breakdown"`
+		Losses         map[string]game.LossLedger  `json:"losses"`
+		AirCombats     []game.AirCombatReport      `json:"air_combats"`
 	}
 
 	var aView fogView
@@ -69,11 +69,11 @@ func TestFogPhase12PlayerVsSpectatorSnapshots(t *testing.T) {
 	if aView.Scores["B"] != 0.5 {
 		t.Fatalf("对局中 A 视图敌方栏应计入己方已知的 2 架飞机损失（0.5 分）：got=%.2f", aView.Scores["B"])
 	}
-	if aView.Losses["B"].AircraftTotal != 0 || aView.Losses["B"].ClaimedAircraft != 9 {
-		t.Fatalf("对局中 A 看敌方台账应隐藏真实损机并显示声称 9：%+v", aView.Losses["B"])
+	if aView.Losses["B"].AircraftTotal != 9 || aView.Losses["B"].ClaimedAircraft != 0 {
+		t.Fatalf("对局中 A 看敌方台账应直接显示击落 9，不下发另一套声称字段：%+v", aView.Losses["B"])
 	}
-	if len(aView.AirCombats) != 1 || aView.AirCombats[0].DefenderLosses != 4 || !aView.AirCombats[0].EnemyLossesEstimated || aView.AirCombats[0].Summary != "攻击方声称摘要" {
-		t.Fatalf("A 视图空战报告应展示声称击落而非真实值：%+v", aView.AirCombats)
+	if len(aView.AirCombats) != 1 || aView.AirCombats[0].DefenderLosses != 4 || aView.AirCombats[0].EnemyLossesEstimated || aView.AirCombats[0].ClaimedDefenderLosses != 0 || aView.AirCombats[0].Summary != "攻击方声称摘要" {
+		t.Fatalf("A 视图空战报告应直接展示击落数，不带估计标记或另一套声称字段：%+v", aView.AirCombats)
 	}
 
 	// 观战视角始终看到真实 VP、真实台账与真实空战报告。

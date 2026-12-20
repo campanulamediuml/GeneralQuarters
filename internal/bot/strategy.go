@@ -272,6 +272,7 @@ func profileByName(name string) (Profile, error) {
 				"B-CV2-s1": {Role: "surface", Area: "1817", SearchCenter: "2626", Objective: symmetricJapanObjectiveCoord},
 				"B-SF":     {Role: "surface", Area: "1818", SearchCenter: "2525", Objective: symmetricJapanObjectiveCoord},
 				"B-TORP":   {Role: "surface", Area: "1919", SearchCenter: "2626", Objective: symmetricJapanObjectiveCoord},
+				"B-TORP2":  {Role: "surface", Area: "1920", SearchCenter: "2726", Objective: symmetricJapanObjectiveCoord},
 				"B-TR1":    {Role: "transport", Area: symmetricJapanObjectiveCoord, Objective: symmetricJapanObjectiveCoord},
 				"B-TR2":    {Role: "transport", Area: symmetricJapanObjectiveCoord, Objective: symmetricJapanObjectiveCoord},
 			},
