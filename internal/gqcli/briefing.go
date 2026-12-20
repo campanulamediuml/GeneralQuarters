@@ -30,8 +30,15 @@ func (c *Client) attentionLocked() []attentionItem {
 	_ = json.Unmarshal(c.snapshot["aviation"], &aviation)
 	var groundTasks []game.AirTask
 	_ = json.Unmarshal(c.snapshot["ground_tasks"], &groundTasks)
+	var groundAircraft []game.AirUnit
+	_ = json.Unmarshal(c.snapshot["ground_aircraft"], &groundAircraft)
+	var airfields []game.Airfield
+	_ = json.Unmarshal(c.snapshot["airfields"], &airfields)
+	var night bool
+	_ = json.Unmarshal(c.snapshot["night"], &night)
 	return buildAttention(briefingInput{
 		phase: phase, faction: you.Faction, fleets: fleets, aviation: aviation, groundTasks: groundTasks,
+		groundAircraft: groundAircraft, airfields: airfields, night: night,
 	})
 }
 
@@ -49,11 +56,14 @@ type attentionItem struct {
 }
 
 type briefingInput struct {
-	phase       string
-	faction     string
-	fleets      []game.FleetGroup
-	aviation    game.AviationView
-	groundTasks []game.AirTask
+	phase          string
+	faction        string
+	fleets         []game.FleetGroup
+	aviation       game.AviationView
+	groundTasks    []game.AirTask
+	groundAircraft []game.AirUnit
+	airfields      []game.Airfield
+	night          bool
 }
 
 func buildAttention(in briefingInput) []attentionItem {
@@ -69,7 +79,22 @@ func buildAttention(in briefingInput) []attentionItem {
 	tasks := make([]game.AirTask, 0, len(in.aviation.Tasks)+len(in.groundTasks))
 	tasks = append(tasks, in.aviation.Tasks...)
 	tasks = append(tasks, in.groundTasks...)
+	seaplaneBases := map[string]bool{}
+	for _, airfield := range in.airfields {
+		if airfield.Faction == in.faction && game.NormalizeAirfieldType(airfield.Type) == game.AirfieldSeaplane && airfield.Runways > 0 {
+			seaplaneBases[airfield.ID] = true
+		}
+	}
+	groundIdle := idleGroundAircraft(in.groundAircraft)
+	nightSeaplaneIdle := filterAircraft(groundIdle, func(a game.AirUnit) bool {
+		return a.Seaplane && seaplaneBases[a.CarrierID] && reconCapable(a)
+	})
 	idle := idleAircraft(in.aviation)
+	if in.night {
+		idle = nightSeaplaneIdle
+	} else {
+		idle = append(idle, groundIdle...)
+	}
 	reconIdle := filterAircraft(idle, reconCapable)
 	fighterIdle := filterAircraft(idle, func(a game.AirUnit) bool { return a.Kind == "fighter" })
 	strikeIdle := filterAircraft(idle, strikeCapable)
@@ -90,8 +115,11 @@ func buildAttention(in briefingInput) []attentionItem {
 		return ids
 	}
 
-	reconActive, reconCycle := false, false
+	reconActive := false
 	capActive := false
+	nightSeaplaneReconActive := false
+	reconCycleOff := []string{}
+	capCycleOff := []string{}
 	for _, task := range tasks {
 		switch task.Kind {
 		case "recon":
@@ -99,14 +127,27 @@ func buildAttention(in briefingInput) []attentionItem {
 				continue
 			}
 			reconActive = true
-			if taskCycle(task) {
-				reconCycle = true
+			for _, aircraft := range task.Aircraft {
+				baseSeaplane := aircraft.Seaplane && seaplaneBases[aircraft.CarrierID]
+				if in.night && baseSeaplane {
+					nightSeaplaneReconActive = true
+				}
+				if !aircraft.OnCycle && (!in.night || baseSeaplane) {
+					reconCycleOff = append(reconCycleOff, aircraft.ID)
+				}
 			}
 		case "cap":
 			// 已建立 CAP 编队（含还在整备、尚未升空的）就算有安排：
 			// 否则从下单到升空的好几个回合都会误报"没有 CAP"。
 			if len(task.Aircraft) > 0 {
 				capActive = true
+			}
+			if !in.night {
+				for _, aircraft := range task.Aircraft {
+					if !aircraft.OnCycle {
+						capCycleOff = append(capCycleOff, aircraft.ID)
+					}
+				}
 			}
 		}
 		if task.AirborneCount > 0 && (!task.NightSafe || task.LandsAtNight) {
@@ -140,8 +181,19 @@ func buildAttention(in briefingInput) []attentionItem {
 			item.Command = map[string]any{"type": "LAUNCH_RECON", "aircraft_ids": takeIDs(reconIdle, 2), "sector_width": 120, "cycle": true}
 			item.MissingParams = []string{"heading"}
 		}
-	} else if !reconCycle {
-		add("high", "recon_cycle_off", "有侦察任务但自动循环已关闭：这批飞机返航后不会再出动，情报会断档。用 SET_AIR_CYCLE 重新打开，或补充新的侦察")
+	}
+	if len(reconCycleOff) > 0 {
+		item := add("high", "recon_cycle_off", "有侦察算子未开自动循环：返航后不会再次出动，情报会断档。直接 SET_AIR_CYCLE 恢复循环，不要每回合手动重建侦察")
+		item.Command = map[string]any{"type": "SET_AIR_CYCLE", "aircraft_ids": limitStringIDs(reconCycleOff, 20), "cycle": true}
+	}
+	if in.night && !nightSeaplaneReconActive && len(nightSeaplaneIdle) > 0 {
+		item := add("high", "night_seaplane_recon", "夜间仍可从水上飞机基地安排侦察并维持自动循环，返回基地不判夜间摔毁（侦察效率为白天的 50%）。不要等到天亮，也不要反复手动重建任务")
+		item.Command = map[string]any{"type": "LAUNCH_RECON", "aircraft_ids": aircraftIDs(nightSeaplaneIdle, 2), "sector_width": 120, "cycle": true}
+		item.MissingParams = []string{"heading"}
+	}
+	if len(capCycleOff) > 0 {
+		item := add("high", "cap_cycle_off", "有 CAP 算子未开自动循环：返航后掩护会中断。直接 SET_AIR_CYCLE 恢复循环，不要每回合手动 LAUNCH_CAP")
+		item.Command = map[string]any{"type": "SET_AIR_CYCLE", "aircraft_ids": limitStringIDs(capCycleOff, 20), "cycle": true}
 	}
 	if len(in.aviation.Carriers) > 0 && !capActive {
 		item := add("high", "no_cap", "没有任何 CAP 编队（含还在整备的）：航母舰队完全没有战斗机掩护。建议 LAUNCH_CAP 并保持 cycle=true")
@@ -227,6 +279,20 @@ func idleAircraft(view game.AviationView) []game.AirUnit {
 	return idle
 }
 
+func idleGroundAircraft(aircraft []game.AirUnit) []game.AirUnit {
+	idle := []game.AirUnit{}
+	for _, item := range aircraft {
+		if item.TaskID != "" || item.Damaged || item.Maintenance > 0 {
+			continue
+		}
+		switch item.Status {
+		case "hangar", "service", "deck", "ready":
+			idle = append(idle, item)
+		}
+	}
+	return idle
+}
+
 // reconCapable 与引擎 canSearch 同口径：没写 single_seat 时战斗机一律按单座处理。
 func reconCapable(a game.AirUnit) bool {
 	if a.SingleSeat != nil {
@@ -256,6 +322,13 @@ func aircraftIDs(list []game.AirUnit, limit int) []string {
 			break
 		}
 		ids = append(ids, aircraft.ID)
+	}
+	return ids
+}
+
+func limitStringIDs(ids []string, limit int) []string {
+	if len(ids) > limit {
+		return ids[:limit]
 	}
 	return ids
 }

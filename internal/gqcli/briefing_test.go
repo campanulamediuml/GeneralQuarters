@@ -90,7 +90,7 @@ func TestAttentionClearsWithCyclicReconAndAirborneCAP(t *testing.T) {
 		"ground_tasks":[]
 	}`)
 	_, byCode := attentionCodes(t, client)
-	for _, code := range []string{"no_recon", "recon_cycle_off", "no_cap", "night_risk"} {
+	for _, code := range []string{"no_recon", "recon_cycle_off", "no_cap", "cap_cycle_off", "night_risk"} {
 		if _, ok := byCode[code]; ok {
 			t.Fatalf("侦察与 CAP 正常时不应出现 %s", code)
 		}
@@ -187,5 +187,88 @@ func TestAttentionSkipsDeployPhase(t *testing.T) {
 	items, _ := attentionCodes(t, client)
 	if len(items) != 0 {
 		t.Fatalf("部署阶段不应出现战斗提示：%#v", items)
+	}
+}
+
+func TestAttentionRestoresManualReconAndCAPCycles(t *testing.T) {
+	client := newBriefingClient(t, `{
+		"status":"running","turn":9,"phase":"battle","night":false,
+		"you":{"id":"player-a","faction":"A","ready":false},
+		"fleets":[{"id":"cv1","fleet_id":"TF16","faction":"A","coord":"0202","members":[{"id":"cv1"}]}],
+		"aviation":{"carriers":[{"unit_id":"cv1","name":"企业","faction":"A"}],"tasks":[
+			{"id":"r1","kind":"recon","fleet_id":"TF16","night_safe":true,"aircraft":[{"id":"s1","status":"recon","on_cycle":true}]},
+			{"id":"r2","kind":"recon","fleet_id":"TF16","night_safe":true,"aircraft":[{"id":"s2","status":"recon","on_cycle":false}]},
+			{"id":"c1","kind":"cap","fleet_id":"TF16","night_safe":true,"aircraft":[{"id":"f1","status":"cap","on_cycle":false}]}
+		]},
+		"ground_tasks":[]
+	}`)
+	_, byCode := attentionCodes(t, client)
+	recon, ok := byCode["recon_cycle_off"]
+	if !ok || recon.Command["type"] != "SET_AIR_CYCLE" || recon.Command["cycle"] != true {
+		t.Fatalf("部分侦察循环关闭也应给出恢复模板：%#v", byCode)
+	}
+	if ids := recon.Command["aircraft_ids"].([]string); len(ids) != 1 || ids[0] != "s2" {
+		t.Fatalf("侦察循环模板应只包含未循环算子：%#v", recon.Command)
+	}
+	cap, ok := byCode["cap_cycle_off"]
+	if !ok || cap.Command["type"] != "SET_AIR_CYCLE" || cap.Command["cycle"] != true {
+		t.Fatalf("CAP 循环关闭应给出恢复模板：%#v", byCode)
+	}
+	if ids := cap.Command["aircraft_ids"].([]string); len(ids) != 1 || ids[0] != "f1" {
+		t.Fatalf("CAP 循环模板算子不正确：%#v", cap.Command)
+	}
+}
+
+func TestAttentionUsesSeaplaneBaseReconAtNight(t *testing.T) {
+	client := newBriefingClient(t, `{
+		"status":"running","turn":24,"phase":"battle","night":true,
+		"you":{"id":"player-a","faction":"A","ready":false},
+		"fleets":[],
+		"airfields":[{"id":"sp-a","faction":"A","name":"沙洲","coord":"2459","type":"seaplane","runways":4}],
+		"ground_aircraft":[
+			{"id":"pby-1","carrier_id":"sp-a","faction":"A","kind":"recon","seaplane":true,"status":"hangar","single_seat":false},
+			{"id":"pby-2","carrier_id":"sp-a","faction":"A","kind":"recon","seaplane":true,"status":"ready","single_seat":false}
+		],
+		"aviation":{"carriers":[{"unit_id":"cv1","name":"企业","faction":"A","aircraft":[
+			{"id":"sbd","kind":"dive_bomber","status":"hangar","single_seat":false,"bomb_capable":true}
+		]}],"tasks":[]},
+		"ground_tasks":[]
+	}`)
+	_, byCode := attentionCodes(t, client)
+	night, ok := byCode["night_seaplane_recon"]
+	if !ok || night.Command["type"] != "LAUNCH_RECON" || night.Command["cycle"] != true {
+		t.Fatalf("夜间基地水机可用时应提示持续侦察：%#v", byCode)
+	}
+	if ids := night.Command["aircraft_ids"].([]string); len(ids) != 2 || ids[0] != "pby-1" || ids[1] != "pby-2" {
+		t.Fatalf("夜间模板应只选基地水机：%#v", night.Command)
+	}
+	if !containsString(night.Text, "50%") || !containsString(night.Text, "不判夜间摔毁") {
+		t.Fatalf("夜间提示应准确说明收益与效率：%s", night.Text)
+	}
+	noRecon := byCode["no_recon"]
+	if ids := noRecon.Command["aircraft_ids"].([]string); len(ids) != 2 || ids[0] != "pby-1" {
+		t.Fatalf("no_recon 在夜间不应推荐普通舰载机：%#v", noRecon.Command)
+	}
+}
+
+func TestAttentionNightSeaplaneCycleDoesNotRecommendNewTask(t *testing.T) {
+	client := newBriefingClient(t, `{
+		"status":"running","turn":25,"phase":"battle","night":true,
+		"you":{"id":"player-a","faction":"A","ready":false},
+		"fleets":[],
+		"airfields":[{"id":"sp-a","faction":"A","coord":"2459","type":"seaplane","runways":4}],
+		"ground_aircraft":[{"id":"pby-2","carrier_id":"sp-a","faction":"A","kind":"recon","seaplane":true,"status":"hangar"}],
+		"aviation":{"carriers":[],"tasks":[]},
+		"ground_tasks":[{"id":"af-r1","kind":"recon","night_safe":true,"aircraft":[
+			{"id":"pby-1","carrier_id":"sp-a","kind":"recon","seaplane":true,"status":"recon","on_cycle":false}
+		]}]
+	}`)
+	_, byCode := attentionCodes(t, client)
+	if _, ok := byCode["night_seaplane_recon"]; ok {
+		t.Fatalf("已有夜间基地水机侦察时不应要求新建任务：%#v", byCode)
+	}
+	cycle, ok := byCode["recon_cycle_off"]
+	if !ok || cycle.Command["type"] != "SET_AIR_CYCLE" {
+		t.Fatalf("已有夜间水机任务应恢复循环而非重建：%#v", byCode)
 	}
 }

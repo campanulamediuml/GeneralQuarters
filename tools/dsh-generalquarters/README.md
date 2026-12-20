@@ -12,7 +12,7 @@
 
 ```text
 .gq/connections/<connection_id>/connection.json  # 服务器地址
-.gq/connections/<connection_id>/state/           # Cookie、快照、事件与命令日志
+.gq/connections/<connection_id>/state/           # Cookie、快照、事件、命令日志与按房间隔离的作战笔记
 .gq/connections/<connection_id>/history/         # new_game 归档
 ```
 
@@ -79,7 +79,7 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 
 不要直接 `gq_ready` 然后 `gq_wait` 空转。每个回合按这个顺序走：
 
-1. `gq_state`（默认摘要）读 `turn`、`phase`、`you.ready`、`scores`、`objectives`、`attention`、`own_fleets`、`enemy_contacts`。
+1. `gq_state`（默认摘要）读 `turn`、`phase`、`you.ready`、`scores`、`objectives`、`note`、`attention`、`own_fleets`、`enemy_contacts`。若 `note.needs_update=true`，先用 `gq_note_read` 恢复此前的作战意图与计划。
 2. **先处理 `attention`**。它是 CLI 从本方快照本地推导的提醒，不消耗任何服务端操作；常见项：
    - `no_recon`：**当前没有任何侦察任务**。这是最优先处理的一条——不侦察就没有敌情，没有敌情就永远"没仗可打"。附带的 `command` 是 `LAUNCH_RECON` 模板，`missing_params` 列出还需自己决定的参数（通常是 `heading`）。
    - `recon_cycle_off`：有侦察但自动循环关了，返航后情报会断档；用 `SET_AIR_CYCLE` 打开或补新侦察。
@@ -89,10 +89,29 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
    - `carrier_blocked` / `night_risk` / `cannot_land` / `staged_strike` / `fleet_idle`：起降受阻、天黑前回不来、降不下去、打击编队没目标、舰队可动未动。
 3. 检查 `own_fleets[].tasks`：每支舰队正在运行哪些任务、是否返航、循环是否还开着（`cycle`）。不需要为此再拉全量 `aviation`。
 4. 需要细节时再按 section/id 查 `gq_state`，需要出击先 `gq_preview_strike`。不确定命令字段时先 `gq_api command="…"`，不要猜 key。
-5. 处理完才 `gq_ready`；回执会附上 ready 时仍未处理的事项，下回合优先处理。
+5. 处理完用 `gq_note_write` 更新本回合的完整结构化笔记，再 `gq_ready`；ready 回执会附上仍未处理的事项和笔记更新提醒，下回合优先处理。
 6. 只有 ready 之后才用 `gq_wait` 等对手。自己没 ready 时反复等待不会推进回合，返回里会再次附 `attention`。
 
 **没有敌情不等于没有事做：没有敌情时最该做的就是侦察。** 等待不消耗任何成本，但也不会带来任何情报和战果。
+
+## 作战笔记：`gq_note_read` / `gq_note_write`
+
+每条连接按 `room_id` 单独保存一份结构化笔记，重启 CLI、恢复对话后仍可读取，不会与其他房间混用。`gq_state` 摘要的 `note.needs_update` 在笔记缺失或保存回合早于当前回合时为 `true`；`gq_ready` 也会提醒本回合尚未更新的笔记，但不会阻止 ready。
+
+笔记包含八个顶层字段：
+
+- `goal`：总体作战意图。
+- `plan`：当前计划与关键回合。
+- `assignments`：单位任务分配，可记录 `id`、`unit`、`role`、`sector`、`cover`、`target`、`until_turn`。
+- `commitments`：到期必须处理的事项，可记录 `id`、`text`、`due_turn`。
+- `rules`：持续遵守的约束，例如最低 CAP 数量、侦察覆盖范围、夜间使用基地水机持续侦察。
+- `intel`：敌情与关注事项，可记录 `id`、`contact`、`text`、`conf`，区分已确认与待核实信息。
+- `contingencies`：触发条件与预案，可记录 `id`、`trigger`、`action`，例如确认敌航母位置后组织全甲板出击。
+- `lessons`：已犯错误与纠正措施，可记录 `id`、`mistake`、`correction`，例如用自动循环替代逐回合手动重建 CAP/侦察。
+
+`gq_note_write` 是**整篇替换**，不是字段补丁；`goal` 和 `plan` 必填，省略数组会将其清空。更新时先读旧笔记，再提交保留有效内容后的完整结构。建议每个条目使用稳定 `id`，便于逐回合更新和清理过期承诺。
+
+原始 `gqcli` stdio 协议同时接受 `gq.note.read` / `gq.note.write` 方法名；DSH 插件暴露为 `gq_note_read` / `gq_note_write`。
 
 ## 命令与字段速查：`gq_api`
 
@@ -155,6 +174,8 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 | `gq_preview_strike` | 只读预估一支打击编队出击的抵达、降落时刻和夜间着舰风险 |
 | `gq_ready` | 完成部署或结束当前回合 |
 | `gq_wait` | 等待私有状态变化并读取增量战报 |
+| `gq_note_read` | 读取当前房间的结构化作戦意图、计划、任务分配、承诺、约束与情报 |
+| `gq_note_write` | 整篇更新当前房间的结构化作戦笔记 |
 | `gq_readme` | 读取本文件；不需要连接或参数 |
 | `gq_playbook` | 读取《功利打法》；不需要连接或参数 |
 | `gq_rulebook` | 按章节读取服务端规则书 |

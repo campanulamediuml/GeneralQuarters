@@ -108,7 +108,7 @@ test('DSH 插件只注册受约束的 GQ 工具和两个文档工具', async () 
   const { ctx, tools, dispose } = pluginContext()
   apply(ctx, { cliPath: process.execPath, cliArgs: [fakeCLI] })
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    'gq_api', 'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_playbook', 'gq_preview_strike', 'gq_readme', 'gq_ready', 'gq_rulebook', 'gq_scenario', 'gq_state', 'gq_wait',
+    'gq_api', 'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_note_read', 'gq_note_write', 'gq_playbook', 'gq_preview_strike', 'gq_readme', 'gq_ready', 'gq_rulebook', 'gq_scenario', 'gq_state', 'gq_wait',
   ])
   const preview = tools.find(tool => tool.name === 'gq_preview_strike')
   assert.deepEqual(preview.parameters.required, ['coord'])
@@ -135,6 +135,13 @@ test('DSH 插件只注册受约束的 GQ 工具和两个文档工具', async () 
   assert.match(command.description, /gq_api/)
   assert.match(command.parameters.properties.unit_id.description, /不是 fleet_id/)
   assert.match(command.parameters.properties.aircraft_id.description, /任务 ID/)
+  const noteWrite = tools.find(tool => tool.name === 'gq_note_write')
+  assert.deepEqual(noteWrite.parameters.required, ['goal', 'plan'])
+  assert.deepEqual(Object.keys(noteWrite.parameters.properties).sort(), [
+    'assignments', 'commitments', 'connection_id', 'contingencies', 'goal', 'intel', 'lessons', 'plan', 'rules',
+  ])
+  assert.match(noteWrite.description, /整篇替换/)
+  assert.match(tools.find(tool => tool.name === 'gq_state').description, /note/)
   await dispose()
 })
 
@@ -152,6 +159,8 @@ test('文档工具无需连接即可读取 README 与 PLAYBOOK', async () => {
   }
   const readme = await tools.find(item => item.name === 'gq_readme').execute({})
   assert.match(readme.content, /gq_playbook/)
+  assert.match(readme.content, /gq_note_read/)
+  assert.match(readme.content, /夜间使用基地水机持续侦察/)
   const playbook = await tools.find(item => item.name === 'gq_playbook').execute({})
   assert.match(playbook.content, /终局 VP 比值/)
   assert.match(playbook.content, /永远不要投降/)

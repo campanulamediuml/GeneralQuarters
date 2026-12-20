@@ -82,6 +82,17 @@ type waitParams struct {
 	TimeoutMS int `json:"timeout_ms"`
 }
 
+type noteWriteParams struct {
+	Goal          string           `json:"goal"`
+	Plan          string           `json:"plan"`
+	Assignments   []map[string]any `json:"assignments"`
+	Commitments   []map[string]any `json:"commitments"`
+	Rules         []map[string]any `json:"rules"`
+	Intel         []map[string]any `json:"intel"`
+	Contingencies []map[string]any `json:"contingencies"`
+	Lessons       []map[string]any `json:"lessons"`
+}
+
 type rulebookParams struct {
 	Section string `json:"section"`
 }

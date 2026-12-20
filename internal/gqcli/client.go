@@ -58,6 +58,7 @@ type Client struct {
 	connectMu   sync.Mutex
 	refreshMu   sync.Mutex
 	commandMu   sync.Mutex
+	noteMu      sync.Mutex
 	refreshCh   chan struct{}
 	reconnectCh chan struct{}
 }

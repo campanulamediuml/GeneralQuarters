@@ -54,6 +54,14 @@ func (c *Client) call(ctx context.Context, request Request) (any, error) {
 			return nil, err
 		}
 		return c.wait(ctx, params)
+	case "gq_note_read", "gq.note.read":
+		return c.noteRead()
+	case "gq_note_write", "gq.note.write":
+		var params noteWriteParams
+		if err := decodeParams(request.Params, &params); err != nil {
+			return nil, err
+		}
+		return c.noteWrite(params)
 	case "gq_rulebook":
 		var params rulebookParams
 		if err := decodeParams(request.Params, &params); err != nil {
@@ -246,6 +254,9 @@ func (c *Client) ready(ctx context.Context, params readyParams) (any, error) {
 		object["attention"] = attention
 		if len(attention) > 0 {
 			object["attention_note"] = "已 ready，本回合命令锁定。这些是 ready 前一直没处理的事项，下个回合请优先处理；它们只是本地摘要推导的提醒，不代表服务端判定"
+		}
+		if note := c.currentNoteReminder(); note["needs_update"] == true {
+			object["note"] = note
 		}
 	}
 	return result, nil

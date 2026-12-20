@@ -359,10 +359,17 @@ func (c *Client) summaryLocked() (map[string]any, error) {
 	}
 	result["own_fleets"] = own
 	result["enemy_contacts"] = enemy
+	var groundAircraft []game.AirUnit
+	_ = json.Unmarshal(c.snapshot["ground_aircraft"], &groundAircraft)
+	var airfields []game.Airfield
+	_ = json.Unmarshal(c.snapshot["airfields"], &airfields)
+	var night bool
+	_ = json.Unmarshal(c.snapshot["night"], &night)
 	var phase string
 	_ = json.Unmarshal(c.snapshot["phase"], &phase)
 	result["attention"] = buildAttention(briefingInput{
 		phase: phase, faction: faction, fleets: fleets, aviation: aviation, groundTasks: groundTasks,
+		groundAircraft: groundAircraft, airfields: airfields, night: night,
 	})
 	var subs []json.RawMessage
 	if err := json.Unmarshal(c.snapshot["submarines"], &subs); err == nil && len(subs) > 0 {
@@ -378,6 +385,9 @@ func (c *Client) summaryLocked() (map[string]any, error) {
 		events = events[len(events)-10:]
 	}
 	result["recent_events"] = events
+	if note := c.noteReminderLocked(); note != nil {
+		result["note"] = note
+	}
 	return result, nil
 }
 

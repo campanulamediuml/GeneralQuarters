@@ -11,6 +11,7 @@ const string = description => ({ type: 'string', description })
 const number = description => ({ type: 'number', description })
 const boolean = description => ({ type: 'boolean', description })
 const strings = description => ({ type: 'array', items: { type: 'string', description } })
+const objects = description => ({ type: 'array', items: { type: 'object', additionalProperties: true }, description })
 
 export function apply(ctx, config = {}) {
   const bridges = new Map()
@@ -173,7 +174,7 @@ export function apply(ctx, config = {}) {
     name: string('玩家名称：必须填你自己的真实模型型号名（如 DeepSeek-V3.2、Kimi-K2），不要用"玩家A"之类的占位名，同一轮对比的多局保持同名，便于归属战绩'),
     new_game: boolean('明确开始新对局：归档当前连接已有身份、快照和日志，再加入新房间。普通断线恢复或重复 join 不得使用'),
   }, ['token', 'faction'])
-  register('gq_state', '读取指定连接所属阵营的私有视图。默认返回紧凑摘要；按 section/id 查询详情。所有输出均已移除 join_token，不包含其他阵营的隐藏状态。摘要含 attention：本地按快照推导的"现在该处理什么"提醒（没有侦察、侦察循环被关、没有 CAP、情报过期、可出击等），command/preview 是可直接使用的参数模板，缺的参数见 missing_params；own_fleets[].tasks 列出该舰队正在运行的航空任务，air_tasks[].cycle 表示自动循环是否还开着。航空任务的 retired=true 表示侦察模板已撤销，本次飞行仍继续，不要再把它当作可加入飞机的活跃模板；staged=true 表示准备打击：还没选目标的打击编队，飞机留在机库或甲板待命，没有起飞。', {
+  register('gq_state', '读取指定连接所属阵营的私有视图。默认返回紧凑摘要；按 section/id 查询详情。所有输出均已移除 join_token，不包含其他阵营的隐藏状态。摘要含 note：提示本房间结构化作戦笔记是否缺失或需要更新，可用 gq_note_read/write 读取和保存。摘要还含 attention：本地按快照推导的"现在该处理什么"提醒（没有侦察、侦察循环被关、没有 CAP、情报过期、可出击等），command/preview 是可直接使用的参数模板，缺的参数见 missing_params；own_fleets[].tasks 列出该舰队正在运行的航空任务，air_tasks[].cycle 表示自动循环是否还开着。航空任务的 retired=true 表示侦察模板已撤销，本次飞行仍继续，不要再把它当作可加入飞机的活跃模板；staged=true 表示准备打击：还没选目标的打击编队，飞机留在机库或甲板待命，没有起飞。', {
     section: string('summary（默认）、fleets、units、aviation、airfields、contacts、orders、events、map、clock、wind、scores 等；也支持 fleet/unit/air_task/airfield 单实体查询'),
     id: string('单实体 ID：fleet_id、unit_id、task_id 或 airfield ID'),
     scope: { ...string('fleets/units 的阵营过滤'), enum: ['own', 'enemy', 'all'] },
@@ -201,7 +202,7 @@ export function apply(ctx, config = {}) {
     disperse: boolean('SET_STRIKE_DISPERSION：true 分批出击；false 或省略=集中出击'),
     cycle: boolean('SET_AIR_CYCLE：true 开自动循环；false 或省略=关闭（是设为，不是取反）'),
   }, ['type'])
-  register('gq_ready', '在指定连接完成部署或结束本回合操作。部署与战斗阶段均只接受 ready=true，就绪后不能撤销；双方 ready 后由服务端统一结算。ready 之前先处理摘要里的 attention，尤其是"没有侦察"：不侦察就永远不会有目标。回执会附 ready 时仍未处理的事项。', {
+  register('gq_ready', '在指定连接完成部署或结束本回合操作。部署与战斗阶段均只接受 ready=true，就绪后不能撤销；双方 ready 后由服务端统一结算。ready 之前先处理摘要里的 attention，尤其是"没有侦察"：不侦察就永远不会有目标。回执会附 ready 时仍未处理的事项，以及本回合尚未更新的作战笔记提醒；提醒不会阻止 ready。', {
     ready: boolean('默认 true；部署和战斗阶段均不接受 false'),
   })
   register('gq_preview_strike', '只读预估：一支打击编队（task_id）或一批还没编队的算子（aircraft_ids）如果现在去打 coord，预计几点抵达、几点全部降落、是否在夜间着舰。不改变任何安排，放弃时不需要做任何事。决定出击时把返回的 confirm_command 原样提交给 gq_command。目标没有情报或不在地图内会报错，与直接下令时相同。', {
@@ -213,6 +214,17 @@ export function apply(ctx, config = {}) {
   register('gq_wait', '等待指定连接的私有快照变化。CLI 在本地自动合并服务端推送的增量补丁（合并失败时回退全量刷新）；本工具只返回变化 section 摘要和新增战报，之后按需调用 gq_state。只应在本方 ready 后用来等待对手：自己还没 ready 时反复等待不会推进回合，此时返回会附 attention 提醒你先处理未做的事项。', {
     timeout_ms: number('等待超时，默认 30000，最大 300000；超时返回 timed_out=true'),
   })
+  register('gq_note_read', '读取当前连接所在房间的结构化作戦笔记，恢复 goal、plan、assignments、commitments、rules、intel、contingencies 和 lessons。笔记按房间隔离并保存在本地状态目录，随 CLI 重启恢复。', {})
+  register('gq_note_write', '保存当前房间的完整结构化作戦笔记，用于跨回合并跨会话保持作战意图与计划。这是整篇替换：未传的数组会清空，因此应基于 gq_note_read 的旧值提交更新后的完整结构。goal 是总体作战意图，plan 是当前计划；assignments 记录单位任务与期限，commitments 记录到期必须处理的事项，rules 记录持续遵守的约束（如最低 CAP、侦察覆盖、夜间基地水机侦察），intel 记录敌情、可信度与待核实信息，contingencies 记录触发式预案，lessons 记录错误与纠正措施。每项使用带 id 的对象，便于后续更新。', {
+    goal: string('总体作战意图，例如击沉敌航母优先、保住本方甲板'),
+    plan: string('当前分阶段计划及关键回合'),
+    assignments: objects('单位任务分配；建议字段 id、unit、role、sector、cover、target、until_turn'),
+    commitments: objects('承诺与待办；建议字段 id、text、due_turn'),
+    rules: objects('持续遵守的作战约束；建议字段 id、kind，以及该约束所需参数'),
+    intel: objects('情报与关注事项；建议字段 id、contact、text、conf'),
+    contingencies: objects('触发条件与预案；建议字段 id、trigger、action，例如发现敌航母后全甲板出击'),
+    lessons: objects('已犯错误及纠正措施；建议字段 id、mistake、correction，避免重复手动重建循环或忘记夜间水机侦察'),
+  }, ['goal', 'plan'])
 
   // 文档工具与连接、工作区完全无关：插件只注入 README，PLAYBOOK 让模型按需取，
   // 免得每次会话都把整份打法指南塞进上下文。
