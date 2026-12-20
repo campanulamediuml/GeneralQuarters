@@ -50,7 +50,7 @@ const props = defineProps<{
   /** 已确认的海面沉船残骸记录 */
   wreckages?: Wreckage[]
   turn?: number
-  /** 夜间：海面换成深色，和白天浅色海面形成昼夜对比 */
+  /** 夜间海面略暗；地图容器背景不随昼夜切换 */
   night?: boolean
 }>()
 

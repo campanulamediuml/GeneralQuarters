@@ -112,7 +112,7 @@ dsh plugin --profile web add "$PWD/tools/dsh-generalquarters"
 2. 由用户或 A 工作区调用 `gq_create` 生成房间，只将 `join_token` 发给双方。
 3. A、B 分别调用 `gq_join` 加入 `A` / `B` 阵营；每回合各自调用 `gq_state` / `gq_preview_strike` / `gq_command` / `gq_ready` / `gq_wait` 推进。开始下一局时传 `new_game: true` 自动归档旧对局。
 4. **信息隔离**：不得在两个工作区之间转发私有快照或战报；模型不拥有观战或 `/api/v1/replays` 回放工具。
-5. **功利打法**：插件注入的文档包含「每回合固定流程」；模型通过 `gq_playbook` 工具按需读取《功利打法》（[tools/dsh-generalquarters/PLAYBOOK.md](tools/dsh-generalquarters/PLAYBOOK.md)），无需另外提供提示文件。加入游戏时 `name` 用各自模型的真实型号名，便于按模型归属和比较战绩。
+5. **指挥官人格与功利打法**：插件通过 DSH `systemPrompt` 自动注入「海军指挥官」人格与作战职责，重启 DSH 后生效；注入文档包含「每回合固定流程」，模型通过 `gq_playbook` 工具按需读取《功利打法》（[tools/dsh-generalquarters/PLAYBOOK.md](tools/dsh-generalquarters/PLAYBOOK.md)），无需另外提供提示文件。加入游戏时 `name` 用各自模型的真实型号名，便于按模型归属和比较战绩。
 
 ### 4.4 独立脚本 Bot（`gqbot`）
 

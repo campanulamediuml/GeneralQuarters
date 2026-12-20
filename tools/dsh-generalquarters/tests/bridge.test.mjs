@@ -22,8 +22,10 @@ async function fixture(t) {
 
 function pluginContext(workspaces = {}) {
   const tools = []
+  const systemPromptSections = []
   let dispose
   const ctx = {
+    systemPrompt: { section: definition => systemPromptSections.push(definition) },
     tools: { register: definition => tools.push(definition) },
     effect: callback => { dispose = callback() },
     workingDirectory: {
@@ -34,7 +36,7 @@ function pluginContext(workspaces = {}) {
       },
     },
   }
-  return { ctx, tools, dispose: () => dispose() }
+  return { ctx, tools, systemPromptSections, dispose: () => dispose() }
 }
 
 function execution(workspace, session = 'session-a') {
@@ -104,9 +106,17 @@ test('进程崩溃后用同一状态目录重启', async t => {
   assert.equal(bridge.stateDir, stateDir)
 })
 
-test('DSH 插件只注册受约束的 GQ 工具和两个文档工具', async () => {
-  const { ctx, tools, dispose } = pluginContext()
+test('DSH 插件注入海军指挥官人格并注册受约束的 GQ 工具', async () => {
+  const { ctx, tools, systemPromptSections, dispose } = pluginContext()
   apply(ctx, { cliPath: process.execPath, cliArgs: [fakeCLI] })
+  assert.deepEqual(systemPromptSections.map(({ name, order, interpolate }) => ({ name, order, interpolate })), [
+    { name: 'generalquarters:commander', order: 10, interpolate: false },
+  ])
+  const commander = systemPromptSections[0].text
+  assert.match(commander, /你是一名海军指挥官/)
+  assert.match(commander, /持续组织侦察/)
+  assert.match(commander, /维护结构化作战笔记/)
+  assert.match(commander, /根据阵营特点和战场形势独立决策/)
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
     'gq_api', 'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_note_read', 'gq_note_write', 'gq_playbook', 'gq_preview_strike', 'gq_readme', 'gq_ready', 'gq_rulebook', 'gq_scenario', 'gq_state', 'gq_wait',
   ])
@@ -160,6 +170,8 @@ test('文档工具无需连接即可读取 README 与 PLAYBOOK', async () => {
   const readme = await tools.find(item => item.name === 'gq_readme').execute({})
   assert.match(readme.content, /gq_playbook/)
   assert.match(readme.content, /gq_note_read/)
+  assert.match(readme.content, /systemPrompt/)
+  assert.match(readme.content, /海军指挥官/)
   assert.match(readme.content, /夜间使用基地水机持续侦察/)
   const playbook = await tools.find(item => item.name === 'gq_playbook').execute({})
   assert.match(playbook.content, /终局 VP 比值/)

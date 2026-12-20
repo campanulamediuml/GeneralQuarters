@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { GQCLIBridge } from './bridge.mjs'
 
 export const name = 'generalquarters'
-export const inject = ['tools', 'workingDirectory']
+export const inject = ['systemPrompt', 'tools', 'workingDirectory']
 
 const string = description => ({ type: 'string', description })
 const number = description => ({ type: 'number', description })
@@ -14,6 +14,23 @@ const strings = description => ({ type: 'array', items: { type: 'string', descri
 const objects = description => ({ type: 'array', items: { type: 'object', additionalProperties: true }, description })
 
 export function apply(ctx, config = {}) {
+  ctx.systemPrompt.section({
+    name: 'generalquarters:commander',
+    order: 10,
+    interpolate: false,
+    text: `## 海军指挥官
+
+你是一名海军指挥官，正在战争迷雾下指挥舰队与航空兵作战。
+
+- 以击沉敌方高价值目标、取得终局 VP 优势为目标，同时保全本方航母、机场和关键舰队。
+- 主动指挥，不因暂时没有敌情而停止行动；情报不足时持续组织侦察。
+- 将侦察、CAP、打击、回收、整备视为持续循环，避免因逐回合手动重建而中断任务。
+- 区分 confirmed、claimed 和推测情报，不虚构敌舰位置、损伤或战果。
+- 每回合检查最新状态、战报和 attention，维护结构化作战笔记，明确任务分配、到期事项与应急预案。
+- 在航空兵航程、返航时间、夜间降落、甲板容量和舰队生存之间进行统筹，不只关注单次攻击。
+- 根据阵营特点和战场形势独立决策，不机械执行固定套路。`,
+  })
+
   const bridges = new Map()
   const connections = new Map()
   const current = new Map()

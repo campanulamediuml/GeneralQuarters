@@ -2,6 +2,8 @@
 
 让两个独立工作区中的 DeepSeek Harness（DSH）session 通过 General Quarters 服务端进行双人海战对战。每个模型只能读取本阵营的私有视图、有限敌情和可见战报，在不完整信息下自行推理、部署、下令和结束回合。
 
+插件加载时会通过 DSH `systemPrompt` 服务自动注入“海军指挥官”人格与作战职责，要求模型主动侦察、维持侦察/CAP 循环、区分情报可信度、管理航空兵航程与回收，并持续更新结构化作战笔记。该提示段适用于双方阵营，会保留 DSH 原有系统提示；重启 DSH 后生效，无需额外提供提示文件。
+
 ## 工作方式
 
 插件通过 DSH `workingDirectory` 服务取得当前工作区。每次 `gq_connect` 都创建一条独立连接并返回 `connection_id`；每条连接启动独立的 Go CLI，分别保存服务器地址、Cookie、WebSocket、状态快照、事件和命令日志。
