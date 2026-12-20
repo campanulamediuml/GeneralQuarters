@@ -283,13 +283,8 @@ const mapAirTaskRadioTitle = computed(() => {
 const mapAirTaskTitle = computed(() => mapAirTask.value ? airFormationTitle(mapAirTask.value) : '')
 const mapAirModelRows = computed(() => groupAirFormationAircraft(mapAirTask.value))
 // 在空中的算子只写"出击中"不够用：往目标飞和往回飞都是 attack，只有 returning 能回答"在去还是在回"。
-// 有效重防空 = 本舰队重型防空之和 ÷ 2，只结算被攻击的那支舰队。
-const selectedFleetHeavyAA = computed(() => {
-  const fleet = selectedFleet.value
-  if (!fleet) return 0
-  const total = fleet.members.reduce((sum, unit) => sum + (unit.card?.heavy_aa || 0), 0)
-  return Math.round(total * 50) / 100
-})
+// 有效重防空由服务端按 doctrine 计算：美军总和 ÷ 2，日军总和 ÷ 4。
+const selectedFleetHeavyAA = computed(() => selectedFleet.value?.effective_heavy_aa || 0)
 
 const mapAirTaskPhase = computed(() => {
   const task = mapAirTask.value
@@ -1436,7 +1431,7 @@ const aircraftScoreRule = computed(() => {
         <small>{{ clockWindowLabel }}</small>
       </div>
       <div v-if="hasScoreObjective" class="rail-vp">
-        <span>{{ state?.scores_final ? '最终 VP' : 'VP' }}</span><strong>{{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}</strong><small>我方 : 敌方 · {{ state?.scores_final ? '已结算' : '战报累计 · 投送实时' }}</small>
+        <span>{{ state?.scores_final ? '最终 VP' : 'VP' }}</span><strong>{{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}</strong><small>我方 : 敌方 · {{ state?.scores_final ? '已结算' : '汇报与核实汇总 · 投送实时' }}</small>
         <button class="rail-vp-detail" title="看看这些分是怎么来的" @click="scoreDetailOpen = true">得分明细</button>
       </div>
       <div v-else class="rail-vp"><span>当前 VP</span><strong>0 : 0</strong><small>本剧本不计分</small></div>
@@ -1569,7 +1564,7 @@ const aircraftScoreRule = computed(() => {
                 </div>
               </section>
               <section v-if="selectedFleet" class="fleet-workbench map-fleet-workbench" :class="{ 'fleet-panel-bottom': fleetPanelBottom, 'cards-collapsed': fleetCardsCollapsed }" :data-fleet-id="selectedFleet.fleet_id">
-                <header><div><span class="section-kicker">TASK FORCE · {{ selectedFleet.coord }}</span><h2>{{ selectedFleet.name }}</h2><small><span v-if="selectedFleet.withdrawing" class="fleet-shore" title="该舰队处于强制撤离状态，不受玩家控制，按自身航速自动向撤离方向驶出地图">强制撤离中</span><span v-if="shoreTargetFor(selectedFleet)" class="fleet-shore" title="本回合可与岸炮互射：按主炮门数×射速补偿以 25% 基础命中开火，命中后按口径÷5结算目标池；岸炮每回合按门数×射速以 30% 基础命中射击">岸轰可用</span>{{ selectedFleet.count }}艘 · <template v-if="selectedFleetTransports.length">货物 {{ selectedFleetCargo }} · </template>航速 约{{ selectedFleet.move_knots }}节 · 每{{ selectedFleet.move_interval }}回合走一格 · <b :class="selectedFleet.withdrawing || selectedFleet.move_cooldown ? 'fleet-cooling' : 'fleet-ready'">{{ selectedFleet.withdrawing ? '不受控制' : selectedFleet.move_cooldown ? `还需${selectedFleet.move_cooldown}回合` : '可移动' }}</b> · <span class="fleet-aa-value" title="有效重防空 = 本舰队重型防空值总和 ÷ 2：空袭时按这个值对来袭机队逐点判定，同格的其他舰队不合并">有效重防空 <b>{{ selectedFleetHeavyAA }}</b></span> · <span class="fleet-confusion" :class="{ hot: (selectedFleet.confusion || 0) > 0 }" title="混乱值：每回合 -1；混乱中不能整编、不能岸轰，先手判定固定 -1，炮击与鱼雷命中率 ×0.75（不按点数叠加）">混乱 <b>{{ selectedFleet.confusion || 0 }}</b></span> · 点击舰船算子查看角色卡</small>
+                <header><div><span class="section-kicker">TASK FORCE · {{ selectedFleet.coord }}</span><h2>{{ selectedFleet.name }}</h2><small><span v-if="selectedFleet.withdrawing" class="fleet-shore" title="该舰队处于强制撤离状态，不受玩家控制，按自身航速自动向撤离方向驶出地图">强制撤离中</span><span v-if="shoreTargetFor(selectedFleet)" class="fleet-shore" title="本回合可与岸炮互射：按主炮门数×射速补偿以 25% 基础命中开火，命中后按口径÷5结算目标池；岸炮每回合按门数×射速以 30% 基础命中射击">岸轰可用</span>{{ selectedFleet.count }}艘 · <template v-if="selectedFleetTransports.length">货物 {{ selectedFleetCargo }} · </template>航速 约{{ selectedFleet.move_knots }}节 · 每{{ selectedFleet.move_interval }}回合走一格 · <b :class="selectedFleet.withdrawing || selectedFleet.move_cooldown ? 'fleet-cooling' : 'fleet-ready'">{{ selectedFleet.withdrawing ? '不受控制' : selectedFleet.move_cooldown ? `还需${selectedFleet.move_cooldown}回合` : '可移动' }}</b> · <span class="fleet-aa-value" :title="`有效重防空 = 本舰队重型防空值总和 ÷ ${selectedFleet.heavy_aa_divisor || 2}：空袭时按这个值对来袭机队逐点判定，同格的其他舰队不合并`">有效重防空 <b>{{ selectedFleetHeavyAA }}</b></span> · <span class="fleet-confusion" :class="{ hot: (selectedFleet.confusion || 0) > 0 }" title="混乱值：每回合 -1；混乱中不能整编、不能岸轰，先手判定固定 -1，炮击与鱼雷命中率 ×0.75（不按点数叠加）">混乱 <b>{{ selectedFleet.confusion || 0 }}</b></span> · 点击舰船算子查看角色卡</small>
                   <div class="fleet-nav" :data-destination="selectedFleet.destination || ''">
                     <span class="nav-status">{{ selectedFleet.destination ? `自动航行 → ${selectedFleet.destination}` : '未设置自动航行' }}</span>
                     <!-- 同一个按钮来回切：有目的地时它是"取消航行"，没有时它是"设置目的地"。 -->

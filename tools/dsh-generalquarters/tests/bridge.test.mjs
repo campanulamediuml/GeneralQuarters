@@ -115,11 +115,19 @@ test('DSH 插件注入海军指挥官人格并注册受约束的 GQ 工具', asy
   const commander = systemPromptSections[0].text
   assert.match(commander, /你是一名海军指挥官/)
   assert.match(commander, /持续组织侦察/)
+  assert.match(commander, /对局开始时必须调用 gq_playbook/)
+  assert.match(commander, /不要为节省 token 而跳过/)
+  assert.match(commander, /《把航空优势转化为水面压制》/)
   assert.match(commander, /维护结构化作战笔记/)
+  assert.match(commander, /对返回字段或敌我归属不确定时调用 gq_api/)
+  assert.match(commander, /section="5.3"/)
+  assert.match(commander, /audience 只是可见范围/)
   assert.match(commander, /双梯队错峰接续/)
   assert.match(commander, /总可飞行距离，不是作战半径/)
   assert.match(commander, /全甲板集中突击/)
   assert.match(commander, /航母编队形态必须服务作战意图/)
+  assert.match(commander, /双方航空兵都损失惨重不等于应该停手/)
+  assert.match(commander, /航空优势要转化为水面战果/)
   assert.match(commander, /根据阵营特点和战场形势独立决策/)
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
     'gq_api', 'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_note_read', 'gq_note_write', 'gq_playbook', 'gq_preview_strike', 'gq_readme', 'gq_ready', 'gq_rulebook', 'gq_scenario', 'gq_state', 'gq_wait',
@@ -185,6 +193,8 @@ test('文档工具无需连接即可读取 README 与 PLAYBOOK', async () => {
   assert.match(playbook.content, /同扇面双梯队接续侦察/)
   assert.match(playbook.content, /单条命令的批量上限/)
   assert.match(playbook.content, /集中与分进必须形态一致/)
+  assert.match(playbook.content, /把航空优势转化为水面压制/)
+  assert.match(playbook.content, /双方航空兵都损失惨重，不等于双方应该同时停手/)
   await dispose()
 })
 

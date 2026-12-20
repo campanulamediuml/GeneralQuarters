@@ -2133,6 +2133,8 @@ func VisibleFleets(state State, faction string) []FleetGroup {
 		sortUnitCards(members)
 		leader := members[0]
 		fleet := FleetGroup{ID: leader.ID, FleetID: id, FleetName: leader.FleetName, Name: leader.Name, Type: leader.Type, Faction: leader.Faction, Coord: leader.Coord, Heading: leader.Heading, Count: len(members), Members: members, LegalMoves: leader.LegalMoves}
+		fleet.EffectiveHeavyAA = effectiveFleetHeavyAA(state, members)
+		fleet.HeavyAADivisor = rulesFor(state, fleet.Faction).HeavyAADivisor
 		if fleet.Faction == faction {
 			fleet.DistanceReference = BuildDistanceReference(state.Map, fleet.Coord, 8)
 			fleet.MoveInterval = FleetMoveInterval(state, &leader)

@@ -71,6 +71,17 @@ func TestSpectateMergesBothFactions(t *testing.T) {
 	fleetSides := map[string]bool{}
 	for _, fleet := range view.Fleets {
 		fleetSides[fleet.Faction] = true
+		total := 0.0
+		for _, member := range fleet.Members {
+			total += member.Card.HeavyAA
+		}
+		divisor := 2.0
+		if fleet.Faction == "B" {
+			divisor = 4
+		}
+		if fleet.HeavyAADivisor != divisor || fleet.EffectiveHeavyAA != total/divisor {
+			t.Fatalf("%s 舰队重防空应按总和 %.1f ÷ %.1f 下发，实际有效值 %.1f、除数 %.1f", fleet.FleetID, total, divisor, fleet.EffectiveHeavyAA, fleet.HeavyAADivisor)
+		}
 	}
 	if !fleetSides["A"] || !fleetSides["B"] {
 		t.Fatalf("观战快照缺少某一方的舰队：%v", fleetSides)

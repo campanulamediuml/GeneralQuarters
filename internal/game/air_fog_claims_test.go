@@ -14,7 +14,7 @@ func claimState(t *testing.T, doctrines map[string]string) State {
 }
 
 // 击落声称 = (真实击落 + 退出战斗的一半) × 本次交战的阵营系数 + 按参战规模追加的虚报：
-// 美军 1–2 倍、虚报 8%，日军 1–5 倍、虚报 30%；单次声称不超过参战敌机数的 5 倍。
+// 美军 1–2 倍、虚报 8%，日军 2–15 倍、虚报 30%；单次声称不超过参战敌机数的 5 倍。
 func TestClaimedAirLossesFollowFactionMultiplier(t *testing.T) {
 	run := func(doctrine string, destroyed, disabled, opposing int) (lo, hi, total int) {
 		state := claimState(t, map[string]string{"B": doctrine})
@@ -44,9 +44,9 @@ func TestClaimedAirLossesFollowFactionMultiplier(t *testing.T) {
 	if _, _, avg := run("us", 3, 0, 20); avg < 4 || avg > 7 {
 		t.Fatalf("美军声称均值应约 6.1：avg=%d", avg)
 	}
-	// 日军：3 击落 × 1–5 = 3–15，再加 20 架参战的虚报 6（期望 6）。
-	if lo, hi, avg := run("japan", 3, 0, 20); lo < 9 || hi > 21 || avg < 13 || avg > 17 {
-		t.Fatalf("日军声称应落在 9–21 且均值约 15：min=%d max=%d avg=%d", lo, hi, avg)
+	// 日军：3 击落 × 2–15 = 6–45，再加 20 架参战的虚报 6（期望 6）。
+	if lo, hi, avg := run("japan", 3, 0, 20); lo < 12 || hi > 51 || avg < 29 || avg > 34 {
+		t.Fatalf("日军声称应落在 12–51 且均值约 31.5：min=%d max=%d avg=%d", lo, hi, avg)
 	}
 	// 退出战斗的敌机一半被当成击落：0 击落、4 架退出 → 美军 2–4，再加虚报 1–2。
 	if lo, hi, _ := run("us", 0, 4, 20); lo < 3 || hi > 6 {
@@ -150,7 +150,7 @@ func japaneseStrike(task string) map[string]*AirUnit {
 }
 
 // 走真实空袭流程：日军空袭美军航母编队，声称挂在日军对该舰队的情报上——
-// 真实击沉一定被报沉；没沉的舰每艘最多被报沉一次；声称命中数不超过投弹数；
+// 真实击沉一定被报沉；常规逐舰声称不重复，大规模波次可以重复报沉；声称命中数不设上限；
 // 被报沉的舰在日军眼里消失，但在真实结算里仍然浮着；美军和观战者看不到任何一面之词。
 func TestStrikeClaimsAttachToObserverIntel(t *testing.T) {
 	claimedSunkAfloat, found := 0, 0

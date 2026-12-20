@@ -173,7 +173,7 @@ type ScenarioDefinition struct {
 	Wind        string  `json:"wind"`
 	// WindKnots 是风速（节），作用于飞机地速：顺风 +W、斜后 +W/3、斜前 −W/3、顶风 −W。
 	// 0 表示用默认 15 节；剧本没有风向时不起作用。
-	WindKnots   int     `json:"wind_knots,omitempty"`
+	WindKnots int `json:"wind_knots,omitempty"`
 	// WeatherTurns 是天气刷新间隔（0 = 静态天气）。
 	WeatherTurns int               `json:"weather_turns"`
 	Doctrines    map[string]string `json:"doctrines"`
@@ -698,7 +698,7 @@ type Unit struct {
 	DamageMasked   bool   `json:"damage_masked,omitempty"`
 	// ClaimedTags / ClaimedHits 是观测方飞行员对这艘敌舰的声称战果（small_fire / burning / ammo_explosion / tilt）
 	// 与累计声称命中发数，核实前叠在敌舰投影上；己方与观战视角不带。
-	ClaimedTags  []string `json:"claimed_tags,omitempty"`
+	ClaimedTags []string `json:"claimed_tags,omitempty"`
 	ClaimedHits int      `json:"claimed_hits,omitempty"`
 }
 
@@ -731,10 +731,13 @@ type FleetGroup struct {
 	Underway     bool   `json:"underway"`
 	MoveInterval int    `json:"move_interval"`
 	// MoveKnots 是按移动节奏折算出来的平均航速，面板上直接显示"约 N 节"。
-	MoveKnots    int   `json:"move_knots"`
-	MoveCycle    []int `json:"move_cycle"`
-	Confusion    int   `json:"confusion"`
-	ContactLevel int   `json:"contact_level"`
+	MoveKnots int   `json:"move_knots"`
+	MoveCycle []int `json:"move_cycle"`
+	// EffectiveHeavyAA 与 HeavyAADivisor 由服务端按舰队 doctrine 计算，玩家与观战面板共用同一口径。
+	EffectiveHeavyAA float64 `json:"effective_heavy_aa"`
+	HeavyAADivisor   float64 `json:"heavy_aa_divisor"`
+	Confusion        int     `json:"confusion"`
+	ContactLevel     int     `json:"contact_level"`
 	// ContactStaleTurns 是这条情报已经连续几回合没更新（0 = 本回合刚刷新）。
 	ContactStaleTurns int    `json:"contact_stale_turns"`
 	ContactSize       string `json:"contact_size"`
@@ -963,7 +966,7 @@ type FleetContact struct {
 // ShipClaimState 是观测方对一艘敌舰的"飞行员战果报告"：真实可见战果与虚报混在一起，
 // 被连续观测时按阵营逐回合核实，核实前叠在该舰的投影上。
 type ShipClaimState struct {
-	Sunk bool `json:"sunk,omitempty"`
+	Sunk bool     `json:"sunk,omitempty"`
 	Tags []string `json:"tags,omitempty"`
 	// Crippled 表示飞行员报了这艘航母"甲板摧毁／瘫痪"：参考分按机库一半累计，敌舰卡画甲板摧毁，核实不实才撤。
 	Crippled bool `json:"crippled,omitempty"`
@@ -1116,10 +1119,12 @@ type ConfirmedEnemyLosses struct {
 // SunkClaim 是观测方档案里的一条击沉声称：记下舰名、舰种和当时的船卡，
 // 这样即使之后接触丢失、甚至该舰真的沉了，对局中仍能按它的舰种计分，直到核实。
 type SunkClaim struct {
-	ShipName string    `json:"ship_name"`
-	ShipType string    `json:"ship_type"`
-	Card     ShipCard  `json:"card"`
-	Turn     int       `json:"turn"`
+	ShipName string `json:"ship_name"`
+	ShipType string `json:"ship_type"`
+	// SourceShipID 把重复报沉的独立战报关联回真实舰船；地图投影仍只使用该真实 ID。
+	SourceShipID string   `json:"source_ship_id,omitempty"`
+	Card         ShipCard `json:"card"`
+	Turn         int      `json:"turn"`
 }
 
 // ClaimTallyLine 是战报计分板上的一笔：kind 为 ship（报沉，按舰种整舰分）或 crippled（报瘫航母，按机库一半）。
@@ -1272,14 +1277,14 @@ type State struct {
 	// ClaimTally 是观测方战报计分板的累计流水：飞行员每报一次击沉／瘫痪就记一笔，
 	// 核实不实也不扣回（同一艘船可以被"击沉"两次），终局才换成真实台账。
 	ClaimTally map[string][]ClaimTallyLine `json:"claim_tally,omitempty"`
-	Wreckages       map[string]*Wreckage             `json:"wreckages,omitempty"`
+	Wreckages  map[string]*Wreckage        `json:"wreckages,omitempty"`
 	// FlightTaskSequence 是持久化的任务编号；相同命令序列必须生成相同任务 ID，保证结算可重放。
-	FlightTaskSequence uint64            `json:"flight_task_sequence,omitempty"`
-	RNGState           uint64            `json:"rng_state"`
+	FlightTaskSequence uint64 `json:"flight_task_sequence,omitempty"`
+	RNGState           uint64 `json:"rng_state"`
 	// ClaimRNGState 是战果宣称（空战击落注水、空袭命中注水、虚构战果）专用的随机流，
 	// 与真实结算的 RNGState 分离：飞行员报多少不会推移后续真实判定的骰子序列。
-	ClaimRNGState uint64 `json:"claim_rng_state,omitempty"`
-	Definitions        map[string]string `json:"definition_versions"`
+	ClaimRNGState uint64            `json:"claim_rng_state,omitempty"`
+	Definitions   map[string]string `json:"definition_versions"`
 	// DeferredSink 为 true 时，舰船沉没先记进 PendingSinks，等这一轮投弹全部落下再真正移除。
 	// 对舰攻击按"一轮投弹里所有炸弹都会砸上去"结算：半路打沉不打断这一轮，
 	// 沉没只影响它后面的那轮轻防空、以及后面对其他舰的攻击。

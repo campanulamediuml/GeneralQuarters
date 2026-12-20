@@ -206,6 +206,31 @@ func TestRealAPIDocCoversEveryCommand(t *testing.T) {
 	}
 }
 
+func TestRealAPIDocExplainsEventPerspective(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "content", "docs", "api.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := newAPIDocTestClient(t, string(data))
+	result, err := client.apiDoc(context.Background(), apiDocParams{Section: "5.3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	markdown := result.(map[string]any)["markdown"].(string)
+	for _, expected := range []string{
+		"可见范围，不是行动发起方",
+		"本方侦察机发现了敌方舰队",
+		"本方侦察机的位置被敌方发现",
+		"敌方 CAP 攻击了本方正在跟踪的侦察机",
+		"attacker_faction",
+		"defender_faction",
+	} {
+		if !strings.Contains(markdown, expected) {
+			t.Errorf("5.3 缺少 %q", expected)
+		}
+	}
+}
+
 // orderJSONKeys 从引擎的 Order 结构体里读出全部 json 字段名，文档不必手抄一份。
 func orderJSONKeys(t *testing.T) []string {
 	t.Helper()

@@ -10,6 +10,8 @@ export interface FleetGroup extends Unit {
   move_interval: number
   move_knots?: number
   move_cycle?: number[]
+  effective_heavy_aa?: number
+  heavy_aa_divisor?: number
   move_cooldown?: number
   withdrawing?: boolean
   confusion?: number

@@ -11,7 +11,7 @@ import (
 //
 // 每次空战/防空/对地空袭结算后，双方对己方飞机的损失 100% 准确，但对敌方飞机损失
 // 只能得到飞行员或防空炮手的击落报告：每次交战摇一个阵营系数
-// （美军 1–2，日军 1–5）乘在击落数上，退出战斗的敌机有一半被当成击落，另外按参战规模追加一层虚报。
+// （美军 1–2，日军 2–15）乘在击落数上，退出战斗的敌机有一半被当成击落，另外按参战规模追加一层虚报。
 // 报告数累计记入 State.AirClaims 并计入对局中 VP；真实敌机损失只在观战与终局结算揭晓。
 // 对舰空袭同样按系数夸大命中数，没被命中的舰也可能被报"命中"，并给被声称命中的舰
 // 追加虚构战果（火灾、弹药库爆炸、倾斜、沉没）；这些声称挂在观测方对该舰队的情报上，
@@ -296,6 +296,11 @@ func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string
 		}
 		total += claimedHits
 	}
+	wave := applyJapaneseWaveShipClaims(state, report.AttackerFaction, fleetID, ships, report.AttackerCount, report.ClaimedSunkTypes)
+	report.ClaimedSunk += wave.Sunk
+	for shipType, count := range wave.SunkTypes {
+		report.ClaimedSunkTypes[shipType] += count
+	}
 	report.ClaimedStrikeHits = total
 }
 
@@ -444,14 +449,29 @@ func verifyShipClaims(state *State, observer string, contact *FleetContact, memb
 // registerSunkClaim 把一条击沉声称记进观测方档案：敌损台账与敌舰投影据此隐藏该舰，
 // 核实不实（扣回情报）或确认沉没（转真实台账）时移除；计分板上那一笔记进流水，不随核实回退。
 func registerSunkClaim(state *State, observer string, ship Unit) {
+	registerSunkClaimWithID(state, observer, ship.ID, ship)
+}
+
+func snapshotClaimShipCard(card ShipCard) ShipCard {
+	copied := card
+	if card.FireControlRadar != nil {
+		value := *card.FireControlRadar
+		copied.FireControlRadar = &value
+	}
+	copied.MoveCycle = append([]int(nil), card.MoveCycle...)
+	copied.Supply.Blocked = append([]Weapon(nil), card.Supply.Blocked...)
+	return copied
+}
+
+func registerSunkClaimWithID(state *State, observer, claimID string, ship Unit) {
 	if state.ClaimedSinks == nil {
 		state.ClaimedSinks = map[string]map[string]*SunkClaim{}
 	}
 	if state.ClaimedSinks[observer] == nil {
 		state.ClaimedSinks[observer] = map[string]*SunkClaim{}
 	}
-	state.ClaimedSinks[observer][ship.ID] = &SunkClaim{ShipName: ship.Name, ShipType: ship.Type, Card: ship.Card, Turn: state.Turn}
-	appendClaimTally(state, observer, ClaimTallyLine{Kind: "ship", ShipID: ship.ID, ShipName: ship.Name, ShipType: ship.Type,
+	state.ClaimedSinks[observer][claimID] = &SunkClaim{ShipName: ship.Name, ShipType: ship.Type, SourceShipID: ship.ID, Card: snapshotClaimShipCard(ship.Card), Turn: state.Turn}
+	appendClaimTally(state, observer, ClaimTallyLine{Kind: "ship", ShipID: claimID, ShipName: ship.Name, ShipType: ship.Type,
 		Points: float64(ShipVictoryPoints(ship.Type, ship.Card)), Turn: state.Turn})
 }
 
@@ -495,7 +515,11 @@ func clearSunkClaim(state *State, observer, shipID string) {
 	if state.ClaimedSinks == nil || state.ClaimedSinks[observer] == nil {
 		return
 	}
-	delete(state.ClaimedSinks[observer], shipID)
+	for claimID, claim := range state.ClaimedSinks[observer] {
+		if claimID == shipID || claim != nil && claim.SourceShipID == shipID {
+			delete(state.ClaimedSinks[observer], claimID)
+		}
+	}
 	if len(state.ClaimedSinks[observer]) == 0 {
 		delete(state.ClaimedSinks, observer)
 	}

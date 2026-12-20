@@ -109,6 +109,37 @@ func TestHeavyAADivisorAndRadarCAPYearGate(t *testing.T) {
 	}
 }
 
+func TestVisibleFleetsHeavyAAUsesDoctrine(t *testing.T) {
+	state := State{
+		Doctrines: map[string]string{"A": "us", "B": "japan"},
+		Units: map[string]*Unit{
+			"a-bb-1": {ID: "a-bb-1", FleetID: "US", Faction: "A", Type: "BB", Coord: "0101", Card: ShipCard{HeavyAA: 12}},
+			"a-ca-1": {ID: "a-ca-1", FleetID: "US", Faction: "A", Type: "CA", Coord: "0101", Card: ShipCard{HeavyAA: 8}},
+			"b-bb-1": {ID: "b-bb-1", FleetID: "IJN", Faction: "B", Type: "BB", Coord: "0202", Card: ShipCard{HeavyAA: 20}},
+		},
+	}
+	for _, test := range []struct {
+		faction string
+		want    float64
+		divisor float64
+	}{{"A", 10, 2}, {"B", 5, 4}} {
+		fleets := VisibleFleets(state, test.faction)
+		var fleet *FleetGroup
+		for index := range fleets {
+			if fleets[index].Faction == test.faction {
+				fleet = &fleets[index]
+				break
+			}
+		}
+		if fleet == nil {
+			t.Fatalf("%s 应有一支己方舰队，实际 %+v", test.faction, fleets)
+		}
+		if fleet.EffectiveHeavyAA != test.want || fleet.HeavyAADivisor != test.divisor {
+			t.Fatalf("%s 有效重防空/除数应为 %.1f/%.1f，实际 %.1f/%.1f", test.faction, test.want, test.divisor, fleet.EffectiveHeavyAA, fleet.HeavyAADivisor)
+		}
+	}
+}
+
 // 对手阵营只在一处算：以前每个文件各写一遍 "B"; if faction=="B" {"A"}。
 func TestOpposingFaction(t *testing.T) {
 	if got := opposingFaction("A"); got != "B" {

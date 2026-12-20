@@ -176,8 +176,8 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.DamagedDiversionCrash = true
 		// 日军飞行队的战果宣称夸大得更严重：一夜之间能"击沉"几十艘航母，第二天还能再报几十艘；
 		// 判读能力弱，战果核实也更慢。
-		rules.ClaimKillMin = 1
-		rules.ClaimKillMax = 5
+		rules.ClaimKillMin = 2
+		rules.ClaimKillMax = 15
 		rules.ClaimKillFloor = 0.3
 		rules.ClaimMissHitChance = 50
 		rules.ClaimFakeDamageChance = 50

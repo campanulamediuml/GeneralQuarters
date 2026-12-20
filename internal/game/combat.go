@@ -949,6 +949,7 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 	}
 	fresh := func(fleet *battleFleet) bool { return !ongoing || fleet.moved }
 	hitShips := map[string]map[string]bool{}
+	waveTargets := map[*battleFleet]*battleFleet{}
 	for _, fleet := range fleets {
 		hitShips[fleet.key] = map[string]bool{}
 	}
@@ -995,6 +996,7 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 				surprised = low
 				surpriseAttacker = top
 				events = append(events, EngineEvent{Type: "surprise", Audience: "all", Text: fmt.Sprintf("%s取得突袭优势，向%s齐射鱼雷", top.name, low.name)})
+				waveTargets[top] = low
 				torpedoHits, torpedoEvents := torpedoVolleyAtRange(state, top.members, low.members, longRange)
 				events = append(events, torpedoEvents...)
 				for _, hit := range torpedoHits {
@@ -1028,6 +1030,7 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 					continue
 				}
 				events = append(events, EngineEvent{Type: "surprise_failed_torpedo", Audience: "all", Text: fmt.Sprintf("%s未能取得突袭优势，仍抢先向%s齐射一轮鱼雷", fleet.name, low.name)})
+				waveTargets[fleet] = low
 				torpedoHits, torpedoEvents := torpedoVolleyAtRange(state, fleet.members, low.members, longRange)
 				events = append(events, torpedoEvents...)
 				for _, hit := range torpedoHits {
@@ -1084,6 +1087,7 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 			if len(enemies) > 1 {
 				fleet.target = enemies[nextUint64(&state.RNGState)%uint64(len(enemies))]
 			}
+			waveTargets[fleet] = fleet.target
 			if chance := positionSeizeChance(fleet.knots, fleet.target.knots, fleet.target.line); chance > 0 {
 				if chance >= 100 || probabilityRoll(&state.RNGState) < chance {
 					fleet.half = true
@@ -1099,6 +1103,22 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 				hitShips[fleet.target.key][hit.TargetID] = true
 			}
 		}
+	}
+	for _, fleet := range fleets {
+		target := waveTargets[fleet]
+		if target == nil {
+			continue
+		}
+		claims := applyJapaneseWaveShipClaims(state, fleet.faction, target.key, target.members, len(fleet.members), nil)
+		if claims.Sunk == 0 {
+			continue
+		}
+		markFleetBDAPending(state, fleet.faction, target.key)
+		events = append(events, EngineEvent{
+			Type:     "surface_battle_claim",
+			Audience: fleet.faction,
+			Text:     fmt.Sprintf("%s%s交战报告：%s", coord, fleet.name, waveShipClaimText(claims)),
+		})
 	}
 	// 混乱按舰队各自结算。
 	for _, fleet := range fleets {

@@ -162,13 +162,14 @@ Content-Type: application/json
       "sequence": 2,
       "type": "unit_moved",
       "text": "...",
+      "audience": "A",
       "created_at": "2026-01-01T04:00:00Z"
     }
   ]
 }
 ```
 
-数组只包含当前阵营可见的最近 100 条事件，并按事件 ID 升序返回。
+数组只包含当前阵营可见的最近 100 条事件，并按事件 ID 升序返回。字段含义及“我方发现敌方／敌方发现我方”的判断方法见 5.3；`audience` 是可见范围，不是行动发起方。
 
 ## 2.5 公开文档（规则书、API 与剧本说明）
 
@@ -435,7 +436,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `base_supplies, enemy_base_supplies, supply_bases` | 己方补给基地存货、敌方补给基地存货（对局中按侦察快照冻结）；`supply_bases` 是剧本给各阵营指定的补给基地坐标 |
 | `radio_used, radio_tasks` | 本方已通信任务 ID、当前可通信空中编队及状态 |
 | `weather_cells, wind, night, clock` | 天气格、风场与舰队迎风关系、夜间标记、剧本时间线 |
-| `losses, scores, score_breakdown, scores_final, scores_note` | 按迷雾裁剪的损失台账与战报累计制战果分（对局中敌方战果 = 飞行员每次报沉／报瘫的累计流水 `ship`/`crippled`，报瘫按机库一半计；核实不实只改情报不扣分，同一艘船可被报沉两次；没报过但经目视／残骸确认的真实战果照常计入；敌机按我方声称击落 `claimed_aircraft` 计分；明细不标「未核实」）；终局后敌方台账公开 `aircraft_by_cause`（`air` 空战与防空击落 / `ground` 地面被毁 / `sunk` 随舰损失 / `other` 缺油与事故），己方台账带 `opponent_claimed_aircraft`（敌方战报累计声称击落我方的算子数，仅终局后下发，用于与真实损失对照）、100% 真实 VP 与明细；`ships` 按 CV→CVL→CVE→BB→BC→CA→CL→DD→TRS 排列，同舰种按沉没回合先后，每条带 `turn` 与沉没前累计被命中的 `torpedo_hits` / `bomb_hits` / `shell_hits` 及按口径拆分的 `shell_hits_by_caliber`；`scores_final=true` 表示终局已 100% 确认并揭晓全部真实敌损；**投送分（`kind="supply"`，按单位计分的投送目标）对局中就是实时真实值**，不走战报累计；对局中 `scores_note` 提示「击沉与击落按己方战报累计计入（核实不扣回，终局按真实损失结算）；投送分为实时真实值」（终局后为空） |
+| `losses, scores, score_breakdown, scores_final, scores_note` | 按迷雾裁剪的损失台账与战报累计制战果分（对局中敌方战果 = 飞行员每次报沉／报瘫的累计流水 `ship`/`crippled`，报瘫按机库一半计；核实不实只改情报不扣分，同一艘船可被报沉两次；没报过但经目视／残骸确认的真实战果照常计入；敌机按我方声称击落 `claimed_aircraft` 计分；明细不标「未核实」）；终局后敌方台账公开 `aircraft_by_cause`（`air` 空战与防空击落 / `ground` 地面被毁 / `sunk` 随舰损失 / `other` 缺油与事故），己方台账带 `opponent_claimed_aircraft`（敌方战报累计声称击落我方的算子数，仅终局后下发，用于与真实损失对照）、100% 真实 VP 与明细；`ships` 按 CV→CVL→CVE→BB→BC→CA→CL→DD→TRS 排列，同舰种按沉没回合先后，每条带 `turn` 与沉没前累计被命中的 `torpedo_hits` / `bomb_hits` / `shell_hits` 及按口径拆分的 `shell_hits_by_caliber`；`scores_final=true` 表示终局已 100% 确认并揭晓全部真实敌损；**投送分（`kind="supply"`，按单位计分的投送目标）对局中就是实时真实值**，不走战报累计；对局中 `scores_note` 提示「VP根据交战人员汇报和观察员核实汇总」（终局后为空） |
 | `display` | 状态枚举和错误的展示文案字典 |
 
 客户端不得假设未返回的敌舰、敌机或潜艇不存在，也不得用其他接口绕过战争迷雾。
@@ -459,6 +460,44 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 - `outcome` 包含 `winner/level/reason/scores/turn/turn_cap`；`turn_cap` 是布尔值，不是回合上限数字。
 
 具体战斗数值和胜负公式以规则书及服务端结果为准，客户端不应另写一套。
+
+### 5.3 战报与敌我视角：字段含义和常见事件
+
+`events[]`、`gq_state` 摘要的 `recent_events[]` 和 `gq_wait` 返回的 `events[]` 使用同一事件结构。`gq_wait.events[]` 只包含自上次等待交付以来新增的事件，不是完整历史；`gq_state section="events"` 读取当前快照保留的最近事件。
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 房间内单调递增的事件 ID，用于判断哪些事件是新增的；数组按旧到新排列 |
+| `turn` | 事件所属的游戏回合，不是现实时间 |
+| `sequence` | 同回合结算顺序；需要严格先后时结合 `id` 阅读 |
+| `type` | 稳定的事件类型代码，应优先用它判断语义，不要只凭中文 `text` 猜 |
+| `text` | 按接收者视角生成的人类可读摘要；其中的“敌方”是接收事件的这一方的对手 |
+| `audience` | **可见范围，不是行动发起方**。`A`／`B` 表示只发给该阵营，`all` 表示双方公开，`spectator` 表示观战真实报告。玩家收到一条 `audience=you.faction` 的事件，既可能是本方行动，也可能是敌方对本方行动后的防守方通知 |
+| `created_at` | 服务端写入事件的现实时间；游戏内日期与时刻看 `clock` |
+
+判断敌我时先读 `you.faction`，再按下面的规则解释。不能用 `audience` 推断侦察机或攻击机属于哪一方。
+
+| 事件类型／字段 | 在当前玩家私有视图中的含义 |
+|---|---|
+| `recon_contact` | **本方侦察机发现了敌方舰队**，或本方侦察获得新的舰队初报；不是敌方发现我方 |
+| `recon_tracking` | 本方侦察机正在跟踪敌方舰队，以及本方情报等级是否提升 |
+| `recon_step_searched`、`attack_recon_searched` | 本方侦察／攻击编队执行了搜索；搜索本身不代表发现目标 |
+| `air_contact` | **本方雷达、侦察机或目视发现了敌方空中编队**；详细接触在 `enemy_air[]` |
+| `visual_contact`、`surface_recon`、`contact` | 本方水面舰队或机场发现、接触敌方舰队 |
+| `armed_recon_strike` | 本方带弹侦察机对敌方目标发动了突袭 |
+| `recon_spotted` | **本方侦察机的位置被敌方发现**；这是本方侦察机暴露，不是本方发现了敌机 |
+| `recon_intercepted` | **敌方 CAP 攻击了本方正在跟踪的侦察机**；结果可能是不受影响、撤退、损伤或摧毁 |
+| `radar_contact` | 本方雷达截获了敌方来袭空袭编队；接收者是本次空袭的防守方 |
+| `contact_stale`、`contact_decayed`、`contact_lost` | 本方对敌方舰队的接触情报正在过时、降级或丢失，不表示敌方情报发生同样变化 |
+| `air_strike_resolved` | 一次空袭结算完成；谁是攻击方要结合对应 `air_combats[]` 的 `attacker_faction`，不能用接收事件的阵营判断 |
+
+其他容易混淆的状态字段：
+
+- `fleets[].faction`、`units[].faction`、`airfields[].faction` 是单位所属方；与 `you.faction` 比较才是敌我。敌方舰队的 `contact_level` 是**我方对它的了解程度**，不是敌方对我方的了解程度。
+- `enemy_air[]` 只包含我方已经探测到的敌方空中编队；`identified` 表示是否经 CAP 接敌判明机型，`size_band` 是规模档位，迷雾下精确 `count=0`，不表示没有飞机。
+- `air_combats[].attacker_faction` 是发动空袭的一方，`defender_faction` 是承受空袭的一方。`attacker_losses` 与 `defender_losses` 分别归属这两方；`detected=true` 表示**防守方提前发现了这次空袭**，不表示攻击方发现了防守方。
+- 舰载 `aviation.tasks[]` 与机场 `ground_tasks[]` 在玩家视图中是本方任务；敌方空中编队应看 `enemy_air[]`，不要把两者混为一谈。
+- 事件中没有独立的 `actor_faction` 字段。未列入上表时，应结合 `type`、接收者视角的 `text`、相关实体中的 `faction` 和 `you.faction` 判断；仍不确定时用 `gq_api section="5.3"` 重读本节，不要编造行动归属。
 
 ## 6. WebSocket RPC
 
@@ -600,7 +639,7 @@ gqcli 是常驻进程，通过 stdio JSON Lines 收发请求；DSH 插件把每�
 | `gq_scenario` | `GET /api/v1/scenarios` 或 `.../{id}/brief` | 可选 `scenario_id` | 2.5 |
 | `gq_readme` / `gq_playbook` | 不发请求（插件内置文档） | 无 | 插件 README |
 
-`gq_state` 的 `section` 可取 `summary`（默认）、`fleets`、`units`、`aviation`、`airfields`、`contacts`、`orders`、`events`、`map`、`clock`、`wind`、`scores` 等快照顶层键，以及 `fleet`/`unit`/`air_task`/`airfield` 单实体查询（配合 `id`）。
+`gq_state` 的 `section` 可取 `summary`（默认）、`fleets`、`units`、`aviation`、`airfields`、`contacts`、`orders`、`events`、`map`、`clock`、`wind`、`scores` 等快照顶层键，以及 `fleet`/`unit`/`air_task`/`airfield` 单实体查询（配合 `id`）。不确定状态字段、事件类型或敌我归属时，用 `gq_api section="5.3"` 查“战报与敌我视角”；不要仅凭 `audience` 或“敌方”二字猜测。
 
 ## 7. 状态补丁
 

@@ -42,6 +42,7 @@ const selectedUnit = computed(() => {
   return selectedFleet.value?.members?.[0]
 })
 const fleetShips = computed(() => selectedFleet.value?.members || [])
+const selectedFleetHeavyAA = computed(() => selectedFleet.value?.effective_heavy_aa || 0)
 // 点格子弹的"这一格有什么"清单：堆叠在同一格的舰队/机场/编队从这里挑，不再靠牌子错位去点。
 const hexCoord = ref('')
 const hexFleets = computed(() => fleets.value.filter((fleet) => fleet.coord === hexCoord.value))
@@ -493,6 +494,7 @@ onUnmounted(() => {
               <div><dt>情报</dt><dd>{{ selectedFleet?.contact_level ? selectedFleet?.contact_level + ' 级' : '完整' }}</dd></div>
               <div class="watch-meta-wide"><dt>航速</dt><dd>约 {{ fleetKnots }} 节<template v-if="selectedFleet?.move_interval">（每 {{ selectedFleet?.move_interval }} 回合 1 格）</template></dd></div>
               <div class="watch-meta-wide" title="混乱值：每回合 -1；混乱中不能整编、不能岸轰，先手判定固定 -1，炮击与鱼雷命中率 ×0.75（不按点数叠加）"><dt>混乱</dt><dd :class="{ 'watch-confusion-hot': (selectedFleet?.confusion || 0) > 0 }">{{ selectedFleet?.confusion || 0 }}</dd></div>
+              <div class="watch-meta-wide"><dt>有效重防空</dt><dd>{{ selectedFleetHeavyAA }}</dd></div>
               <div v-if="selectedFleetAirCover" class="watch-meta-wide"><dt>空中掩护</dt><dd>CAP {{ selectedFleetAirCover.cap }} · 掩护 {{ selectedFleetAirCover.cover }}<template v-if="selectedFleetAirCover.returning">（返航 {{ selectedFleetAirCover.returning }}）</template></dd></div>
             </dl>
             <div class="watch-fleet-grid">
