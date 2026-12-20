@@ -66,6 +66,32 @@ func TestHeavyAAPoolStopsWhenAircraftRemoved(t *testing.T) {
 
 // 舰队对轰的目标池只剔除被彻底击沉的船：已经沉掉的不再吃炮弹，
 // 但受损没沉的仍然留在池里。
+func TestDeferredSunkShipLeavesGunneryTargetPool(t *testing.T) {
+	total := 0
+	for seed := uint64(1); seed <= 40; seed++ {
+		attacker := &Unit{ID: "a", FleetID: "a", Type: "BB", Faction: "A", Coord: "0101", Strength: 6, MaxStrength: 6, Card: ShipCard{Gunnery: 16, DamageControl: 7}}
+		sunk := &Unit{ID: "sunk", FleetID: "b", Type: "CA", Faction: "B", Coord: "0101", Strength: 0, MaxStrength: 4, Card: ShipCard{DamageControl: 6}}
+		survivor := &Unit{ID: "survivor", FleetID: "b", Type: "CA", Faction: "B", Coord: "0101", Strength: 40, MaxStrength: 40, Card: ShipCard{DamageControl: 6}}
+		state := State{
+			RNGState: seed, DeferredSink: true, PendingSinks: []*Unit{sunk},
+			Units: map[string]*Unit{attacker.ID: attacker, sunk.ID: sunk, survivor.ID: survivor},
+		}
+		hits, _ := gunneryVolley(&state, []Unit{*attacker}, []Unit{*sunk, *survivor}, false)
+		for _, hit := range hits {
+			if hit.TargetID == sunk.ID {
+				t.Fatalf("延迟沉没舰船仍被后续炮弹命中：种子 %d", seed)
+			}
+		}
+		if sunk.ShellHits != 0 {
+			t.Fatalf("延迟沉没舰船仍被结算炮弹伤害：种子 %d，命中 %d", seed, sunk.ShellHits)
+		}
+		total += len(hits)
+	}
+	if total == 0 {
+		t.Fatal("40 个种子一次都没有命中存活舰船")
+	}
+}
+
 func TestSunkShipLeavesGunneryTargetPool(t *testing.T) {
 	total := 0
 	for seed := uint64(1); seed <= 40; seed++ {

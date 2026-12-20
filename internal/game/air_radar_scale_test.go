@@ -52,6 +52,10 @@ func TestRadarTreatsOverheadAsOneHex(t *testing.T) {
 	if noRadarChance(0) != 30 {
 		t.Fatalf("无雷达单位对头顶目标应为 30%%，实际 %.0f", noRadarChance(0))
 	}
+	rules := rulesFor(state, "A")
+	if near, overhead := rules.AirfieldRadarChance(1), rules.AirfieldRadarChance(0); near == 0 || near != overhead {
+		t.Fatalf("机场头顶发现率应等于 1 hex 一档（%.0f），实际 %.0f", near, overhead)
+	}
 }
 
 // 单艘美军战列舰头顶：单机约 9%，24 架约 55.7%——侦察机基本靠目视，大编队才吃满雷达。

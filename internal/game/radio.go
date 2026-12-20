@@ -273,6 +273,29 @@ func validateRadioTransferTarget(state State, faction string, order Order, carri
 			return fmt.Errorf("%s无法降落在航母上", aircraft.Model)
 		}
 	}
+	if order.Type != "RETASK_AIR" {
+		return nil
+	}
+	for _, aircraft := range carrierMembers {
+		if err := validateRadioTransferRange(&aircraft.AircraftState, coord); err != nil {
+			return err
+		}
+	}
+	for _, aircraft := range groundMembers {
+		if err := validateRadioTransferRange(&aircraft.AircraftState, coord); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// 当前燃油账本已经包含实际拥有的挂载与任务加成；空中改令不再套一次转场系数或重建满油。
+func validateRadioTransferRange(aircraft *AircraftState, coord string) error {
+	need := Distance(aircraft.Coord, coord)
+	available := aircraft.AvailableRange()
+	if need > available {
+		return fmt.Errorf("%s当前剩余航程%d hex，转场到%s需要%d hex；空中改令不能更换挂载或重建燃油", aircraft.Model, available, coord, need)
+	}
 	return nil
 }
 

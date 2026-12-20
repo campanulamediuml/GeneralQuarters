@@ -733,7 +733,7 @@ func fleetHasDistressedShip(state State, fleet []Unit) bool {
 			continue
 		}
 		damage := EnsureDamage(&unit)
-		if damage.Disabled || damage.Fire != "" {
+		if shipDisabled(&unit) || damage.Fire != "" {
 			return true
 		}
 		if unitUnloading(state, &unit) != nil {

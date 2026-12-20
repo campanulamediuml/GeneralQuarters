@@ -142,13 +142,12 @@ func resolveContacts(state *State) []EngineEvent {
 	return events
 }
 
-// aliveUnits 只留下还浮在水面的船：沉没的舰在 state.Units 里已经没有了。
-// 舰队对轰的目标池用它刷新——被打沉的舰一旦退出就不再吃炮弹，
-// 否则开火舰船会"选中"一艘已经沉掉的船，整轮齐射白白浪费。
+// aliveUnits 只留下还浮在水面的船；延迟沉没舰船即使尚未从地图移除，也会因强度为 0 被排除。
+// 水面炮战和鱼雷的目标池用它刷新，0 强度舰船不能再承受后续命中。
 func aliveUnits(state *State, units []Unit) []Unit {
 	alive := make([]Unit, 0, len(units))
 	for _, unit := range units {
-		if state.Units[unit.ID] != nil {
+		if current := state.Units[unit.ID]; current != nil && current.Strength > 0 {
 			alive = append(alive, unit)
 		}
 	}
@@ -593,7 +592,7 @@ func gunneryVolleyAtRange(state *State, attackers, enemies []Unit, halfGuns, lon
 			continue
 		}
 		target := targets[idx]
-		if target == nil || state.Units[target.ID] == nil {
+		if target == nil || state.Units[target.ID] == nil || state.Units[target.ID].Strength <= 0 {
 			if activeSegs[idx] != nil && activeSegs[idx].fired > 0 {
 				completed = append(completed, activeSegs[idx])
 			}
@@ -655,7 +654,7 @@ func torpedoChance(state State, weapon *Unit, target *Unit) float64 {
 	case "fast":
 		chance -= 10
 	}
-	if EnsureDamage(target).Disabled {
+	if shipDisabled(target) {
 		chance += 20
 	}
 	if target.Type == "DD" {
@@ -979,8 +978,14 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 		events = append(events, EngineEvent{Type: "surprise_rolls", Audience: "all", Text: fmt.Sprintf("%s突袭判定：%s", coord, strings.Join(surpriseRolls, "，"))})
 		surpriseOrder := append([]*battleFleet{}, fleets...)
 		sortBattleFleetsRandomTies(state, surpriseOrder, func(f *battleFleet) int { return f.surprise })
-		if fresh(surpriseOrder[0]) {
-			top := surpriseOrder[0]
+		var top *battleFleet
+		for _, fleet := range surpriseOrder {
+			if fresh(fleet) {
+				top = fleet
+				break
+			}
+		}
+		if top != nil {
 			low := lowestSurpriseEnemy(state, top, surpriseOrder)
 			threshold := 4
 			if state.Night {

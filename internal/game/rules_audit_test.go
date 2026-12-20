@@ -46,6 +46,31 @@ func TestVerySlowSpeedClassIsItsOwnTier(t *testing.T) {
 	}
 }
 
+func TestFloodingBeyondDamageControlImmediatelyAffectsHitChances(t *testing.T) {
+	target := &Unit{
+		ID: "target", Type: "BB", Faction: "B", Coord: "0101",
+		Card:   ShipCard{SpeedClass: "normal", DamageControl: 1},
+		Damage: &ShipDamage{Flooding: []int{2, 2}},
+	}
+	state := State{Year: 1944, Map: MapDefinition{}}
+	attacker := &Unit{ID: "attacker", Type: "CA", Faction: "A"}
+	if got := torpedoChance(state, attacker, target); got != 45 {
+		t.Fatalf("进水超过损管应立即按失去动力计算鱼雷命中率 45%%，实际 %.1f%%", got)
+	}
+	dive := &AirUnit{AircraftState: AircraftState{ID: "dive", Kind: "dive_bomber", Model: "SBD"}}
+	if got := strikeHitChance(state, dive, target, false, true); got != 35 {
+		t.Fatalf("进水超过损管应立即按失去动力计算空袭命中率 35%%，实际 %.1f%%", got)
+	}
+	carrier := &Unit{
+		ID: "carrier", Type: "CV", Strength: 10, MaxStrength: 10,
+		Card:   ShipCard{DamageControl: 1},
+		Damage: &ShipDamage{Flooding: []int{2, 2}},
+	}
+	if got := carrierCrippledReason(*carrier); got != "失去动力" {
+		t.Fatalf("进水超过损管应立即计为航母瘫痪，实际 %q", got)
+	}
+}
+
 // 规则书 387 行：损伤算子每回合 10% 修复，日军 3%。阵营必须看 doctrine 而不是内部代号。
 func TestAircraftRepairChanceUsesDoctrine(t *testing.T) {
 	if got := aircraftRepairChance(State{Doctrines: map[string]string{"B": "japan"}}, "B"); got != 3 {

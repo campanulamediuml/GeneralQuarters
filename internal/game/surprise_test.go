@@ -243,7 +243,7 @@ func TestNightFailedJapaneseTorpedoSquadronFiresOneVolley(t *testing.T) {
 	}
 }
 
-// 多舰队：全场点数最高且刚开进来的舰队突袭，对象是点数最低的那支敌军舰队，
+// 多舰队：有突袭资格的舰队中点数最高者突袭，对象是点数最低的那支敌军舰队，
 // 全部舰队按先手点数从高到低轮流炮击。
 func TestSurpriseHitsLowestEnemyFleetAndFiresInDiceOrder(t *testing.T) {
 	build := func(seed uint64) *State {
@@ -300,6 +300,36 @@ func TestSurpriseHitsLowestEnemyFleetAndFiresInDiceOrder(t *testing.T) {
 	}
 	if seen == 0 {
 		t.Fatal("300 个种子里没有一次突袭")
+	}
+}
+
+func TestOngoingBattleComparesOnlyFreshFleetsForSurprise(t *testing.T) {
+	eligible := 0
+	for seed := uint64(1); seed <= 1000; seed++ {
+		state := surpriseState(seed, true)
+		old := &Unit{
+			ID: "b-old", FleetID: "b-old-fleet", FleetName: "旧舰队", Name: "旧舰队重巡",
+			Type: "CA", Faction: "B", Coord: "0101", Strength: 40, MaxStrength: 40,
+			Card: ShipCard{DamageControl: 6, SpeedClass: "normal"},
+		}
+		state.Units[old.ID] = old
+		factions := map[string][]Unit{
+			"A": {*state.Units["a1"]},
+			"B": {*state.Units["b1"], *old},
+		}
+		events := resolveSurfaceBattle(state, "0101", factions, map[string]bool{}, true)
+		scores := scoresOfType(t, events, "surprise_rolls")
+		newScore, oldScore, enemyScore := scores["日军雷击队"], scores["旧舰队"], scores["美军分队"]
+		if oldScore <= newScore || newScore-enemyScore < 2 {
+			continue
+		}
+		eligible++
+		if !hasEvent(events, "surprise") {
+			t.Fatalf("种子 %d：旧舰队 %d 分不应遮蔽新舰队 %d 分的突袭资格（敌军 %d 分）", seed, oldScore, newScore, enemyScore)
+		}
+	}
+	if eligible == 0 {
+		t.Fatal("没有找到旧舰队分数高于合格新舰队的测试种子")
 	}
 }
 

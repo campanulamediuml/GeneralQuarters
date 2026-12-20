@@ -448,12 +448,9 @@ func advanceAirfieldsPrep(state *State) []EngineEvent {
 	events := []EngineEvent{}
 	for _, id := range sortedAirfieldIDs(*state) {
 		airfield := state.Airfields[id]
-		// 敌方滩头物资还在机场上：维修暂停。炮击把物资清空之后才重新开始修。
-		if enemySuppliesAt(*state, airfield) > 0 {
-			continue
-		}
+		// 敌方滩头物资只暂停机场修复，不影响航空作业。
 		limit := airfield.MaxStrength
-		if airfield.Strength < limit && d10(state) <= 2 {
+		if enemySuppliesAt(*state, airfield) == 0 && airfield.Strength < limit && d10(state) <= 2 {
 			airfield.Strength++
 			events = append(events, EngineEvent{Type: "airfield_repaired", Audience: airfield.Faction, Text: fmt.Sprintf("%s修复1点跑道（%d/%d）", airfield.Name, airfield.Strength, limit)})
 		}
@@ -1416,8 +1413,8 @@ func ValidateGroundAirOrder(state State, order Order) error {
 			if aircraft.TaskID != "" {
 				return fmt.Errorf("算子已经属于其他任务，请先取消原任务")
 			}
-			if order.Type == "LAUNCH_CAP" && aircraft.Kind != "fighter" {
-				return fmt.Errorf("只有战斗机可以执行CAP")
+			if order.Type == "LAUNCH_CAP" && !capEligible(aircraft.Kind, aircraft.Model) {
+				return fmt.Errorf("只有战斗机、SBD或D4Y可以执行CAP")
 			}
 			if order.Type == "LAUNCH_COVER" {
 				// 规则书：空中掩护只能由战斗机执行。目标 hex 可以留空，

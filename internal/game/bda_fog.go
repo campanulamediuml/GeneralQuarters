@@ -377,7 +377,7 @@ func reconcileFleetBDA(state *State, observer string, contact *FleetContact, mem
 
 // observedDamageGrade 把敌舰的真实内部损毁折算成侦察机/望远镜可见的外部战损档。
 func observedDamageGrade(unit Unit) string {
-	if carrierCrippledReason(unit) != "" || (unit.Damage != nil && unit.Damage.Disabled) {
+	if carrierCrippledReason(unit) != "" || shipDisabled(&unit) {
 		return "crippled"
 	}
 	if unit.MaxStrength > 0 {
@@ -424,7 +424,7 @@ func maskEnemyUnitForFog(state State, unit Unit) Unit {
 			OilLeak:       unit.Damage.OilLeak,
 			Tilt:          unit.Damage.Tilt,
 			DeckDestroyed: unit.Damage.DeckDestroyed,
-			Disabled:      unit.Damage.Disabled,
+			Disabled:      shipDisabled(&unit),
 		}
 		if visibleDamage.Fire == "" && !visibleDamage.OilLeak && !visibleDamage.Tilt && !visibleDamage.DeckDestroyed && !visibleDamage.Disabled {
 			unit.Damage = nil

@@ -90,6 +90,97 @@ func TestRadioRetaskToTransferAppliesMissionAndFriendlyTarget(t *testing.T) {
 	}
 }
 
+func TestRadioRetaskTransferPreservesCurrentLoadoutAndFuel(t *testing.T) {
+	state := sandboxState(t)
+	plane := state.Aircraft["a2-cv-01-dive_bomber-x1"]
+	origin := state.Units[plane.CarrierID].Coord
+	destinationCoord := coordAtDistance(t, state, origin, 2)
+	destination := &Airfield{ID: "radio-transfer-airfield", Faction: "A", Name: "转场机场", Type: AirfieldMedium, Coord: destinationCoord, Runways: 1, Strength: 10, MaxStrength: 10}
+	state.Airfields[destination.ID] = destination
+	plane.Status = "attack"
+	plane.TaskID = "radio-preserve-transfer"
+	plane.TaskKind = "attack"
+	plane.Coord = origin
+	plane.BaseRange = 10
+	plane.MaxRange = 13
+	plane.Loadout = LoadoutBombTank
+	plane.LoadoutManual = true
+	plane.Fuel = Fuel{Internal: 2, Reserve: ReserveRange}
+	plane.RemainingRange = 2
+	order := Order{Type: "RETASK_AIR", TaskID: plane.TaskID, TaskKind: "transfer", Coord: destinationCoord}
+	if err := ValidateOrder(state, "A", order); err != nil {
+		t.Fatalf("剩余航程足够的转场改令应合法：%v", err)
+	}
+	loadout, fuel, maxRange, remaining := plane.Loadout, plane.Fuel, plane.MaxRange, plane.RemainingRange
+	ApplyRadioOrder(&state, "A", order)
+	if plane.TaskKind != "transfer" || plane.Status != "transfer" || plane.TargetCoord != destinationCoord {
+		t.Fatalf("无线电转场任务状态错误：%+v", plane.AircraftState)
+	}
+	if plane.Loadout != loadout || plane.Fuel != fuel || plane.MaxRange != maxRange || plane.RemainingRange != remaining {
+		t.Fatalf("空中改令不应重建挂载或航程：%+v", plane.AircraftState)
+	}
+
+	plane.Coord = destinationCoord
+	landAtAirfield(&state, plane, destination)
+	landed := state.GroundAir[plane.ID]
+	if landed == nil || landed.Loadout != loadout || landed.BaseRange != 10 || landed.MaxRange != maxRange {
+		t.Fatalf("落地后飞机属性错误：%+v", landed)
+	}
+	refillGroundFuelForLoadout(landed)
+	if got := landed.MaxRange; got != 13 {
+		t.Fatalf("落地补油应按原炸弹副油箱得到 13 hex，实际 %d", got)
+	}
+}
+
+func TestRadioRetaskTransferRejectsInsufficientRemainingRange(t *testing.T) {
+	state := sandboxState(t)
+	plane := state.Aircraft["a2-cv-01-dive_bomber-x1"]
+	origin := state.Units[plane.CarrierID].Coord
+	destinationCoord := coordAtDistance(t, state, origin, 2)
+	state.Airfields["radio-transfer-airfield"] = &Airfield{ID: "radio-transfer-airfield", Faction: "A", Name: "转场机场", Type: AirfieldMedium, Coord: destinationCoord, Runways: 1, Strength: 10, MaxStrength: 10}
+	plane.Status = "attack"
+	plane.TaskID = "radio-short-transfer"
+	plane.TaskKind = "attack"
+	plane.TargetCoord = "0202"
+	plane.Coord = origin
+	plane.Model = "SBD"
+	plane.Fuel = Fuel{Internal: 1, Reserve: ReserveRange}
+	plane.RemainingRange = 1
+	order := Order{Type: "RETASK_AIR", TaskID: plane.TaskID, TaskKind: "transfer", Coord: destinationCoord}
+	if err := ValidateOrder(state, "A", order); err == nil {
+		t.Fatal("剩余航程不足时应拒绝无线电转场")
+	}
+	ApplyRadioOrder(&state, "A", order)
+	if plane.TaskKind != "attack" || plane.Status != "attack" || plane.TargetCoord != "0202" {
+		t.Fatalf("被拒绝的改令不应改变原任务：%+v", plane.AircraftState)
+	}
+}
+
+func TestRadioRetaskToAttackAlsoPreservesLoadoutAndFuel(t *testing.T) {
+	state := sandboxState(t)
+	plane := state.Aircraft["a2-cv-01-dive_bomber-x1"]
+	plane.Status = "transfer"
+	plane.TaskID = "radio-preserve-attack"
+	plane.TaskKind = "transfer"
+	plane.Coord = state.Units[plane.CarrierID].Coord
+	plane.Loadout = LoadoutTank
+	plane.Fuel = Fuel{Internal: 8, Reserve: ReserveRange}
+	plane.MaxRange = 23
+	plane.RemainingRange = 8
+	if state.Contacts["A"] == nil {
+		state.Contacts["A"] = map[string]*FleetContact{}
+	}
+	state.Contacts["A"]["radio-strike-target"] = &FleetContact{FleetID: "radio-strike-target", Faction: "B", Level: 3, Coord: "0505", DisplayCoord: "0505"}
+	loadout, fuel, maxRange, remaining := plane.Loadout, plane.Fuel, plane.MaxRange, plane.RemainingRange
+	ApplyRadioOrder(&state, "A", Order{Type: "RETASK_AIR", TaskID: plane.TaskID, TaskKind: "attack", Coord: "0505"})
+	if plane.TaskKind != "attack" || plane.Status != "attack" {
+		t.Fatalf("无线电空袭任务状态错误：%+v", plane.AircraftState)
+	}
+	if plane.Loadout != loadout || plane.Fuel != fuel || plane.MaxRange != maxRange || plane.RemainingRange != remaining {
+		t.Fatalf("转场改空袭不应更换挂载或航程：%+v", plane.AircraftState)
+	}
+}
+
 func TestRadioTransferRetargetKeepsFriendlyFleet(t *testing.T) {
 	for _, ground := range []bool{false, true} {
 		t.Run(map[bool]string{false: "舰载", true: "陆基"}[ground], func(t *testing.T) {
@@ -116,6 +207,24 @@ func TestRadioTransferRetargetKeepsFriendlyFleet(t *testing.T) {
 				t.Fatalf("舰载转场目标错误：%+v", aircraft.AircraftState)
 			}
 		})
+	}
+}
+
+func TestRadioTransferRetargetDoesNotRecheckSortieRange(t *testing.T) {
+	state := sandboxState(t)
+	plane := state.Aircraft["a2-cv-01-dive_bomber-x1"]
+	origin := state.Units[plane.CarrierID].Coord
+	target := state.Units["a2-cv-02"]
+	target.Coord = coordAtDistance(t, state, origin, 2)
+	plane.Status = "transfer"
+	plane.TaskID = "radio-transfer-retarget-range"
+	plane.TaskKind = "transfer"
+	plane.Coord = origin
+	plane.Fuel = Fuel{Reserve: ReserveRange}
+	plane.RemainingRange = 0
+	order := Order{Type: "RETARGET_AIR", TaskID: plane.TaskID, Coord: target.Coord, TargetFleetID: FleetKey(target)}
+	if err := ValidateOrder(state, "A", order); err != nil {
+		t.Fatalf("既有转场改目标不应重新校验起飞航程：%v", err)
 	}
 }
 

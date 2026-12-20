@@ -51,6 +51,33 @@ func TestAirfieldPrepNeedsNoElevator(t *testing.T) {
 	}
 }
 
+func TestEnemyBeachSuppliesOnlyStopAirfieldRepair(t *testing.T) {
+	airfield := &Airfield{
+		ID: "af", Faction: "A", Coord: "0101", Runways: 1, Strength: 5, MaxStrength: 10,
+		RunwayOperations: []RunwayOperation{{Direction: runwayDirectionLaunch, Remaining: 0}},
+	}
+	plane := &AirfieldAirUnit{
+		AircraftState: AircraftState{ID: "plane", Faction: "A", Model: "SBD", Status: "service", TaskID: "strike", TaskKind: "attack", Loadout: LoadoutBomb},
+		AirfieldID:    airfield.ID,
+	}
+	state := State{
+		Airfields:     map[string]*Airfield{airfield.ID: airfield},
+		GroundAir:     map[string]*AirfieldAirUnit{plane.ID: plane},
+		ShoreSupplies: map[string]int{"B|0101": 1},
+		RNGState:      1,
+	}
+	advanceAirfieldsPrep(&state)
+	if plane.Status != "deck" {
+		t.Fatalf("敌方滩头物资不应冻结整备，飞机状态为 %q", plane.Status)
+	}
+	if airfield.Strength != 5 {
+		t.Fatalf("敌方滩头物资应阻止机场修复，耐久变为 %d", airfield.Strength)
+	}
+	if len(airfield.RunwayOperations) != 1 || airfield.RunwayOperations[0].Remaining != runwaySortiesPerTurn {
+		t.Fatalf("敌方滩头物资不应阻止跑道额度刷新：%+v", airfield.RunwayOperations)
+	}
+}
+
 func TestAirfieldStrikeInterruptsThenResumesGroundTasks(t *testing.T) {
 	airfield := &Airfield{ID: "af", Faction: "A", Name: "测试机场", Runways: 3, Strength: 15, MaxStrength: 15}
 	planes := map[string]*AirfieldAirUnit{

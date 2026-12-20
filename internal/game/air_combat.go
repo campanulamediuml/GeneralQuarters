@@ -426,8 +426,17 @@ func resolveDogfightPhaseWithCAPDisadvantage(state *State, attackers, defenders 
 		}
 	}
 	defenderIDs := map[string]bool{}
+	escorts, ownFighters := 0, 0
+	for _, aircraft := range attackers {
+		if aircraft.Kind == "fighter" {
+			escorts++
+		}
+	}
 	for _, aircraft := range defenders {
 		defenderIDs[aircraft.ID] = true
+		if aircraft.Kind == "fighter" {
+			ownFighters++
+		}
 	}
 	rolls := rollDogfightInitiative(state, attackers, defenders)
 	attack := func(roll dogfightInitiative) {
@@ -436,7 +445,8 @@ func resolveDogfightPhaseWithCAPDisadvantage(state *State, attackers, defenders 
 			return
 		}
 		if defenderIDs[roll.aircraft.ID] {
-			events = append(events, performAirAttackWeighted(state, roll.aircraft, attackers, 0, diceTiers, hitUnits, report, false, capFighterTargetWeight)...)
+			bonus := guestCAPPenalty(*state, roll.aircraft, escorts, ownFighters)
+			events = append(events, performAirAttackWeighted(state, roll.aircraft, attackers, bonus, diceTiers, hitUnits, report, false, capFighterTargetWeight)...)
 			return
 		}
 		events = append(events, performAirAttack(state, roll.aircraft, defenders, 0, diceTiers, hitUnits, report, true)...)
@@ -819,7 +829,7 @@ func strikeHitChance(state State, attacker *AirUnit, target *Unit, mixed, capRem
 	case "fast":
 		chance -= 5
 	}
-	if EnsureDamage(target).Disabled {
+	if shipDisabled(target) {
 		chance += 10
 	}
 	if target.Type == "DD" {
@@ -1916,7 +1926,7 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 		aircraft.Spend(1)
 		return []EngineEvent{{Type: "air_landing_blocked", Audience: aircraft.Faction, Text: fmt.Sprintf("%s无法降落%s：%s（剩余航程%d）", aircraft.Model, carrier.Name, reason, aircraft.Range())}}
 	}
-	if aircraft.Faction == "B" && aircraft.Damaged && host.ID != aircraft.OriginCarrierID {
+	if rulesFor(*state, aircraft.Faction).DamagedDiversionCrash && aircraft.Damaged && host.ID != aircraft.OriginCarrierID {
 		model := aircraft.Model
 		noteAircraftLossCause(state, aircraft.ID, LossCauseOther)
 		delete(state.Aircraft, aircraft.ID)

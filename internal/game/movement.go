@@ -12,11 +12,19 @@ func EnsureDamage(unit *Unit) *ShipDamage {
 	return unit.Damage
 }
 
-func EffectiveSpeedClass(unit *Unit) string {
+func shipDisabled(unit *Unit) bool {
+	if unit == nil {
+		return false
+	}
 	damage := EnsureDamage(unit)
-	if damage.Disabled || len(damage.Flooding) > unit.Card.DamageControl {
+	return damage.Disabled || len(damage.Flooding) > unit.Card.DamageControl
+}
+
+func EffectiveSpeedClass(unit *Unit) string {
+	if shipDisabled(unit) {
 		return "disabled"
 	}
+	damage := EnsureDamage(unit)
 	if ShipFuelExhausted(unit) {
 		return "very_slow"
 	}
@@ -58,7 +66,7 @@ func classTurns(class string) int {
 // 保证旧存档和旧剧本的行为一点不变。
 func ShipMoveCycle(unit *Unit) []int {
 	damage := EnsureDamage(unit)
-	disabled := damage.Disabled || len(damage.Flooding) > unit.Card.DamageControl
+	disabled := shipDisabled(unit)
 	if len(unit.Card.MoveCycle) == 0 {
 		if disabled {
 			return []int{24}

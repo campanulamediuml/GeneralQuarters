@@ -96,7 +96,7 @@ func carrierCrippledReason(unit Unit) string {
 	if unit.MaxStrength > 0 && (unit.MaxStrength-unit.Strength)*5 > unit.MaxStrength*4 {
 		return "结构损失超过80%"
 	}
-	if unit.Damage != nil && unit.Damage.Disabled {
+	if shipDisabled(&unit) {
 		return "失去动力"
 	}
 	return ""
@@ -259,10 +259,10 @@ func FinalScoreBreakdown(state State) map[string][]ScoreLine {
 		}
 		holder := OppositeFaction(objective.Faction)
 		lines[holder] = append(lines[holder], ScoreLine{
-			Kind:   "supply",
+			Kind:    "supply",
 			Faction: holder,
-			Text:   "阻止投送目标：" + objectiveLabel(objective),
-			Points: float64(supplyObjectivePoints(objective)),
+			Text:    "阻止投送目标：" + objectiveLabel(objective),
+			Points:  float64(supplyObjectivePoints(objective)),
 		})
 	}
 	return lines

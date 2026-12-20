@@ -5,7 +5,10 @@ import "testing"
 func carrierLandingDoctrineState(faction string) (State, *Unit, *Unit) {
 	original := &Unit{ID: "cv-1", FleetID: "fleet", Faction: faction, Type: "CV", Name: "原母舰", Coord: "0101", Card: ShipCard{HangarCapacity: 10}, Deck: &FlightDeck{Length: 1}}
 	alternate := &Unit{ID: "cv-2", FleetID: "fleet", Faction: faction, Type: "CV", Name: "僚舰", Coord: "0101", Card: ShipCard{HangarCapacity: 10}, Deck: &FlightDeck{Length: 6}}
-	state := State{Units: map[string]*Unit{original.ID: original, alternate.ID: alternate}, Aircraft: map[string]*AirUnit{}}
+	state := State{
+		Units: map[string]*Unit{original.ID: original, alternate.ID: alternate}, Aircraft: map[string]*AirUnit{},
+		Doctrines: map[string]string{"A": DoctrineUS, "B": DoctrineJapan},
+	}
 	return state, original, alternate
 }
 
@@ -127,6 +130,44 @@ func TestLaunchAfterReorganizationUsesCarrierCurrentFleet(t *testing.T) {
 	if plane.OriginCarrierID != original.ID || plane.OriginFleetID != "new-fleet" {
 		t.Fatalf("整编后出击应记录实际母舰及其当前舰队：%+v", plane)
 	}
+}
+
+func TestCarrierRecoveryCapabilitiesFollowDoctrineInsteadOfFaction(t *testing.T) {
+	state, original, alternate := carrierLandingDoctrineState("B")
+	state.Doctrines["B"] = DoctrineUS
+	original.Deck.Operation = "launch"
+	plane := &AirUnit{AircraftState: AircraftState{ID: "swapped-us", Faction: "B", Model: "F6F", Status: "recovery", Coord: original.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
+	state.Aircraft[plane.ID] = plane
+	if host := landingCarrier(&state, plane, original); host != alternate {
+		t.Fatalf("B 阵营配置美军 doctrine 后应能换同舰队航母：%+v", host)
+	}
+	original.Deck.Operation = "recover"
+	alternate.Deck.Operation = "launch"
+	plane.Fuel.Reserve = -1
+	if host := emergencyLandingCarrier(&state, plane, original); host != alternate {
+		t.Fatalf("B 阵营配置美军 doctrine 后应能紧急备降同舰队航母：%+v", host)
+	}
+
+	state, original, alternate = carrierLandingDoctrineState("A")
+	state.Doctrines["A"] = DoctrineJapan
+	EnsureDamage(original).Disabled = true
+	plane = &AirUnit{AircraftState: AircraftState{ID: "swapped-japan", Faction: "A", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
+	state.Aircraft[plane.ID] = plane
+	events := advanceAircraftReturn(&state, plane)
+	if state.Aircraft[plane.ID] != nil || !hasEvent(events, "damaged_diversion_crash") {
+		t.Fatalf("A 阵营配置日军 doctrine 后受损异舰着舰应坠毁：%+v", events)
+	}
+
+	state, original, alternate = carrierLandingDoctrineState("C")
+	delete(state.Doctrines, "A")
+	delete(state.Doctrines, "B")
+	original.Deck.Operation = "launch"
+	plane = &AirUnit{AircraftState: AircraftState{ID: "neutral", Faction: "C", Status: "recovery", Coord: original.Coord, Returning: true}, CarrierID: original.ID, OriginCarrierID: original.ID}
+	state.Aircraft[plane.ID] = plane
+	if host := landingCarrier(&state, plane, original); host != nil {
+		t.Fatalf("未配置 doctrine 的第三方不应自动获得美军换舰能力：%+v", host)
+	}
+	_ = alternate
 }
 
 func TestJapaneseRecoveryStillPrefersOriginalCarrier(t *testing.T) {

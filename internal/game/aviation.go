@@ -132,7 +132,7 @@ func AviationAvailable(unit *Unit) bool {
 	damage := EnsureDamage(unit)
 	// 甲板损伤停止升降机和起降，但机库整备继续；起降另由 launchBlockReason / landingBlockReason 判定。
 	// 小型火灾和起火燃烧连整备和升降机一起停止；倾斜只禁止起降，整备和升降机调度照常（规则书 7.5、7.6）。
-	if damage.Disabled || damage.DeckDestroyed || damage.Fire != "" {
+	if shipDisabled(unit) || damage.DeckDestroyed || damage.Fire != "" {
 		return false
 	}
 	available := 0
@@ -404,6 +404,13 @@ func validateAirCarrierNotWithdrawing(state State, order Order, aircraftList []*
 	return nil
 }
 
+func capEligible(kind, model string) bool {
+	if kind == "fighter" {
+		return true
+	}
+	return kind == "dive_bomber" && (strings.HasPrefix(model, "SBD") || strings.HasPrefix(model, "D4Y"))
+}
+
 func ValidateAirOrder(state State, faction string, order Order) error {
 	if !state.ServiceWindowOpen() && nightBlockedAirOrder(order.Type) {
 		return fmt.Errorf("夜间无法执行航空任务")
@@ -446,8 +453,8 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 			if order.Type != "LAUNCH_STRIKE" && order.Type != "LAUNCH_TRANSFER" && order.Type != "LAUNCH_RECON" && aircraft.DefinitionID != definitionID {
 				return fmt.Errorf("CAP任务必须使用同型算子")
 			}
-			if order.Type == "LAUNCH_CAP" && aircraft.Kind != "fighter" {
-				return fmt.Errorf("只有战斗机可以执行CAP")
+			if order.Type == "LAUNCH_CAP" && !capEligible(aircraft.Kind, aircraft.Model) {
+				return fmt.Errorf("只有战斗机、SBD或D4Y可以执行CAP")
 			}
 			if order.Type == "LAUNCH_COVER" && aircraft.Kind != "fighter" {
 				return fmt.Errorf("空中掩护只能由战斗机执行")
@@ -786,7 +793,7 @@ func launchBlockReason(state State, carrier *Unit) string {
 	}
 	damage := EnsureDamage(carrier)
 	switch {
-	case damage.Disabled:
+	case shipDisabled(carrier):
 		return "失去动力，无法起飞"
 	case damage.Tilt:
 		return "舰体倾斜，暂停起降作业"
@@ -2588,7 +2595,7 @@ func aviationBlockReason(state State, unit *Unit) string {
 	}
 	damage := EnsureDamage(unit)
 	switch {
-	case damage.Disabled:
+	case shipDisabled(unit):
 		return "失去动力，无法进行航空作业"
 	case damage.DeckDestroyed:
 		return "飞行甲板已被摧毁，无法起降"
@@ -2611,7 +2618,7 @@ func elevatorBlockReason(state State, unit *Unit) string {
 	}
 	damage := EnsureDamage(unit)
 	switch {
-	case damage.Disabled:
+	case shipDisabled(unit):
 		return "失去动力，无法进行航空作业"
 	case damage.DeckDestroyed:
 		return "飞行甲板已被摧毁，无法作业"
@@ -2666,7 +2673,7 @@ func landingBlockReasonWithEmergency(state State, carrier *Unit, emergency bool)
 		return "舰体倾斜，暂停起降作业"
 	case damage.Fire != "":
 		return "舰上起火，暂停起降作业"
-	case damage.Disabled:
+	case shipDisabled(carrier):
 		return "失去动力，无法进行航空作业"
 	case carrier.Deck.OverparkLocked:
 		return "逆风超停飞机尚未降回机库，暂停起降"
@@ -2880,8 +2887,8 @@ func alternateAirfield(state *State, aircraft *AirUnit) *Airfield {
 	return candidates[0]
 }
 
-func americanFleetLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
-	if carrier == nil || aircraft.Faction != "A" || aircraft.Seaplane {
+func sameFleetLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
+	if carrier == nil || !rulesFor(*state, aircraft.Faction).FleetCarrierRecovery || aircraft.Seaplane {
 		return nil
 	}
 	if CanLandAircraft(*state, carrier) {
@@ -2914,7 +2921,7 @@ func seaplaneLandingBlockReason(state State, carrier *Unit) string {
 	}
 	damage := EnsureDamage(carrier)
 	switch {
-	case damage.Disabled:
+	case shipDisabled(carrier):
 		return "失去动力，无法进行吊车回收"
 	case damage.Tilt:
 		return "舰体倾斜，暂停吊车回收"
@@ -2941,7 +2948,7 @@ func seaplaneLandingBlockReason(state State, carrier *Unit) string {
 }
 
 // landingCarrier 选定本次实际接收飞机的平台；只有选定后才应该判夜间或备用油事故。
-// 美军在原母舰暂时不能降落时可以使用同舰队空位；日军只在母舰上空等待。
+// 是否允许在原母舰暂时不能降落时使用同舰队空位由 doctrine 决定。
 // 原母舰失去航空能力后的改绑在 advanceAircraftReturn 中完成，不在这里临时换舰。
 func landingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
 	if aircraft.Seaplane {
@@ -2950,7 +2957,7 @@ func landingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
 		}
 		return nil
 	}
-	if host := americanFleetLandingCarrier(state, aircraft, carrier); host != nil {
+	if host := sameFleetLandingCarrier(state, aircraft, carrier); host != nil {
 		return host
 	}
 	if carrier != nil && CanLandAircraft(*state, carrier) {
@@ -2970,7 +2977,7 @@ func emergencyLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Un
 	if canInterrupt(carrier) {
 		return carrier
 	}
-	if carrier != nil && aircraft.Faction == "A" {
+	if carrier != nil && rulesFor(*state, aircraft.Faction).FleetCarrierRecovery {
 		fleetID := FleetKey(carrier)
 		for _, id := range sortedUnitIDs(state.Units) {
 			alt := state.Units[id]

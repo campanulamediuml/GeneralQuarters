@@ -80,6 +80,10 @@ type FactionRules struct {
 	// ArmedDiveBomberRecon：美军特色带弹侦察，俯冲轰炸机可挂炸弹（副油箱）执行扇面侦察，
 	// 跟踪敌舰队至正常续航耗尽返航前俯冲投弹（跳过前段 CAP 与重防空，投弹后仅吃撤离轻防空与随机单机 CAP 的双骰劣势截击）。
 	ArmedDiveBomberRecon bool
+	// FleetCarrierRecovery：原母舰暂时不能降落时可换同舰队航母，紧急回收也可打断其起飞。
+	FleetCarrierRecovery bool
+	// DamagedDiversionCrash：受损飞机在实际降落到非出击母舰时因舰务协同失败坠毁。
+	DamagedDiversionCrash bool
 
 	// 水面战先手（突袭）判定里的阵营加成，单位是点数。
 	SurpriseEliteBonus   int
@@ -169,6 +173,7 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		rules.FailedSurpriseTorpedoChance = 25
 		rules.HeavyAADivisor = 4
 		rules.OxygenTorpedo = true
+		rules.DamagedDiversionCrash = true
 		// 日军飞行队的战果宣称夸大得更严重：一夜之间能"击沉"几十艘航母，第二天还能再报几十艘；
 		// 判读能力弱，战果核实也更慢。
 		rules.ClaimKillMin = 1
@@ -199,6 +204,7 @@ func rulesForDoctrine(doctrine string, year int, night bool) FactionRules {
 		// 美军航母与机场的甲板/跑道热加油：循环值班的战斗机和侦察机回收后原地整备。
 		rules.DeckCycle = true
 		rules.ArmedDiveBomberRecon = true
+		rules.FleetCarrierRecovery = true
 		rules.SurpriseRadarBonus = 1
 		rules.ClaimKillMin = 1
 		rules.ClaimKillMax = 2
@@ -287,6 +293,9 @@ func (r FactionRules) AmmunitionDepletionChance() float64 {
 
 // AirfieldRadarChance 返回机场对空雷达在某个距离上的探测率（%）。
 func (r FactionRules) AirfieldRadarChance(distance int) float64 {
+	if distance == 0 {
+		distance = 1
+	}
 	if distance < 1 || distance > 5 {
 		return 0
 	}
