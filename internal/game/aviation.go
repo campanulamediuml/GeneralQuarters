@@ -2905,22 +2905,7 @@ func sameFleetLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Un
 	if CanLandAircraft(*state, carrier) {
 		return carrier
 	}
-	fleetID := FleetKey(carrier)
-	var best *Unit
-	bestDeck, bestHangar := 0, 0
-	for _, id := range sortedUnitIDs(state.Units) {
-		candidate := state.Units[id]
-		if candidate == nil || !IsCarrier(candidate) || candidate.Faction != aircraft.Faction || FleetKey(candidate) != fleetID || !CanLandAircraft(*state, candidate) {
-			continue
-		}
-		deckFree := deckParkingLimit(*state, candidate) - deckUsed(*state, candidate.ID)
-		hangarFree := candidate.Card.HangarCapacity - aboardAircraft(*state, candidate.ID)
-		if best == nil || deckFree > bestDeck || (deckFree == bestDeck && hangarFree > bestHangar) ||
-			(deckFree == bestDeck && hangarFree == bestHangar && candidate == carrier && best != carrier) {
-			best, bestDeck, bestHangar = candidate, deckFree, hangarFree
-		}
-	}
-	return best
+	return randomFleetLandingCarrier(state, aircraft, carrier)
 }
 
 func seaplaneLandingBlockReason(state State, carrier *Unit) string {
@@ -2959,8 +2944,7 @@ func seaplaneLandingBlockReason(state State, carrier *Unit) string {
 }
 
 // landingCarrier 选定本次实际接收飞机的平台；只有选定后才应该判夜间或备用油事故。
-// 是否允许在原母舰暂时不能降落时使用同舰队空位由 doctrine 决定。
-// 原母舰失去航空能力后的改绑在 advanceAircraftReturn 中完成，不在这里临时换舰。
+// 双方均优先原母舰；美军在原母舰不可降时可立即随机使用其他航母，日军须等主油耗尽。
 func landingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
 	if aircraft.Seaplane {
 		if carrier != nil && seaplaneLandingBlockReason(*state, carrier) == "" {
@@ -2971,10 +2955,35 @@ func landingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
 	if host := sameFleetLandingCarrier(state, aircraft, carrier); host != nil {
 		return host
 	}
-	if carrier != nil && CanLandAircraft(*state, carrier) {
+	japanese := rulesFor(*state, aircraft.Faction).DamagedDiversionCrash
+	originCarrierID := aircraft.OriginCarrierID
+	if originCarrierID == "" {
+		originCarrierID = aircraft.CarrierID
+	}
+	if carrier != nil && CanLandAircraft(*state, carrier) && (!japanese || carrier.ID == originCarrierID) {
 		return carrier
 	}
+	if japanese && aircraft.AvailableRange() <= 0 {
+		return randomFleetLandingCarrier(state, aircraft, carrier)
+	}
 	return nil
+}
+
+func randomFleetLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
+	if carrier == nil {
+		return nil
+	}
+	candidates := []*Unit{}
+	for _, id := range sortedUnitIDs(state.Units) {
+		candidate := state.Units[id]
+		if candidate != nil && IsCarrier(candidate) && candidate.Faction == aircraft.Faction && FleetKey(candidate) == FleetKey(carrier) && CanLandAircraft(*state, candidate) {
+			candidates = append(candidates, candidate)
+		}
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	return candidates[int(nextUint64(&state.RNGState)%uint64(len(candidates)))]
 }
 
 // emergencyLandingCarrier 在返航机剩余航程 <= -1 时寻找可被打断起飞执行紧急回收的航母（规则书 7.8）。
@@ -2985,17 +2994,28 @@ func emergencyLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Un
 	canInterrupt := func(c *Unit) bool {
 		return IsCarrier(c) && c.Deck != nil && c.Deck.Operation == "launch" && landingBlockReasonWithEmergency(*state, c, true) == ""
 	}
-	if canInterrupt(carrier) {
+	rules := rulesFor(*state, aircraft.Faction)
+	originCarrierID := aircraft.OriginCarrierID
+	if originCarrierID == "" {
+		originCarrierID = aircraft.CarrierID
+	}
+	if canInterrupt(carrier) && carrier.ID == originCarrierID {
 		return carrier
 	}
-	if carrier != nil && rulesFor(*state, aircraft.Faction).FleetCarrierRecovery {
-		fleetID := FleetKey(carrier)
+	if carrier != nil && (rules.FleetCarrierRecovery || rules.DamagedDiversionCrash) {
+		candidates := []*Unit{}
 		for _, id := range sortedUnitIDs(state.Units) {
-			alt := state.Units[id]
-			if alt != nil && alt.ID != carrier.ID && alt.Faction == aircraft.Faction && FleetKey(alt) == fleetID && canInterrupt(alt) {
-				return alt
+			candidate := state.Units[id]
+			if candidate != nil && candidate.Faction == aircraft.Faction && FleetKey(candidate) == FleetKey(carrier) && canInterrupt(candidate) {
+				candidates = append(candidates, candidate)
 			}
 		}
+		if len(candidates) > 0 {
+			return candidates[int(nextUint64(&state.RNGState)%uint64(len(candidates)))]
+		}
+	}
+	if canInterrupt(carrier) {
+		return carrier
 	}
 	return nil
 }

@@ -116,6 +116,11 @@ func TestEmergencyRecoveryAndDeckCrashAccident(t *testing.T) {
 	carrier := state.Units["b-cv-01"]
 	carrier.Deck.Operation = "launch"
 	carrier.Deck.Length = 8
+	for id, unit := range state.Units {
+		if id != carrier.ID && unit.Faction == carrier.Faction && IsCarrier(unit) {
+			delete(state.Units, id)
+		}
+	}
 	plane := &AirUnit{
 		AircraftState: AircraftState{
 			ID: "low-fuel", Faction: "B", Model: "A6M2", Kind: "fighter",

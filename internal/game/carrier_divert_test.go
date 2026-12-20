@@ -30,8 +30,8 @@ func TestSunkCarrierAircraftFlyToSameFleetCarrierFirst(t *testing.T) {
 	sinkUnit(&state, origin)
 	AdvanceAviation(&state)
 
-	if plane.CarrierID != sameFleet.ID {
-		t.Fatalf("应优先选择原舰队航母，而不是更近的其他舰队航母：%s", plane.CarrierID)
+	if plane.CarrierID != origin.ID {
+		t.Fatalf("返航途中应保留出击母舰，实际降落后才改绑：%s", plane.CarrierID)
 	}
 	if !plane.Returning || plane.Status != "recovery" || !airborne(plane) {
 		t.Fatalf("飞机应仍处于返航途中：status=%s returning=%v", plane.Status, plane.Returning)
@@ -46,7 +46,7 @@ func TestSunkCarrierAircraftFlyToSameFleetCarrierFirst(t *testing.T) {
 		t.Fatalf("返航途中不应占用新母舰机库：%d", used)
 	}
 
-	for range 4 {
+	for range 25 {
 		if !plane.Returning {
 			break
 		}

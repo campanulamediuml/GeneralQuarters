@@ -1870,12 +1870,12 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 		carrier = nil
 		// 原母舰失去航空能力后仍先留原舰队。只要原舰队还有能作业的航母，
 		// 即使它暂时甲板已满或正在放飞，也把它作为等待点，不立即跨舰队备降。
+		// CarrierID 仍指向出击母舰，实际着舰时才改绑接收舰。
 		if !aircraft.Seaplane {
 			if host := operationalFleetCarrier(state, aircraft, homeFleet); host != nil {
 				if available := altLanding(state, aircraft); available != nil && FleetKey(available) == homeFleet {
 					host = available
 				}
-				aircraft.CarrierID = host.ID
 				carrier = host
 			}
 		}
@@ -1883,7 +1883,6 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 	if carrier == nil {
 		// 原舰队已无可用航空平台，才寻找其他舰队；远处的航母需要自己逐格飞过去。
 		if host := altLanding(state, aircraft); host != nil {
-			aircraft.CarrierID = host.ID
 			carrier = host
 		}
 	}

@@ -69,7 +69,10 @@ func TestOrphanStrikeResolvesThenDiverts(t *testing.T) {
 
 	AdvanceAviation(&state)
 
-	if plane.CarrierID != sibling.ID {
-		t.Fatalf("返航应改绑到原舰队其他航母：carrier=%s", plane.CarrierID)
+	if plane.CarrierID != origin.ID {
+		t.Fatalf("返回原舰队途中不应提前改绑其他航母：carrier=%s", plane.CarrierID)
+	}
+	if plane.Coord == sibling.Coord {
+		t.Fatal("本用例应停留在返航途中，实际接舰由回收队列测试覆盖")
 	}
 }

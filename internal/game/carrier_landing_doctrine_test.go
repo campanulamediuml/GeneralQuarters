@@ -16,10 +16,34 @@ func TestAmericanRecoveryPrefersOriginalCarrier(t *testing.T) {
 	state, original, alternate := carrierLandingDoctrineState("A")
 	plane := &AirUnit{AircraftState: AircraftState{ID: "us-cap", Faction: "A", Model: "F4F", Status: "recovery", Coord: original.Coord, Returning: true}, CarrierID: original.ID, OriginCarrierID: original.ID}
 	state.Aircraft[plane.ID] = plane
-	if host := landingCarrier(&state, plane, original); host != original {
-		t.Fatalf("原母舰可降时应优先返回原母舰：%+v", host)
+	for seed := uint64(1); seed <= 32; seed++ {
+		state.RNGState = seed
+		if host := landingCarrier(&state, plane, original); host != original {
+			t.Fatalf("原母舰可降时应直接返回原母舰：%+v", host)
+		}
 	}
 	_ = alternate
+}
+
+func TestAmericanDiversionRandomizesAvailableCarriers(t *testing.T) {
+	state, original, alternate := carrierLandingDoctrineState("A")
+	third := &Unit{ID: "cv-3", FleetID: "fleet", Faction: "A", Type: "CV", Name: "僚舰三", Coord: original.Coord, Card: ShipCard{HangarCapacity: 10}, Deck: &FlightDeck{Length: 6}}
+	state.Units[third.ID] = third
+	original.Deck.Operation = "launch"
+	plane := &AirUnit{AircraftState: AircraftState{ID: "us-divert", Faction: "A", Model: "F6F", Status: "recovery", Coord: original.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginCarrierID: original.ID}
+	state.Aircraft[plane.ID] = plane
+	selected := map[string]int{}
+	for seed := uint64(1); seed <= 32; seed++ {
+		state.RNGState = seed
+		host := landingCarrier(&state, plane, original)
+		if host == nil {
+			t.Fatalf("种子 %d 应有可用接收舰", seed)
+		}
+		selected[host.ID]++
+	}
+	if selected[original.ID] != 0 || selected[alternate.ID] == 0 || selected[third.ID] == 0 {
+		t.Fatalf("原母舰没空时，美军应随机选择其他可用航母：%+v", selected)
+	}
 }
 
 func TestAmericanTemporaryLandingBlocksUseSameFleetCarrier(t *testing.T) {
@@ -93,8 +117,8 @@ func TestLostCarrierWaitsForOperationalFleetMateBeforeCrossFleetDiversion(t *tes
 			state.Aircraft[plane.ID] = plane
 
 			advanceAircraftReturn(&state, plane)
-			if plane.CarrierID != alternate.ID || other.Card.Aircraft != 0 {
-				t.Fatalf("原舰队仍有可作业航母时应在该舰队等待，不能跨舰队备降：%+v", plane)
+			if plane.CarrierID != original.ID || other.Card.Aircraft != 0 {
+				t.Fatalf("原舰队仍有可作业航母时应在该舰队等待且不改绑母舰，不能跨舰队备降：%+v", plane)
 			}
 		})
 	}
@@ -109,6 +133,9 @@ func TestLostCarrierUsesOtherFleetOnlyWhenOriginalFleetCannotOperate(t *testing.
 			EnsureDamage(original).Disabled = true
 			EnsureDamage(alternate).DeckDestroyed = true
 			plane := &AirUnit{AircraftState: AircraftState{ID: "divert-" + faction, Faction: faction, Model: "F6F", Status: "recovery", Coord: original.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
+			if faction == "B" {
+				plane.RemainingRange = 0
+			}
 			state.Aircraft[plane.ID] = plane
 
 			advanceAircraftReturn(&state, plane)
@@ -151,7 +178,7 @@ func TestCarrierRecoveryCapabilitiesFollowDoctrineInsteadOfFaction(t *testing.T)
 	state, original, alternate = carrierLandingDoctrineState("A")
 	state.Doctrines["A"] = DoctrineJapan
 	EnsureDamage(original).Disabled = true
-	plane = &AirUnit{AircraftState: AircraftState{ID: "swapped-japan", Faction: "A", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
+	plane = &AirUnit{AircraftState: AircraftState{ID: "swapped-japan", Faction: "A", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 0}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
 	state.Aircraft[plane.ID] = plane
 	events := advanceAircraftReturn(&state, plane)
 	if state.Aircraft[plane.ID] != nil || !hasEvent(events, "damaged_diversion_crash") {
@@ -183,19 +210,26 @@ func TestJapaneseRecoveryStillPrefersOriginalCarrier(t *testing.T) {
 func TestJapaneseTemporaryLandingBlockWaitsForOriginalCarrier(t *testing.T) {
 	state, original, alternate := carrierLandingDoctrineState("B")
 	original.Deck.Operation = "launch"
-	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-wait", Faction: "B", Model: "A6M2", Status: "recovery", Coord: original.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-wait", Faction: "B", Model: "A6M2", Status: "recovery", Coord: original.Coord, Returning: true, MaxRange: 10, RemainingRange: 5, Fuel: Fuel{Internal: 5, Reserve: ReserveRange}}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
 	state.Aircraft[plane.ID] = plane
 
 	advanceAircraftReturn(&state, plane)
 	if plane.CarrierID != original.ID || alternate.Card.Aircraft != 0 || !plane.Returning {
-		t.Fatalf("日军原母舰只是暂时不能降落时应原地等待：%+v", plane)
+		t.Fatalf("日军原母舰只是暂时不能降落时，主油未耗尽应原地等待：%+v", plane)
+	}
+
+	plane.Fuel.Internal = 0
+	plane.RemainingRange = 0
+	advanceAircraftReturn(&state, plane)
+	if state.Aircraft[plane.ID] == nil || plane.CarrierID != alternate.ID {
+		t.Fatalf("主油耗尽后，原母舰仍忙时应允许备降同舰队僚舰：%+v", plane)
 	}
 }
 
 func TestJapaneseDamagedAircraftCrashesOnAlternateCarrier(t *testing.T) {
 	state, original, alternate := carrierLandingDoctrineState("B")
 	EnsureDamage(original).Disabled = true
-	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-damaged", Faction: "B", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-damaged", Faction: "B", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 0}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
 	state.Aircraft[plane.ID] = plane
 
 	events := advanceAircraftReturn(&state, plane)
@@ -223,7 +257,7 @@ func TestJapaneseDamagedAircraftCanLandOnOriginalCarrier(t *testing.T) {
 
 func TestJapaneseDamagedLegacyReturnKeepsOriginBeforeDiversion(t *testing.T) {
 	state, original, _ := carrierLandingDoctrineState("B")
-	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-legacy", Faction: "B", Model: "B5N2", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginFleetID: original.FleetID}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-legacy", Faction: "B", Model: "B5N2", Status: "recovery", Coord: original.Coord, Returning: true, Damaged: true, MaxRange: 10, RemainingRange: 0}, CarrierID: original.ID, OriginFleetID: original.FleetID}
 	state.Aircraft[plane.ID] = plane
 	delete(state.Units, original.ID)
 
@@ -236,12 +270,97 @@ func TestJapaneseDamagedLegacyReturnKeepsOriginBeforeDiversion(t *testing.T) {
 func TestJapaneseUndamagedAircraftCanUseAlternateCarrier(t *testing.T) {
 	state, original, alternate := carrierLandingDoctrineState("B")
 	EnsureDamage(original).Disabled = true
-	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-undamaged", Faction: "B", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, MaxRange: 10, RemainingRange: 5}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
+	plane := &AirUnit{AircraftState: AircraftState{ID: "jp-undamaged", Faction: "B", Model: "D3A1", Status: "recovery", Coord: original.Coord, Returning: true, MaxRange: 10, RemainingRange: 0}, CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID}
 	state.Aircraft[plane.ID] = plane
 
 	advanceAircraftReturn(&state, plane)
 	if state.Aircraft[plane.ID] == nil || plane.CarrierID != alternate.ID {
-		t.Fatal("日军未受损飞机在原母舰无法起降时仍应可备降僚舰")
+		t.Fatal("日军未受损飞机在主油耗尽后应可备降僚舰")
+	}
+}
+
+func TestJapaneseLostCarrierWaitsForZeroMainFuelThenUsesFreeFleetMate(t *testing.T) {
+	state, original, busy := carrierLandingDoctrineState("B")
+	free := &Unit{ID: "cv-3", FleetID: "fleet", Faction: "B", Type: "CV", Name: "空闲僚舰", Coord: original.Coord, Card: ShipCard{HangarCapacity: 10}, Deck: &FlightDeck{Length: 6}}
+	state.Units[free.ID] = free
+	delete(state.Units, original.ID)
+	busy.Deck.Operation = "launch"
+	plane := &AirUnit{
+		AircraftState: AircraftState{
+			ID: "jp-shared-queue", Faction: "B", Model: "D3A1", Status: "recovery", Coord: original.Coord,
+			Returning: true, MaxRange: 10, RemainingRange: 2, Fuel: Fuel{Internal: 2, Reserve: ReserveRange},
+		},
+		CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID,
+	}
+	state.Aircraft[plane.ID] = plane
+
+	events := advanceAircraftReturn(&state, plane)
+	if state.Aircraft[plane.ID] == nil || plane.CarrierID != original.ID || free.Card.Aircraft != 0 {
+		t.Fatalf("主油未耗尽时应保留原母舰并在舰队队列等待：%+v", plane)
+	}
+	if !hasEvent(events, "air_landing_blocked") {
+		t.Fatalf("主油未耗尽时不应提前备降：%+v", events)
+	}
+
+	plane.Fuel.Internal = 0
+	plane.RemainingRange = 0
+	advanceAircraftReturn(&state, plane)
+	if state.Aircraft[plane.ID] == nil || plane.CarrierID != free.ID || free.Card.Aircraft != 1 {
+		t.Fatalf("主油耗尽后应改由当前空闲的僚舰接收，而非困在繁忙僚舰：%+v", plane)
+	}
+	if plane.Fuel.Reserve != ReserveRange {
+		t.Fatalf("正常备降不应要求先烧备用油：%+v", plane.Fuel)
+	}
+}
+
+func TestJapaneseZeroFuelDiversionRandomizesAvailableCarriers(t *testing.T) {
+	selected := map[string]int{}
+	for seed := uint64(1); seed <= 32; seed++ {
+		state, original, _ := carrierLandingDoctrineState("B")
+		third := &Unit{ID: "cv-3", FleetID: "fleet", Faction: "B", Type: "CV", Name: "僚舰三", Coord: original.Coord, Card: ShipCard{HangarCapacity: 10}, Deck: &FlightDeck{Length: 6}}
+		state.Units[third.ID] = third
+		EnsureDamage(original).Disabled = true
+		state.RNGState = seed
+		plane := &AirUnit{
+			AircraftState: AircraftState{
+				ID: "jp-random", Faction: "B", Model: "D3A1", Status: "recovery", Coord: original.Coord,
+				Returning: true, MaxRange: 10, Fuel: Fuel{Reserve: ReserveRange},
+			},
+			CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID,
+		}
+		state.Aircraft[plane.ID] = plane
+		advanceAircraftReturn(&state, plane)
+		if state.Aircraft[plane.ID] == nil {
+			t.Fatalf("种子 %d 的完好飞机应成功备降", seed)
+		}
+		selected[plane.CarrierID]++
+	}
+	if selected["cv-2"] == 0 || selected["cv-3"] == 0 {
+		t.Fatalf("同队列的可用航母应随机接收，实际分布：%+v", selected)
+	}
+}
+
+func TestJapaneseDamagedAircraftCanLandAtAirfieldWithMainFuel(t *testing.T) {
+	state, original, _ := carrierLandingDoctrineState("B")
+	airfield := &Airfield{ID: "af-japan", Faction: "B", Name: "日军机场", Type: AirfieldMedium, Coord: original.Coord, Runways: 1, Strength: 6, MaxStrength: 6}
+	state.Airfields = map[string]*Airfield{airfield.ID: airfield}
+	plane := &AirUnit{
+		AircraftState: AircraftState{
+			ID: "jp-airfield", Faction: "B", Model: "D3A1", Kind: "dive_bomber", Status: "transfer", TaskKind: "transfer",
+			Coord: airfield.Coord, TargetCoord: airfield.Coord, Damaged: true, MaxRange: 10, RemainingRange: 5,
+			Fuel: Fuel{Internal: 5, Reserve: ReserveRange},
+		},
+		CarrierID: original.ID, OriginCarrierID: original.ID, OriginFleetID: original.FleetID, Launched: true,
+	}
+	state.Aircraft[plane.ID] = plane
+
+	events := advanceTransfer(&state, plane)
+	landed := state.GroundAir[plane.ID]
+	if landed == nil || landed.AirfieldID != airfield.ID || !landed.Damaged {
+		t.Fatalf("日军受损飞机有主油时也应能直接降落机场并保留损伤：%+v，事件：%+v", landed, events)
+	}
+	if hasEvent(events, "damaged_diversion_crash") {
+		t.Fatalf("机场着陆不应触发航母异舰坠毁：%+v", events)
 	}
 }
 
