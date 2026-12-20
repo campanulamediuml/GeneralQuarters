@@ -20,10 +20,13 @@ func (s *HeuristicStrategy) coralJapan() bool {
 }
 
 func (s *HeuristicStrategy) usesCampaignDoctrine() bool {
-	return s.marianasCampaign() || s.coralJapan() || s.coralUS() || s.midwayCampaign() || s.santaCruzCampaign()
+	return s.marianasCampaign() || s.coralJapan() || s.coralUS() || s.midwayCampaign() || s.santaCruzCampaign() || s.symmetricJapan()
 }
 
 func (s *HeuristicStrategy) transportDestination(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup) string {
+	if s.symmetricJapan() {
+		return s.symmetricJapanTransportDestination(snapshot, fleet)
+	}
 	if s.marianasHistoricalUSSnapshot(snapshot) {
 		return s.marianasHistoricalUSTransportDestination(snapshot, fleet)
 	}

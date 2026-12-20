@@ -106,6 +106,8 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 			score = s.santaCruzUSFleetTargetScore(snapshot, origin, role, fleet)
 		} else if s.santaCruzJapan() {
 			score = s.santaCruzJapanFleetTargetScore(snapshot, origin, role, fleet)
+		} else if s.symmetricJapan() {
+			score = symmetricJapanContactValue(fleet)
 		}
 		if fleet.ContactSize == "large" {
 			score += 15
@@ -118,13 +120,22 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 	if fleetsOnly {
 		return best, best.coord() != ""
 	}
-	if s.marianasCampaign() || s.coralUS() || s.midwayUS() {
+	if s.symmetricJapan() {
+		for _, airfield := range snapshot.Airfields {
+			supplies := snapshot.EnemyBaseSupplies[airfield.Coord]
+			if airfield.Faction == snapshot.Faction() || supplies <= 0 {
+				continue
+			}
+			consider(strikeTarget{airfield: airfield, score: 4000000 + supplies*10000, supplyClearance: true}, airfield.Coord)
+		}
+	}
+	if s.marianasCampaign() || s.coralUS() || s.midwayUS() || s.symmetricJapan() {
 		for _, airfield := range snapshot.Airfields {
 			if airfield.Faction != snapshot.Faction() || snapshot.EnemyShoreSupplies[airfield.Coord] <= 0 {
 				continue
 			}
 			score := 10000 + snapshot.EnemyShoreSupplies[airfield.Coord]*10
-			if s.marianasJapan() || s.coralUS() || s.midwayUS() {
+			if s.marianasJapan() || s.coralUS() || s.midwayUS() || s.symmetricJapan() {
 				score += 4000000
 			}
 			for _, objective := range snapshot.Objectives {
@@ -175,7 +186,7 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 			if airfield.Strength <= -2 {
 				continue
 			}
-		} else if (airfield.Runways <= 0 || airfield.Strength < 0) && snapshot.EnemyBaseSupplies[airfield.Coord] <= 0 {
+		} else if (airfield.Runways <= 0 || airfield.Strength < 0) && snapshot.EnemyBaseSupplies[airfield.Coord] <= 0 && snapshot.EnemyShoreSupplies[airfield.Coord] <= 0 {
 			continue
 		}
 		score := 45 + airfield.Runways*4 + snapshot.EnemyBaseSupplies[airfield.Coord]*10
@@ -449,7 +460,7 @@ func (s *HeuristicStrategy) planCarrierStrikes(snapshot *Snapshot, used map[stri
 				}
 			}
 		}
-		coordinated := s.marianasJapan() && role == "main" || s.santaCruzJapan() && (role == "main" || role == "carrier_div2") || s.marianasHistoricalJapanCoordinatedFleet(snapshot, memory, own, role, target) || s.marianasHistoricalUSSnapshot(snapshot) && role == "main"
+		coordinated := s.marianasJapan() && role == "main" || s.santaCruzJapan() && (role == "main" || role == "carrier_div2") || s.symmetricJapan() && role == "main" || s.marianasHistoricalJapanCoordinatedFleet(snapshot, memory, own, role, target) || s.marianasHistoricalUSSnapshot(snapshot) && role == "main"
 		if !ok {
 			stage := hold || s.marianasHistoricalJapanSnapshot(snapshot) && role == "main"
 			if stage && task == nil {

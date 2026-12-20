@@ -60,6 +60,24 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 			continue
 		}
 
+		if s.symmetricJapan() {
+			intent := s.newSymmetricJapanMovementIntent(snapshot, fleet, carrier, memory.Movements[fleet.FleetID])
+			memory.Movements[fleet.FleetID] = intent
+			if intent.Kind == movementTorpedoRun {
+				engagement = "aggressive"
+			}
+			if intent.Hold {
+				if fleet.Destination != "" {
+					orders = append(orders, game.Order{Type: "SET_AUTO_NAV", UnitID: fleet.ID, Engagement: engagement})
+				}
+				continue
+			}
+			if intent.Destination != "" && fleet.Coord != intent.Destination && fleet.Destination != intent.Destination {
+				orders = append(orders, game.Order{Type: "SET_AUTO_NAV", UnitID: fleet.ID, Coord: intent.Destination, Engagement: engagement})
+			}
+			continue
+		}
+
 		intent, exists := memory.Movements[fleet.FleetID]
 		if s.marianasJapan() && !carrier && torpedoSquadronFleet(fleet) {
 			intent = s.newTorpedoSquadronIntent(snapshot, memory, fleet, fleetIndex, intent)
