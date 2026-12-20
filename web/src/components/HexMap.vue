@@ -1120,7 +1120,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
     </symbol>
   </defs>
     <g v-for="(hex, index) in hexes" :key="hex.coord" v-memo="[hexSigs[index]]" class="hex-cell" :data-coord="hex.coord" :data-distance="distanceAt(hex.coord) >= 0 ? distanceAt(hex.coord) : undefined" :data-recon-current-aircraft="reconCurrentAircraftAt(hex.coord) || undefined" :class="[`terrain-${hex.terrain}`, reconSectorClass(hex.coord), reconCurrentClass(hex.coord), { legal: selectedMoves.has(hex.coord), 'drop-hover': dropHover === hex.coord }]" @click="clickHex(hex.coord)">
-      <polygon :points="points(hex.x, hex.y)" />
+      <polygon class="hex-fill" :points="points(hex.x, hex.y)" />
       <!-- 侦察覆盖必须是叠在地形上的独立一层：直接改地块 polygon 的 fill 会把海水/岛屿
            整个替换掉，扇面就变成一块盖住地形的色块，观感非常刺眼。 -->
       <polygon v-if="reconSectorClass(hex.coord)" class="recon-tint" :points="points(hex.x, hex.y)" />
