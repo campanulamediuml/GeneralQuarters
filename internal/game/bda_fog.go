@@ -535,6 +535,9 @@ func VisibleWreckages(state State, faction string) []Wreckage {
 		}
 		if finished || wreck.Faction == faction || (wreck.ObservedBy != nil && wreck.ObservedBy[faction]) {
 			copied := *wreck
+			if copied.Faction != faction {
+				copied.ShipName = copied.ShipType
+			}
 			copied.ObservedBy = nil
 			out = append(out, copied)
 		}

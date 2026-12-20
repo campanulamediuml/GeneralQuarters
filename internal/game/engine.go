@@ -151,7 +151,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		WindField:    newWindField(scenario.Wind, seed),
 		WindNextTurn: 1 + 6 + int(seed%7), // 每 6–12 回合缓慢变化一次
 		Map:          gameMap, Units: map[string]*Unit{}, Aircraft: map[string]*AirUnit{}, Contacts: map[string]map[string]*FleetContact{}, RNGState: seed,
-		ClaimRNGState: claimStreamSeed(seed),
+		ClaimRNGState:  claimStreamSeed(seed),
 		Definitions:    map[string]string{"scenario": fmt.Sprint(scenario.Version), "map": fmt.Sprint(gameMap.Version), "units": fmt.Sprint(catalog.Version)},
 		Objectives:     scenario.Objectives,
 		AircraftLossVP: cloneFloatMap(scenario.AircraftLossVP),
@@ -2035,6 +2035,9 @@ func VisibleUnits(state State, faction string) []Unit {
 		}
 		if visible {
 			copyUnit := cloneUnit(*unit)
+			if copyUnit.Faction != faction {
+				copyUnit = maskEnemyShipIdentity(copyUnit)
+			}
 			effectiveSpeed := EffectiveSpeedClass(&copyUnit)
 			fleetID := FleetKey(unit)
 			if visual {

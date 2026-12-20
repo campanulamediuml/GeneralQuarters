@@ -1102,6 +1102,7 @@ func projectedContactUnitsFor(state State, contact FleetContact) []Unit {
 			units[index] = cloneUnit(contact.Members[index])
 		}
 		for index := range units {
+			units[index] = maskEnemyShipIdentity(units[index])
 			units[index].ContactLevel = 4
 			units[index].ContactStaleTurns = contact.StaleTurns
 			units[index].LegalMoves = nil

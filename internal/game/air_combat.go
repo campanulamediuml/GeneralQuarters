@@ -1996,7 +1996,7 @@ func VisibleAirCombats(state State, faction string) []AirCombatReport {
 	reports := []AirCombatReport{}
 	for _, report := range state.AirCombats {
 		if report.AttackerFaction == faction || report.DefenderFaction == faction {
-			reports = append(reports, filterReportFor(state, report, faction))
+			reports = append(reports, maskAirCombatShipIdentities(state, faction, filterReportFor(state, report, faction)))
 		}
 	}
 	return reports

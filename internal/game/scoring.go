@@ -278,6 +278,10 @@ func FinalScoreBreakdown(state State) map[string][]ScoreLine {
 //
 // 明细不带"未核实"字样：对局中玩家看到的就是自己相信的那个比分。
 func ReportedScoreBreakdown(state State, observer string) map[string][]ScoreLine {
+	return maskEnemyScoreBreakdown(state, observer, reportedScoreBreakdown(state, observer))
+}
+
+func reportedScoreBreakdown(state State, observer string) map[string][]ScoreLine {
 	if state.Outcome != nil {
 		return FinalScoreBreakdown(state)
 	}

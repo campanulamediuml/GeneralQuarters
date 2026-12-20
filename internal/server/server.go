@@ -1340,12 +1340,12 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 		"score_breakdown": game.ReportedScoreBreakdown(room.State, player.Faction),
 		"scores_final":    room.State.Outcome != nil,
 		// scores_note：对局中提醒玩家/机器玩家这个比分含未确认战果，终局才按真实损失结算。
-		"scores_note":     game.ReportedScoreNote(room.State),
-		"outcome":         room.State.Outcome,
-		"objectives":      room.State.Objectives,
+		"scores_note": game.ReportedScoreNote(room.State),
+		"outcome":     room.State.Outcome,
+		"objectives":  room.State.Objectives,
 		// supply_bases：各阵营接收运输投送并提供燃料补给的带锚基地；没配补给基地的剧本是空表。
 		"supply_bases": nonNilSupplyBases(room.State.SupplyBases),
-		"you":          player, "players": playersSnapshot(players), "orders": ownOrders, "events": events,
+		"you":          player, "players": playersSnapshot(players), "orders": ownOrders, "events": privateEvents(room.State, player.Faction, events),
 		// display 是枚举 → 文案的字典：由内容目录提供，前端只按状态查表渲染。
 		"display": s.display,
 		// solo 让前端把"完成部署"换成"等待对手进房"，别让玩家点了才发现结算不了。
@@ -1359,11 +1359,15 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 }
 
 func (s *Server) doEvents(msg roomMsg) roomReply {
+	actor, err := s.actorRoom(msg.roomID)
+	if err != nil {
+		return roomError(http.StatusNotFound, "房间不存在")
+	}
 	events, err := s.store.Events(context.Background(), msg.roomID, msg.player.Faction)
 	if err != nil {
 		return roomError(http.StatusInternalServerError, "读取战报失败")
 	}
-	return roomJSON(http.StatusOK, map[string]any{"events": events})
+	return roomJSON(http.StatusOK, map[string]any{"events": privateEvents(actor.room.State, msg.player.Faction, events)})
 }
 
 func (s *Server) setSessionCookie(w http.ResponseWriter, session string) {

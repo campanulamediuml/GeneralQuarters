@@ -351,6 +351,14 @@ func VisibleLosses(state State, faction string) map[string]LossLedger {
 			}
 			return copied.Aircraft[i].Count > copied.Aircraft[j].Count
 		})
+		if side != faction {
+			for index := range copied.Ships {
+				copied.Ships[index].Name = copied.Ships[index].Type
+			}
+			for index := range copied.Crippled {
+				copied.Crippled[index].Name = copied.Crippled[index].Type
+			}
+		}
 		sortShipLosses(copied.Ships)
 		out[side] = copied
 	}
