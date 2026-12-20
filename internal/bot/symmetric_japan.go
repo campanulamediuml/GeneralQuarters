@@ -40,6 +40,9 @@ func (s *HeuristicStrategy) planSymmetricJapanDeployment(snapshot *Snapshot) []g
 				destroyers = append(destroyers, member.ID)
 			}
 		}
+		if len(destroyers) < carriers {
+			continue
+		}
 		sort.Strings(destroyers)
 		if len(destroyers) > carriers {
 			ids = append(ids, destroyers[carriers:]...)
@@ -163,15 +166,12 @@ func (s *HeuristicStrategy) newSymmetricJapanSurfaceIntent(snapshot *Snapshot, f
 }
 
 func (s *HeuristicStrategy) symmetricJapanTransportDestination(snapshot *Snapshot, fleet game.FleetGroup) string {
-	if fleet.FleetID == "B-TR2" && snapshot.Turn < 72 {
-		return "1616"
-	}
 	threatened := false
 	for _, contact := range snapshot.Contacts() {
 		if !symmetricJapanFreshContact(contact) || fleetHasCarrierContact(contact) {
 			continue
 		}
-		if game.Distance(fleet.Coord, contact.Coord) <= 12 || game.Distance(symmetricJapanObjectiveCoord, contact.Coord) <= 12 {
+		if game.Distance(fleet.Coord, contact.Coord) <= closeThreatRadius {
 			threatened = true
 			break
 		}

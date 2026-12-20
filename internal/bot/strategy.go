@@ -72,7 +72,7 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 	if snapshot.Phase == game.PhaseDeploy || snapshot.Entry.Deploying {
 		memory.Rationale = "部署编队，并按战役计划布置潜艇巡逻线"
 		if s.symmetricJapan() {
-			memory.Rationale = "拆分航母群与水面战斗群，建立昼夜分工"
+			memory.Rationale = "保持航母护航，组织水面炮击与雷击分队"
 			return s.planSymmetricJapanDeployment(snapshot)
 		}
 		orders := s.planDeploymentWithMemory(snapshot, memory)
@@ -270,6 +270,8 @@ func profileByName(name string) (Profile, error) {
 				"B-CV2":    {Role: "main", Area: "1717", SearchCenter: "2626", Objective: symmetricJapanObjectiveCoord},
 				"B-CV1-s1": {Role: "surface", Area: "1718", SearchCenter: "2424", Objective: symmetricJapanObjectiveCoord},
 				"B-CV2-s1": {Role: "surface", Area: "1817", SearchCenter: "2626", Objective: symmetricJapanObjectiveCoord},
+				"B-SF":     {Role: "surface", Area: "1818", SearchCenter: "2525", Objective: symmetricJapanObjectiveCoord},
+				"B-TORP":   {Role: "surface", Area: "1919", SearchCenter: "2626", Objective: symmetricJapanObjectiveCoord},
 				"B-TR1":    {Role: "transport", Area: symmetricJapanObjectiveCoord, Objective: symmetricJapanObjectiveCoord},
 				"B-TR2":    {Role: "transport", Area: symmetricJapanObjectiveCoord, Objective: symmetricJapanObjectiveCoord},
 			},

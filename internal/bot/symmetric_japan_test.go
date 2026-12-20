@@ -42,67 +42,27 @@ func symmetricJapanSnapshot(faction string) *Snapshot {
 	}
 }
 
-func TestSymmetricJapanDeploymentSplitsSurfaceGroupsWithoutStrandingCarriers(t *testing.T) {
+func TestSymmetricJapanDeploymentKeepsRequiredCarrierScreens(t *testing.T) {
 	state := symmetricJapanState(t)
 	strategy := symmetricJapanStrategy(t)
 	orders := strategy.Plan(snapshotFromEngineState(state, "B"), symmetricJapanMemory())
-	splits := ordersOfType(orders, "SPLIT_FLEET")
-	if len(splits) != 2 {
-		t.Fatalf("两支混合编队都应拆出独立水面战斗群：%+v", orders)
+	if splits := ordersOfType(orders, "SPLIT_FLEET"); len(splits) != 0 {
+		t.Fatalf("四艘航母只有三艘护航舰时不应再拆出战巡：%+v", splits)
 	}
-	for _, order := range orders {
-		if err := applyBotOrderInSim(&state, "B", order); err != nil {
-			t.Fatalf("部署拆分命令被拒：%+v -> %v", order, err)
-		}
-	}
-	for _, fleetID := range []string{"B-CV1", "B-CV2"} {
-		fleet := snapshotFromEngineState(state, "B").OwnFleets()
+	fleets := snapshotFromEngineState(state, "B").OwnFleets()
+	for fleetID, expected := range map[string]int{"B-CV1": 9, "B-CV2": 9, "B-SF": 8, "B-TORP": 9} {
 		found := false
-		for _, group := range fleet {
-			if group.FleetID != fleetID {
-				continue
-			}
-			found = true
-			carriers, escorts := 0, 0
-			for _, member := range group.Members {
-				if game.IsCarrier(&member) {
-					carriers++
-				} else if member.Type == "DD" {
-					escorts++
+		for _, group := range fleets {
+			if group.FleetID == fleetID {
+				found = true
+				if len(group.Members) != expected {
+					t.Fatalf("%s 应保持 %d 艘舰船，实际 %d", fleetID, expected, len(group.Members))
 				}
 			}
-			if carriers == 0 || escorts != carriers {
-				t.Fatalf("%s 应为每艘航母保留一艘驱逐舰：航母 %d，护航 %d", fleetID, carriers, escorts)
-			}
 		}
 		if !found {
-			t.Fatalf("拆分后缺少航母群 %s", fleetID)
+			t.Fatalf("缺少编队 %s", fleetID)
 		}
-	}
-	for fleetID, expected := range map[string]int{"B-CV1-s1": 10, "B-CV2-s1": 11} {
-		found := false
-		for _, group := range snapshotFromEngineState(state, "B").OwnFleets() {
-			if group.FleetID != fleetID {
-				continue
-			}
-			found = true
-			if len(group.Members) != expected {
-				t.Fatalf("%s 应有 %d 艘水面舰，实际 %d", fleetID, expected, len(group.Members))
-			}
-			torpedoes := false
-			for _, member := range group.Members {
-				torpedoes = torpedoes || member.Card.TorpedoSalvos > 0
-			}
-			if !torpedoes {
-				t.Fatalf("%s 没有雷击能力", fleetID)
-			}
-		}
-		if !found {
-			t.Fatalf("拆分后缺少水面群 %s", fleetID)
-		}
-	}
-	if orders := strategy.planSymmetricJapanDeployment(snapshotFromEngineState(state, "B")); len(orders) != 0 {
-		t.Fatalf("已经完成拆分后不应重复拆分：%+v", orders)
 	}
 }
 
@@ -184,10 +144,6 @@ func TestSymmetricJapanTransportGoesDirectlyToCentralNorthIsland(t *testing.T) {
 	snapshot := symmetricJapanSnapshot("B")
 	transport := game.Unit{ID: "tr", Type: "TRS", FleetID: "B-TR2", Faction: "B", Coord: "1616", Card: game.ShipCard{Cargo: 10}}
 	snapshot.Fleets = []game.FleetGroup{{ID: "tr", FleetID: "B-TR2", Faction: "B", Coord: "1616", Members: []game.Unit{transport}}}
-	if orders := strategy.planMovement(snapshot, symmetricJapanMemory()); len(orders) != 0 {
-		t.Fatalf("首日前卫队应在 1616 待机，实际命令：%+v", orders)
-	}
-	snapshot.Turn = 72
 	orders := strategy.planMovement(snapshot, symmetricJapanMemory())
 	if len(orders) != 1 || orders[0].Type != "SET_AUTO_NAV" || orders[0].Coord != symmetricJapanObjectiveCoord || orders[0].Engagement != "avoid" {
 		t.Fatalf("运输队应直航中央北岛并规避交战：%+v", orders)
@@ -271,7 +227,17 @@ func TestSymmetricJapanBotRunsFullMatchAgainstDefaultUS(t *testing.T) {
 		}
 	}
 	if !supplyDelivered {
-		t.Fatal("整局应已向中央北岛实际投送物资")
+		for _, fleet := range snapshotFromEngineState(state, "B").OwnFleets() {
+			if fleet.FleetID == "B-TR1" || fleet.FleetID == "B-TR2" {
+				t.Logf("运输队终局位置：%s %s，目的地 %s", fleet.FleetID, fleet.Coord, fleet.Destination)
+			}
+		}
+		for _, unit := range state.Units {
+			if unit.Coord == symmetricJapanObjectiveCoord {
+				t.Logf("中央北岛终局舰船：%s %s %s", unit.Faction, unit.FleetID, unit.Name)
+			}
+		}
+		t.Fatalf("整局应已向中央北岛实际投送物资：结束回合 %d，结果 %+v，岸头物资 %v", state.Turn, state.Outcome, state.ShoreSupplies)
 	}
 	if !strings.Contains(japanMemory.Rationale, "航程优势") && !strings.Contains(japanMemory.Rationale, "夜战") && !strings.Contains(japanMemory.Rationale, "物资") {
 		t.Fatalf("缺少对称海域日军策略说明：%q", japanMemory.Rationale)
