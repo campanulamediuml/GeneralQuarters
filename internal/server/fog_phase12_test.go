@@ -72,8 +72,8 @@ func TestFogPhase12PlayerVsSpectatorSnapshots(t *testing.T) {
 	if aView.Losses["B"].AircraftTotal != 9 || aView.Losses["B"].ClaimedAircraft != 0 {
 		t.Fatalf("对局中 A 看敌方台账应直接显示击落 9，不下发另一套声称字段：%+v", aView.Losses["B"])
 	}
-	if len(aView.AirCombats) != 1 || aView.AirCombats[0].DefenderLosses != 4 || aView.AirCombats[0].EnemyLossesEstimated || aView.AirCombats[0].ClaimedDefenderLosses != 0 || aView.AirCombats[0].Summary != "攻击方声称摘要" {
-		t.Fatalf("A 视图空战报告应直接展示击落数，不带估计标记或另一套声称字段：%+v", aView.AirCombats)
+	if len(aView.AirCombats) != 1 || aView.AirCombats[0].AttackerCount != 4 || aView.AirCombats[0].DefenderCount != 0 || aView.AirCombats[0].DefenderSizeBand != game.AirSizeSmall || aView.AirCombats[0].DefenderLosses != 4 || aView.AirCombats[0].EnemyLossesEstimated || aView.AirCombats[0].ClaimedDefenderLosses != 0 || aView.AirCombats[0].Summary != "攻击方声称摘要" {
+		t.Fatalf("A 视图空战报告应展示己方精确数量、敌方规模档位和直接击落数：%+v", aView.AirCombats)
 	}
 
 	// 观战视角始终看到真实 VP、真实台账与真实空战报告。

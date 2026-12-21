@@ -429,7 +429,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `airfields, ground_air` | 可见机场，以及机场设施、容量和机场算子。机场上的 `coastal` / `coastal_caliber` 为岸炮门数与口径（英寸，按口径映射舰炮档次与射速，30% 基础命中），`coastal_fortified=true` 表示永备掩体岸炮（被岸轰/空袭命中仅 50% 概率摧毁 1 门，界面以橙色标出）；`supplies` 是机场所属方的物资（补给基地存货），`enemy_supplies` 是对方卸在这格上的滩头物资。`max_runways=0` 是没有跑道的空机场：不能起降，`picture` 为空 |
 | `ground_aircraft, ground_tasks` | 机场算子的通用航空投影、机场任务编队 |
 | `enemy_air` | 本回合实时探测到的敌方空中编队接触：始终只给规模档位 `size_band`（`small` 1–4 / `medium` 5–8 / `large` 9+），精确 `count` 在迷雾下恒为 0；未与我方 CAP 接敌前 `identified=false`，隐藏 `models`、`pictures`、`kind` 与 `target_coord`；当回合 CAP 接敌后 `identified=true` 并判明机型（`models`/`pictures`），数量仍只到档位。已脱离返航或飞出探测范围的编队不再可见 |
-| `air_combats, sub_battles` | 当前阵营投影后的空战报告与潜艇战报。对局中敌方飞机损失替换为战果宣称（`enemy_losses_estimated=true`，声称击落 =（真实击落 + 退出的一半）× 阵营夸大系数 + 按参战规模追加的虚报，每次交战各摇一次；日军明显比美军严重），攻击方对敌舰/敌机场的命中替换为乘过系数的目击估测（不设上限，`bda_pending=true`），对舰报告另有 `claimed_sunk`、`claimed_sunk_types` 与本次新追加的虚构战果条目 `claimed_tag_counts`（`small_fire`/`burning`/`ammo_explosion`/`tilt`/`deck_destroyed`，按舰种加权：航母、战列舰更容易被报沉、报瘫、报爆，`deck_destroyed` 只会出现在航母上），全灭无跟踪机时标注 `lost_contact=true`；清滩报告 `supply_strike=true`。对地报告的 `airfield_runway_hits`、`airfield_coastal`、`airfield_heavy_aa`、`airfield_light_aa` 分别记录跑道、岸炮、重防空和轻防空损失，攻击方 BDA 未确认时隐藏这些精确落点；防守方视角不返回真实防空数据（`aa_hits`、`airfield_heavy_aa`、`airfield_light_aa` 置 0），只给 `attacker_losses` 的声称击落。观战视图保留客观真值 |
+| `air_combats, sub_battles` | 当前阵营投影后的空战报告与潜艇战报。单场空战没有 `winner` 胜负字段。`attacker_count` / `defender_count` 只对己方保留精确数量，敌方数量为 0，并以 `attacker_size_band` / `defender_size_band` 给出 `small`（1–4）/ `medium`（5–8）/ `large`（9+）；无 CAP 时防守方规模档位为空。双方都看到己方真实飞机损失，敌方飞机损失直接显示为本方战果宣称，不再并列声称／核实两套字段。攻击方的 `strike_hits` 与 `target_allocations` 是飞行员申报的总命中和逐舰命中，`ships_hit`、`damage_hits` 与敌方机场精确设施变化不向其开放；防守方的这些字段则是己方真实受创，逐舰命中会移除攻击算子 ID、机型与逐机投弹次数，避免反推敌方精确编队。攻击编队全灭且无跟踪机时 `lost_contact=true`；清滩报告 `supply_strike=true`。防守方不返回真实防空数据（`aa_hits`、机场防空设施损失置 0），`attacker_losses` 是防空／CAP 申报击落。观战视图保留双方精确数量、真实命中与真实损失 |
 | `submarines, wreckages` | `submarines` 为部署阶段本方可部署潜艇或开战后正在追踪的敌方潜艇；`wreckages` 为本方沉船残骸与已被己方侦察确认的敌方海面残骸（含沉没格、舰名与舰种） |
 | `fleet_stays, fleet_sessions` | 己方舰队上一回合位置、连续停留计时 |
 | `shore_supplies, enemy_shore_supplies` | 己方投送到敌方机场的滩头物资、敌方卸在己方机场上的滩头物资（坐标 → 数量） |
@@ -495,7 +495,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 
 - `fleets[].faction`、`units[].faction`、`airfields[].faction` 是单位所属方；与 `you.faction` 比较才是敌我。敌方舰队的 `contact_level` 是**我方对它的了解程度**，不是敌方对我方的了解程度。
 - `enemy_air[]` 只包含我方已经探测到的敌方空中编队；`identified` 表示是否经 CAP 接敌判明机型，`size_band` 是规模档位，迷雾下精确 `count=0`，不表示没有飞机。
-- `air_combats[].attacker_faction` 是发动空袭的一方，`defender_faction` 是承受空袭的一方。`attacker_losses` 与 `defender_losses` 分别归属这两方；`detected=true` 表示**防守方提前发现了这次空袭**，不表示攻击方发现了防守方。
+- `air_combats[].attacker_faction` 是发动空袭的一方，`defender_faction` 是承受空袭的一方。`attacker_losses` 与 `defender_losses` 分别归属这两方；`detected=true` 表示**防守方提前发现了这次空袭**，不表示攻击方发现了防守方。与 `you.faction` 比较可确定自己的视角：攻击方看到飞行员申报命中，防守方看到本方真实受创；敌方精确算子数恒为 0，应读取对应的 `size_band`，不能把 0 当成没有飞机。
 - 舰载 `aviation.tasks[]` 与机场 `ground_tasks[]` 在玩家视图中是本方任务；敌方空中编队应看 `enemy_air[]`，不要把两者混为一谈。
 - 事件中没有独立的 `actor_faction` 字段。未列入上表时，应结合 `type`、接收者视角的 `text`、相关实体中的 `faction` 和 `you.faction` 判断；仍不确定时用 `gq_api section="5.3"` 重读本节，不要编造行动归属。
 
@@ -594,7 +594,7 @@ RPC 限制：
 }
 ```
 
-字段含义与任务卡上的 `turns_to_target/eta_target/eta_landed/lands_at_night` 一致；点名舰队时 `coord` 是情报上的最新位置。这是回合尺度的粗略预估，随之后的操作和情报变化可能不准；确认出击仍需另行提交 `SET_STRIKE_TARGET`（空中编队用 `RETARGET_AIR`）。
+字段含义与任务卡上的 `turns_to_target/eta_target/eta_landed/lands_at_night` 一致；点名舰队时 `coord` 是情报上的最新位置。水上飞机基地的水上飞机返回基地不判夜间摔毁，其 `night_safe` 恒为 true；`lands_at_night` 仍只表示预计落地时刻处于夜间，不表示有夜间回收风险。这是回合尺度的粗略预估，随之后的操作和情报变化可能不准；确认出击仍需另行提交 `SET_STRIKE_TARGET`（空中编队用 `RETARGET_AIR`）。
 
 ### 6.2 观战连接
 

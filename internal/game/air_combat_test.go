@@ -87,28 +87,10 @@ func TestAirStrikeResolvesCAPAndReturns(t *testing.T) {
 	if report.AttackerCount != 3 || report.DefenderCount != 1 || report.AttackerFaction != "A" || report.DefenderFaction != "B" {
 		t.Fatalf("空战报告双方错误：%+v", report)
 	}
-	// 回归点：CAP 被打退（被击落或打空弹药返航）且攻击方还有算子在战斗里时，
-	// 获胜方不能因为攻击机"标记返航"就判成全灭。空战里的随机判定很多（命中、弹药），
-	// 单个种子不一定落在这个分支，所以扫一段种子找符合前提的局面。
-	checked := 0
-	for seed := uint64(1); seed <= 400 && checked < 30; seed++ {
-		state.Aircraft = strikeAircraft()
-		state.AirCombats = nil
-		state.RNGState = seed
-		resolveAirStrike(&state, "strike-a", "0608")
-		outcome := state.AirCombats[0]
-		cap := state.Aircraft["cap-b"]
-		// CAP 被打退（击落或打空返航），且攻击方还有算子在战斗里（没被全数击落/打退）。
-		if cap != nil && !cap.Returning || outcome.AttackerLosses+outcome.AttackerDisabled >= 3 {
-			continue
+	for _, id := range []string{"strike-a", "strike-b", "escort-a"} {
+		if aircraft := state.Aircraft[id]; aircraft != nil && !aircraft.Returning {
+			t.Fatalf("%s 完成空袭后应返航：%+v", id, aircraft)
 		}
-		checked++
-		if outcome.Winner != "A" && outcome.Winner != "draw" {
-			t.Fatalf("种子 %d：仍有攻击机存活且 CAP 被打退，却判 %s 获胜：%+v", seed, outcome.Winner, outcome)
-		}
-	}
-	if checked == 0 {
-		t.Fatal("400 个种子里没有出现 CAP 被打退且攻击机存活的局面")
 	}
 	if contact := state.Contacts["A"]["TG-B"]; contact == nil || contact.Level != 4 {
 		t.Fatalf("空袭接敌后情报没有提升到4：%+v", contact)

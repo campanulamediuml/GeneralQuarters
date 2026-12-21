@@ -448,8 +448,11 @@ export interface AirCombatReport {
   /** 与 attacker_models / defender_models 一一对应的算子图片（相对 content/ 的路径）。 */
   attacker_pictures?: string[]
   defender_pictures?: string[]
+  /** 玩家视角仅己方保留精确数量；敌方为 0，并下发 size_band。 */
   attacker_count: number
   defender_count: number
+  attacker_size_band?: 'small' | 'medium' | 'large'
+  defender_size_band?: 'small' | 'medium' | 'large'
   attacker_losses: number
   defender_losses: number
   aa_hits: number
@@ -484,7 +487,6 @@ export interface AirCombatReport {
   claimed_tag_counts?: Record<string, number>
   bda_pending?: boolean
   lost_contact?: boolean
-  winner: Player['faction'] | 'draw'
   summary: string
 }
 

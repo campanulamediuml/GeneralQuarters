@@ -79,6 +79,18 @@ type StrikePreview struct {
 	NightSafe     bool   `json:"night_safe"`
 }
 
+func groundTaskNightLandingExempt(state State, members []*AirfieldAirUnit) bool {
+	if len(members) == 0 {
+		return false
+	}
+	for _, member := range members {
+		if !fromSeaplaneBase(state, member) {
+			return false
+		}
+	}
+	return true
+}
+
 // PreviewStrike 估一支打击编队"如果现在去打 coord"的时间表。
 // taskID 非空时估已有编队改打这个目标（准备打击选目标、更换目标都走这里），
 // 否则按 ids 估一批还没编队的算子。目标的合法性按真正下发时的规矩校验，
@@ -157,6 +169,9 @@ func PreviewStrike(state State, faction, taskID string, ids []string, coord, tar
 	if state.TurnsPerDay > 0 {
 		preview.TurnsToDark = turnsUntilNight(state)
 		preview.NightSafe = preview.TurnsToDark-toLanded > 0
+	}
+	if len(carrierMembers) == 0 && groundTaskNightLandingExempt(state, groundMembers) {
+		preview.NightSafe = true
 	}
 	return preview, nil
 }

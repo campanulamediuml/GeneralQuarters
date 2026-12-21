@@ -346,3 +346,53 @@ func TestNightSeaplaneCycleRestarts(t *testing.T) {
 		t.Fatalf("夜间水机循环没有再次升空：status=%s", aircraft.Status)
 	}
 }
+
+func TestNightSeaplaneStrikeHasNoNightReturnWarning(t *testing.T) {
+	state := loadNightSymmetric(t)
+	aircraft := state.GroundAir["af-b-h6k-0505-h6k-1"]
+	if aircraft == nil {
+		t.Fatal("缺少水上飞机基地算子")
+	}
+	var target *Unit
+	for _, unit := range state.Units {
+		if unit.Faction == "A" {
+			target = unit
+			break
+		}
+	}
+	if target == nil {
+		t.Fatal("缺少测试目标")
+	}
+	home := state.Airfields[aircraft.AirfieldID]
+	aircraft.Status = "attack"
+	aircraft.TaskID = "night-seaplane-strike"
+	aircraft.TaskKind = "attack"
+	aircraft.Coord = home.Coord
+	aircraft.TargetCoord = target.Coord
+	aircraft.SetRange(40)
+
+	view := GroundAviationView(state, "B")
+	found := false
+	for _, task := range view.Tasks {
+		if task.ID != aircraft.TaskID {
+			continue
+		}
+		found = true
+		if !task.NightSafe || task.NightMargin != 0 {
+			t.Fatalf("基地水上飞机不应触发夜间返航警告：%+v", task)
+		}
+	}
+	if !found {
+		t.Fatal("机场视图缺少水上飞机打击任务")
+	}
+
+	fleetID := FleetKey(target)
+	raiseContactToMax(&state, "B", fleetID, []Unit{*target})
+	preview, err := PreviewStrike(state, "B", aircraft.TaskID, nil, target.Coord, fleetID)
+	if err != nil {
+		t.Fatalf("水上飞机出击预览失败：%v", err)
+	}
+	if !preview.NightSafe {
+		t.Fatalf("水上飞机出击预览不应触发夜间返航警告：%+v", preview)
+	}
+}

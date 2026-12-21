@@ -1186,7 +1186,7 @@ const strikeEtaOpen = computed(() => {
 })
 const strikeEtaNightNote = computed(() => {
   const times = strikeEtaTimes.value
-  if (!times.landsAtNight && times.nightSafe) return ''
+  if (times.nightSafe) return ''
   const landed = times.landed ? `预计 ${times.landed} 落舰，` : ''
   return `！返航时间在夜间（${landed}夜间着舰按摔毁判定结算：航母 70%、机场 20%）`
 })

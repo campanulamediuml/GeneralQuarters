@@ -123,9 +123,8 @@ func TestStrikeHitChanceSpeedDirection(t *testing.T) {
 	}
 }
 
-// TestAirCombatWinnerNotConfusedByReturn 回归：攻击机打完必然返航，幸存不等于被击落。
-func TestAirCombatWinnerNotConfusedByReturn(t *testing.T) {
-	// 一个幸存攻击机对一架 CAP：若把"返航"当成"全灭"，胜负会被错误判给防守方。
+// TestAirCombatAttackersReturnAfterResolution 回归：攻击机打完必然返航，幸存不等于被击落。
+func TestAirCombatAttackersReturnAfterResolution(t *testing.T) {
 	state := sandboxState(t)
 	attacker := &AirUnit{AircraftState: AircraftState{ID: "atk", Faction: "A", Kind: "dive_bomber", Model: "SB2C", Status: "attack", Strength: 2, AirCombat: 1, AntiShip: 0, TaskID: "atk", TaskKind: "attack", Coord: "0608", TargetCoord: "0608", RemainingRange: 8, MaxRange: 12}, CarrierID: "a2-cv-01"}
 	capAircraft := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "F6F", Status: "cap", Strength: 3, AirCombat: 5, TaskID: "cap-TG-B", TaskKind: "cap"}, CarrierID: "b-cv-01"}
@@ -141,8 +140,8 @@ func TestAirCombatWinnerNotConfusedByReturn(t *testing.T) {
 	if report.AttackerCount != 1 || report.DefenderCount != 1 {
 		t.Fatalf("空战双方数量错误：%+v", report)
 	}
-	if report.Winner == "" {
-		t.Fatal("空战胜负不应为空")
+	if report.ID == "" {
+		t.Fatal("空战报告应有 ID")
 	}
 	if state.Aircraft[attacker.ID] != nil && !attacker.Returning {
 		t.Fatal("空袭完成后攻击机应返航")

@@ -44,10 +44,15 @@ func TestStrikeReportCarriesFleetAndAllocations(t *testing.T) {
 			t.Fatalf("目标分配指向未知舰船：%+v", allocation)
 		}
 	}
-	// 防守方视角不泄露对方的目标分配，但保留自己舰船信息
+	// 防守方保留己方各舰真实命中，但看不到可反推敌方攻击算子的逐机分配。
 	for _, visible := range VisibleAirCombats(state, "B") {
-		if len(visible.TargetAllocations) != 0 || len(visible.Ships) == 0 {
-			t.Fatalf("防守方视角泄露了分配或丢失了舰队清单：%+v", visible)
+		if len(visible.Ships) == 0 || len(visible.Bombers) != 0 {
+			t.Fatalf("防守方视角丢失了舰队清单或泄露了攻击算子：%+v", visible)
+		}
+		for _, allocation := range visible.TargetAllocations {
+			if allocation.Attacker != "" || allocation.Model != "" || allocation.Attempts != 0 {
+				t.Fatalf("防守方逐舰命中泄露了攻击算子：%+v", allocation)
+			}
 		}
 	}
 }

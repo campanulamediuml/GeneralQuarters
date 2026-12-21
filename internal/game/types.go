@@ -1034,8 +1034,11 @@ type AirCombatReport struct {
 	DefenderPictures []string `json:"defender_pictures"`
 	AttackerCount    int      `json:"attacker_count"`
 	DefenderCount    int      `json:"defender_count"`
-	AttackerLosses   int      `json:"attacker_losses"`
-	DefenderLosses   int      `json:"defender_losses"`
+	// 玩家视角只保留己方精确数量；敌方数量为 0，改用 small / medium / large 规模档位。
+	AttackerSizeBand string `json:"attacker_size_band,omitempty"`
+	DefenderSizeBand string `json:"defender_size_band,omitempty"`
+	AttackerLosses   int    `json:"attacker_losses"`
+	DefenderLosses   int    `json:"defender_losses"`
 	// Disabled 是"退出战斗但没被击落"的算子：损伤、撤退、弹药耗尽。
 	// 损失数只统计被摧毁的，两者分开，避免战报把驱散说成击落。
 	AttackerDisabled int `json:"attacker_disabled"`
@@ -1085,6 +1088,8 @@ type AirCombatReport struct {
 	ClaimedDefenderLosses int            `json:"claimed_defender_losses,omitempty"`
 	ClaimedGroundLosses   int            `json:"claimed_ground_losses,omitempty"`
 	ClaimedStrikeHits     int            `json:"claimed_strike_hits,omitempty"`
+	// ClaimedTargetAllocations 按舰汇总本次飞行员申报命中，供攻击方动画替换真实逐舰命中。
+	ClaimedTargetAllocations []StrikeAllocation `json:"claimed_target_allocations,omitempty"`
 	// ClaimedSunk 是内部报告里攻击方报沉的舰数，用于生成玩家视角的击沉结果与战果分；
 	// 玩家结构化投影会清零，观战保留原始报告。
 	ClaimedSunk int `json:"claimed_sunk,omitempty"`
@@ -1097,7 +1102,6 @@ type AirCombatReport struct {
 	LostContact          bool           `json:"lost_contact,omitempty"`
 	AttackerSummary      string         `json:"attacker_summary,omitempty"`
 	DefenderSummary      string         `json:"defender_summary,omitempty"`
-	Winner               string         `json:"winner"`
 	Summary              string         `json:"summary"`
 }
 

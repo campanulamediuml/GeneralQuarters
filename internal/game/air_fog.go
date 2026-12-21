@@ -217,6 +217,7 @@ func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string
 		report.ClaimedSunkTypes = map[string]int{}
 	}
 	total := 0
+	report.ClaimedTargetAllocations = nil
 	for _, ship := range ships {
 		existing := contact.ShipClaims[ship.ID]
 		if existing == nil && state.ClaimedSinks[report.AttackerFaction][ship.ID] != nil {
@@ -293,6 +294,22 @@ func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string
 			claim.ObservedTurns = 0
 			claim.Turn = state.Turn
 			contact.ShipClaims[ship.ID] = claim
+		}
+		if claimedHits > 0 {
+			allocation := StrikeAllocation{ShipID: ship.ID, ShipName: ship.Name, Hits: claimedHits}
+			for _, actual := range report.TargetAllocations {
+				if actual.ShipID == ship.ID {
+					allocation.Attacker = actual.Attacker
+					allocation.Model = actual.Model
+					allocation.Attempts = actual.Attempts
+					break
+				}
+			}
+			if allocation.Attacker == "" && len(report.Bombers) > 0 {
+				allocation.Attacker = report.Bombers[0].Attacker
+				allocation.Model = report.Bombers[0].Model
+			}
+			report.ClaimedTargetAllocations = append(report.ClaimedTargetAllocations, allocation)
 		}
 		total += claimedHits
 	}

@@ -64,15 +64,15 @@ func TestAirCombatResolutionThroughREST(t *testing.T) {
 		t.Fatalf("REST没有返回空战报告：回合%d 报告%+v", resolved.Turn, resolved.AirCombats)
 	}
 	report := resolved.AirCombats[0]
-	if report.AttackerCount != 2 || report.DefenderCount != 1 || report.AttackerFaction != "A" || report.DefenderFaction != "B" {
-		t.Fatalf("REST空战报告内容错误：%+v", report)
+	if report.AttackerCount != 2 || report.DefenderCount != 0 || report.DefenderSizeBand != game.AirSizeSmall || report.AttackerFaction != "A" || report.DefenderFaction != "B" {
+		t.Fatalf("REST空战报告应保留己方精确数量并隐藏敌方数量：%+v", report)
 	}
 	persisted, err := database.Room(context.Background(), created.RoomID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(persisted.State.AirCombats) != 1 || persisted.State.AirCombats[0].ID != report.ID {
-		t.Fatalf("空战报告没有持久化：%+v", persisted.State.AirCombats)
+	if len(persisted.State.AirCombats) != 1 || persisted.State.AirCombats[0].ID != report.ID || persisted.State.AirCombats[0].DefenderCount != 1 {
+		t.Fatalf("空战报告没有按真实状态持久化：%+v", persisted.State.AirCombats)
 	}
 }
 

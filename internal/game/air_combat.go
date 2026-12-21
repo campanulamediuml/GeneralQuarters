@@ -1377,31 +1377,9 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 	for _, group := range groups {
 		events = append(events, resolveWithdrawalDogfight(state, attackers, group, &report)...)
 	}
-	attackersRemaining := len(activeAircraft(state, attackers))
-	capRemaining = false
-	for _, group := range groups {
-		if len(activeAircraft(state, group)) > 0 {
-			capRemaining = true
-			break
-		}
-	}
 	// 对舰攻击即使目标上空没有 CAP 也要生成报告：舰队防空 + 投弹同样是一场有结果的交战，
 	// 前端据此播放对舰攻击动画。此前只有出现过 CAP 才出报告，真实对局里基本看不到。
 	report.ID = fmt.Sprintf("air-combat-%x", nextUint64(&state.RNGState))
-	// 胜负只看「攻击机是否全灭」和「CAP 是否仍能拦截」。攻击机打完必定返航，返航不等于被击落，
-	// 不能因为幸存者被标记返航就判 CAP 获胜；损失数相同时记为脱离接触。
-	switch {
-	case attackersRemaining == 0:
-		report.Winner = report.DefenderFaction
-	case !capRemaining:
-		report.Winner = report.AttackerFaction
-	case report.AttackerLosses > report.DefenderLosses:
-		report.Winner = report.DefenderFaction
-	case report.AttackerLosses == report.DefenderLosses:
-		report.Winner = "draw"
-	default:
-		report.Winner = report.AttackerFaction
-	}
 	fleetHits := 0
 	for _, unit := range ships {
 		if state.Units[unit.ID] == nil || state.Units[unit.ID].Strength < unit.Strength {
@@ -1623,21 +1601,7 @@ func resolveArmedReconStrike(state *State, aircraft *AirUnit, targetFleetID stri
 		events = append(events, resolveArmedReconWithdrawalDogfight(state, attackers, defenders, &report)...)
 	}
 
-	attackersRemaining := len(activeAircraft(state, attackers))
-	capRemaining := len(activeAircraft(state, defenders)) > 0
 	report.ID = fmt.Sprintf("air-combat-%x", nextUint64(&state.RNGState))
-	switch {
-	case attackersRemaining == 0:
-		report.Winner = report.DefenderFaction
-	case !capRemaining:
-		report.Winner = report.AttackerFaction
-	case report.AttackerLosses > report.DefenderLosses:
-		report.Winner = report.DefenderFaction
-	case report.AttackerLosses == report.DefenderLosses:
-		report.Winner = "draw"
-	default:
-		report.Winner = report.AttackerFaction
-	}
 	fleetHits := 0
 	for _, unit := range ships {
 		if state.Units[unit.ID] == nil || state.Units[unit.ID].Strength < unit.Strength {
@@ -2007,6 +1971,7 @@ func playerCombatReportProjection(report AirCombatReport) AirCombatReport {
 	report.ClaimedDefenderLosses = 0
 	report.ClaimedGroundLosses = 0
 	report.ClaimedStrikeHits = 0
+	report.ClaimedTargetAllocations = nil
 	report.ClaimedSunk = 0
 	report.ClaimedSunkTypes = nil
 	report.ClaimedTagCounts = nil
@@ -2017,13 +1982,38 @@ func playerCombatReportProjection(report AirCombatReport) AirCombatReport {
 	return report
 }
 
+func aggregateReportedShipHits(allocations []StrikeAllocation) []StrikeAllocation {
+	aggregated := []StrikeAllocation{}
+	indices := map[string]int{}
+	for _, allocation := range allocations {
+		if allocation.Hits <= 0 {
+			continue
+		}
+		index, ok := indices[allocation.ShipID]
+		if !ok {
+			index = len(aggregated)
+			indices[allocation.ShipID] = index
+			aggregated = append(aggregated, StrikeAllocation{ShipID: allocation.ShipID, ShipName: allocation.ShipName})
+		}
+		aggregated[index].Hits += allocation.Hits
+	}
+	return aggregated
+}
+
 // filterReportFor 按视角投影空战报告：
-// 双方都只看到己方真实损机，对敌方飞机损失（含 CAP 与机场地面驻机）替换为玩家视角的击落数；
-// Phase 3 BDA 迷雾开启时，进一步隐藏敌舰精确扣血/剩余血量与敌方机场精确跑道/岸炮/存货变化。
+// 双方都只看到己方真实损机与精确编队数量，敌方数量只给规模档位，敌方损失替换为玩家视角的击落数；
+// 防守方保留己方各舰真实命中，攻击方对敌舰/敌机场只得到飞行员申报，观战保留客观真值。
 func filterReportFor(state State, report AirCombatReport, faction string) AirCombatReport {
 	if report.AttackerFaction == faction && report.DefenderFaction != faction {
+		hasCAP := report.DefenderCount > 0
+		report.AttackerSizeBand = airSizeBand(report.AttackerCount)
+		report.DefenderSizeBand = ""
+		if hasCAP {
+			report.DefenderSizeBand = airSizeBand(report.DefenderCount)
+		}
+		report.DefenderCount = 0
 		if !state.Fog.DisableAirCombatFog {
-			if report.DefenderCount > 0 {
+			if hasCAP {
 				report.DefenderLosses = report.ClaimedDefenderLosses
 				report.DefenderDisabled = 0
 			}
@@ -2042,12 +2032,13 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 				report.AirfieldHit = 0
 				report.GroundLoss = 0
 				report.TargetAllocations = nil
-			} else if report.BombAttempts > 0 {
+			} else {
 				report.StrikeHits = report.ClaimedStrikeHits
 				report.ShipHits = report.ClaimedStrikeHits
 				report.DamageHits = 0
 				report.ShipsHit = 0
-				report.BDAPending = true
+				report.TargetAllocations = append([]StrikeAllocation(nil), report.ClaimedTargetAllocations...)
+				report.BDAPending = report.BombAttempts > 0
 			}
 			if len(report.Ships) > 0 {
 				maskedShips := make([]AirShipCard, len(report.Ships))
@@ -2085,7 +2076,17 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 		return playerCombatReportProjection(report)
 	}
 	if report.DefenderFaction == faction && report.AttackerFaction != faction {
-		report.TargetAllocations = nil
+		report.DefenderSizeBand = ""
+		if report.DefenderCount > 0 {
+			report.DefenderSizeBand = airSizeBand(report.DefenderCount)
+		}
+		report.AttackerSizeBand = ""
+		if report.AttackerCount > 0 {
+			report.AttackerSizeBand = airSizeBand(report.AttackerCount)
+		}
+		report.AttackerCount = 0
+		report.TargetAllocations = aggregateReportedShipHits(report.TargetAllocations)
+		report.Bombers = nil
 		if !state.Fog.DisableAirCombatFog {
 			report.AttackerHits = nil
 			if !report.SupplyStrike {

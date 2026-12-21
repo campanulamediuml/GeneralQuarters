@@ -32,8 +32,22 @@ const props = defineProps<{ report: AirCombatReport; viewerFaction?: 'A' | 'B'; 
 const emit = defineEmits<{ close: [] }>()
 const viewerIsDefender = computed(() => Boolean(props.viewerFaction && props.viewerFaction === props.report.defender_faction && props.viewerFaction !== props.report.attacker_faction))
 const viewerIsAttacker = computed(() => Boolean(props.viewerFaction && props.viewerFaction === props.report.attacker_faction && props.viewerFaction !== props.report.defender_faction))
-const attackerBDAPending = computed(() => Boolean(props.report.bda_pending && props.viewerFaction && props.viewerFaction === props.report.attacker_faction && props.viewerFaction !== props.report.defender_faction))
-const attackerLostContact = computed(() => Boolean(props.report.lost_contact && props.viewerFaction && props.viewerFaction === props.report.attacker_faction && props.viewerFaction !== props.report.defender_faction))
+const attackerClaimReport = computed(() => viewerIsAttacker.value && !props.report.lost_contact && props.report.target !== 'intercept' && !props.report.supply_strike)
+const attackerLostContact = computed(() => Boolean(props.report.lost_contact && viewerIsAttacker.value))
+const sizeLabels = { small: '小编队', medium: '中编队', large: '大编队' } as const
+const sizeVisualCounts = { small: 2, medium: 4, large: 8 } as const
+const attackerVisualCount = computed(() => props.viewerFaction && !viewerIsAttacker.value
+  ? sizeVisualCounts[props.report.attacker_size_band || 'small']
+  : props.report.attacker_count)
+const defenderVisualCount = computed(() => props.viewerFaction && !viewerIsDefender.value
+  ? sizeVisualCounts[props.report.defender_size_band || 'small']
+  : props.report.defender_count)
+const attackerCountText = computed(() => props.viewerFaction && !viewerIsAttacker.value
+  ? sizeLabels[props.report.attacker_size_band || 'small']
+  : `${props.report.attacker_count} 个航空算子`)
+const defenderCountText = computed(() => props.viewerFaction && !viewerIsDefender.value
+  ? sizeLabels[props.report.defender_size_band || 'small']
+  : `${props.report.defender_count} 个航空算子`)
 // 动画四个阶段：closing 对冲/俯冲 → clash 交火/投弹 → losses 损失 → resolved 结算
 const phase = ref<'closing' | 'clash' | 'losses' | 'resolved'>('closing')
 const timers: ReturnType<typeof setTimeout>[] = []
@@ -67,17 +81,14 @@ onUnmounted(() => timers.forEach(clearTimeout))
 const targetKind = computed<'ship' | 'group' | 'airfield'>(() => (props.report.target === 'airfield' ? 'airfield' : props.report.target === 'ship' ? 'ship' : 'group'))
 const isGround = computed(() => targetKind.value === 'airfield')
 const isSupplyStrike = computed(() => isGround.value && Boolean(props.report.supply_strike))
-const hasCAP = computed(() => props.report.defender_count > 0)
-// 打击报告（对舰/对地）：有 CAP 拦截时，closing 阶段先演双方对冲，交火阶段必须切回
-// "俯冲 + 目标舰队"，否则一场被 CAP 掩护下的空袭只看得到两排飞机、下面连船都没有，
-// 玩家会以为根本没打中（17 架打 1 架 CAP 的报告就是这种情况）。
+const hasCAP = computed(() => props.report.defender_count > 0 || Boolean(props.report.defender_size_band))
 const isInterceptReport = computed(() => props.report.target === 'intercept')
-const showStrikeScene = computed(() => !isInterceptReport.value && (!hasCAP.value || phase.value !== 'closing'))
-const showCAPScene = computed(() => hasCAP.value && !showStrikeScene.value)
+// 有 CAP 的对舰/对地空袭依次播放空战、投弹、撤离追杀；前出拦截只播空战，无 CAP 只播空袭。
+const showCAPScene = computed(() => hasCAP.value && (isInterceptReport.value || phase.value === 'closing' || phase.value === 'losses'))
+const showStrikeScene = computed(() => !isInterceptReport.value && !showCAPScene.value)
 // 没有 CAP 拦截的纯打击：飞机从上往下俯冲，下方是整支舰队（或机场）
-const isStrike = computed(() => showStrikeScene.value && phase.value !== 'resolved')
-const title = computed(() => (isSupplyStrike.value ? '清滩空袭' : isGround.value ? '对地攻击' : '对舰攻击'))
-const subtitle = computed(() => (isSupplyStrike.value ? 'BEACH SUPPLY STRIKE' : isGround.value ? 'AIRFIELD STRIKE' : 'ANTI-SHIP STRIKE'))
+const title = computed(() => (isInterceptReport.value ? '空战' : isSupplyStrike.value ? '清滩空袭' : isGround.value ? '对地攻击' : '对舰攻击'))
+const subtitle = computed(() => (isInterceptReport.value ? 'AIR COMBAT' : isSupplyStrike.value ? 'BEACH SUPPLY STRIKE' : isGround.value ? 'AIRFIELD STRIKE' : 'ANTI-SHIP STRIKE'))
 const maskShipNames = computed(() => !isGround.value && !isInterceptReport.value && Boolean(props.viewerFaction && props.viewerFaction !== props.report.defender_faction))
 const targetLabel = computed(() => {
   if (maskShipNames.value) return fleetTypeLabel({ members: props.report.ships || [] }) || '敌方舰队'
@@ -92,28 +103,27 @@ const defenderTitle = computed(() => {
   return isGround.value ? `机场防空 · ${props.report.defender_faction}` : `舰队防空 · ${props.report.defender_faction}`
 })
 
-const attacker = computed(() => formation(props.report.attacker_models, props.report.attacker_pictures, props.report.attacker_count, (props.report.bombers || []).map((bomber) => bomber.attacker)))
-const defender = computed(() => formation(props.report.defender_models, props.report.defender_pictures, props.report.defender_count))
-const attackerDown = computed(() => lossCount(props.report.attacker_losses, props.report.attacker_count))
+const attacker = computed(() => formation(props.report.attacker_models, props.report.attacker_pictures, attackerVisualCount.value, (props.report.bombers || []).map((bomber) => bomber.attacker)))
+const defender = computed(() => formation(props.report.defender_models, props.report.defender_pictures, defenderVisualCount.value))
+const attackerDown = computed(() => lossCount(props.report.attacker_losses, attackerVisualCount.value))
 const attackerHitIDs = computed(() => new Set((props.report.attacker_hits || []).filter((hit) => hit.outcome === '撤退' || hit.outcome === '损伤' || hit.outcome === '摧毁').map((hit) => hit.attacker)))
 const showLosses = computed(() => phase.value === 'losses' || phase.value === 'resolved')
 const showResult = computed(() => phase.value === 'resolved')
 const phaseLabelBrief = computed(() => {
-  if (isStrike.value) return ({ closing: '攻击编队俯冲进入', clash: '投弹 — 每个算子攻击分配到的目标舰', losses: '损失结算' } as const)[phase.value as 'closing' | 'clash' | 'losses']
-  return ({ closing: '攻击编队与 CAP 正在接近', clash: '交火 — 双方算子正在互相咬尾', losses: '损失结算' } as const)[phase.value as 'closing' | 'clash' | 'losses']
+  if (phase.value === 'resolved') return '交战报告'
+  if (isInterceptReport.value) return ({ closing: 'CAP 前出拦截', clash: '双方空战', losses: '空战损失结算' } as const)[phase.value]
+  if (!hasCAP.value) return ({ closing: '攻击编队进入', clash: '投弹 — 每个算子攻击分配到的目标', losses: '空袭命中结算' } as const)[phase.value]
+  return ({ closing: '攻击编队与 CAP 空战', clash: '攻击编队进入投弹', losses: 'CAP 追击撤离编队' } as const)[phase.value]
 })
 const phaseLabel = computed(() => {
-  if (isStrike.value) return ({ closing: '俯冲进入', clash: '投弹', losses: '损失结算', resolved: '结算完成' } as const)[phase.value]
-  return ({ closing: '双方对冲', clash: '交火中', losses: '损失结算', resolved: '结算完成' } as const)[phase.value]
+  if (phase.value === 'resolved') return '交战报告'
+  if (isInterceptReport.value) return '空战'
+  if (!hasCAP.value) return '空袭'
+  return ({ closing: '空战', clash: '空袭', losses: '撤离追杀' } as const)[phase.value]
 })
-const winnerText = computed(() => {
+const resultTitle = computed(() => {
   if (attackerLostContact.value) return '攻击编队失联，未传回战果报告'
-  if (props.report.winner === 'draw') return '双方脱离接触'
-  if (hasCAP.value) return props.report.winner === props.report.attacker_faction ? '攻击编队突破 CAP 拦截' : 'CAP 成功阻止攻击编队'
-  if (isSupplyStrike.value) return `摧毁敌方滩头物资 ${props.report.supply_losses || 0} 点`
-  if (isGround.value) return attackerBDAPending.value ? '空袭完成，机场毁伤待补充侦察核实' : '机场防御被压制'
-  if (attackerBDAPending.value) return props.report.winner === props.report.attacker_faction ? '攻击编队突破防空，实际战损待侦察核实' : '舰队防空击退了空袭'
-  return props.report.winner === props.report.attacker_faction ? `攻击编队突破防空，${attackedShipCount.value} 艘舰受损` : '舰队防空击退了空袭'
+  return isInterceptReport.value ? '空战结束' : '空袭结束'
 })
 
 // —— 对舰：下方舰队里每艘船、飞行中飞机瞄准的目标、以及未受攻击的舰船 ——
@@ -123,7 +133,7 @@ const fleetShips = computed(() => {
   for (const allocation of props.report.target_allocations || []) {
     const entry = allocationByShip.get(allocation.ship_id) || { hits: 0, models: [] }
     entry.hits += allocation.hits
-    if (!entry.models.includes(allocation.model)) entry.models.push(allocation.model)
+    if (allocation.model && !entry.models.includes(allocation.model)) entry.models.push(allocation.model)
     allocationByShip.set(allocation.ship_id, entry)
   }
   return ships.map((ship) => {
@@ -161,14 +171,14 @@ function bomberLane(index: number) {
       <div class="combat-side attacker">
         <span>攻击编队 · {{ report.attacker_faction }}</span>
         <strong>{{ report.attacker_models.join(' / ') }}</strong>
-        <small>{{ report.attacker_count }} 个航空算子</small>
-        <small v-if="showStrikeScene && report.bombers" class="strike-count">{{ report.bombers.length }} 个进入攻击</small>
+        <small>{{ attackerCountText }}</small>
+        <small v-if="showStrikeScene && report.bombers?.length" class="strike-count">{{ report.bombers.length }} 个进入攻击</small>
       </div>
       <div class="combat-side defender">
         <span>{{ defenderTitle }}</span>
         <strong>{{ isSupplyStrike ? '不触发己方 CAP 与防空' : hasCAP ? report.defender_models.join(' / ') : (isGround ? '无 CAP，仅机场轻型防空' : report.target_allocations ? `${attackedShipCount} 艘舰被分配攻击` : '无 CAP，仅靠舰队防空') }}</strong>
         <small v-if="isSupplyStrike">{{ report.supply_before ?? 0 }} 点物资 · 每次命中 -1</small>
-        <small v-else>{{ hasCAP ? `${report.defender_count} 个航空算子` : `舰队 ${fleetShips.length} 艘` }}</small>
+        <small v-else>{{ hasCAP ? defenderCountText : `舰队 ${fleetShips.length} 艘` }}</small>
       </div>
 
       <div class="combat-lane" aria-hidden="true"><i v-for="n in 7" :key="n" :style="{ left: (n * 14 - 6) + '%' }"></i></div>
@@ -181,7 +191,7 @@ function bomberLane(index: number) {
           </div>
         </div>
         <div class="combat-formation formation-right" aria-hidden="true">
-          <div v-for="plane in defender" :key="plane.key" class="plane" :class="{ down: showLosses && plane.key < lossCount(report.defender_losses, report.defender_count) }">
+          <div v-for="plane in defender" :key="plane.key" class="plane" :class="{ down: showLosses && plane.key < lossCount(report.defender_losses, defenderVisualCount) }">
             <img v-if="plane.picture" class="plane-art" :src="plane.picture" :alt="plane.model" />
           </div>
         </div>
@@ -214,7 +224,7 @@ function bomberLane(index: number) {
                  看起来和地图上的船牌完全不是一套资源。 -->
             <span class="fleet-ship-art"><ShipSilhouette :type="ship.type" :name="shipDisplayName(ship)" :picture="ship.picture" /></span>
             <b>{{ shipDisplayName(ship) }}</b>
-            <small v-if="ship.hits > 0" :key="flashes[ship.id] || 0">{{ ship.attackers.join('/') }} 命中 {{ ship.hits }}</small>
+            <small v-if="ship.hits > 0" :key="flashes[ship.id] || 0">{{ ship.attackers.join('/') }} {{ attackerClaimReport ? '申报命中' : '命中' }} {{ ship.hits }}</small>
             <small v-else>未受攻击</small>
             <span v-for="hit in ship.hits" :key="'h' + hit" class="hit-flash" :style="{ animationDelay: (hit * 0.14) + 's' }"></span>
           </div>
@@ -228,8 +238,8 @@ function bomberLane(index: number) {
       <div v-if="showLosses" class="combat-loss-pops">
         <span class="loss attacker-loss">{{ viewerIsDefender ? `击落来袭 ${report.attacker_losses}` : `攻击方 -${report.attacker_losses}` }}</span>
         <span v-if="report.aa_hits" class="loss aa-loss">防空命中 {{ report.aa_hits }}</span>
-        <span v-if="report.strike_hits" class="loss strike-loss">投弹命中 {{ report.strike_hits }}</span>
-        <span v-else-if="report.bomb_attempts === 0" class="loss aa-loss">未投弹</span>
+        <span v-if="!isInterceptReport && report.strike_hits" class="loss strike-loss">{{ attackerClaimReport ? '飞行员申报命中' : '投弹命中' }} {{ report.strike_hits }}</span>
+        <span v-else-if="!isInterceptReport && report.bomb_attempts === 0" class="loss aa-loss">未投弹</span>
         <span v-else-if="report.bomb_attempts" class="loss strike-loss">投弹 {{ report.bomb_attempts }} 发 · 0 命中</span>
         <span v-if="hasCAP" class="loss defender-loss">{{ viewerIsAttacker ? `击落 CAP ${report.defender_losses}` : `CAP -${report.defender_losses}` }}</span>
       </div>
@@ -245,24 +255,25 @@ function bomberLane(index: number) {
 
     <section v-else class="combat-result">
       <span class="section-kicker">COMBAT REPORT</span>
-      <h2>{{ winnerText }}</h2>
+      <h2>{{ resultTitle }}</h2>
       <p>{{ report.summary }}</p>
       <div class="combat-result-grid">
         <div><span>{{ viewerIsDefender ? '击落来袭' : '攻击方损失' }}</span><strong>{{ report.attacker_losses }}</strong></div>
         <div v-if="hasCAP"><span>{{ viewerIsAttacker ? '击落 CAP' : 'CAP 损失' }}</span><strong>{{ report.defender_losses }}</strong></div>
         <div v-if="report.aa_hits"><span>防空命中</span><strong>{{ report.aa_hits }}</strong></div>
-        <div v-if="!attackerLostContact"><span>{{ attackerBDAPending ? '目击投弹命中（约）' : '投弹命中' }}</span><strong>{{ report.strike_hits }}</strong></div>
-        <div v-if="attackerBDAPending || attackerLostContact"><span>战损评估</span><strong>{{ attackerLostContact ? '编队失联' : '待侦察核实（BDA）' }}</strong></div>
-        <div v-if="!hasCAP && !isGround && !attackerBDAPending && !attackerLostContact"><span>受损舰船</span><strong>{{ report.ships_hit ?? 0 }}</strong></div>
+        <div v-if="!isInterceptReport && !attackerLostContact"><span>{{ attackerClaimReport ? '飞行员申报命中' : '投弹命中' }}</span><strong>{{ report.strike_hits }}</strong></div>
+        <div v-if="attackerLostContact"><span>战果报告</span><strong>未传回</strong></div>
+        <div v-else-if="attackerClaimReport"><span>命中来源</span><strong>飞行员申报</strong></div>
+        <div v-if="!hasCAP && !isGround && !attackerClaimReport && !attackerLostContact"><span>受损舰船</span><strong>{{ report.ships_hit ?? 0 }}</strong></div>
         <div v-if="isSupplyStrike"><span>摧毁物资</span><strong>{{ report.supply_losses || 0 }}</strong></div>
         <div v-if="isSupplyStrike"><span>剩余物资</span><strong>{{ report.supply_before ?? 0 }} → {{ report.supply_after ?? 0 }}</strong></div>
-        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && report.supply_losses"><span>摧毁物资</span><strong>{{ report.supply_losses }}</strong></div>
-        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && report.supply_losses"><span>剩余物资</span><strong>{{ report.supply_before ?? 0 }} → {{ report.supply_after ?? 0 }}</strong></div>
-        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact"><span>落跑道</span><strong>{{ report.airfield_runway_hits || 0 }}</strong></div>
-        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && report.airfield_coastal"><span>岸炮压制</span><strong>{{ report.airfield_coastal }}</strong></div>
-        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && report.airfield_heavy_aa"><span>重防空损毁</span><strong>{{ report.airfield_heavy_aa }}</strong></div>
-        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && report.airfield_light_aa"><span>轻防空损毁</span><strong>{{ report.airfield_light_aa }}</strong></div>
-        <div v-if="isGround && !isSupplyStrike && !attackerBDAPending && !attackerLostContact && (report.airfield_runways_before || 0) > 0" class="runway-loss">
+        <div v-if="isGround && !isSupplyStrike && !attackerClaimReport && !attackerLostContact && report.supply_losses"><span>摧毁物资</span><strong>{{ report.supply_losses }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerClaimReport && !attackerLostContact && report.supply_losses"><span>剩余物资</span><strong>{{ report.supply_before ?? 0 }} → {{ report.supply_after ?? 0 }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerClaimReport && !attackerLostContact"><span>落跑道</span><strong>{{ report.airfield_runway_hits || 0 }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerClaimReport && !attackerLostContact && report.airfield_coastal"><span>岸炮压制</span><strong>{{ report.airfield_coastal }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerClaimReport && !attackerLostContact && report.airfield_heavy_aa"><span>重防空损毁</span><strong>{{ report.airfield_heavy_aa }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerClaimReport && !attackerLostContact && report.airfield_light_aa"><span>轻防空损毁</span><strong>{{ report.airfield_light_aa }}</strong></div>
+        <div v-if="isGround && !isSupplyStrike && !attackerClaimReport && !attackerLostContact && (report.airfield_runways_before || 0) > 0" class="runway-loss">
           <span>跑道</span>
           <strong>{{ report.airfield_runways_before ?? '—' }} → {{ report.airfield_runways_after ?? '—' }}</strong>
           <div class="runway-stripes">

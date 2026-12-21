@@ -1040,16 +1040,7 @@ func resolveGroundStrike(state *State, taskID, coord string) []EngineEvent {
 	for _, group := range groups {
 		events = append(events, resolveWithdrawalDogfight(state, attackers, group, &report)...)
 	}
-	attackersRemaining := len(activeAircraft(state, attackers))
 	report.ID = fmt.Sprintf("air-combat-%x", nextUint64(&state.RNGState))
-	switch {
-	case attackersRemaining == 0:
-		report.Winner = defender
-	case report.StrikeHits > 0:
-		report.Winner = faction
-	default:
-		report.Winner = "draw"
-	}
 	// 清滩和打敌方基地物资都会减库存，前后数量统一在这里记。
 	report.SupplyAfter = shoreSupplies(*state, defender, coord)
 	if clearingBeach {
@@ -3299,6 +3290,10 @@ func GroundAviationView(state State, faction string) AviationView {
 			task.NightMargin = 0
 			task.NightSafe = true
 		}
+		if groundTaskNightLandingExempt(state, members) {
+			task.NightMargin = 0
+			task.NightSafe = true
+		}
 		// 阶段要照着机场的真实流程说：机库整备 → 滑行到跑道 → 跑道待命 → 升空。
 		// 以前只有 service / active 两档，飞机已经在跑道上待命了，任务卡还写"任务整备中"。
 		task.Phase = "servicing"
@@ -3564,25 +3559,6 @@ func forwardIntercept(state *State, faction, coord string, attackers []*AirUnit,
 	}
 	for _, group := range groups {
 		events = append(events, resolveDogfight(state, attackers, group, &report)...)
-	}
-	attackersRemaining := len(activeAircraft(state, attackers))
-	capRemaining := false
-	for _, group := range groups {
-		if len(activeAircraft(state, group)) > 0 {
-			capRemaining = true
-		}
-	}
-	switch {
-	case attackersRemaining == 0:
-		report.Winner = defender
-	case !capRemaining:
-		report.Winner = faction
-	case report.AttackerLosses > report.DefenderLosses:
-		report.Winner = defender
-	case report.AttackerLosses == report.DefenderLosses:
-		report.Winner = "draw"
-	default:
-		report.Winner = faction
 	}
 	report.Summary = fmt.Sprintf("%s雷达截获来袭编队，CAP 前出拦截：攻击方%s，CAP%s", coord, airLossText(&report, true), airLossText(&report, false))
 	report.Turn = state.Turn
