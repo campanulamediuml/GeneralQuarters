@@ -199,6 +199,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 	// 同一舰队只要有一艘航母，整队的出生点就必须避开浅滩和机场格；
 	// 否则第一艘是巡洋舰时选到浅滩，后面加入的航母会直接实例化失败。
 	fleetCarrier := map[string]bool{}
+	fleetCarrierCount := map[string]int{}
 	for _, deployment := range scenario.Deployments {
 		fleetID := deployment.FleetID
 		if fleetID == "" {
@@ -214,6 +215,10 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		}
 		if isCarrierType(definition.Type) {
 			fleetCarrier[fleetID] = true
+			fleetCarrierCount[fleetID]++
+			if fleetCarrierCount[fleetID] > maxFleetCarriers {
+				return state, fmt.Errorf("舰队%s开局有%d艘航母，最多允许%d艘（CV/CVL/CVE）", fleetID, fleetCarrierCount[fleetID], maxFleetCarriers)
+			}
 		}
 	}
 	fleetHomes := map[string]Deployment{}
@@ -1309,8 +1314,10 @@ func validateReorganization(state State, faction string, order Order) error {
 	return nil
 }
 
-// fleetComposition 是一支编队的舰种构成，用来校验规则书的护航要求：
-// 每艘航母至少配 1 艘护航舰，每 2 艘运输船至少配 1 艘护航舰。
+const maxFleetCarriers = 6
+
+// fleetComposition 是一支编队的舰种构成，用来校验航母上限和护航要求：
+// 每支舰队最多 6 艘航母，每艘航母至少配 1 艘护航舰，每 2 艘运输船至少配 1 艘护航舰。
 // 除航母和运输船以外的所有舰种都算护航舰——规则书不列封闭名单，新增舰种自动计入。
 type fleetComposition struct {
 	carriers   int
@@ -1339,8 +1346,11 @@ func (composition fleetComposition) validate(fleetID string) error {
 	return composition.validateNamed("舰队" + fleetID)
 }
 
-// validateNamed 用调用方给的称呼（舰队、拆出的分队、拆分后的主队）说明缺多少护航舰。
+// validateNamed 用调用方给的称呼（舰队、拆出的分队、拆分后的主队）说明航母超限或缺多少护航舰。
 func (composition fleetComposition) validateNamed(label string) error {
+	if composition.carriers > maxFleetCarriers {
+		return fmt.Errorf("%s最多允许%d艘航母（CV/CVL/CVE），当前%d艘", label, maxFleetCarriers, composition.carriers)
+	}
 	if composition.escorts >= composition.requiredEscorts() {
 		return nil
 	}

@@ -1,6 +1,6 @@
 {
  "id": "_symmetric",
- "version": 19,
+ "version": 20,
  "name": "对称海域 · 1943年",
  "map": "_symmetric",
  "units": "symmetric",
@@ -22,7 +22,7 @@
   "launch_start": "05:30",
   "recover_by": "19:40"
  },
- "description": "1943 年架空美日航母决战。40×40 中央对称海域，日军出生在左上（部署区 1111，半径 5），美军出生在右下（部署区 3030，半径 5）；舰队开局在本阵营部署区的合法海格中随机落点，部署阶段可在区内调整。全图以开阔海面为主，另有 6 座岛屿、16 组暗礁边线和 16 个浅滩格，全部按地图中心成对镜像，并避开基地和开局部署区。开局按通用规则铺设 0–3 层云，云层每 3 回合移动一次。没有陆基航空兵和潜艇；地图中央的 2021 中央北岛、2120 中央南岛是两个相邻的投送点，各有 10 门 8 寸岸炮；运输船只能向己方滩头投送，不能向对方滩头投送。\n\n日军分五支战斗编队：机动部队（甲）为翔鹤、瑞鹤、天鹤、海鹤 4 艘翔鹤级航母（老手机组），配金刚、榛名、古鹰、青叶、利根、筑摩和 6 艘驱逐舰；机动部队（乙）为大鹤、青鹤、飞鹤、云鹤 4 艘翔鹤级航母（普通机组），配雾岛、比叡、加古、衣笠、伊吹、笠置和 6 艘驱逐舰；水面炮击舰队为大和、武藏、长门、陆奥、妙高、那智、足柄、羽黑和 6 艘驱逐舰；第一水雷战队为高雄、爱宕、摩耶、鸟海和 4 艘驱逐舰，第二水雷战队为最上、三隈、铃谷、熊野和 4 艘驱逐舰。每艘翔鹤级搭载 A6M5 零战 52 型 3、A6M2 零战 21 型 3、D4Y 彗星 6、B6N 天山 6，共 18 个算子。除翔鹤、瑞鹤外的翔鹤级舰名为架空舰名，伊吹、笠置采用历史未成舰名。\n\n美军分两支战斗编队：第 1 特混大队为约克城、企业、大黄蜂 3 艘约克城级航母，配衣阿华、北卡罗来纳、3 艘重巡、6 艘轻巡和 10 艘驱逐舰；第 2 特混大队为埃塞克斯、邦克山、无畏 3 艘埃塞克斯级航母，配威斯康星、华盛顿、3 艘重巡、6 艘轻巡和 10 艘驱逐舰。每艘航母搭载 F6F 地狱猫 11、俯冲轰炸机 9、TBF 复仇者 4，共 24 个算子；约克城级使用 SBD-5 和老手机组，埃塞克斯级使用 SB2C 和普通机组。\n\n双方在各自半边各有三座中心对称的水上飞机基地：美军 3636、3727、2737 各 3 架 PBY；日军 0505、0414、1404 各 3 架 H6K。日军拥有超远程航空兵、8 艘战列舰／战列巡洋舰，以及夜间优势巨大的氧气鱼雷水雷战队；美军拥有更先进的飞机、覆盖全部作战舰的雷达与强大防空，但主要舰载机基础航程只有 14–15 hex。\n\n双方各有两支运输船队，每队 6 艘驱逐舰护航 6 艘运输船，每艘运输船装 10 点物资：外海运输船队固定出生在己方地图角落（日军 0101、美军 4040），前卫运输船队固定出生在接近中场处（日军 1616、美军 2525）。运输船队在己方投送点停靠满 3 回合后，每 3 回合每艘卸 1 点；基地现存每 1 点物资折算 1 VP，被空袭摧毁即回落。卸空的船队强制撤离。第 361 回合（五天）按双方 VP 比值结算，一方全军覆没时立即判另一方胜利。",
+ "description": "1943 年架空美日航母决战。40×40 中央对称海域，日军出生在左上（部署区 1111，半径 5），美军出生在右下（部署区 3030，半径 5）；舰队开局在本阵营部署区的合法海格中随机落点，部署阶段可在区内调整。全图以开阔海面为主，另有 6 座岛屿、16 组暗礁边线和 16 个浅滩格，全部按地图中心成对镜像，并避开基地和开局部署区。开局按通用规则铺设 0–3 层云，云层每 3 回合移动一次。没有陆基航空兵和潜艇；地图中央的 2021 中央北岛、2120 中央南岛是两个相邻的投送点，各有 10 门 8 寸岸炮；运输船只能向己方滩头投送，不能向对方滩头投送。\n\n日军分六支战斗编队：机动部队（甲）为翔鹤、瑞鹤、天鹤、海鹤、羽鹤 5 艘翔鹤级航母（老手机组），配金刚、榛名、古鹰、青叶、利根、筑摩和 6 艘驱逐舰；机动部队（乙）为大鹤、青鹤、飞鹤、云鹤、雪鹤 5 艘翔鹤级航母（普通机组），配雾岛、比叡、加古、衣笠、伊吹、笠置和 6 艘驱逐舰；水面炮击舰队为大和、武藏、长门、陆奥、妙高、那智、足柄、羽黑和 6 艘驱逐舰；第一水雷战队为高雄、爱宕、摩耶、鸟海和 4 艘驱逐舰，第二水雷战队为最上、三隈、铃谷、熊野和 4 艘驱逐舰；水雷战队丙为能代、矢矧和 4 艘驱逐舰。每艘翔鹤级搭载 A6M5 零战 52 型 3、A6M2 零战 21 型 3、D4Y 彗星 6、B6N 天山 6，共 18 个算子。10 艘翔鹤级中，除翔鹤、瑞鹤外的 8 艘使用架空舰名，伊吹、笠置采用历史未成舰名。\n\n美军分两支战斗编队：第 1 特混大队为约克城、企业、大黄蜂 3 艘约克城级航母，配衣阿华、北卡罗来纳、3 艘重巡、6 艘轻巡和 10 艘驱逐舰；第 2 特混大队为埃塞克斯、邦克山、无畏 3 艘埃塞克斯级航母，配威斯康星、华盛顿、3 艘重巡、6 艘轻巡和 10 艘驱逐舰。每艘航母搭载 F6F 地狱猫 11、俯冲轰炸机 9、TBF 复仇者 4，共 24 个算子；约克城级使用 SBD-5 和老手机组，埃塞克斯级使用 SB2C 和普通机组。\n\n双方在各自半边各有三座中心对称的水上飞机基地：美军 3636、3727、2737 各 3 架 PBY；日军 0505、0414、1404 各 3 架 H6K。日军拥有超远程航空兵、8 艘战列舰／战列巡洋舰，以及夜间优势巨大的氧气鱼雷水雷战队；美军拥有更先进的飞机、覆盖全部作战舰的雷达与强大防空，但主要舰载机基础航程只有 14–15 hex。\n\n双方各有两支运输船队，每队 6 艘驱逐舰护航 6 艘运输船，每艘运输船装 10 点物资：外海运输船队固定出生在己方地图角落（日军 0101、美军 4040），前卫运输船队固定出生在接近中场处（日军 1616、美军 2525）。运输船队在己方投送点停靠满 3 回合后，每 3 回合每艘卸 1 点；基地现存每 1 点物资折算 1 VP，被空袭摧毁即回落。卸空的船队强制撤离。第 361 回合（五天）按双方 VP 比值结算，一方全军覆没时立即判另一方胜利。",
  "objectives": [
   {
    "id": "jp-central-supply",
@@ -88,6 +88,14 @@
    "faction": "B",
    "name": "海鹤",
    "unit": "sym-b-cv-04",
+   "fleet_id": "B-CV1",
+   "fleet_name": "机动部队（甲）"
+  },
+  {
+   "id": "sym-b-cv-09",
+   "faction": "B",
+   "name": "羽鹤",
+   "unit": "sym-b-cv-09",
    "fleet_id": "B-CV1",
    "fleet_name": "机动部队（甲）"
   },
@@ -216,6 +224,14 @@
    "faction": "B",
    "name": "云鹤",
    "unit": "sym-b-cv-08",
+   "fleet_id": "B-CV2",
+   "fleet_name": "机动部队（乙）"
+  },
+  {
+   "id": "sym-b-cv-10",
+   "faction": "B",
+   "name": "雪鹤",
+   "unit": "sym-b-cv-10",
    "fleet_id": "B-CV2",
    "fleet_name": "机动部队（乙）"
   },
@@ -554,6 +570,54 @@
    "unit": "sym-b-dd-40",
    "fleet_id": "B-TORP2",
    "fleet_name": "第二水雷战队"
+  },
+  {
+   "id": "sym-b-cl-01",
+   "faction": "B",
+   "name": "能代",
+   "unit": "sym-b-cl-01",
+   "fleet_id": "B-TORP3",
+   "fleet_name": "水雷战队丙"
+  },
+  {
+   "id": "sym-b-cl-02",
+   "faction": "B",
+   "name": "矢矧",
+   "unit": "sym-b-cl-02",
+   "fleet_id": "B-TORP3",
+   "fleet_name": "水雷战队丙"
+  },
+  {
+   "id": "sym-b-dd-41",
+   "faction": "B",
+   "name": "岸波",
+   "unit": "sym-b-dd-41",
+   "fleet_id": "B-TORP3",
+   "fleet_name": "水雷战队丙"
+  },
+  {
+   "id": "sym-b-dd-42",
+   "faction": "B",
+   "name": "冲波",
+   "unit": "sym-b-dd-42",
+   "fleet_id": "B-TORP3",
+   "fleet_name": "水雷战队丙"
+  },
+  {
+   "id": "sym-b-dd-43",
+   "faction": "B",
+   "name": "长波",
+   "unit": "sym-b-dd-43",
+   "fleet_id": "B-TORP3",
+   "fleet_name": "水雷战队丙"
+  },
+  {
+   "id": "sym-b-dd-44",
+   "faction": "B",
+   "name": "浜波",
+   "unit": "sym-b-dd-44",
+   "fleet_id": "B-TORP3",
+   "fleet_name": "水雷战队丙"
   },
   {
    "id": "sym-a-cv-01",
@@ -2307,6 +2371,222 @@
    "id": "sym-b-cv-08-b6n-x6",
    "unit": "b6n",
    "carrier": "sym-b-cv-08",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-09-a6m5-x1",
+   "unit": "a6m5",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-a6m5-x2",
+   "unit": "a6m5",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-a6m5-x3",
+   "unit": "a6m5",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-a6m2-x1",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-a6m2-x2",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-a6m2-x3",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-d4y-x1",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-d4y-x2",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-d4y-x3",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-d4y-x4",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-d4y-x5",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-d4y-x6",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-b6n-x1",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-b6n-x2",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-b6n-x3",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-b6n-x4",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-b6n-x5",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-09-b6n-x6",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-09",
+   "skill": "veteran"
+  },
+  {
+   "id": "sym-b-cv-10-a6m5-x1",
+   "unit": "a6m5",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-a6m5-x2",
+   "unit": "a6m5",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-a6m5-x3",
+   "unit": "a6m5",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-a6m2-x1",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-a6m2-x2",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-a6m2-x3",
+   "unit": "a6m2",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-d4y-x1",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-d4y-x2",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-d4y-x3",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-d4y-x4",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-d4y-x5",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-d4y-x6",
+   "unit": "d4y",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-b6n-x1",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-b6n-x2",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-b6n-x3",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-b6n-x4",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-b6n-x5",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-10",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-b-cv-10-b6n-x6",
+   "unit": "b6n",
+   "carrier": "sym-b-cv-10",
    "skill": "regular"
   },
   {
