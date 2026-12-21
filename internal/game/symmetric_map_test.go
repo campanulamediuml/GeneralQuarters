@@ -126,8 +126,8 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 		"B-SF":    {faction: "B", name: "水面炮击舰队", bb: 4, ca: 4, dd: 6},
 		"B-TORP":  {faction: "B", name: "第一水雷战队", ca: 4, dd: 4},
 		"B-TORP2": {faction: "B", name: "第二水雷战队", ca: 4, dd: 4},
-		"A-CV1":   {faction: "A", name: "第1特混大队", cv: 3, bb: 2, ca: 3, cl: 3, dd: 6},
-		"A-CV2":   {faction: "A", name: "第2特混大队", cv: 3, bb: 2, ca: 3, cl: 3, dd: 6},
+		"A-CV1":   {faction: "A", name: "第1特混大队", cv: 3, bb: 2, ca: 3, cl: 6, dd: 10},
+		"A-CV2":   {faction: "A", name: "第2特混大队", cv: 3, bb: 2, ca: 3, cl: 6, dd: 10},
 		"B-TR1":   {faction: "B", name: "外海运输船队", dd: 6, trs: 6, coord: "0101"},
 		"B-TR2":   {faction: "B", name: "前卫运输船队", dd: 6, trs: 6, coord: "1616"},
 		"A-TR1":   {faction: "A", name: "外海运输船队", dd: 6, trs: 6, coord: "4040"},
@@ -150,8 +150,8 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 			t.Errorf("%s 的阵营为 %s，期望 %s", unit.Name, unit.Faction, fleets[unit.FleetID].faction)
 		}
 	}
-	if len(counts) != len(fleets) || len(state.Units) != 144 {
-		t.Fatalf("应为日军 5 支战斗编队、美军 2 支战斗编队及双方各 2 支运输船队，共 144 艘舰船，实际 %d 支 %d 艘", len(counts), len(state.Units))
+	if len(counts) != len(fleets) || len(state.Units) != 158 {
+		t.Fatalf("应为日军 5 支战斗编队、美军 2 支战斗编队及双方各 2 支运输船队，共 158 艘舰船，实际 %d 支 %d 艘", len(counts), len(state.Units))
 	}
 	for fleetID, expected := range fleets {
 		got := counts[fleetID]
@@ -213,6 +213,54 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 	}
 	if checkedCAs != len(expectedCAs) {
 		t.Fatalf("新增重巡定义应有 %d 艘，实际 %d 艘", len(expectedCAs), checkedCAs)
+	}
+
+	expectedCLs := map[string]string{
+		"sym-a-cl-01": "亚特兰大级",
+		"sym-a-cl-02": "克利夫兰级",
+		"sym-a-cl-03": "布鲁克林级",
+		"sym-a-cl-04": "布鲁克林级",
+		"sym-a-cl-05": "布鲁克林级",
+		"sym-a-cl-06": "布鲁克林级",
+		"sym-a-cl-07": "圣路易斯级",
+		"sym-a-cl-08": "布鲁克林级",
+		"sym-a-cl-09": "布鲁克林级",
+		"sym-a-cl-10": "克利夫兰级",
+		"sym-a-cl-11": "克利夫兰级",
+		"sym-a-cl-12": "圣路易斯级",
+	}
+	for id, expectedClass := range expectedCLs {
+		definition := state.Units[id]
+		if definition == nil || definition.Type != "CL" || definition.Card.Class != expectedClass {
+			t.Errorf("%s 应为 %s CL，实际 %+v", id, expectedClass, definition)
+			continue
+		}
+		expectedGuns := 15
+		expectedCaliber := 6.0
+		if expectedClass == "克利夫兰级" {
+			expectedGuns = 12
+		} else if expectedClass == "亚特兰大级" {
+			expectedGuns = 16
+			expectedCaliber = 5.0
+		}
+		if definition.Card.MainGunCount != expectedGuns || definition.Card.MainGunCaliber != expectedCaliber {
+			t.Errorf("%s 的主炮应为 %d 门 %.1f 寸炮，实际 %d 门 %.1f 寸", definition.Name, expectedGuns, expectedCaliber, definition.Card.MainGunCount, definition.Card.MainGunCaliber)
+		}
+	}
+	for _, definition := range catalog.Units {
+		expectedClass, ok := expectedCLs[definition.ID]
+		if !ok {
+			continue
+		}
+		expectedPicture := "misc/image/ship/library/USA_CL3_ship.png"
+		if expectedClass == "布鲁克林级" || expectedClass == "圣路易斯级" {
+			expectedPicture = "misc/image/ship/library/USA_CL2_ship.png"
+		} else if expectedClass == "亚特兰大级" {
+			expectedPicture = "misc/image/ship/library/USA_CLAA1_ship.png"
+		}
+		if definition.Card.Class != expectedClass || definition.Picture != expectedPicture {
+			t.Errorf("%s 的舰级／兵牌应为 %s／%s，实际 %s／%s", definition.Name, expectedClass, expectedPicture, definition.Card.Class, definition.Picture)
+		}
 	}
 
 	airfieldPairs := [][2]string{
@@ -332,14 +380,14 @@ func TestSymmetricAirGroups(t *testing.T) {
 			t.Errorf("舰载水侦机型不符：%s", aircraft.Model)
 		}
 	}
-	if len(state.Aircraft) != 360 {
-		t.Fatalf("舰载机与舰载水侦总数为 %d（运输船队不带飞机），期望 360", len(state.Aircraft))
+	if len(state.Aircraft) != 366 {
+		t.Fatalf("舰载机与舰载水侦总数为 %d（运输船队不带飞机），期望 366", len(state.Aircraft))
 	}
-	if scouts["A"] != 16 || scouts["B"] != 56 {
-		t.Errorf("舰载水侦应为美军 16、日军 56，实际 %v", scouts)
+	if scouts["A"] != 22 || scouts["B"] != 56 {
+		t.Errorf("舰载水侦应为美军 22、日军 56，实际 %v", scouts)
 	}
 	names := map[string]int{}
-	for _, name := range strings.Fields("翔鹤 瑞鹤 天鹤 海鹤 大鹤 青鹤 飞鹤 云鹤 金刚 榛名 雾岛 比叡 大和 武藏 长门 陆奥 妙高 那智 足柄 羽黑 高雄 爱宕 摩耶 鸟海 古鹰 青叶 足柄 羽黑 加古 衣笠 妙高 那智 最上 三隈 铃谷 熊野 朝云 矶风 浦风 秋月 初月 若月 凉月 霜月 照月 朝霜 清霜 谷风 浜风 风云 岚 野分 时雨 舞风 春雨 凉风 岛风 白露 满潮 荒潮 朝潮 大潮 阳炎 不知火 早潮 初风 黑潮 亲潮 夏潮 雪风 天津风 时津风 矶波 浦波 崎户丸 大福丸 山浦丸 山月丸 日枝丸 玉津丸 山雾丸 金龙丸 高阳丸 爱国丸 佐仓丸 神州丸 约克城 企业 大黄蜂 埃塞克斯 邦克山 无畏 衣阿华 北卡罗来纳 威斯康星 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 昆西 文森斯 圣胡安 哥伦比亚 蒙彼利埃 圣菲 莫比尔 丹佛 贝尔 博伊德 布拉德福德 安东尼 康尼 霍普韦尔 布朗 伯恩斯 沙雷特 希格斯比 瓦兹沃思 史蒂文 弗莱彻 拉德纳 詹金斯 拉福莱特 查尔斯·奥斯本 康沃斯 奥班农 索夫利 沃勒 泰勒 斯宾塞 塞尔弗里奇 伦纳德伍德 巴尼特 海伍德 迪克曼 费兰 富勒 麦考利 内维尔 多延 比德尔 哈里斯 泽林") {
+	for _, name := range strings.Fields("翔鹤 瑞鹤 天鹤 海鹤 大鹤 青鹤 飞鹤 云鹤 金刚 榛名 雾岛 比叡 大和 武藏 长门 陆奥 妙高 那智 足柄 羽黑 高雄 爱宕 摩耶 鸟海 古鹰 青叶 足柄 羽黑 加古 衣笠 妙高 那智 最上 三隈 铃谷 熊野 朝云 矶风 浦风 秋月 初月 若月 凉月 霜月 照月 朝霜 清霜 谷风 浜风 风云 岚 野分 时雨 舞风 春雨 凉风 岛风 白露 满潮 荒潮 朝潮 大潮 阳炎 不知火 早潮 初风 黑潮 亲潮 夏潮 雪风 天津风 时津风 矶波 浦波 崎户丸 大福丸 山浦丸 山月丸 日枝丸 玉津丸 山雾丸 金龙丸 高阳丸 爱国丸 佐仓丸 神州丸 约克城 企业 大黄蜂 埃塞克斯 邦克山 无畏 衣阿华 北卡罗来纳 威斯康星 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 昆西 文森斯 圣胡安 布鲁克林 费城 菲尼克斯 火奴鲁鲁 圣路易斯 克利夫兰 萨凡纳 纳什维尔 休斯敦 迈阿密 海伦娜 贝尔 博伊德 布拉德福德 安东尼 康尼 霍普韦尔 布朗 伯恩斯 沙雷特 希格斯比 瓦兹沃思 史蒂文 尼古拉斯 谢瓦利埃 斯特朗 斯坦贝尔 康纳 霍尔 哈利根 哈拉登 弗莱彻 拉德纳 詹金斯 拉福莱特 查尔斯·奥斯本 康沃斯 奥班农 索夫利 沃勒 泰勒 斯宾塞 塞尔弗里奇 伦纳德伍德 巴尼特 海伍德 迪克曼 费兰 富勒 麦考利 内维尔 多延 比德尔 哈里斯 泽林") {
 		names[name]++
 	}
 	seenNames := map[string]int{}
