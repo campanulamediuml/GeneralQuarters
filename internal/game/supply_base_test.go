@@ -628,8 +628,8 @@ func TestDestroyerWithCargoUnloadsLikeTransport(t *testing.T) {
 	}
 }
 
-// 防空值恒为整数：进对局时截断，被打掉 10% 以后也截断，不会冒出 x.y 的防空值。
-func TestAntiAirValuesStayIntegers(t *testing.T) {
+// 初始防空值按 0.25 点步长标定；战损后继续保留两位小数，并按小数概率参与结算。
+func TestAntiAirValuesUseQuarterPointSteps(t *testing.T) {
 	scenario, gameMap, catalog, err := LoadScenario("../../content", "_symmetric")
 	if err != nil {
 		t.Fatal(err)
@@ -639,8 +639,9 @@ func TestAntiAirValuesStayIntegers(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, unit := range state.Units {
-		if unit.Card.HeavyAA != float64(int(unit.Card.HeavyAA)) || unit.Card.LightAA != float64(int(unit.Card.LightAA)) {
-			t.Fatalf("%s 的防空值应恒为整数：%v / %v", unit.Name, unit.Card.HeavyAA, unit.Card.LightAA)
+		if unit.Card.HeavyAA < 0 || unit.Card.LightAA < 0 ||
+			unit.Card.HeavyAA*4 != float64(int(unit.Card.HeavyAA*4)) || unit.Card.LightAA*4 != float64(int(unit.Card.LightAA*4)) {
+			t.Fatalf("%s 的防空值应非负且以 0.25 为步长：%v / %v", unit.Name, unit.Card.HeavyAA, unit.Card.LightAA)
 		}
 	}
 	for steps, want := range map[float64]float64{16: 14.4, 14.4: 12.96, 5: 4.5, 2: 1.8, 1: 0.9, 0: 0} {

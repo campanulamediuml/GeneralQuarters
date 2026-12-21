@@ -450,6 +450,58 @@ func TestSymmetricAirGroups(t *testing.T) {
 	}
 }
 
+// 对称海域防空按 1943 年 12 月武备标定，专用大口径高平炮每门 1 点、受限炮每门 0.5 点，
+// 40mm 每门 0.5 点、25/20mm 每门 0.25 点。逐舰覆盖防止同级舰复制时漏改或混入其他年份配置。
+func TestSymmetricAntiAircraft1943(t *testing.T) {
+	scenario, gameMap, catalog, err := LoadScenario("../../content", "_symmetric")
+	if err != nil {
+		t.Fatalf("加载剧本失败：%v", err)
+	}
+	state, err := NewState(scenario, gameMap, catalog, 42)
+	if err != nil {
+		t.Fatalf("建局失败：%v", err)
+	}
+	type aaValues struct {
+		heavy float64
+		light float64
+	}
+	classes := map[string]aaValues{
+		"B|翔鹤级": {16, 13.5}, "B|金刚级": {8, 6.5}, "B|大和级": {12, 9}, "B|长门级": {8, 5.5},
+		"B|朝潮级": {3, 1.5}, "B|阳炎级": {3, 1.5}, "B|夕云级": {3, 1.5}, "B|白露级": {2.5, 1.5},
+		"B|秋月级": {8, 1}, "B|阿贺野级": {2, 1.5}, "B|高雄级": {8, 6.5}, "B|妙高级": {8, 6},
+		"B|最上级": {8, 5}, "B|利根级": {8, 5}, "B|伊吹级": {8, 3}, "B|古鹰级": {2, 2}, "B|青叶级": {2, 2},
+		"A|约克城级": {8, 32.5}, "A|埃塞克斯级": {12, 27.5}, "A|依阿华级": {20, 52.25},
+		"A|北卡罗来纳级": {20, 41.5}, "A|巴尔的摩级": {12, 30}, "A|波特兰级": {4, 13},
+		"A|亚特兰大级": {16, 9.25}, "A|布鲁克林级": {4, 11}, "A|圣路易斯级": {8, 11},
+		"A|克利夫兰级": {12, 11}, "A|弗莱彻级": {5, 4.75},
+	}
+	ships := map[string]aaValues{
+		"摩耶": {2, 4}, "鸟海": {2, 6.5}, "最上": {8, 9.5},
+		"衣阿华": {20, 51}, "威斯康星": {20, 52.25}, "北卡罗来纳": {20, 41.5}, "华盛顿": {20, 46},
+	}
+	checked := 0
+	for _, unit := range state.Units {
+		if unit.Type == "TRS" {
+			continue
+		}
+		want, ok := ships[unit.Name]
+		if !ok {
+			want, ok = classes[unit.Faction+"|"+unit.Card.Class]
+		}
+		if !ok {
+			t.Errorf("%s（%s|%s）没有 1943 年防空标定", unit.Name, unit.Faction, unit.Card.Class)
+			continue
+		}
+		if unit.Card.HeavyAA != want.heavy || unit.Card.LightAA != want.light {
+			t.Errorf("%s 防空为 %.2f/%.2f，期望 %.2f/%.2f", unit.Name, unit.Card.HeavyAA, unit.Card.LightAA, want.heavy, want.light)
+		}
+		checked++
+	}
+	if checked != 142 {
+		t.Fatalf("防空标定覆盖 %d 艘作战舰，期望 142", checked)
+	}
+}
+
 func initCount(counts map[string]int, key string) map[string]int {
 	if counts == nil {
 		counts = map[string]int{}

@@ -346,7 +346,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		home.Coord = coord
 		fleetHomes[fleetID] = home
 		card := definition.Card
-		// 防空值进对局时就是整数：老单位库里写了小数的（0.7、1.4、2.8 这类）按 int 截断。
+		// 防空值支持小数标定，进对局时只消除浮点尾数。
 		card.HeavyAA = roundAA(card.HeavyAA)
 		card.LightAA = roundAA(card.LightAA)
 		// 剪影路径随卡下发：前端不再靠舰名硬编码映射。
