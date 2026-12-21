@@ -195,6 +195,10 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 		"sym-b-ca-13": {class: "青叶级", picture: "misc/image/ship/library/JAP_CA1_ship.png"},
 		"sym-b-ca-16": {class: "古鹰级", picture: "misc/image/ship/library/JAP_CA1_ship.png"},
 		"sym-b-ca-17": {class: "青叶级", picture: "misc/image/ship/library/JAP_CA1_ship.png"},
+		"sym-b-ca-14": {class: "利根级", picture: "misc/image/ship/library/JAP_CA10_ship.png"},
+		"sym-b-ca-15": {class: "利根级", picture: "misc/image/ship/library/JAP_CA10_ship.png"},
+		"sym-b-ca-18": {class: "伊吹级", picture: "misc/image/ship/library/JAP_CA3_ship.png"},
+		"sym-b-ca-19": {class: "伊吹级", picture: "misc/image/ship/library/JAP_CA3_ship.png"},
 		"sym-b-ca-20": {class: "最上级", picture: "misc/image/ship/library/JAP_CA3_ship.png"},
 		"sym-b-ca-21": {class: "最上级", picture: "misc/image/ship/library/JAP_CA3_ship.png"},
 		"sym-b-ca-22": {class: "最上级", picture: "misc/image/ship/library/JAP_CA3_ship.png"},
@@ -387,7 +391,7 @@ func TestSymmetricAirGroups(t *testing.T) {
 		t.Errorf("舰载水侦应为美军 22、日军 56，实际 %v", scouts)
 	}
 	names := map[string]int{}
-	for _, name := range strings.Fields("翔鹤 瑞鹤 天鹤 海鹤 大鹤 青鹤 飞鹤 云鹤 金刚 榛名 雾岛 比叡 大和 武藏 长门 陆奥 妙高 那智 足柄 羽黑 高雄 爱宕 摩耶 鸟海 古鹰 青叶 足柄 羽黑 加古 衣笠 妙高 那智 最上 三隈 铃谷 熊野 朝云 矶风 浦风 秋月 初月 若月 凉月 霜月 照月 朝霜 清霜 谷风 浜风 风云 岚 野分 时雨 舞风 春雨 凉风 岛风 白露 满潮 荒潮 朝潮 大潮 阳炎 不知火 早潮 初风 黑潮 亲潮 夏潮 雪风 天津风 时津风 矶波 浦波 崎户丸 大福丸 山浦丸 山月丸 日枝丸 玉津丸 山雾丸 金龙丸 高阳丸 爱国丸 佐仓丸 神州丸 约克城 企业 大黄蜂 埃塞克斯 邦克山 无畏 衣阿华 北卡罗来纳 威斯康星 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 昆西 文森斯 圣胡安 布鲁克林 费城 菲尼克斯 火奴鲁鲁 圣路易斯 克利夫兰 萨凡纳 纳什维尔 休斯敦 迈阿密 海伦娜 贝尔 博伊德 布拉德福德 安东尼 康尼 霍普韦尔 布朗 伯恩斯 沙雷特 希格斯比 瓦兹沃思 史蒂文 尼古拉斯 谢瓦利埃 斯特朗 斯坦贝尔 康纳 霍尔 哈利根 哈拉登 弗莱彻 拉德纳 詹金斯 拉福莱特 查尔斯·奥斯本 康沃斯 奥班农 索夫利 沃勒 泰勒 斯宾塞 塞尔弗里奇 伦纳德伍德 巴尼特 海伍德 迪克曼 费兰 富勒 麦考利 内维尔 多延 比德尔 哈里斯 泽林") {
+	for _, name := range strings.Fields("翔鹤 瑞鹤 天鹤 海鹤 大鹤 青鹤 飞鹤 云鹤 金刚 榛名 雾岛 比叡 大和 武藏 长门 陆奥 妙高 那智 足柄 羽黑 高雄 爱宕 摩耶 鸟海 古鹰 青叶 利根 筑摩 加古 衣笠 伊吹 笠置 最上 三隈 铃谷 熊野 朝云 矶风 浦风 秋月 初月 若月 凉月 霜月 照月 朝霜 清霜 谷风 浜风 风云 岚 野分 时雨 舞风 春雨 凉风 岛风 白露 满潮 荒潮 朝潮 大潮 阳炎 不知火 早潮 初风 黑潮 亲潮 夏潮 雪风 天津风 时津风 矶波 浦波 崎户丸 大福丸 山浦丸 山月丸 日枝丸 玉津丸 山雾丸 金龙丸 高阳丸 爱国丸 佐仓丸 神州丸 约克城 企业 大黄蜂 埃塞克斯 邦克山 无畏 衣阿华 北卡罗来纳 威斯康星 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 昆西 文森斯 圣胡安 布鲁克林 费城 菲尼克斯 火奴鲁鲁 圣路易斯 克利夫兰 萨凡纳 纳什维尔 休斯敦 迈阿密 海伦娜 贝尔 博伊德 布拉德福德 安东尼 康尼 霍普韦尔 布朗 伯恩斯 沙雷特 希格斯比 瓦兹沃思 史蒂文 尼古拉斯 谢瓦利埃 斯特朗 斯坦贝尔 康纳 霍尔 哈利根 哈拉登 弗莱彻 拉德纳 詹金斯 拉福莱特 查尔斯·奥斯本 康沃斯 奥班农 索夫利 沃勒 泰勒 斯宾塞 塞尔弗里奇 伦纳德伍德 巴尼特 海伍德 迪克曼 费兰 富勒 麦考利 内维尔 多延 比德尔 哈里斯 泽林") {
 		names[name]++
 	}
 	seenNames := map[string]int{}
@@ -396,6 +400,9 @@ func TestSymmetricAirGroups(t *testing.T) {
 			t.Errorf("编成里出现了名单之外的舰名：%s", unit.Name)
 		}
 		seenNames[unit.Name]++
+		if seenNames[unit.Name] > 1 {
+			t.Errorf("舰名 %s 在对称海域中重复出现", unit.Name)
+		}
 	}
 	for name, want := range names {
 		if seenNames[name] != want {
