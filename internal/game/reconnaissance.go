@@ -1089,6 +1089,17 @@ func projectedContactUnits(contact FleetContact) []Unit {
 	return projectedContactUnitsFor(State{Fog: FogConfig{DisableBDAFog: true}}, contact)
 }
 
+func projectedContactFleetID(contact FleetContact) string {
+	if !contact.IsPhantom {
+		return contact.FleetID
+	}
+	turn := contact.ObservedTurn
+	if turn <= 0 {
+		turn = 1
+	}
+	return fmt.Sprintf("contact-%d-unidentified", turn)
+}
+
 func projectedContactUnitsFor(state State, contact FleetContact) []Unit {
 	level := contact.Level
 	heading := contact.Heading
@@ -1114,10 +1125,11 @@ func projectedContactUnitsFor(state State, contact FleetContact) []Unit {
 	}
 	// 情报等级 < 4 时位置不可靠：按等级给出固定偏移（规则书 144–147 行）。
 	display := intelDisplayCoord(contact)
-	marker := Unit{FleetID: contact.FleetID, FleetName: fmt.Sprintf("侦察接触 · 情报%d", level), Faction: contact.Faction, Coord: display, Heading: heading, ContactLevel: level, ContactStaleTurns: contact.StaleTurns}
+	fleetID := projectedContactFleetID(contact)
+	marker := Unit{FleetID: fleetID, FleetName: fmt.Sprintf("侦察接触 · 情报%d", level), Faction: contact.Faction, Coord: display, Heading: heading, ContactLevel: level, ContactStaleTurns: contact.StaleTurns}
 	if level <= 2 {
 		// 1 级只显示一个算子（连规模都不给）；2 级只给编队大小。
-		marker.ID = fmt.Sprintf("contact-%s-marker", contact.FleetID)
+		marker.ID = fmt.Sprintf("contact-%s-marker", fleetID)
 		marker.Name = "敌方舰队"
 		return []Unit{marker}
 	}
@@ -1130,7 +1142,7 @@ func projectedContactUnitsFor(state State, contact FleetContact) []Unit {
 	units := make([]Unit, 0, count)
 	for index := 0; index < count; index++ {
 		unit := marker
-		unit.ID = fmt.Sprintf("contact-%s-%02d", contact.FleetID, index+1)
+		unit.ID = fmt.Sprintf("contact-%s-%02d", fleetID, index+1)
 		unit.Name = "未知舰船"
 		if index < len(types) {
 			unit.Type = types[index]

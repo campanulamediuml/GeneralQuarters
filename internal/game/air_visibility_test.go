@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -32,8 +33,11 @@ func TestRadarRevealsEnemyAirTaskAsSizeBandOnly(t *testing.T) {
 		t.Fatal("近距离雷达始终没有发现敌方编队")
 	}
 	contact := VisibleEnemyAir(state, "A")[0]
-	if contact.TaskID != "task-b" || contact.Coord != "0203" || contact.SizeBand != AirSizeSmall || contact.Identified {
-		t.Fatalf("未接敌雷达接触应为未识别小编队：%+v", contact)
+	if !strings.HasPrefix(contact.TaskID, "air-contact-") || contact.TaskID == "task-b" || contact.Coord != "0203" || contact.SizeBand != AirSizeSmall || contact.Identified {
+		t.Fatalf("未接敌雷达接触应为匿名、未识别小编队：%+v", contact)
+	}
+	if state.AirContacts["A"]["task-b"].TaskID != "task-b" {
+		t.Fatal("公开接触 ID 不应改写引擎内部任务 ID")
 	}
 	if contact.Count != 0 || len(contact.Models) != 0 || len(contact.Pictures) != 0 || contact.Kind != "" || contact.TargetCoord != "" {
 		t.Fatalf("未与 CAP 接敌不应泄露精确数量、机型、任务类型或预定目标：%+v", contact)
@@ -140,8 +144,8 @@ func TestCAPEngagementIdentifiesFormationAndHidesDisengagedReturners(t *testing.
 	if len(c.Models) != 1 || c.Models[0] != "D3A1" || len(c.Pictures) != 1 || c.Pictures[0] != "misc/image/aircraft/d3a1.png" {
 		t.Fatalf("CAP 接敌当回合应判明机型与素材：%+v", c)
 	}
-	if c.TargetCoord != "" || c.Returning {
-		t.Fatalf("即使 CAP 接敌也不应泄露预定目标格或返航标记：%+v", c)
+	if c.TargetCoord != "" || c.Returning || c.Kind != "" || c.TaskID == "wave-b" || !strings.HasPrefix(c.TaskID, "air-contact-") {
+		t.Fatalf("即使 CAP 接敌也不应泄露预定目标格、返航标记或内部任务身份：%+v", c)
 	}
 
 	// 全部脱离返航（即使坐标仍靠近我方雷达）：脱离出去的编队不再可见。

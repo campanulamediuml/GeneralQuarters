@@ -86,7 +86,7 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
    - `no_recon`：**当前没有任何侦察任务**。这是最优先处理的一条——不侦察就没有敌情，没有敌情就永远"没仗可打"。附带的 `command` 是 `LAUNCH_RECON` 模板，`missing_params` 列出还需自己决定的参数（通常是 `heading`）。
    - `recon_cycle_off`：有侦察但自动循环关了，返航后情报会断档；用 `SET_AIR_CYCLE` 打开或补新侦察。
    - `no_cap`：空中没有战斗机掩护，附 `LAUNCH_CAP` 模板。
-   - `stale_contact` / `bda_pending`：情报过期或战损未核实，需要补充侦察。
+   - `stale_contact` / `bda_pending`：情报过期或目标战损情报需要补充侦察更新。
    - `strike_opportunity`：有闲置攻击算子且有可用情报，附 `gq_preview_strike` 参数。
    - `carrier_blocked` / `night_risk` / `cannot_land` / `staged_strike` / `fleet_idle`：起降受阻、天黑前回不来、降不下去、打击编队没目标、舰队可动未动。
 3. 检查 `own_fleets[].tasks`：每支舰队正在运行哪些任务、是否返航、循环是否还开着（`cycle`）。不需要为此再拉全量 `aviation`。

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
-	"strings"
 
 	"generalquarters/internal/game"
 )
@@ -206,7 +205,7 @@ func buildAttention(in briefingInput) []attentionItem {
 			continue
 		}
 		if fleet.ContactBDAPending {
-			add("high", "bda_pending", fmt.Sprintf("对 %s（%s）的战损仍未核实（bda_pending），需要补充侦察才能确认真实损失", fleet.FleetID, fleet.Coord))
+			add("high", "bda_pending", fmt.Sprintf("%s（%s）的战损情报需要补充侦察更新", fleet.FleetID, fleet.Coord))
 		} else if fleet.ContactStaleTurns >= 2 {
 			item := add("high", "stale_contact", fmt.Sprintf("对 %s 的情报已 %d 回合未更新，位置与编成可能已失真，建议向 %s 方向补充侦察", fleet.FleetID, fleet.ContactStaleTurns, fleet.Coord))
 			if len(reconIdle) > 0 {
@@ -237,14 +236,6 @@ func buildAttention(in briefingInput) []attentionItem {
 		add("info", "fleet_idle", fmt.Sprintf("%s 本回合可以移动但没有任何移动/自动航行安排；停船会逐回合削减航母作业长度", fleet.FleetID))
 	}
 
-	for _, fleet := range in.fleets {
-		if fleet.Faction == in.faction {
-			continue
-		}
-		if claims := claimedDamageSummary(fleet); len(claims) > 0 {
-			add("info", "claims_unverified", fmt.Sprintf("对 %s（%s）的战果声称未经核实（可能夸大或虚报）：%s；派侦察机跟踪或保持目视可逐回合确认", fleet.FleetID, fleet.Coord, strings.Join(claims, "；")))
-		}
-	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].Level != items[j].Level && items[i].Level == "high" })
 	if len(items) > 12 {
 		items = items[:12]

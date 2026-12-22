@@ -1,6 +1,7 @@
 package game
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"math"
 	"sort"
@@ -726,6 +727,16 @@ func visualContact(state State, observer string, source Aircraft) bool {
 	return found
 }
 
+// publicAirContactID 给玩家一个稳定编号，不暴露内部任务类型或所属舰队。
+func publicAirContactID(state State, observer, taskID string) string {
+	seed := state.AirContactSeed
+	if seed == 0 {
+		seed = 0x6c8e9cf570932bd5
+	}
+	digest := sha256.Sum256([]byte(fmt.Sprintf("%d|%s|%s", seed, observer, taskID)))
+	return fmt.Sprintf("air-contact-%x", digest[:8])
+}
+
 // VisibleEnemyAir 返回 observer 已发现的敌方飞行编队（深拷贝切片，保持值快照语义）。
 func VisibleEnemyAir(state State, observer string) []AirContact {
 	result := []AirContact{}
@@ -754,6 +765,7 @@ func VisibleEnemyAir(state State, observer string) []AirContact {
 			copied.SizeBand = airSizeBand(copied.Count)
 		}
 		if fogOn {
+			copied.TaskID = publicAirContactID(state, observer, id)
 			copied.TargetCoord = ""
 			copied.Kind = ""
 			copied.Returning = false

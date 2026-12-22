@@ -1,6 +1,7 @@
 package game
 
 import (
+	"encoding/json"
 	"sort"
 	"strings"
 	"testing"
@@ -523,6 +524,13 @@ func TestShipClaimsProjectOntoEnemyFleet(t *testing.T) {
 		} else if unit.ClaimedHits != 0 || len(unit.ClaimedTags) != 0 {
 			t.Fatalf("没有声称的舰不应带声称标记：%s", unit.ID)
 		}
+	}
+	encoded, err := json.Marshal(units)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "claimed_") || !strings.Contains(string(encoded), "observed_hits") || !strings.Contains(string(encoded), "observed_tags") {
+		t.Fatalf("敌舰公开投影应只含中性观测字段：%s", encoded)
 	}
 }
 

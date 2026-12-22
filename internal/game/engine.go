@@ -152,6 +152,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		WindNextTurn: 1 + 6 + int(seed%7), // 每 6–12 回合缓慢变化一次
 		Map:          gameMap, Units: map[string]*Unit{}, Aircraft: map[string]*AirUnit{}, Contacts: map[string]map[string]*FleetContact{}, RNGState: seed,
 		ClaimRNGState:  claimStreamSeed(seed),
+		AirContactSeed: claimStreamSeed(seed ^ 0x9e3779b97f4a7c15),
 		Definitions:    map[string]string{"scenario": fmt.Sprint(scenario.Version), "map": fmt.Sprint(gameMap.Version), "units": fmt.Sprint(catalog.Version)},
 		Objectives:     scenario.Objectives,
 		AircraftLossVP: cloneFloatMap(scenario.AircraftLossVP),

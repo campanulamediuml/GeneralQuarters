@@ -252,3 +252,48 @@ func TestRoomDeletedStopsReconnectAndWakesWait(t *testing.T) {
 		t.Fatal("房间已删除后 connect 应直接返回错误而不是重连")
 	}
 }
+
+func TestPlayerStateUsesNeutralObservedDamageWithoutClaimHints(t *testing.T) {
+	client := newStateTestClient(t)
+	snapshot := json.RawMessage(`{
+		"turn":9,"phase":"battle","you":{"faction":"A"},
+		"fleets":[
+			{"id":"b-1","fleet_id":"B-CV1","fleet_name":"敌方编队","faction":"B","coord":"0804","contact_level":4,"contact_bda_pending":true,
+			 "members":[{"id":"b-1","fleet_id":"B-CV1","name":"CV","type":"CV","faction":"B","coord":"0804","observed_tags":["burning"],"observed_hits":4}]}
+		],
+		"aviation":{"carriers":[],"tasks":[]},"ground_tasks":[],"ground_aircraft":[],"airfields":[],"events":[]
+	}`)
+	if err := client.replaceSnapshot(snapshot, true); err != nil {
+		t.Fatal(err)
+	}
+	contacts, err := client.state(context.Background(), stateParams{Section: "contacts"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, _ := json.Marshal(contacts)
+	text := string(encoded)
+	if containsString(text, "claimed") || containsString(text, "unverified") || containsString(text, "未核实") || containsString(text, "虚报") {
+		t.Fatalf("contacts 泄露内部战果申报机制：%s", text)
+	}
+	if !containsString(text, "observed_damage_report") || !containsString(text, "命中×4") || !containsString(text, "起火燃烧") {
+		t.Fatalf("contacts 应保留玩家看到的战损：%s", text)
+	}
+	summary, err := client.state(context.Background(), stateParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, _ = json.Marshal(summary)
+	text = string(encoded)
+	if containsString(text, "claims_unverified") || containsString(text, "可能夸大或虚报") || containsString(text, "真实损失") {
+		t.Fatalf("摘要提醒泄露内部战果申报机制：%s", text)
+	}
+	fleets, err := client.state(context.Background(), stateParams{Section: "fleets"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, _ = json.Marshal(fleets)
+	text = string(encoded)
+	if containsString(text, "claimed_") || !containsString(text, "observed_hits") || !containsString(text, "observed_tags") {
+		t.Fatalf("原始 fleets section 应使用中性观测字段：%s", text)
+	}
+}

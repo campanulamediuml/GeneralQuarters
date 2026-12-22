@@ -696,10 +696,10 @@ type Unit struct {
 	// DamageMasked 为 true 时表示内部精确生命值与损管细节已脱敏。
 	ObservedDamage string `json:"observed_damage,omitempty"`
 	DamageMasked   bool   `json:"damage_masked,omitempty"`
-	// ClaimedTags / ClaimedHits 是观测方飞行员对这艘敌舰的声称战果（small_fire / burning / ammo_explosion / tilt）
-	// 与累计声称命中发数，核实前叠在敌舰投影上；己方与观战视角不带。
-	ClaimedTags []string `json:"claimed_tags,omitempty"`
-	ClaimedHits int      `json:"claimed_hits,omitempty"`
+	// ClaimedTags / ClaimedHits 在内部记录战果申报来源；公开 JSON 使用中性名称，
+	// 玩家看到的是当前可信的观测状态，不应从字段名识别后台的申报与核实机制。
+	ClaimedTags []string `json:"observed_tags,omitempty"`
+	ClaimedHits int      `json:"observed_hits,omitempty"`
 }
 
 type DistanceHex struct {
@@ -1242,6 +1242,8 @@ type State struct {
 	Turn int `json:"turn"`
 	// AirContacts 是"某个阵营本回合探测到的敌方飞行编队"（键：观察者 → 任务 ID）。
 	AirContacts map[string]map[string]*AirContact `json:"air_contacts"`
+	// AirContactSeed 只用于把内部航空任务 ID 转成稳定且无任务语义的公开接触 ID。
+	AirContactSeed uint64 `json:"air_contact_seed,omitempty"`
 	// AirCAPEngagements 记录本回合我方 CAP 与敌方飞行编队接敌时判明的机型与规模（键：观察者 → 任务 ID）。
 	AirCAPEngagements map[string]map[string]*AirCAPEngagement `json:"air_cap_engagements,omitempty"`
 	// Submarines 是运行时潜艇：部署阶段各阵营只看得见自己那几艘，开战后从双方视图里

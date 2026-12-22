@@ -1,6 +1,7 @@
 package game
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -331,6 +332,13 @@ func TestPhase4PhantomContactClearedByFollowUpRecon(t *testing.T) {
 	}
 	if len(spawned) == 0 {
 		t.Fatal("远圈搜索应能在若干种子内触发极低概率 1 级虚警")
+	}
+	projected, err := json.Marshal(VisibleFleets(state, "A"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(projected), "phantom") || strings.Contains(string(projected), "is_phantom") {
+		t.Fatalf("玩家投影不得暴露虚警内部标签：%s", projected)
 	}
 	// 同阵营全图至多 1 个虚警：再次尝试不得重复生成。
 	if dup := maybeSpawnPhantomContact(&state, "A", "PBY", coords, 12); len(dup) != 0 {
