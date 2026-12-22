@@ -408,7 +408,7 @@ func ApplyRadioOrder(state *State, faction string, order Order) []EngineEvent {
 			} else {
 				setGroundStrikeTarget(state, aircraft, faction, order.Coord)
 				if order.TargetFleetID != "" {
-					aircraft.TargetFleetID = order.TargetFleetID
+					aircraft.TargetFleetID = resolveEnemyFleetID(*state, faction, order.TargetFleetID)
 					if coord, ok := strikeFleetCoord(*state, faction, order.TargetFleetID); ok {
 						aircraft.TargetCoord = coord
 					}
@@ -494,7 +494,7 @@ func retaskRadio(state *State, faction string, order Order, carrierMembers []*Ai
 			aircraft.Status = "attack"
 			assignGroundStrikeMission(state, aircraft, order.Coord)
 			if order.TargetFleetID != "" {
-				aircraft.TargetFleetID = order.TargetFleetID
+				aircraft.TargetFleetID = resolveEnemyFleetID(*state, faction, order.TargetFleetID)
 				if coord, ok := strikeFleetCoord(*state, faction, order.TargetFleetID); ok {
 					aircraft.TargetCoord = coord
 				}

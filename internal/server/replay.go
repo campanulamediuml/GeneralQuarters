@@ -54,6 +54,7 @@ func (s *Server) replayTurn(w http.ResponseWriter, r *http.Request) {
 	}
 	game.EnsureAviation(&state)
 	game.NormalizeFleetNames(&state)
+	game.NormalizeFleetContactIDs(&state)
 	game.NormalizeAirfieldHangar(&state)
 	game.NormalizeLoadouts(&state)
 	game.EnsureWindField(&state)

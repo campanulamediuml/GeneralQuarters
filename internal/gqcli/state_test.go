@@ -258,8 +258,8 @@ func TestPlayerStateUsesNeutralObservedDamageWithoutClaimHints(t *testing.T) {
 	snapshot := json.RawMessage(`{
 		"turn":9,"phase":"battle","you":{"faction":"A"},
 		"fleets":[
-			{"id":"b-1","fleet_id":"B-CV1","fleet_name":"敌方编队","faction":"B","coord":"0804","contact_level":4,"contact_bda_pending":true,
-			 "members":[{"id":"b-1","fleet_id":"B-CV1","name":"CV","type":"CV","faction":"B","coord":"0804","observed_tags":["burning"],"observed_hits":4}]}
+			{"id":"contact-fleet-A-000001-marker","fleet_id":"fleet_9f4c2a71d83b6e105ca8f720","fleet_name":"敌方编队","faction":"B","coord":"0804","contact_level":4,"contact_bda_pending":true,
+			 "members":[{"id":"b-1","fleet_id":"fleet_9f4c2a71d83b6e105ca8f720","name":"CV","type":"CV","faction":"B","coord":"0804","observed_tags":["burning"],"observed_hits":4}]}
 		],
 		"aviation":{"carriers":[],"tasks":[]},"ground_tasks":[],"ground_aircraft":[],"airfields":[],"events":[]
 	}`)
@@ -274,6 +274,9 @@ func TestPlayerStateUsesNeutralObservedDamageWithoutClaimHints(t *testing.T) {
 	text := string(encoded)
 	if containsString(text, "claimed") || containsString(text, "unverified") || containsString(text, "未核实") || containsString(text, "虚报") {
 		t.Fatalf("contacts 泄露内部战果申报机制：%s", text)
+	}
+	if !containsString(text, "fleet_9f4c2a71d83b6e105ca8f720") || containsString(text, "B-CV1") {
+		t.Fatalf("contacts 应原样保留服务端公开舰队 ID：%s", text)
 	}
 	if !containsString(text, "observed_damage_report") || !containsString(text, "命中×4") || !containsString(text, "起火燃烧") {
 		t.Fatalf("contacts 应保留玩家看到的战损：%s", text)

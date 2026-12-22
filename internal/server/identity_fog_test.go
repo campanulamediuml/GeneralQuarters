@@ -37,7 +37,7 @@ func TestLevelFourContactShipNamesAcrossPlayerAndSpectatorViews(t *testing.T) {
 	room.State.Phase = "battle"
 	room.State.Units = map[string]*game.Unit{"a-cv": &own, "b-cv": &enemy}
 	room.State.Contacts = map[string]map[string]*game.FleetContact{
-		"A": {"B1": {FleetID: "B1", Faction: "B", Level: 4, Coord: "3030", DisplayCoord: "3030", Count: 1, Members: []game.Unit{enemy}}},
+		"A": {"B1": {FleetID: "B1", PublicID: "fleet_9f4c2a71d83b6e105ca8f720", Faction: "B", Level: 4, Coord: "3030", DisplayCoord: "3030", Count: 1, Members: []game.Unit{enemy}}},
 	}
 	actor, err := app.actorRoom(created.RoomID)
 	if err != nil {
@@ -69,9 +69,12 @@ func TestLevelFourContactShipNamesAcrossPlayerAndSpectatorViews(t *testing.T) {
 		}
 	}
 	for _, fleet := range aView.Fleets {
+		if fleet.Faction == "B" && fleet.FleetID != "fleet_9f4c2a71d83b6e105ca8f720" {
+			t.Fatalf("A 的敌方编队应使用连续接触公开 ID：%+v", fleet)
+		}
 		for _, member := range fleet.Members {
-			if member.ID == "b-cv" && member.Name != "CV" {
-				t.Fatalf("A 的 4 级敌方编队泄漏真实舰名：%+v", fleet)
+			if member.ID == "b-cv" && (member.Name != "CV" || member.FleetID != "fleet_9f4c2a71d83b6e105ca8f720") {
+				t.Fatalf("A 的 4 级敌方编队泄漏真实身份：%+v", fleet)
 			}
 		}
 	}

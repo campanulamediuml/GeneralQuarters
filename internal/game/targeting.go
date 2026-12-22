@@ -87,7 +87,7 @@ func applyStrikeFleet(state State, aircraft *AirUnit, faction, fleetID string) {
 	if aircraft == nil || fleetID == "" {
 		return
 	}
-	aircraft.TargetFleetID = fleetID
+	aircraft.TargetFleetID = resolveEnemyFleetID(state, faction, fleetID)
 	if coord, ok := strikeFleetCoord(state, faction, fleetID); ok {
 		aircraft.TargetCoord = coord
 	}
@@ -113,7 +113,7 @@ func resolveStrikeFleet(state State, faction, coord string) string {
 // strikeableContactCoord 返回这支舰队现在"能点到的位置"：
 // 在目视范围内直接用真实坐标，否则用当前情报显示坐标（带误差）。
 func strikeableContactCoord(state State, faction, fleetID string) (string, bool) {
-	contact := state.Contacts[faction][fleetID]
+	contact := fleetContactByPublicID(state, faction, fleetID)
 	if contact == nil || contact.Faction == faction || contact.Level <= 0 {
 		return "", false
 	}
@@ -478,7 +478,7 @@ func originHeading(aircraft AirUnit) string {
 // 同一 hex 同时有敌方机场和舰队时，玩家用 target_fleet_id 选择舰队；
 // coord 可以为空，服务端会取该舰队当前的情报显示位置。
 func ValidateStrikeFleetTarget(state State, faction, fleetID, coord string) error {
-	contact := state.Contacts[faction][fleetID]
+	contact := fleetContactByPublicID(state, faction, fleetID)
 	if contact == nil || contact.Faction == faction || contact.Level <= 0 {
 		return fmt.Errorf("没有这支舰队的情报，不能指定为打击目标")
 	}
@@ -494,7 +494,7 @@ func ValidateStrikeFleetTarget(state State, faction, fleetID, coord string) erro
 
 // strikeFleetCoord 返回显式指定舰队时应使用的目标坐标。
 func strikeFleetCoord(state State, faction, fleetID string) (string, bool) {
-	contact := state.Contacts[faction][fleetID]
+	contact := fleetContactByPublicID(state, faction, fleetID)
 	if contact == nil || contact.Faction == faction || contact.Level <= 0 {
 		return "", false
 	}

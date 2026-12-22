@@ -230,7 +230,7 @@ func VisibleGroundAir(state State, faction string) []AirfieldAirStatus {
 		}
 		for _, aircraftID := range sortedGroundAirIDs(state, airfield.ID) {
 			aircraft := state.GroundAir[aircraftID]
-			projected := *aircraft
+			projected := publicGroundAircraftFleetTargets(state, faction, *aircraft)
 			projected.ReconRadiusLimit = GroundReconRadiusFor(state, aircraft)
 			status.Aircraft = append(status.Aircraft, withLoadoutAttackGround(projected))
 			if !airborne(aircraft) {
@@ -1755,7 +1755,7 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 			case MissionStrike:
 				assignGroundStrikeMission(state, aircraft, order.Coord)
 				if order.TargetFleetID != "" {
-					aircraft.TargetFleetID = order.TargetFleetID
+					aircraft.TargetFleetID = resolveEnemyFleetID(*state, aircraft.Faction, order.TargetFleetID)
 					if coord, ok := strikeFleetCoord(*state, aircraft.Faction, order.TargetFleetID); ok {
 						aircraft.TargetCoord = coord
 					}
@@ -1868,7 +1868,7 @@ func ApplyGroundAirOrder(state *State, order Order) []EngineEvent {
 				}
 				setGroundStrikeTarget(state, aircraft, airfield.Faction, order.Coord)
 				if order.TargetFleetID != "" {
-					aircraft.TargetFleetID = order.TargetFleetID
+					aircraft.TargetFleetID = resolveEnemyFleetID(*state, aircraft.Faction, order.TargetFleetID)
 					if coord, ok := strikeFleetCoord(*state, airfield.Faction, order.TargetFleetID); ok {
 						aircraft.TargetCoord = coord
 					}
@@ -3244,7 +3244,7 @@ func GroundAviationView(state State, faction string) AviationView {
 		carrier.Aircraft = []AirUnit{}
 		for _, aircraft := range status.Aircraft {
 			// 机场也能配"不给某种挂载"：选项和挂载名照样由服务端算好，前端只渲染。
-			unit := withLoadoutView(groundAirUnit(state, &aircraft), SupplyOfAirfield(state, aircraft.AirfieldID))
+			unit := publicAircraftFleetTargets(state, faction, withLoadoutView(groundAirUnit(state, &aircraft), SupplyOfAirfield(state, aircraft.AirfieldID)))
 			carrier.Aircraft = append(carrier.Aircraft, withLoadoutAttack(unit))
 		}
 		view.Carriers = append(view.Carriers, carrier)
@@ -3269,7 +3269,7 @@ func GroundAviationView(state State, faction string) AviationView {
 		task := AirTask{ID: taskID, Kind: leader.TaskKind, Name: leader.Model, Priority: leader.Priority, Lane: leader.TaskLane, AircraftIDs: []string{}, Aircraft: []AirUnit{}, CarrierIDs: []string{leader.AirfieldID}, CarrierID: leader.AirfieldID}
 		for _, member := range members {
 			// 任务卡上的对地/对舰与实际结算共用同一套挂载折算。
-			unit := withLoadoutView(groundAirUnit(state, member), SupplyOfAirfield(state, member.AirfieldID))
+			unit := publicAircraftFleetTargets(state, faction, withLoadoutView(groundAirUnit(state, member), SupplyOfAirfield(state, member.AirfieldID)))
 			task.Aircraft = append(task.Aircraft, withLoadoutAttack(unit))
 			task.AircraftIDs = append(task.AircraftIDs, member.ID)
 			if airborne(member) {
@@ -3379,7 +3379,7 @@ func GroundAviationView(state State, faction string) AviationView {
 			// 岸基侦察锁定目标后，任务卡和舰载侦察长得一模一样。
 			for _, member := range members {
 				if member.TrackingFleetID != "" {
-					task.TrackingFleetID = member.TrackingFleetID
+					task.TrackingFleetID = publicFleetIDForObserver(state, faction, member.TrackingFleetID)
 					break
 				}
 			}
@@ -3420,7 +3420,7 @@ func projectGroundReconSector(state State, aircraft *AirfieldAirUnit) ReconSecto
 	sector := ReconSector{
 		AircraftID: aircraft.ID, Status: aircraft.Status, OriginCoord: origin, CurrentCoord: current,
 		Heading: aircraft.Heading, SectorWidth: aircraft.SectorWidth, ReconRadius: aircraft.ReconRadius,
-		ReconDistance: aircraft.ReconDistance, Returning: aircraft.Returning, TrackingFleetID: aircraft.TrackingFleetID,
+		ReconDistance: aircraft.ReconDistance, Returning: aircraft.Returning, TrackingFleetID: publicFleetIDForObserver(state, aircraft.Faction, aircraft.TrackingFleetID),
 	}
 	if aircraft.Status == "recon" {
 		sector.SectorHexes = ReconScanBandHexes(state.Map, origin, aircraft.Heading, aircraft.SectorWidth, aircraft.ReconRadius)
@@ -3475,7 +3475,7 @@ func GroundAircraftView(state State, faction string) []AirUnit {
 	result := []AirUnit{}
 	for _, id := range sortedGroundAirIDsByFaction(state, faction) {
 		aircraft := state.GroundAir[id]
-		result = append(result, withLoadoutAttack(withLoadoutView(groundAirUnit(state, aircraft), SupplyOfAirfield(state, aircraft.AirfieldID))))
+		result = append(result, withLoadoutAttack(publicAircraftFleetTargets(state, faction, withLoadoutView(groundAirUnit(state, aircraft), SupplyOfAirfield(state, aircraft.AirfieldID)))))
 	}
 	return result
 }

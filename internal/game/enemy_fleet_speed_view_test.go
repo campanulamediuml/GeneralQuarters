@@ -20,10 +20,10 @@ func TestEnemyFleetSpeedFollowsIntelLevel(t *testing.T) {
 	if want <= 0 {
 		t.Fatalf("TG-B 折出来的航速应该大于 0，实际 %d", want)
 	}
-	state.Contacts["A"] = map[string]*FleetContact{
-		"TG-B": {FleetID: "TG-B", Faction: "B", Level: 4, Coord: leader.Coord, DisplayCoord: leader.Coord, Count: len(members), Members: members},
-	}
-	fleet := fleetByID(VisibleFleets(state, "A"), "TG-B")
+	contact := &FleetContact{FleetID: "TG-B", Faction: "B", Level: 4, Coord: leader.Coord, DisplayCoord: leader.Coord, Count: len(members), Members: members}
+	state.Contacts["A"] = map[string]*FleetContact{"TG-B": contact}
+	publicID := publicFleetContactID(*contact)
+	fleet := fleetByID(VisibleFleets(state, "A"), publicID)
 	if fleet == nil {
 		t.Fatal("情报 4 级的 TG-B 没有进 A 的视图")
 	}
@@ -34,7 +34,7 @@ func TestEnemyFleetSpeedFollowsIntelLevel(t *testing.T) {
 
 	// 情报降到 2 级：只剩"有敌舰、多大"，航速不该跟着露出去。
 	state.Contacts["A"]["TG-B"].Level = 2
-	fleet = fleetByID(VisibleFleets(state, "A"), "TG-B")
+	fleet = fleetByID(VisibleFleets(state, "A"), publicID)
 	if fleet == nil {
 		t.Fatal("情报 2 级的 TG-B 应该还在视图里")
 	}

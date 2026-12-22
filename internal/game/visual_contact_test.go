@@ -23,7 +23,7 @@ func TestVisualContactMakesFleetStrikeable(t *testing.T) {
 		if contact == nil || contact.Level != round {
 			t.Fatalf("第%d回合目视接触等级错误：%+v", round, contact)
 		}
-		projected := fleetByID(VisibleFleets(state, "A"), "B1")
+		projected := fleetByID(VisibleFleets(state, "A"), publicFleetContactID(*contact))
 		if projected == nil || projected.ContactLevel != round {
 			t.Fatalf("第%d回合的 1 hex 目视投影不应绕过情报升级：%+v", round, projected)
 		}

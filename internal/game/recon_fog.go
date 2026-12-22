@@ -371,21 +371,23 @@ func maybeSpawnPhantomContact(state *State, observer, model string, coords []str
 		state.Contacts[observer] = map[string]*FleetContact{}
 	}
 	fleetID := fmt.Sprintf("phantom-%s-%d-%s", observer, turn, pick)
-	state.Contacts[observer][fleetID] = &FleetContact{
-		FleetID:      fleetID,
-		Faction:      OppositeFaction(observer),
-		Level:        1,
-		Coord:        pick,
-		DisplayCoord: pick,
-		Heading:      "NE",
-		Count:        1,
+	contact := &FleetContact{
+		FleetID:       fleetID,
+		Faction:       OppositeFaction(observer),
+		Level:         1,
+		Coord:         pick,
+		DisplayCoord:  pick,
+		Heading:       "NE",
+		Count:         1,
 		ReportedCount: 1,
-		ObservedTurn: turn,
-		Confirmed:    false,
-		ReportCount:  1,
-		IsPhantom:    true,
-		ExpiresTurn:  turn + 4,
+		ObservedTurn:  turn,
+		Confirmed:     false,
+		ReportCount:   1,
+		IsPhantom:     true,
+		ExpiresTurn:   turn + 4,
 	}
+	assignPublicFleetContactID(state, observer, contact)
+	state.Contacts[observer][fleetID] = contact
 	if state.IntelFresh == nil {
 		state.IntelFresh = map[string]bool{}
 	}

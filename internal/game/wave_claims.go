@@ -52,6 +52,7 @@ func ensureWaveClaimContact(state *State, observer, fleetID string, ships []Unit
 	contact := state.Contacts[observer][fleetID]
 	if contact == nil {
 		contact = &FleetContact{FleetID: fleetID, Faction: ships[0].Faction, Level: 1, Coord: ships[0].Coord, DisplayCoord: ships[0].Coord, Count: len(ships)}
+		assignPublicFleetContactID(state, observer, contact)
 		state.Contacts[observer][fleetID] = contact
 	}
 	if contact.ShipClaims == nil {

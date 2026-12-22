@@ -130,7 +130,7 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 | `aircraft_ids` | 算子 ID 数组（1–20 个） | 全部 `LAUNCH_*`、`SET_LOADOUT`、`LIFT_TO_DECK`、`RETURN_TO_HANGAR`、`RECOVER_AIR`、`SET_AIR_CYCLE` |
 | `aircraft_id` | **任务 ID**（恰好一个） | `SET_STRIKE_TARGET`、`SET_STRIKE_DISPERSION`、`PRIORITIZE_AIR_TASK` |
 | `task_id` | 任务 ID（`aviation.tasks[].id` / `ground_tasks[].id`） | 加入已有侦察/打击编队、机场编队级命令、全部无线电命令 |
-| `target_fleet_id` | 点名目标 hex 上的舰队；打机场时省略 | `LAUNCH_STRIKE`、`SET_STRIKE_TARGET`、`LAUNCH_TRANSFER`、`RETASK_AIR`、`RETARGET_AIR` |
+| `target_fleet_id` | 点名目标 hex 上的舰队；敌方必须使用 `fleets[].fleet_id` 提供的本次连续接触随机公开 ID，接触归零后重新发现要改用新 ID；打机场时省略 | `LAUNCH_STRIKE`、`SET_STRIKE_TARGET`、`LAUNCH_TRANSFER`、`RETASK_AIR`、`RETARGET_AIR` |
 | `loadout` | 算子 `loadout_options` 里的 ID；空＝卸弹 | `SET_LOADOUT` |
 | `disperse` / `cycle` | `true`/`false`，省略等于 `false` | `SET_STRIKE_DISPERSION` / `SET_AIR_CYCLE` |
 
@@ -192,7 +192,7 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
   "connection_id": "remote",
   "task_id": "air-...",
   "coord": "1611",
-  "target_fleet_id": "B2"
+  "target_fleet_id": "fleet_9f4c2a71d83b6e105ca8f720"
 }
 ```
 

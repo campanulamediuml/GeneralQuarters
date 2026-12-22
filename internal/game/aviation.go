@@ -1168,7 +1168,7 @@ func configureAirTask(state *State, aircraftList []*AirUnit, order Order) []Engi
 		case MissionStrike:
 			assignStrikeMission(state, aircraft, order.Coord)
 			if order.TargetFleetID != "" {
-				aircraft.TargetFleetID = order.TargetFleetID
+				aircraft.TargetFleetID = resolveEnemyFleetID(*state, aircraft.Faction, order.TargetFleetID)
 				if coord, ok := strikeFleetCoord(*state, aircraft.Faction, order.TargetFleetID); ok {
 					aircraft.TargetCoord = coord
 				}
@@ -1639,7 +1639,7 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 				}
 				setStrikeTarget(state, aircraft, carrier.Faction, order.Coord)
 				if order.TargetFleetID != "" {
-					aircraft.TargetFleetID = order.TargetFleetID
+					aircraft.TargetFleetID = resolveEnemyFleetID(*state, aircraft.Faction, order.TargetFleetID)
 					if coord, ok := strikeFleetCoord(*state, carrier.Faction, order.TargetFleetID); ok {
 						aircraft.TargetCoord = coord
 					}
@@ -3270,7 +3270,7 @@ func projectReconSector(state State, aircraft *AirUnit) ReconSector {
 	sector := ReconSector{
 		AircraftID: aircraft.ID, Status: aircraft.Status, OriginCoord: origin, CurrentCoord: current,
 		Heading: aircraft.Heading, SectorWidth: aircraft.SectorWidth, ReconRadius: aircraft.ReconRadius,
-		ReconDistance: aircraft.ReconDistance, Returning: aircraft.Returning, TrackingFleetID: aircraft.TrackingFleetID,
+		ReconDistance: aircraft.ReconDistance, Returning: aircraft.Returning, TrackingFleetID: publicFleetIDForObserver(state, aircraft.Faction, aircraft.TrackingFleetID),
 	}
 	if aircraft.Status == "recon" {
 		// 显示 = 实际：搜索带是沿航线会判定的全部格子，当前圈是本回合那 2（120° 为 4）格。
@@ -3331,6 +3331,7 @@ func VisibleAviation(state State, faction string) AviationView {
 			}
 			// 挂载选项和当前挂载的中文名都由服务端算好下发（机型能力 ∩ 这条船的补给），前端只渲染。
 			projection = withLoadoutView(projection, unit.Card.Supply)
+			projection = publicAircraftFleetTargets(state, faction, projection)
 			carrier.Aircraft = append(carrier.Aircraft, withLoadoutAttack(projection))
 		}
 		sort.Slice(carrier.Aircraft, func(i, j int) bool { return carrier.Aircraft[i].ID < carrier.Aircraft[j].ID })
@@ -3373,7 +3374,7 @@ func VisibleAviation(state State, faction string) AviationView {
 		if fleetID == "" {
 			fleetID = aircraft.OriginFleetID
 		}
-		projection := withLoadoutView(*aircraft, SupplyOfAircraft(state, aircraft))
+		projection := publicAircraftFleetTargets(state, faction, withLoadoutView(*aircraft, SupplyOfAircraft(state, aircraft)))
 		landingGroups[fleetID] = append(landingGroups[fleetID], withLoadoutAttack(projection))
 	}
 	for fleetID := range landingGroups {
@@ -3417,7 +3418,7 @@ func VisibleAviation(state State, faction string) AviationView {
 		carrierSet := map[string]bool{}
 		for _, aircraft := range aircraftList {
 			task.AircraftIDs = append(task.AircraftIDs, aircraft.ID)
-			projection := withLoadoutView(*aircraft, SupplyOfAircraft(state, aircraft))
+			projection := publicAircraftFleetTargets(state, faction, withLoadoutView(*aircraft, SupplyOfAircraft(state, aircraft)))
 			task.Aircraft = append(task.Aircraft, withLoadoutAttack(projection))
 			if !carrierSet[aircraft.CarrierID] {
 				carrierSet[aircraft.CarrierID] = true
@@ -3551,7 +3552,7 @@ func VisibleAviation(state State, faction string) AviationView {
 			task.ReconRadius = reconLeader.ReconRadius
 			task.ReconDistance = reconLeader.ReconDistance
 			task.Returning = reconLeader.Returning
-			task.TrackingFleetID = reconLeader.TrackingFleetID
+			task.TrackingFleetID = publicFleetIDForObserver(state, faction, reconLeader.TrackingFleetID)
 			if reconLeader.Status == "recon" {
 				origin := reconLeader.OriginCoord
 				if carrier := state.Units[reconLeader.CarrierID]; carrier != nil {

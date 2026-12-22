@@ -287,7 +287,7 @@ func TestPhase4ReconMisidentificationAndFollowUpCorrection(t *testing.T) {
 		fleets := VisibleFleets(state, "A")
 		var f *FleetGroup
 		for i := range fleets {
-			if fleets[i].FleetID == "CONVOY" {
+			if fleets[i].FleetID == publicFleetContactID(*contact) {
 				f = &fleets[i]
 				break
 			}

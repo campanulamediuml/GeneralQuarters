@@ -320,6 +320,7 @@ func (s *Store) Room(ctx context.Context, roomID string) (Room, error) {
 	room.State = state
 	game.EnsureAviation(&room.State)
 	game.NormalizeFleetNames(&room.State)
+	game.NormalizeFleetContactIDs(&room.State)
 	game.NormalizeAirfieldHangar(&room.State)
 	game.NormalizeLoadouts(&room.State)
 	game.EnsureWindField(&room.State)
@@ -353,6 +354,7 @@ func (s *Store) StalledReadyRooms(ctx context.Context, olderThan time.Duration) 
 		room.State = state
 		game.EnsureAviation(&room.State)
 		game.NormalizeFleetNames(&room.State)
+		game.NormalizeFleetContactIDs(&room.State)
 		game.NormalizeAirfieldHangar(&room.State)
 		game.NormalizeLoadouts(&room.State)
 		game.EnsureWindField(&room.State)

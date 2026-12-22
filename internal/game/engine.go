@@ -2091,8 +2091,16 @@ func VisibleUnits(state State, faction string) []Unit {
 					copyUnit = projected[0]
 				}
 			}
-			copyUnit.FleetID = fleetID
-			visibleFleets[copyUnit.FleetID] = true
+			if unit.Faction != faction {
+				copyUnit.FleetID = legacyPublicFleetContactID(FleetContact{FleetID: fleetID})
+				if contact := state.Contacts[faction][fleetID]; contact != nil {
+					copyUnit.FleetID = publicFleetContactID(*contact)
+				}
+				copyUnit.FleetName = "侦察接触 · 情报4"
+			} else {
+				copyUnit.FleetID = fleetID
+			}
+			visibleFleets[fleetID] = true
 			if copyUnit.Heading == "" {
 				copyUnit.Heading = "NE"
 			}
@@ -2181,14 +2189,18 @@ func VisibleFleets(state State, faction string) []FleetGroup {
 		// 情报 4 级连每艘船的卡面和损伤都投影出来了，编队航速本来就是这些数据折出来的
 		// （最慢一艘 + 编队规模惩罚），所以敌我一样给；1–3 级连具体舰种都不完整，不给航速。
 		if fleet.Faction != faction && fleet.ContactLevel >= 4 {
-			fleet.MoveInterval = FleetMoveInterval(state, &leader)
-			fleet.MoveKnots = FleetCycleKnots(state, &leader)
+			speedLeader := leader
+			if contact := fleetContactByPublicID(state, faction, id); contact != nil {
+				speedLeader.FleetID = contact.FleetID
+			}
+			fleet.MoveInterval = FleetMoveInterval(state, &speedLeader)
+			fleet.MoveKnots = FleetCycleKnots(state, &speedLeader)
 		}
 		if fleet.ContactLevel > 0 {
 			// 情报未到 4 级时，规模要用情报里报告的数量算（未复核初报可能存在数量浮动）：
 			// 1 级连规模都不显示，2-3 级只给"小/中/大"。
 			if fleet.Faction != faction {
-				if contact := state.Contacts[faction][id]; contact != nil {
+				if contact := fleetContactByPublicID(state, faction, id); contact != nil {
 					fleet.ContactConfirmed = contact.Confirmed || contact.Level >= intelMaxLevel
 					fleet.ContactBDAPending = contact.BDAPending
 					fleet.ContactObservedTurn = contact.ObservedTurn
@@ -2211,7 +2223,7 @@ func VisibleFleets(state State, faction string) []FleetGroup {
 			// 情报 3 级起能判断出有没有主力舰：未复核初报按 ReportedTypes 推导，避免初报与面板自相矛盾。
 			if fleet.Faction != faction && fleet.ContactLevel >= 3 {
 				types := []string{}
-				if contact := state.Contacts[faction][id]; contact != nil && contact.Level < intelMaxLevel {
+				if contact := fleetContactByPublicID(state, faction, id); contact != nil && contact.Level < intelMaxLevel {
 					types = contactReportedTypes(*contact)
 				} else {
 					for _, member := range fleet.Members {

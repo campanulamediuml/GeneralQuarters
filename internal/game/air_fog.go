@@ -204,6 +204,7 @@ func applyStrikeShipClaims(state *State, report *AirCombatReport, fleetID string
 	contact := state.Contacts[report.AttackerFaction][fleetID]
 	if contact == nil {
 		contact = &FleetContact{FleetID: fleetID, Faction: report.DefenderFaction, Level: 1, Coord: ships[0].Coord, DisplayCoord: ships[0].Coord, Count: len(ships)}
+		assignPublicFleetContactID(state, report.AttackerFaction, contact)
 		state.Contacts[report.AttackerFaction][fleetID] = contact
 	}
 	if contact.ShipClaims == nil {

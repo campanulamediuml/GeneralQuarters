@@ -872,7 +872,10 @@ func upsertContact(state *State, observer, fleetID string, members []Unit) *Flee
 	contact := state.Contacts[observer][fleetID]
 	if contact == nil {
 		contact = &FleetContact{FleetID: fleetID}
+		assignPublicFleetContactID(state, observer, contact)
 		state.Contacts[observer][fleetID] = contact
+	} else if contact.PublicID == "" {
+		contact.PublicID = legacyPublicFleetContactID(*contact)
 	}
 	// 本回合拿到新情报，情报过时计数清零（规则书 589 行）。
 	if state.IntelFresh == nil {
@@ -1090,14 +1093,7 @@ func projectedContactUnits(contact FleetContact) []Unit {
 }
 
 func projectedContactFleetID(contact FleetContact) string {
-	if !contact.IsPhantom {
-		return contact.FleetID
-	}
-	turn := contact.ObservedTurn
-	if turn <= 0 {
-		turn = 1
-	}
-	return fmt.Sprintf("contact-%d-unidentified", turn)
+	return publicFleetContactID(contact)
 }
 
 func projectedContactUnitsFor(state State, contact FleetContact) []Unit {
@@ -1106,6 +1102,8 @@ func projectedContactUnitsFor(state State, contact FleetContact) []Unit {
 	if heading == "" {
 		heading = "NE"
 	}
+	fleetID := projectedContactFleetID(contact)
+	fleetName := fmt.Sprintf("侦察接触 · 情报%d", level)
 	if level >= 4 && len(contact.Members) > 0 {
 		units := make([]Unit, len(contact.Members))
 		for index := range units {
@@ -1114,6 +1112,8 @@ func projectedContactUnitsFor(state State, contact FleetContact) []Unit {
 		}
 		for index := range units {
 			units[index] = maskEnemyShipIdentity(units[index])
+			units[index].FleetID = fleetID
+			units[index].FleetName = fleetName
 			units[index].ContactLevel = 4
 			units[index].ContactStaleTurns = contact.StaleTurns
 			units[index].LegalMoves = nil
@@ -1125,8 +1125,7 @@ func projectedContactUnitsFor(state State, contact FleetContact) []Unit {
 	}
 	// 情报等级 < 4 时位置不可靠：按等级给出固定偏移（规则书 144–147 行）。
 	display := intelDisplayCoord(contact)
-	fleetID := projectedContactFleetID(contact)
-	marker := Unit{FleetID: fleetID, FleetName: fmt.Sprintf("侦察接触 · 情报%d", level), Faction: contact.Faction, Coord: display, Heading: heading, ContactLevel: level, ContactStaleTurns: contact.StaleTurns}
+	marker := Unit{FleetID: fleetID, FleetName: fleetName, Faction: contact.Faction, Coord: display, Heading: heading, ContactLevel: level, ContactStaleTurns: contact.StaleTurns}
 	if level <= 2 {
 		// 1 级只显示一个算子（连规模都不给）；2 级只给编队大小。
 		marker.ID = fmt.Sprintf("contact-%s-marker", fleetID)

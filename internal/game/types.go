@@ -934,10 +934,11 @@ type CarrierAirStatus struct {
 }
 
 type FleetContact struct {
-	FleetID string `json:"fleet_id"`
-	Faction string `json:"faction"`
-	Level   int    `json:"level"`
-	Coord   string `json:"coord"`
+	FleetID  string `json:"fleet_id"`
+	PublicID string `json:"public_id,omitempty"`
+	Faction  string `json:"faction"`
+	Level    int    `json:"level"`
+	Coord    string `json:"coord"`
 	// DisplayCoord 是玩家在地图上看到的"最后已知位置"（带情报误差）。
 	// 情报衰减只降 Level、不改这里，所以标记不会随着等级下降自己漂移（规则书 593 行）。
 	DisplayCoord string `json:"display_coord"`
@@ -1180,10 +1181,11 @@ type State struct {
 	Airfields          map[string]*Airfield                   `json:"airfields"`
 	AirfieldContacts   map[string]map[string]*AirfieldContact `json:"airfield_contacts"`
 	// 每个舰队上一回合结束时所在的 hex，用于判断"停留满 1 回合"（岸轰条件）
-	FleetStays map[string]string                   `json:"fleet_stays"`
-	GroundAir  map[string]*AirfieldAirUnit         `json:"ground_aircraft"`
-	Contacts   map[string]map[string]*FleetContact `json:"contacts"`
-	AirCombats []AirCombatReport                   `json:"air_combats"`
+	FleetStays          map[string]string                   `json:"fleet_stays"`
+	GroundAir           map[string]*AirfieldAirUnit         `json:"ground_aircraft"`
+	Contacts            map[string]map[string]*FleetContact `json:"contacts"`
+	FleetContactSerials map[string]int                      `json:"fleet_contact_serials,omitempty"`
+	AirCombats          []AirCombatReport                   `json:"air_combats"`
 	// RadioUsed 记录本回合已经发射过无线电的编队（任务 ID）：每个空中编队每回合各只有一次机会，
 	// 发射后不论成败都记在这里（规则书 601 行）。键是任务 ID，值是所属阵营。
 	RadioUsed map[string]string `json:"radio_used"`
@@ -1242,7 +1244,7 @@ type State struct {
 	Turn int `json:"turn"`
 	// AirContacts 是"某个阵营本回合探测到的敌方飞行编队"（键：观察者 → 任务 ID）。
 	AirContacts map[string]map[string]*AirContact `json:"air_contacts"`
-	// AirContactSeed 只用于把内部航空任务 ID 转成稳定且无任务语义的公开接触 ID。
+	// AirContactSeed 只用于把内部航空任务和舰队接触 ID 转成稳定且无任务/编成语义的公开随机 ID。
 	AirContactSeed uint64 `json:"air_contact_seed,omitempty"`
 	// AirCAPEngagements 记录本回合我方 CAP 与敌方飞行编队接敌时判明的机型与规模（键：观察者 → 任务 ID）。
 	AirCAPEngagements map[string]map[string]*AirCAPEngagement `json:"air_cap_engagements,omitempty"`
