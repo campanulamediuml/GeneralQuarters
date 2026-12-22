@@ -112,6 +112,9 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 	if s.symmetricJapan() {
 		memory.Rationale = symmetricJapanRationale(snapshot)
 	}
+	if s.symmetricUS() {
+		memory.Rationale = symmetricUSRationale(snapshot)
+	}
 	used := map[string]bool{}
 	orders := s.planMovement(snapshot, memory)
 	orders = append(orders, s.planCarrierWindHeading(snapshot, memory)...)
@@ -258,23 +261,39 @@ func profileByName(name string) (Profile, error) {
 	case "symmetric_japan", "_symmetric_japan":
 		return Profile{
 			Name: "symmetric_japan", Campaign: "symmetric_japan",
-			ReconGroups: 12, CAPPerCarrier: 2, MinimumStrike: 4, MaximumStrike: 32,
+			ReconGroups: 12, CAPPerCarrier: 2, MinimumStrike: 8, MaximumStrike: 32,
 			NightSafetyMargin: 6, OpposingStrikeRadius: 9, StrikeRangeMargin: 0, NightSeaplaneRecon: true,
 			SearchHeadings: map[string][]string{"B": {"SE", "E", "NE", "SW"}},
-			OperatingAreas: map[string]string{"B": "1616"},
-			PatrolAreas:    map[string][]string{"B": {"1616", "1818", "1720", "1918"}},
+			OperatingAreas: map[string]string{"B": "1717"},
+			PatrolAreas:    map[string][]string{"B": {"1519", "1915", "1818", "1618"}},
 			ObjectiveAreas: map[string]string{"B": symmetricJapanObjectiveCoord},
 			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
 			FleetAssignments: map[string]FleetAssignment{
-				"B-CV1":    {Role: "main", Area: "1616", SearchCenter: "2525", Objective: symmetricJapanObjectiveCoord},
-				"B-CV2":    {Role: "main", Area: "1717", SearchCenter: "2626", Objective: symmetricJapanObjectiveCoord},
-				"B-CV1-s1": {Role: "surface", Area: "1718", SearchCenter: "2424", Objective: symmetricJapanObjectiveCoord},
-				"B-CV2-s1": {Role: "surface", Area: "1817", SearchCenter: "2626", Objective: symmetricJapanObjectiveCoord},
-				"B-SF":     {Role: "surface", Area: "1818", SearchCenter: "2525", Objective: symmetricJapanObjectiveCoord},
-				"B-TORP":   {Role: "surface", Area: "1919", SearchCenter: "2626", Objective: symmetricJapanObjectiveCoord},
-				"B-TORP2":  {Role: "surface", Area: "1920", SearchCenter: "2726", Objective: symmetricJapanObjectiveCoord},
-				"B-TR1":    {Role: "transport", Area: symmetricJapanObjectiveCoord, Objective: symmetricJapanObjectiveCoord},
-				"B-TR2":    {Role: "transport", Area: symmetricJapanObjectiveCoord, Objective: symmetricJapanObjectiveCoord},
+				"B-CV1":   {Role: "main", Area: "1519", SearchCenter: "2526", Objective: symmetricJapanObjectiveCoord},
+				"B-CV2":   {Role: "main", Area: "1915", SearchCenter: "2625", Objective: symmetricJapanObjectiveCoord},
+				"B-SF":    {Role: "surface", Area: "1818", SearchCenter: "2525", Objective: symmetricJapanObjectiveCoord},
+				"B-TORP":  {Role: "surface", Area: "2018", SearchCenter: "2626", Objective: symmetricJapanObjectiveCoord},
+				"B-TORP2": {Role: "surface", Area: "1820", SearchCenter: "2726", Objective: symmetricJapanObjectiveCoord},
+				"B-TORP3": {Role: "surface", Area: "1618", SearchCenter: "2526", Objective: symmetricJapanObjectiveCoord},
+				"B-TR1":   {Role: "transport", Area: symmetricJapanObjectiveCoord, Objective: symmetricJapanObjectiveCoord},
+				"B-TR2":   {Role: "transport", Area: symmetricJapanObjectiveCoord, Objective: symmetricJapanObjectiveCoord},
+			},
+		}, nil
+	case "symmetric_us", "_symmetric_us":
+		return Profile{
+			Name: "symmetric_us", Campaign: "symmetric_us",
+			ReconGroups: 10, CAPPerCarrier: 3, MinimumStrike: 8, MaximumStrike: 24,
+			NightSafetyMargin: 6, OpposingStrikeRadius: 11, StrikeRangeMargin: 1, NightSeaplaneRecon: true,
+			SearchHeadings: map[string][]string{"A": {"NW", "W", "SW", "NE"}},
+			OperatingAreas: map[string]string{"A": "2424"},
+			PatrolAreas:    map[string][]string{"A": {"2522", "2226", "2323", "2426"}},
+			ObjectiveAreas: map[string]string{"A": symmetricUSObjectiveCoord},
+			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+			FleetAssignments: map[string]FleetAssignment{
+				"A-CV1": {Role: "main", Area: "2522", SearchCenter: "1515", Objective: symmetricUSObjectiveCoord},
+				"A-CV2": {Role: "main", Area: "2226", SearchCenter: "1616", Objective: symmetricUSObjectiveCoord},
+				"A-TR1": {Role: "transport", Area: symmetricUSObjectiveCoord, Objective: symmetricUSObjectiveCoord},
+				"A-TR2": {Role: "transport", Area: symmetricUSObjectiveCoord, Objective: symmetricUSObjectiveCoord},
 			},
 		}, nil
 	case "default":

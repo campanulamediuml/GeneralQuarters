@@ -1,9 +1,6 @@
 package bot
 
 import (
-	"sort"
-	"strings"
-
 	"generalquarters/internal/game"
 )
 
@@ -12,7 +9,7 @@ const (
 	symmetricJapanEnemyObjective = "2120"
 	symmetricJapanDayStandoff    = 12
 	symmetricJapanNightStandoff  = 18
-	symmetricJapanSurfaceDay     = 5
+	symmetricJapanSurfaceDay     = 8
 )
 
 func (s *HeuristicStrategy) symmetricJapan() bool {
@@ -20,39 +17,7 @@ func (s *HeuristicStrategy) symmetricJapan() bool {
 }
 
 func (s *HeuristicStrategy) planSymmetricJapanDeployment(snapshot *Snapshot) []game.Order {
-	orders := []game.Order{}
-	for _, fleet := range snapshot.OwnFleets() {
-		if fleet.FleetID != "B-CV1" && fleet.FleetID != "B-CV2" {
-			continue
-		}
-		ids := []string{}
-		destroyers := []string{}
-		carriers := 0
-		for _, member := range fleet.Members {
-			if game.IsCarrier(&member) {
-				carriers++
-				continue
-			}
-			switch strings.ToUpper(member.Type) {
-			case "BB", "BC", "CA", "CL":
-				ids = append(ids, member.ID)
-			case "DD":
-				destroyers = append(destroyers, member.ID)
-			}
-		}
-		if len(destroyers) < carriers {
-			continue
-		}
-		sort.Strings(destroyers)
-		if len(destroyers) > carriers {
-			ids = append(ids, destroyers[carriers:]...)
-		}
-		sort.Strings(ids)
-		if len(ids) > 0 && len(ids) < len(fleet.Members) {
-			orders = append(orders, game.Order{Type: "SPLIT_FLEET", UnitID: fleet.ID, SplitIDs: ids})
-		}
-	}
-	return orders
+	return s.planDeploymentWithMemory(snapshot, nil)
 }
 
 func symmetricJapanFreshContact(contact game.FleetGroup) bool {
@@ -118,8 +83,12 @@ func (s *HeuristicStrategy) newSymmetricJapanCarrierIntent(snapshot *Snapshot, f
 	}
 	intent := MovementIntent{Kind: movementPatrol, ReplanTurn: snapshot.Turn + 1, TargetFleetID: contact.id}
 	if contact.id == "" {
+		area := s.assignment(fleet.FleetID).Area
+		if area == "" {
+			area = s.patrolWaypoint(snapshot, 0)
+		}
 		intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
-			return game.Distance(coord, s.patrolWaypoint(snapshot, 0))*10 + symmetricJapanDanger(snapshot, coord)
+			return game.Distance(coord, area)*10 + symmetricJapanDanger(snapshot, coord)
 		})
 		return intent
 	}
@@ -193,7 +162,10 @@ func (s *HeuristicStrategy) symmetricJapanTransportDestination(snapshot *Snapsho
 	})
 }
 
-func (s *HeuristicStrategy) newSymmetricJapanMovementIntent(snapshot *Snapshot, fleet game.FleetGroup, carrier bool, previous MovementIntent) MovementIntent {
+func (s *HeuristicStrategy) newSymmetricMovementIntent(snapshot *Snapshot, fleet game.FleetGroup, carrier bool, previous MovementIntent) MovementIntent {
+	if s.symmetricUS() {
+		return s.newSymmetricUSMovementIntent(snapshot, fleet, carrier, previous)
+	}
 	if carrier {
 		return s.newSymmetricJapanCarrierIntent(snapshot, fleet, previous)
 	}

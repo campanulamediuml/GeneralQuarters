@@ -42,30 +42,16 @@ func symmetricJapanSnapshot(faction string) *Snapshot {
 	}
 }
 
-func TestSymmetricJapanDeploymentSplitsSurfaceEscortsAndKeepsCarrierScreens(t *testing.T) {
+func TestSymmetricJapanDeploymentKeepsCarrierScreensAndSurfaceOrder(t *testing.T) {
 	state := symmetricJapanState(t)
 	strategy := symmetricJapanStrategy(t)
 	orders := strategy.Plan(snapshotFromEngineState(state, "B"), symmetricJapanMemory())
-	splits := ordersOfType(orders, "SPLIT_FLEET")
-	if len(splits) != 2 {
-		t.Fatalf("两支航母编队应各拆出六艘主力舰／重巡和一艘驱逐舰：%+v", splits)
+	if splits := ordersOfType(orders, "SPLIT_FLEET"); len(splits) != 0 {
+		t.Fatalf("新编成应保留航母编队的战巡、重巡和驱逐舰防空屏：%+v", splits)
 	}
-	units := map[string]*game.Unit{}
-	for _, unit := range state.Units {
-		units[unit.ID] = unit
-	}
-	for _, split := range splits {
-		capitals, destroyers := 0, 0
-		for _, id := range split.SplitIDs {
-			switch units[id].Type {
-			case "BB", "BC", "CA":
-				capitals++
-			case "DD":
-				destroyers++
-			}
-		}
-		if len(split.SplitIDs) != 7 || capitals != 6 || destroyers != 1 {
-			t.Errorf("%s 应拆出 2 艘战巡＋4 艘重巡＋1 艘驱逐舰，实际 %+v", split.UnitID, split.SplitIDs)
+	for _, order := range orders {
+		if err := applyBotOrderInSim(&state, "B", order); err != nil {
+			t.Fatalf("部署命令被拒：%+v -> %v", order, err)
 		}
 	}
 	fleets := snapshotFromEngineState(state, "B").OwnFleets()
@@ -188,10 +174,10 @@ func TestSymmetricJapanTransportAvoidsSurfaceThreat(t *testing.T) {
 	}
 }
 
-func TestSymmetricJapanBotRunsFullMatchAgainstDefaultUS(t *testing.T) {
+func TestSymmetricBotsRunFullMatchWithNewOrderOfBattle(t *testing.T) {
 	state := symmetricJapanState(t)
 	japan := symmetricJapanStrategy(t)
-	us, err := NewStrategy("default")
+	us, err := NewStrategy("symmetric_us")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +194,8 @@ func TestSymmetricJapanBotRunsFullMatchAgainstDefaultUS(t *testing.T) {
 		}
 	}
 	game.StartBattle(&state)
-	aviationReady, supplyDelivered := false, false
+	aviationReady, usAviationReady := false, false
+	supplyDelivered, usSupplyDelivered := false, false
 	for turn := 0; turn < 361 && state.Outcome == nil; turn++ {
 		for _, side := range []struct {
 			faction  string
@@ -224,15 +211,22 @@ func TestSymmetricJapanBotRunsFullMatchAgainstDefaultUS(t *testing.T) {
 		if len(game.VisibleAviation(state, "B").Tasks) > 0 {
 			aviationReady = true
 		}
+		if len(game.VisibleAviation(state, "A").Tasks) > 0 {
+			usAviationReady = true
+		}
 		game.ResolveOrders(&state, nil)
 		state.Turn++
 		supplyDelivered = supplyDelivered || state.ShoreSupplies["B|"+symmetricJapanObjectiveCoord] > 0
+		usSupplyDelivered = usSupplyDelivered || state.ShoreSupplies["A|"+symmetricUSObjectiveCoord] > 0
 	}
 	if state.Outcome == nil {
 		t.Fatal("361 回合后应已完成胜负结算")
 	}
 	if !aviationReady {
 		t.Fatal("首日没有建立任何日军航空任务")
+	}
+	if !usAviationReady {
+		t.Fatal("首日没有建立任何美军航空任务")
 	}
 	for _, fleetID := range []string{"B-TR1", "B-TR2"} {
 		found := false
@@ -258,7 +252,18 @@ func TestSymmetricJapanBotRunsFullMatchAgainstDefaultUS(t *testing.T) {
 		}
 		t.Fatalf("整局应已向中央北岛实际投送物资：结束回合 %d，结果 %+v，岸头物资 %v", state.Turn, state.Outcome, state.ShoreSupplies)
 	}
+	if !usSupplyDelivered {
+		for _, fleet := range snapshotFromEngineState(state, "A").OwnFleets() {
+			if fleet.FleetID == "A-TR1" || fleet.FleetID == "A-TR2" {
+				t.Logf("美军运输队终局位置：%s %s，目的地 %s", fleet.FleetID, fleet.Coord, fleet.Destination)
+			}
+		}
+		t.Fatalf("整局应已向中央南岛实际投送物资：结束回合 %d，岸头物资 %v", state.Turn, state.ShoreSupplies)
+	}
 	if !strings.Contains(japanMemory.Rationale, "航程优势") && !strings.Contains(japanMemory.Rationale, "夜战") && !strings.Contains(japanMemory.Rationale, "物资") {
 		t.Fatalf("缺少对称海域日军策略说明：%q", japanMemory.Rationale)
+	}
+	if !strings.Contains(usMemory.Rationale, "CAP") && !strings.Contains(usMemory.Rationale, "雷达") && !strings.Contains(usMemory.Rationale, "物资") {
+		t.Fatalf("缺少对称海域美军策略说明：%q", usMemory.Rationale)
 	}
 }

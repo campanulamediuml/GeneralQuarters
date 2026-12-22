@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	serverURL := flag.String("server", os.Getenv("GQ_SERVER"), "GQ 服务端 HTTP 地址，默认 http://127.0.0.1:8080")
+	serverURL := flag.String("server", os.Getenv("GQ_SERVER"), "GQ 服务端 HTTP 地址，默认 https://generalquarters.nat100.top")
 	stateDir := flag.String("state-dir", os.Getenv("GQ_CLI_STATE_DIR"), "此玩家独立的状态目录；恢复会话时必须复用原目录")
 	flag.Parse()
 	if *stateDir == "" {

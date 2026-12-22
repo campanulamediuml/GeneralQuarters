@@ -73,7 +73,7 @@ General Quarters 模拟 1942–1944 年太平洋战场上的航母机动部队�
 ### 4.1 网页双人、单人 Bot 与观战回放
 
 - **双人对战**：首页创建房间获得 12 位 `join_token`，双方分别以 A / B 阵营加入。
-- **单人对战 Bot**：首页勾选「单人对战」（等价于 `POST /api/v1/rooms` 传 `bot_opponent: true`），玩家加入后服务端自动托管另一阵营的内置脚本 Bot；支持珊瑚海、中途岛、圣克鲁斯、马里亚纳与对称海域剧本；对称海域日军使用独立的 `symmetric_japan` 策略。
+- **单人对战 Bot**：首页勾选「单人对战」（等价于 `POST /api/v1/rooms` 传 `bot_opponent: true`），玩家加入后服务端自动托管另一阵营的内置脚本 Bot；支持珊瑚海、中途岛、圣克鲁斯、马里亚纳与对称海域剧本；对称海域双方分别使用独立的 `symmetric_japan` 与 `symmetric_us` 策略。
 - **观战与回放**：观战链接 `/watch/{token}` 通过 `GET /api/v1/watch/{token}` 解析房间并连接 `/ws?mode=spectator` 订阅双方全知视图（含双方潜艇）；`/replays` 与 `/replay/{roomID}` 提供公开历史回放。
 
 ### 4.2 常驻 CLI（`gqcli`）
@@ -116,7 +116,7 @@ dsh plugin --profile web add "$PWD/tools/dsh-generalquarters"
 
 ### 4.4 独立脚本 Bot（`gqbot`）
 
-`cmd/gqbot` 是通过 `gqcli` 协议连接真实服务端的无 LLM 脚本玩家，支持策略 profile：`coral`、`coral_us`、`coral_japan`、`midway_us`、`midway_japan`、`santa_cruz_us`、`santa_cruz_japan`、`marianas_us`、`marianas_japan`、`symmetric_japan`、`default`。`symmetric_japan` 在开局拆出两支水面战斗群，白天以航程优势协同空袭，夜间以水面群主动雷击，并持续向中央北岛投送。
+`cmd/gqbot` 是通过 `gqcli` 协议连接真实服务端的无 LLM 脚本玩家，支持策略 profile：`coral`、`coral_us`、`coral_japan`、`midway_us`、`midway_japan`、`santa_cruz_us`、`santa_cruz_japan`、`marianas_us`、`marianas_japan`、`symmetric_japan`、`symmetric_us`、`default`。对称海域日军保留两支五航母编队的完整护航防空屏，双航母群分轴展开并协同空袭，三支水雷战队与水面炮击舰队夜间主动接敌；美军以两支三航母大队组织密集 CAP、短航程集中反击和运输队避险，双方均持续向各自中央岛屿投送。
 
 ```bash
 go build -o .gq/bin/gqcli ./cmd/gqcli

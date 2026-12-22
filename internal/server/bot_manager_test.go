@@ -39,4 +39,7 @@ func TestBotProfileSelectsMarianasStrategies(t *testing.T) {
 	if got := botProfile("_symmetric", "B"); got != "symmetric_japan" {
 		t.Fatalf("对称海域日军应使用专用策略 symmetric_japan，实际 %s", got)
 	}
+	if got := botProfile("_symmetric", "A"); got != "symmetric_us" {
+		t.Fatalf("对称海域美军应使用专用策略 symmetric_us，实际 %s", got)
+	}
 }

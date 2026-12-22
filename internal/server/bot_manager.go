@@ -219,8 +219,11 @@ func botProfile(scenario, faction string) string {
 		}
 		return "santa_cruz_us"
 	}
-	if scenario == "_symmetric" && faction == "B" {
-		return "symmetric_japan"
+	if scenario == "_symmetric" {
+		if faction == "B" {
+			return "symmetric_japan"
+		}
+		return "symmetric_us"
 	}
 	if scenario == "_marianas" || scenario == "_marianas_historical" {
 		if faction == "B" {

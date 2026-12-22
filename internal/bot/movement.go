@@ -60,8 +60,8 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 			continue
 		}
 
-		if s.symmetricJapan() {
-			intent := s.newSymmetricJapanMovementIntent(snapshot, fleet, carrier, memory.Movements[fleet.FleetID])
+		if s.symmetricJapan() || s.symmetricUS() {
+			intent := s.newSymmetricMovementIntent(snapshot, fleet, carrier, memory.Movements[fleet.FleetID])
 			memory.Movements[fleet.FleetID] = intent
 			if intent.Kind == movementTorpedoRun {
 				engagement = "aggressive"

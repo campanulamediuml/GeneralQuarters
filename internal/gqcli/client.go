@@ -80,7 +80,7 @@ type rpcResult struct {
 
 func NewClient(cfg Config) (*Client, error) {
 	if cfg.ServerURL == "" {
-		cfg.ServerURL = "http://127.0.0.1:8080"
+		cfg.ServerURL = "https://generalquarters.nat100.top"
 	}
 	parsed, err := url.Parse(cfg.ServerURL)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {

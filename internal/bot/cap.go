@@ -128,6 +128,12 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 	for _, fleetID := range fleetIDs {
 		watch := watches[fleetID]
 		desired := carrierCounts[fleetID] * s.profile.CAPPerCarrier
+		if (s.symmetricJapan() || s.symmetricUS()) && s.assignment(fleetID).Role == "main" {
+			coord := marianasUSFleetCoord(snapshot, fleetID)
+			if coord != "" && marianasUSIncomingAir(snapshot, coord, 8) {
+				desired = carrierCounts[fleetID] * (s.profile.CAPPerCarrier + 1)
+			}
+		}
 		if s.marianasHistoricalUSSnapshot(snapshot) && s.assignment(fleetID).Role == "main" {
 			coord := marianasUSFleetCoord(snapshot, fleetID)
 			if coord != "" && marianasUSIncomingAir(snapshot, coord, 6) {
