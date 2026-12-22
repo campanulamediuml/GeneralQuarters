@@ -387,6 +387,9 @@ func (c *Client) summaryLocked() (map[string]any, error) {
 	result["recent_events"] = events
 	if note := c.noteReminderLocked(); note != nil {
 		result["note"] = note
+		if digest, ok := note["plan_digest"]; ok {
+			result["plan_digest"] = digest
+		}
 	}
 	return result, nil
 }

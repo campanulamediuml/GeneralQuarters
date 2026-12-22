@@ -255,7 +255,7 @@ func (c *Client) ready(ctx context.Context, params readyParams) (any, error) {
 		if len(attention) > 0 {
 			object["attention_note"] = "已 ready，本回合命令锁定。这些是 ready 前一直没处理的事项，下个回合请优先处理；它们只是本地摘要推导的提醒，不代表服务端判定"
 		}
-		if note := c.currentNoteReminder(); note["needs_update"] == true {
+		if note := c.currentNoteReminder(); note["needs_update"] == true || note["needs_review"] == true {
 			object["note"] = note
 		}
 	}

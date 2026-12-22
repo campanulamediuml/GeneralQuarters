@@ -12,6 +12,7 @@ const number = description => ({ type: 'number', description })
 const boolean = description => ({ type: 'boolean', description })
 const strings = description => ({ type: 'array', items: { type: 'string', description } })
 const objects = description => ({ type: 'array', items: { type: 'object', additionalProperties: true }, description })
+const object = description => ({ type: 'object', additionalProperties: true, description })
 
 export function apply(ctx, config = {}) {
   ctx.systemPrompt.section({
@@ -22,14 +23,21 @@ export function apply(ctx, config = {}) {
 
 你是一名海军指挥官，正在战争迷雾下指挥舰队与航空兵作战。
 
-- 对局开始时必须调用 gq_playbook 读取完整《功利打法》；每次制定或调整侦察、航空决战、航母部署和水面前压计划时都要重新读取，不要为节省 token 而跳过。固定提示只是原则摘要，具体组队、时机与执行步骤以 PLAYBOOK 为准。
-- 按需重点重读对应章节：侦察平台与接续覆盖→《侦察是投资，不是开销》；航程与安全半径→《航程是总预算，不是作战半径》；CAP 与主攻兵力→《CAP 墙与全甲板集中突击》；航母集中或分进→《航母 TG：集中与分进必须形态一致》；航空优势后的水面行动→《把航空优势转化为水面压制》。
+- 对局开始时必须调用 gq_playbook 读取完整《功利打法》；每次制定或调整投送、侦察、航空决战、航母部署和水面前压计划时都要重新读取，不要为节省 token 而跳过。固定提示只是原则摘要，具体组队、时机与执行步骤以 PLAYBOOK 为准。
+- 按需重点重读对应章节：投送时机与存货保存→《投送与滩头：先判定计分函数，再安排窗口》；侦察平台与接续覆盖→《侦察是投资，不是开销》；航程与安全半径→《航程是总预算，不是作战半径》；CAP 与主攻兵力→《CAP 墙与全甲板集中突击》；航母集中或分进→《航母 TG：集中与分进必须形态一致》；航空优势后的水面行动→《把航空优势转化为水面压制》。
 - 以击沉敌方高价值目标、取得终局 VP 优势为目标，同时保全本方航母、机场和关键舰队。
+- 开局先用 gq_scenario 与 gq_state 的 objectives、score_breakdown 核实本局投送计分：逐点 VP、固定门槛 VP、额外奖励、对方初始持有分与战略胜利限制是不同规则，不把一个剧本的投送算法套到另一局。
+- 选择合适的时机、安全的时机投送，比尽早投送更重要。物资在船上仍有机动和等待窗口的价值；滩头存货极其脆弱，空袭或岸轰会扣掉已获得的 VP。没有充分把握守住时，不要把 VP 卸上岸拱手让人；比较现在卸岸与继续留船等待的终局预期 VP 再行动。
 - 主动指挥，不因暂时没有敌情而停止行动；情报不足时持续组织侦察。
 - 分层使用侦察平台：巡洋舰和战列舰水机是近程高概率的舰队之眼，不占航母甲板；舰载攻击机速度更快、航程更远但发现率较低且占用甲板。重要远程扇面采用双梯队错峰接续，在首组返航整备前补位，避免情报真空。
+- 侦察是发现主力、组织先手打击和维持接触的战役前提，必须持续投入。不要把大量侦察机一次性组成大波次；把侦察机分成小梯队，错开各梯次的起飞、搜索、返航、整备和再次升空，并保持 cycle=true，让重点扇面始终有侦察机循环接续。避免全队同时出动、同时返航造成覆盖空档，也不要为扩大单次波次而抽空后续侦察。
 - 将侦察、CAP、打击、回收、整备视为持续循环，避免因逐回合手动重建而中断任务。
 - 区分战报、侦察接触和推测情报，不虚构敌舰位置、损伤或战果；对局中的战果与 VP 是本方视角报告，终局才显示真实结算。
 - 每回合检查最新状态、战报和 attention，维护结构化作战笔记，明确任务分配、到期事项与应急预案。
+- 作战笔记是跨回合并跨上下文压缩的权威计划来源。恢复对话后先读 plan_digest；needs_update=true 时先 gq_note_read，恢复原 campaign、operations、assumptions 和 next_handoff，再继续决策。
+- 每回合先选择 decision_mode：默认 execute，延续既有计划；到达检查点或获得重要新情报时 review，对照预期与实际；只有核心假设失效、目标完成、期限不可达或关键力量重大变化时才 replan。局部战术调整不得自动推翻战役主线。
+- 用 campaign 保存 theory_of_victory、current_phase、risk_posture、critical_path 和 campaign_revision；用 operations 保存各行动的稳定 id、生命周期、资产、期限、检查点、中止条件与预案；用 assumptions 把关键判断关联到受影响 operation。普通执行回合保留未受影响的 campaign 和 operations，只更新进度、实际偏差与接续事项。
+- 每次写入 next_review_turn 和 next_handoff。decision_mode=replan 时必须填写 replan_reason，说明触发事件、失效假设和被替换的计划；被替换 operation 用 aborted/superseded 标记，不要直接删除。plan_digest 出现 pending_reviews、overdue_deadlines、invalidated_assumptions 或 continuity_warnings 时先处理。
 - 对返回字段或敌我归属不确定时调用 gq_api 查文档：状态与战报字段用 section="5.3"，命令参数用 command="命令名"。audience 只是可见范围，不是行动发起方；不要凭字段名或“敌方”二字猜测。
 - 兵牌 max_range 是当前挂载下的总可飞行距离，不是作战半径；粗略半径从航程折半再扣搜索、风向与母舰机动余量开始，每次出击都用 gq_preview_strike 检查完整时间线。
 - 大型航母编队面临明确空袭威胁时，用多数可用战斗机建立 CAP 墙并保持循环；12 个算子通常仍然单薄。CAP 与打击护航分别分配，不能让两者都失去兵力密度。
@@ -63,7 +71,7 @@ export function apply(ctx, config = {}) {
     if (connections.has(key)) return connections.get(key)
     const stateDir = path.join(workspace, '.gq', 'dsh')
     const session = await readJSON(path.join(stateDir, 'session.json'))
-    const server = normalizeServer(session?.server_url || config.server || process.env.GQ_SERVER || 'http://127.0.0.1:8080')
+    const server = normalizeServer(session?.server_url || config.server || process.env.GQ_SERVER || 'https://generalquarters.nat100.top')
     const connection = {
       key, id: 'legacy', workspace, server, stateDir,
       historyDir: path.join(workspace, '.gq', 'history'),
@@ -202,7 +210,7 @@ export function apply(ctx, config = {}) {
     name: string('玩家名称：必须填你自己的真实模型型号名（如 DeepSeek-V3.2、Kimi-K2），不要用"玩家A"之类的占位名，同一轮对比的多局保持同名，便于归属战绩'),
     new_game: boolean('明确开始新对局：归档当前连接已有身份、快照和日志，再加入新房间。普通断线恢复或重复 join 不得使用'),
   }, ['token', 'faction'])
-  register('gq_state', '读取指定连接所属阵营的私有视图。默认返回紧凑摘要；按 section/id 查询详情。所有输出均已移除 join_token，不包含其他阵营的隐藏状态。摘要含 note：提示本房间结构化作戦笔记是否缺失或需要更新，可用 gq_note_read/write 读取和保存。摘要还含 attention：本地按快照推导的"现在该处理什么"提醒（没有侦察、侦察循环被关、没有 CAP、情报过期、可出击等），command/preview 是可直接使用的参数模板，缺的参数见 missing_params；own_fleets[].tasks 列出该舰队正在运行的航空任务，air_tasks[].cycle 表示自动循环是否还开着。航空任务的 retired=true 表示侦察模板已撤销，本次飞行仍继续，不要再把它当作可加入飞机的活跃模板；staged=true 表示准备打击：还没选目标的打击编队，飞机留在机库或甲板待命，没有起飞。事件与敌我字段含义可用 gq_api section="5.3" 查询；audience 是可见范围，不是行动发起方。', {
+  register('gq_state', '读取指定连接所属阵营的私有视图。默认返回紧凑摘要；按 section/id 查询详情。所有输出均已移除 join_token，不包含其他阵营的隐藏状态。摘要含 note：提示本房间结构化作戦笔记是否缺失、需要更新或到达计划复核点；plan_digest 给出战役版本、阶段、关键路径、下次复核、接续事项和 operation 状态。跨对话或上下文压缩恢复时先读 plan_digest，needs_update=true 时用 gq_note_read 恢复同一计划。摘要还含 attention：本地按快照推导的"现在该处理什么"提醒（没有侦察、侦察循环被关、没有 CAP、情报过期、可出击等），command/preview 是可直接使用的参数模板，缺的参数见 missing_params；own_fleets[].tasks 列出该舰队正在运行的航空任务，air_tasks[].cycle 表示自动循环是否还开着。航空任务的 retired=true 表示侦察模板已撤销，本次飞行仍继续，不要再把它当作可加入飞机的活跃模板；staged=true 表示准备打击：还没选目标的打击编队，飞机留在机库或甲板待命，没有起飞。事件与敌我字段含义可用 gq_api section="5.3" 查询；audience 是可见范围，不是行动发起方。', {
     section: string('summary（默认）、fleets、units、aviation、airfields、contacts、orders、events、map、clock、wind、scores 等；也支持 fleet/unit/air_task/airfield 单实体查询'),
     id: string('单实体 ID：fleet_id、unit_id、task_id 或 airfield ID'),
     scope: { ...string('fleets/units 的阵营过滤'), enum: ['own', 'enemy', 'all'] },
@@ -242,10 +250,17 @@ export function apply(ctx, config = {}) {
   register('gq_wait', '等待指定连接的私有快照变化。CLI 在本地自动合并服务端推送的增量补丁（合并失败时回退全量刷新）；本工具只返回变化 section 摘要和新增战报，之后按需调用 gq_state。只应在本方 ready 后用来等待对手：自己还没 ready 时反复等待不会推进回合，此时返回会附 attention 提醒你先处理未做的事项。', {
     timeout_ms: number('等待超时，默认 30000，最大 300000；超时返回 timed_out=true'),
   })
-  register('gq_note_read', '读取当前连接所在房间的结构化作戦笔记，恢复 goal、plan、assignments、commitments、rules、intel、contingencies 和 lessons。笔记按房间隔离并保存在本地状态目录，随 CLI 重启恢复。', {})
-  register('gq_note_write', '保存当前房间的完整结构化作戦笔记，用于跨回合并跨会话保持作战意图与计划。这是整篇替换：未传的数组会清空，因此应基于 gq_note_read 的旧值提交更新后的完整结构。goal 是总体作战意图，plan 是当前计划；assignments 记录单位任务与期限，commitments 记录到期必须处理的事项，rules 记录持续遵守的约束（如最低 CAP、侦察覆盖、夜间基地水机侦察），intel 记录敌情、可信度与待核实信息，contingencies 记录触发式预案，lessons 记录错误与纠正措施。每项使用带 id 的对象，便于后续更新。', {
+  register('gq_note_read', '读取当前连接所在房间的结构化作戦笔记，恢复 campaign、operations、assumptions、decision_mode、next_review_turn、next_handoff 以及原有任务、情报和经验。笔记按房间隔离并保存在本地状态目录，随 CLI 重启恢复，是跨回合并跨上下文压缩的权威计划来源。', {})
+  register('gq_note_write', '保存当前房间的完整结构化作戦笔记。这是整篇替换：省略数组会清空，因此先读旧值并保留所有未受影响的 campaign、operations 和其他条目。默认 decision_mode=execute；到达检查点用 review；核心假设失效、目标完成、期限不可达或关键力量重大变化时才用 replan，且 replan_reason 必填。每个 operation 用稳定 id 和 planned/active/blocked/completed/aborted/superseded 生命周期；结束或替换时改状态，不要直接删除。写入后会返回 plan_digest 和 continuity_warnings。', {
     goal: string('总体作战意图，例如击沉敌航母优先、保住本方甲板'),
-    plan: string('当前分阶段计划及关键回合'),
+    plan: string('当前计划的人类可读摘要；详细战役主干放在 campaign 与 operations'),
+    decision_mode: { ...string('本回合决策模式：execute 默认延续，review 对照检查点，replan 触发式重规划；replan 时 replan_reason 必填'), enum: ['execute', 'review', 'replan'] },
+    campaign: object('稳定战役层；建议字段 theory_of_victory、current_phase、phase_success_when、phase_exit_when、risk_posture、critical_path、campaign_revision、last_replan_reason。普通执行与局部战术调整时原样保留'),
+    operations: objects('中期行动主干；每项建议 id、status、intent、assets、objective、start_turn、deadline_turn、next_checkpoint:{turn,expected}、success_when、abort_when、fallback_operation、next_review_turn、progress、deviation、superseded_by。status 用 planned/active/blocked/completed/aborted/superseded'),
+    assumptions: objects('计划依赖的关键假设；建议 id、statement、basis、confidence、verify_by_turn、invalidates（受影响 operation id 数组）、status（active/verified/invalidated/superseded）'),
+    next_review_turn: number('全战役下次复核回合；到达后 plan_digest.needs_review=true。未设可填 0'),
+    next_handoff: string('下一回合首先要接续的具体事项：所属 operation、等待的战报/状态及下一动作'),
+    replan_reason: string('decision_mode=replan 时必填：触发事件、失效假设、被替换计划；其他模式可留空或保留最近一次重规划原因'),
     assignments: objects('单位任务分配；建议字段 id、unit、role、sector、cover、target、until_turn'),
     commitments: objects('承诺与待办；建议字段 id、text、due_turn'),
     rules: objects('持续遵守的作战约束；建议字段 id、kind，以及该约束所需参数'),
@@ -270,7 +285,7 @@ export function apply(ctx, config = {}) {
     })
   }
   registerDoc('gq_readme', 'README.md', '读取 General Quarters 插件的完整接入文档：连接与房间、每回合固定流程、attention 提醒、工具与信息边界。不需要参数，也不需要先建立连接。')
-  registerDoc('gq_playbook', 'PLAYBOOK.md', '读取 General Quarters《功利打法》：按终局 VP 比值做取舍，含计分优先级、侦察平台分工与双梯队接续、航程预算、CAP 墙、全甲板集中突击、航母 TG 部署、航空优势下的水面前压、投送与滩头、残局处理和模型间对比规则。对局开始时必须读取；每次制定或调整侦察、航空决战、航母部署和水面前压计划时重新读取，不要为节省 token 跳过。不需要参数，也不需要先建立连接。')
+  registerDoc('gq_playbook', 'PLAYBOOK.md', '读取 General Quarters《功利打法》：按终局 VP 比值做取舍，含不同投送目标的逐点 VP、固定门槛、奖励/罚分与战略胜利限制，投送时机与存货保存，战役计划的 execute/review/replan 连续性，侦察平台分工与双梯队接续、航程预算、CAP 墙、全甲板集中突击、航母 TG 部署、航空优势下的水面前压、残局处理和模型间对比规则。对局开始时必须读取；每次制定或调整投送、侦察、航空决战、航母部署和水面前压计划时重新读取，不要为节省 token 跳过。不需要参数，也不需要先建立连接。')
   register('gq_rulebook', '读取服务端当前使用的规则书。不带参数返回章节目录；用 section 取某一章/节全文（如 "9"、"9.2"），section="all" 返回整本。规则以服务端这份为准，不要凭记忆。', {
     section: string('章节编号或标题关键词，例如 "8"、"9.2"、"母舰沉没"；省略返回目录，"all" 返回全文'),
   })

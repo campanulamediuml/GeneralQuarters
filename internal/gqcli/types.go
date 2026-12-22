@@ -83,14 +83,21 @@ type waitParams struct {
 }
 
 type noteWriteParams struct {
-	Goal          string           `json:"goal"`
-	Plan          string           `json:"plan"`
-	Assignments   []map[string]any `json:"assignments"`
-	Commitments   []map[string]any `json:"commitments"`
-	Rules         []map[string]any `json:"rules"`
-	Intel         []map[string]any `json:"intel"`
-	Contingencies []map[string]any `json:"contingencies"`
-	Lessons       []map[string]any `json:"lessons"`
+	Goal           string           `json:"goal"`
+	Plan           string           `json:"plan"`
+	DecisionMode   string           `json:"decision_mode"`
+	Campaign       map[string]any   `json:"campaign"`
+	Operations     []map[string]any `json:"operations"`
+	Assumptions    []map[string]any `json:"assumptions"`
+	NextReviewTurn int              `json:"next_review_turn"`
+	NextHandoff    string           `json:"next_handoff"`
+	ReplanReason   string           `json:"replan_reason"`
+	Assignments    []map[string]any `json:"assignments"`
+	Commitments    []map[string]any `json:"commitments"`
+	Rules          []map[string]any `json:"rules"`
+	Intel          []map[string]any `json:"intel"`
+	Contingencies  []map[string]any `json:"contingencies"`
+	Lessons        []map[string]any `json:"lessons"`
 }
 
 type rulebookParams struct {

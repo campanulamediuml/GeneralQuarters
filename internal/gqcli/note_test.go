@@ -16,6 +16,12 @@ import (
 const testStructuredNote = `{
 	"goal":"击沉敌航母优先，保住本方甲板",
 	"plan":"T40 前找到敌主力，T42 前后全甲板出击",
+	"decision_mode":"review",
+	"campaign":{"theory_of_victory":"击沉敌航母后保住 VP 优势","current_phase":"carrier_decision","risk_posture":"decisive","critical_path":["op-main-strike"],"campaign_revision":3},
+	"operations":[{"id":"op-main-strike","status":"active","intent":"集中主力突击敌航母","assets":["TF16","TF17"],"deadline_turn":50,"next_checkpoint":{"turn":42,"expected":"敌航母保持四级接触"},"next_review_turn":42,"progress":"打击编队整备中"}],
+	"assumptions":[{"id":"asm-contact","statement":"T42 前仍能跟踪敌航母","basis":"当前四级接触","confidence":"medium","verify_by_turn":42,"invalidates":["op-main-strike"],"status":"active"}],
+	"next_review_turn":42,
+	"next_handoff":"先检查 op-main-strike 的接触与整备进度",
 	"assignments":[
 		{"id":"a1","unit":"R3","role":"search","sector":"040-080","until_turn":45},
 		{"id":"a2","unit":"CAP-2","role":"cap","cover":"TF16"},
@@ -70,14 +76,24 @@ func TestStructuredNoteRoundTripIsPerRoomAndPersistent(t *testing.T) {
 	if len(note["contingencies"].([]map[string]any)) != 1 || len(note["lessons"].([]map[string]any)) != 1 {
 		t.Fatalf("预案或经验没有保存：%#v", note)
 	}
+	campaign := note["campaign"].(map[string]any)
+	operations := note["operations"].([]map[string]any)
+	assumptions := note["assumptions"].([]map[string]any)
+	if note["decision_mode"] != "review" || campaign["campaign_revision"] != float64(3) || len(operations) != 1 || operations[0]["id"] != "op-main-strike" || len(assumptions) != 1 || note["next_handoff"] == "" {
+		t.Fatalf("连续规划字段没有完整保存：%#v", note)
+	}
 
 	summary, err := client.state(context.Background(), stateParams{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	reminder := summary.(map[string]any)["note"].(map[string]any)
-	if reminder["needs_update"] != false || reminder["reason"] != "current" {
-		t.Fatalf("当回合写入后不应再催更：%#v", reminder)
+	if reminder["needs_update"] != false || reminder["reason"] != "current" || reminder["needs_review"] != false {
+		t.Fatalf("当回合写入后不应再催更或复核：%#v", reminder)
+	}
+	digest := summary.(map[string]any)["plan_digest"].(map[string]any)
+	if digest["active_operations"] != 1 || digest["current_phase"] != "carrier_decision" || digest["next_handoff"] == "" {
+		t.Fatalf("状态摘要没有返回连续计划摘要：%#v", digest)
 	}
 
 	if err := client.replaceSnapshot(noteTestSnapshot("room-b", 3), false); err != nil {
@@ -140,6 +156,12 @@ func TestNoteValidationAndEmptyRead(t *testing.T) {
 	}
 	if _, err := client.call(context.Background(), Request{Method: "gq_note_write", Params: json.RawMessage(`{"goal":"目标","plan":"计划","content":"旧自由文本"}`)}); err == nil {
 		t.Fatal("未知顶层字段不应被静默接受")
+	}
+	if _, err := client.call(context.Background(), Request{Method: "gq_note_write", Params: json.RawMessage(`{"goal":"目标","plan":"计划","decision_mode":"replan"}`)}); err == nil {
+		t.Fatal("重规划缺少原因时不应写入")
+	}
+	if _, err := client.call(context.Background(), Request{Method: "gq_note_write", Params: json.RawMessage(`{"goal":"目标","plan":"计划","operations":[{"status":"active"}]}`)}); err == nil {
+		t.Fatal("operation 缺少稳定 id 时不应写入")
 	}
 	reminder := client.currentNoteReminder()
 	if reminder["needs_update"] != true || reminder["reason"] != "missing" {
@@ -238,5 +260,61 @@ func TestReadyRemindsOnlyWhenNoteNeedsUpdate(t *testing.T) {
 	note := stale.(map[string]any)["note"].(map[string]any)
 	if note["reason"] != "stale_turn" || note["needs_update"] != true {
 		t.Fatalf("旧笔记应在 ready 回执中提醒：%#v", stale)
+	}
+}
+
+func TestNotePlanReviewAndContinuityWarnings(t *testing.T) {
+	client := newStateTestClient(t)
+	if err := client.replaceSnapshot(noteTestSnapshot("room-plan", 40), true); err != nil {
+		t.Fatal(err)
+	}
+	params := noteWriteParams{
+		Goal: "守住中央投送点", Plan: "主力按关键路径推进", DecisionMode: "review",
+		Campaign: map[string]any{"current_phase": "approach", "campaign_revision": 2},
+		Operations: []map[string]any{
+			{"id": "op-main", "status": "active", "assets": []string{"TF16"}, "deadline_turn": 40, "next_review_turn": 41},
+			{"id": "op-reserve", "status": "planned", "assets": []string{"TF16"}},
+		},
+		Assumptions: []map[string]any{
+			{"id": "asm-window", "status": "active", "verify_by_turn": 41},
+			{"id": "asm-invalid", "status": "invalidated"},
+		},
+		NextReviewTurn: 41, NextHandoff: "复核主力航渡窗口",
+	}
+	written, err := client.noteWrite(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if warnings := written.(map[string]any)["continuity_warnings"].([]string); len(warnings) != 1 {
+		t.Fatalf("重复分配资产应产生一条提醒：%#v", written)
+	}
+	if err := client.replaceSnapshot(noteTestSnapshot("room-plan", 41), false); err != nil {
+		t.Fatal(err)
+	}
+	reminder := client.currentNoteReminder()
+	digest := reminder["plan_digest"].(map[string]any)
+	if reminder["needs_review"] != true || len(digest["pending_reviews"].([]string)) != 3 || len(digest["overdue_deadlines"].([]string)) != 1 || len(digest["invalidated_assumptions"].([]string)) != 1 {
+		t.Fatalf("到期检查点、期限与假设没有进入计划摘要：%#v", reminder)
+	}
+	replanned, err := client.noteWrite(noteWriteParams{
+		Goal: params.Goal, Plan: "转向防守第二投送点", DecisionMode: "replan",
+		ReplanReason:   "原航渡窗口已不可达，op-main 与 op-reserve 由新防守行动替换",
+		Operations:     []map[string]any{{"id": "op-defense", "status": "active", "assets": []string{"TF17"}}},
+		NextReviewTurn: 45, NextHandoff: "建立第二投送点防御",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	warnings := replanned.(map[string]any)["continuity_warnings"].([]string)
+	if len(warnings) != 2 {
+		t.Fatalf("两个未结束 operation 无故消失都应提醒：%#v", replanned)
+	}
+	summary, err := client.state(context.Background(), stateParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	persisted := summary.(map[string]any)["plan_digest"].(map[string]any)["continuity_warnings"].([]string)
+	if len(persisted) != 2 {
+		t.Fatalf("连续性提醒没有随笔记保存：%#v", summary)
 	}
 }

@@ -65,6 +65,17 @@ async function healthServer(t) {
   return `http://127.0.0.1:${address.port}`
 }
 
+test('bridge 未配置服务器时默认连接正式服务器', async t => {
+  const previous = process.env.GQ_SERVER
+  delete process.env.GQ_SERVER
+  t.after(() => {
+    if (previous === undefined) delete process.env.GQ_SERVER
+    else process.env.GQ_SERVER = previous
+  })
+  const bridge = await fixture(t)
+  assert.equal(bridge.server, 'https://generalquarters.nat100.top')
+})
+
 test('常驻进程复用且并发响应按 id 匹配', async t => {
   const bridge = await fixture(t)
   const [slow, fast] = await Promise.all([
@@ -119,6 +130,12 @@ test('DSH 插件注入海军指挥官人格并注册受约束的 GQ 工具', asy
   assert.match(commander, /不要为节省 token 而跳过/)
   assert.match(commander, /《把航空优势转化为水面压制》/)
   assert.match(commander, /维护结构化作战笔记/)
+  assert.match(commander, /plan_digest/)
+  assert.match(commander, /decision_mode/)
+  assert.match(commander, /decision_mode=replan/)
+  assert.match(commander, /replan_reason/)
+  assert.match(commander, /局部战术调整不得自动推翻战役主线/)
+  assert.match(commander, /投送计分/)
   assert.match(commander, /对返回字段或敌我归属不确定时调用 gq_api/)
   assert.match(commander, /section="5.3"/)
   assert.match(commander, /audience 只是可见范围/)
@@ -160,10 +177,15 @@ test('DSH 插件注入海军指挥官人格并注册受约束的 GQ 工具', asy
   const noteWrite = tools.find(tool => tool.name === 'gq_note_write')
   assert.deepEqual(noteWrite.parameters.required, ['goal', 'plan'])
   assert.deepEqual(Object.keys(noteWrite.parameters.properties).sort(), [
-    'assignments', 'commitments', 'connection_id', 'contingencies', 'goal', 'intel', 'lessons', 'plan', 'rules',
+    'assignments', 'assumptions', 'campaign', 'commitments', 'connection_id', 'contingencies', 'decision_mode', 'goal',
+    'intel', 'lessons', 'next_handoff', 'next_review_turn', 'operations', 'plan', 'replan_reason', 'rules',
   ])
   assert.match(noteWrite.description, /整篇替换/)
-  assert.match(tools.find(tool => tool.name === 'gq_state').description, /note/)
+  assert.match(noteWrite.description, /replan_reason 必填/)
+  assert.deepEqual(noteWrite.parameters.properties.decision_mode.enum, ['execute', 'review', 'replan'])
+  assert.match(noteWrite.parameters.properties.operations.description, /deadline_turn/)
+  assert.match(noteWrite.parameters.properties.assumptions.description, /invalidates/)
+  assert.match(tools.find(tool => tool.name === 'gq_state').description, /plan_digest/)
   await dispose()
 })
 
@@ -195,6 +217,14 @@ test('文档工具无需连接即可读取 README 与 PLAYBOOK', async () => {
   assert.match(playbook.content, /集中与分进必须形态一致/)
   assert.match(playbook.content, /把航空优势转化为水面压制/)
   assert.match(playbook.content, /双方航空兵都损失惨重，不等于双方应该同时停手/)
+  assert.match(playbook.content, /per_unit_vp > 0/)
+  assert.match(playbook.content, /bonus_vp=true/)
+  assert.match(playbook.content, /penalty_vp > 0/)
+  assert.match(playbook.content, /contested_vp=true/)
+  assert.match(playbook.content, /中途岛是 20 点门槛给日军额外 40 VP/)
+  assert.match(playbook.content, /圣克鲁斯和对称海域是现存物资逐点计分/)
+  assert.match(playbook.content, /默认执行，触发式重规划/)
+  assert.match(playbook.content, /replan_reason/)
   await dispose()
 })
 
@@ -243,6 +273,7 @@ test('工作区而非 session ID 决定常驻 CLI 和身份目录', async t => {
   assert.notEqual(a.pid, b.pid)
   assert.equal(a.cwd, workspaceA)
   assert.equal(b.cwd, workspaceB)
+  assert.equal(a.server, process.env.GQ_SERVER || 'https://generalquarters.nat100.top')
   assert.equal(a.stateDir, path.join(workspaceA, '.gq', 'dsh'))
   assert.equal(b.stateDir, path.join(workspaceB, '.gq', 'dsh'))
 })

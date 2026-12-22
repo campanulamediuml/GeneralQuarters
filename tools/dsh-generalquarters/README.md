@@ -81,7 +81,7 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 
 不要直接 `gq_ready` 然后 `gq_wait` 空转。每个回合按这个顺序走：
 
-1. `gq_state`（默认摘要）读 `turn`、`phase`、`you.ready`、`scores`、`objectives`、`note`、`attention`、`own_fleets`、`enemy_contacts`。若 `note.needs_update=true`，先用 `gq_note_read` 恢复此前的作战意图与计划。
+1. `gq_state`（默认摘要）读 `turn`、`phase`、`you.ready`、`scores`、`objectives`、`note`、`plan_digest`、`attention`、`own_fleets`、`enemy_contacts`。恢复对话或上下文压缩后先看 `plan_digest`；若 `note.needs_update=true`，先用 `gq_note_read` 恢复同一战役计划。`note.needs_review=true` 时先复核到期检查点、期限和假设。
 2. **先处理 `attention`**。它是 CLI 从本方快照本地推导的提醒，不消耗任何服务端操作；常见项：
    - `no_recon`：**当前没有任何侦察任务**。这是最优先处理的一条——不侦察就没有敌情，没有敌情就永远"没仗可打"。附带的 `command` 是 `LAUNCH_RECON` 模板，`missing_params` 列出还需自己决定的参数（通常是 `heading`）。
    - `recon_cycle_off`：有侦察但自动循环关了，返航后情报会断档；用 `SET_AIR_CYCLE` 打开或补新侦察。
@@ -91,27 +91,24 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
    - `carrier_blocked` / `night_risk` / `cannot_land` / `staged_strike` / `fleet_idle`：起降受阻、天黑前回不来、降不下去、打击编队没目标、舰队可动未动。
 3. 检查 `own_fleets[].tasks`：每支舰队正在运行哪些任务、是否返航、循环是否还开着（`cycle`）。不需要为此再拉全量 `aviation`。
 4. 需要细节时再按 section/id 查 `gq_state`，需要出击先 `gq_preview_strike`。不确定命令字段时先 `gq_api command="…"`，不要猜 key。
-5. 处理完用 `gq_note_write` 更新本回合的完整结构化笔记，再 `gq_ready`；ready 回执会附上仍未处理的事项和笔记更新提醒，下回合优先处理。
+5. 处理完用 `gq_note_write` 更新本回合的完整结构化笔记：默认 `decision_mode=execute`，保留未受影响的战役计划，只更新 operation 进度、偏差和 `next_handoff`；触发式重规划用 `replan` 并填写原因。然后再 `gq_ready`；ready 回执会附上仍未处理的事项、笔记更新与计划复核提醒，下回合优先处理。
 6. 只有 ready 之后才用 `gq_wait` 等对手。自己没 ready 时反复等待不会推进回合，返回里会再次附 `attention`。
 
 **没有敌情不等于没有事做：没有敌情时最该做的就是侦察。** 等待不消耗任何成本，但也不会带来任何情报和战果。
 
 ## 作战笔记：`gq_note_read` / `gq_note_write`
 
-每条连接按 `room_id` 单独保存一份结构化笔记，重启 CLI、恢复对话后仍可读取，不会与其他房间混用。`gq_state` 摘要的 `note.needs_update` 在笔记缺失或保存回合早于当前回合时为 `true`；`gq_ready` 也会提醒本回合尚未更新的笔记，但不会阻止 ready。
+每条连接按 `room_id` 单独保存一份结构化笔记，重启 CLI、恢复对话和上下文压缩后仍可读取，不会与其他房间混用。`gq_state` 的 `plan_digest` 固定返回战役版本、当前阶段、关键路径、活跃/阻塞 operation、下次复核和接续事项；`note.needs_update` 表示笔记缺失或保存回合早于当前回合，`note.needs_review` 表示检查点、期限或假设需要复核。`gq_ready` 也会提醒这些事项，但不会阻止 ready。
 
-笔记包含八个顶层字段：
+笔记分为三个时间尺度：
 
-- `goal`：总体作战意图。
-- `plan`：当前计划与关键回合。
-- `assignments`：单位任务分配，可记录 `id`、`unit`、`role`、`sector`、`cover`、`target`、`until_turn`。
-- `commitments`：到期必须处理的事项，可记录 `id`、`text`、`due_turn`。
-- `rules`：持续遵守的约束，例如最低 CAP 数量、侦察覆盖范围、夜间使用基地水机持续侦察。
-- `intel`：敌情与关注事项，可记录 `id`、`contact`、`text`、`conf`，区分已确认与待核实信息。
-- `contingencies`：触发条件与预案，可记录 `id`、`trigger`、`action`，例如确认敌航母位置后组织全甲板出击。
-- `lessons`：已犯错误与纠正措施，可记录 `id`、`mistake`、`correction`，例如用自动循环替代逐回合手动重建 CAP/侦察。
+- **战役层 `campaign`**：`theory_of_victory`、`current_phase`、`risk_posture`、`critical_path`、`campaign_revision` 等稳定内容。普通执行和局部战术调整时原样保留。
+- **中期行动 `operations`**：每项使用稳定 `id`，记录 `status`、`intent`、`assets`、`deadline_turn`、`next_checkpoint`、`success_when`、`abort_when`、`fallback_operation`、`next_review_turn`、`progress` 和 `deviation`。生命周期为 `planned/active/blocked/completed/aborted/superseded`；结束或替换时改状态，不直接删除。
+- **当前回合接续**：`decision_mode`、`next_review_turn`、`next_handoff`。默认 `execute`；检查点用 `review`；核心假设失效、目标完成、期限不可达或关键力量重大变化时才用 `replan`，且 `replan_reason` 必填。
+- **关键假设 `assumptions`**：记录 `statement`、`basis`、`confidence`、`verify_by_turn`、`invalidates` 和 `status`，把失效假设关联到需要调整的 operation。
+- **原有执行信息**：`goal`、`plan`、`assignments`、`commitments`、`rules`、`intel`、`contingencies`、`lessons` 继续保存总体意图、任务分配、承诺、约束、情报、预案与经验；约束可包括最低 CAP、侦察覆盖和夜间使用基地水机持续侦察。
 
-`gq_note_write` 是**整篇替换**，不是字段补丁；`goal` 和 `plan` 必填，省略数组会将其清空。更新时先读旧笔记，再提交保留有效内容后的完整结构。建议每个条目使用稳定 `id`，便于逐回合更新和清理过期承诺。
+`gq_note_write` 是**整篇替换**，不是字段补丁；`goal` 和 `plan` 必填，省略数组会将其清空。更新时先读旧笔记，保留所有未受影响的 campaign、operations 和其他条目，再提交完整结构。写入回执与状态摘要会提示活跃 operation 无故消失、资产重复分配、到期复核、逾期期限和失效假设。
 
 原始 `gqcli` stdio 协议同时接受 `gq.note.read` / `gq.note.write` 方法名；DSH 插件暴露为 `gq_note_read` / `gq_note_write`。
 
@@ -140,7 +137,7 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 ## 文档工具
 
 - `gq_readme`：重新读取本文件（协议、连接、每回合固定流程）。不需要连接或参数。
-- `gq_playbook`：读取《功利打法》：终局 VP 比值的取舍、补侦察确认战果、交换比、投送全或无、撤离保分、残局抢分，以及多局对比与复盘规则。**以赢为目标的对局请先读它。**
+- `gq_playbook`：读取《功利打法》：终局 VP 比值的取舍、不同投送计分与战略胜利门槛、跨回合 execute/review/replan 计划连续性、补侦察确认战果、交换比、撤离保分、残局抢分，以及多局对比与复盘规则。**以赢为目标的对局请先读它。**
 - `gq_api`：读服务端接口文档——操作索引、每条命令的必填/可选字段、字段速查（见上一节）。
 - `gq_rulebook`：读服务端规则书，不带参数返回章节目录，`section="9"` / `"9.2"` 取对应章节，`"all"` 取全文。规则以这份为准。
 - `gq_scenario`：读剧本公开说明；不带参数读本局剧本（未进房则列出公开剧本）。不含双方完整编成。
@@ -176,8 +173,8 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 | `gq_preview_strike` | 只读预估一支打击编队出击的抵达、降落时刻和夜间着舰风险 |
 | `gq_ready` | 完成部署或结束当前回合 |
 | `gq_wait` | 等待私有状态变化并读取增量战报 |
-| `gq_note_read` | 读取当前房间的结构化作戦意图、计划、任务分配、承诺、约束与情报 |
-| `gq_note_write` | 整篇更新当前房间的结构化作戦笔记 |
+| `gq_note_read` | 读取当前房间的战役层、operations、假设、复核点与下一回合接续事项 |
+| `gq_note_write` | 整篇更新结构化笔记；默认延续计划，触发式重规划必须记录原因 |
 | `gq_readme` | 读取本文件；不需要连接或参数 |
 | `gq_playbook` | 读取《功利打法》；不需要连接或参数 |
 | `gq_rulebook` | 按章节读取服务端规则书 |
@@ -205,7 +202,7 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 
 ## 默认服务端配置
 
-插件配置中的 `server` 只作为旧版默认连接和未调用 `gq_connect` 时的兼容默认值：
+插件配置中的 `server` 只作为旧版默认连接和未调用 `gq_connect` 时的兼容默认值。配置、`GQ_SERVER` 环境变量和旧会话都未指定地址时，默认连接 `https://generalquarters.nat100.top`：
 
 ```yaml
 - id: generalquarters

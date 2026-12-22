@@ -16,7 +16,7 @@ export class GQCLIBridge {
   constructor(options = {}) {
     this.cliPath = options.cliPath || process.env.GQ_CLI_PATH || 'gqcli'
     this.cliArgs = options.cliArgs || []
-    this.server = options.server || process.env.GQ_SERVER || 'http://127.0.0.1:8080'
+    this.server = options.server || process.env.GQ_SERVER || 'https://generalquarters.nat100.top'
     this.cwd = options.cwd || process.cwd()
     this.stateDir = options.stateDir || path.join(
       options.stateRoot || process.env.GQ_DSH_STATE_ROOT || path.join(this.cwd, '.gq', 'dsh'),
