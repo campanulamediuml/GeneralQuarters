@@ -667,7 +667,7 @@ func airfieldCAPGroups(state State, defender, coord string) [][]*AirUnit {
 func airfieldHeavyAA(state *State, attackers []*AirUnit, airfield *Airfield, report *AirCombatReport) []EngineEvent {
 	events := []EngineEvent{}
 	chance := aaHitChance(*state, airfield.Coord, true, airfield.Faction)
-	// 规则书 9.7：整数部分逐点判定，小数部分按百分比概率追加一次判定。
+	// 规则书 11.7：整数部分逐点判定，小数部分按百分比概率追加一次判定。
 	shots := rollFractionalCount(state, airfield.HeavyAA)
 	for ; shots > 0; shots-- {
 		if probabilityRoll(&state.RNGState) < chance {
@@ -2323,7 +2323,7 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 	// 校正一次目标，再朝它飞。以前只在抵达之后才校正，于是整队对着旧坐标飞一整段、
 	// 扑空、再掉头去追——白扔航程，还经常追不上。
 	events := []EngineEvent{}
-	// 已经接敌成功的陆基编队：本回合进入目标上空并发动空袭（与舰载编队一致，规则书 9.2）。
+	// 已经接敌成功的陆基编队：本回合进入目标上空并发动空袭（与舰载编队一致，规则书 11.2）。
 	if aircraft.Engaged && !aircraft.Returning {
 		for _, member := range members {
 			if member.Status == "attack" && !member.Returning && member.Coord != member.TargetCoord && member.TargetCoord != "" {
@@ -2397,7 +2397,7 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 	}
 	events = append(events, retargetGroundStrikeToContact(state, aircraft, members)...)
 	if isAirfieldTarget {
-		// 机场为固定目标：抵达后直接标记已接敌，下一回合发起对地攻击或清滩（规则书 9.2）。
+		// 机场为固定目标：抵达后直接标记已接敌，下一回合发起对地攻击或清滩（规则书 11.2）。
 		for _, member := range members {
 			member.Engaged = true
 		}
@@ -2409,7 +2409,7 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 	if aircraft.Engaged {
 		return events
 	}
-	// 接敌失败：沿航向继续搜索移动，移动后再次判定接敌（规则书 9.2）。
+	// 接敌失败：沿航向继续搜索移动，移动后再次判定接敌（规则书 11.2）。
 	for _, member := range members {
 		member.OpportunityAttack = !member.Returning && !member.Bombed
 	}
@@ -2426,7 +2426,7 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 }
 
 // interceptGroundStrike 让一支还在途中的陆基打击编队接受敌方雷达发现判定和 CAP 前出拦截，
-// 规则与舰载打击编队完全一致（规则书 9.3：对"每个来袭编队"判定，没有把陆基编队排除在外）。
+// 规则与舰载打击编队完全一致（规则书 11.3：对"每个来袭编队"判定，没有把陆基编队排除在外）。
 // 以前这一步只接在舰载路径上，陆基空袭从不触发 CAP 前出，"提前发现 → 损管 +1"也从不生效。
 //
 // 拦截按舰载机算子结算：先把机场算子投影进 state.Aircraft，打完把损伤、撤退、
@@ -4003,7 +4003,7 @@ func bombardFleet(state *State, fleetID string, airfield *Airfield) []EngineEven
 			}
 		}
 	}
-	// 岸轰后仅参与岸轰的舰船获得 4 点混乱，必须等混乱衰减完才能再次岸轰（规则书 10.4）。
+	// 岸轰后仅参与岸轰的舰船获得 4 点混乱，必须等混乱衰减完才能再次岸轰（规则书 12.4）。
 	for _, ship := range firedShips {
 		if ship != nil {
 			ship.Confusion += 4

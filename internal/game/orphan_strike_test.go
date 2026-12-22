@@ -2,7 +2,7 @@ package game
 
 import "testing"
 
-// 规则书 7.9：母舰沉没不召回已经在路上的打击编队，按原任务打完再走备降流程。
+// 规则书 9.5：母舰沉没不召回已经在路上的打击编队，按原任务打完再走备降流程。
 func TestOrphanStrikeKeepsFlyingToTarget(t *testing.T) {
 	state := sandboxState(t)
 	origin := state.Units["b-cv-01"]

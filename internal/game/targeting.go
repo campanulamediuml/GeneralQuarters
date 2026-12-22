@@ -235,7 +235,7 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 	// 之后既不在 TargetCoord 上、接敌标记也还在，形成"永远接敌但永远不打"的死循环。
 	events := []EngineEvent{}
 	if aircraft.Engaged && !aircraft.Returning {
-		// 上回合在相距 1 hex 处接敌成功的编队，本回合进入目标上空再发起空袭（规则书 9.2）。
+		// 上回合在相距 1 hex 处接敌成功的编队，本回合进入目标上空再发起空袭（规则书 11.2）。
 		for _, member := range members {
 			if member.Status == "attack" && !member.Returning && member.Coord != member.TargetCoord && member.TargetCoord != "" {
 				member.Coord = member.TargetCoord
@@ -271,7 +271,7 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 		if member.Returning || member.Status != "attack" || member.Coord == member.TargetCoord || alreadyInEngageRange {
 			continue
 		}
-		// 每回合按机种走 1–2 hex（规则书 8.1），若中途进入目标舰队 1 hex 范围即停步判接敌（规则书 9.2）。
+		// 每回合按机种走 1–2 hex（规则书 9.8），若中途进入目标舰队 1 hex 范围即停步判接敌（规则书 11.2）。
 		for steps := 0; steps < taskStepsThisTurn(*state, aircraft) && member.Coord != member.TargetCoord; steps++ {
 			next := nextFlightCoord(*state, member, member.TargetCoord)
 			if next == "" {
@@ -309,10 +309,10 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 				events = append(events, tryEngage(state, aircraft, aircraft.Coord)...)
 			}
 			if aircraft.Engaged {
-				// 接敌成功的这一回合停在当前位置（1 hex 外或同格），下一回合进入目标上空发起空袭（规则书 9.2）。
+				// 接敌成功的这一回合停在当前位置（1 hex 外或同格），下一回合进入目标上空发起空袭（规则书 11.2）。
 				return events
 			}
-			// 接敌失败：沿当前航向继续搜索移动，移动后再次判定接敌（规则书 9.2）。
+			// 接敌失败：沿当前航向继续搜索移动，移动后再次判定接敌（规则书 11.2）。
 			budget := taskStepsThisTurn(*state, aircraft) - stepsUsed[aircraft.ID]
 			if budget < 0 {
 				budget = 0

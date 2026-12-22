@@ -400,7 +400,7 @@ func detectAirTaskByRadar(state *State, observer string, source Aircraft) []Engi
 	return nil
 }
 
-// airVisibilityFactor 是来袭编队规模对雷达发现率的系数（规则书 9.3）：
+// airVisibilityFactor 是来袭编队规模对雷达发现率的系数（规则书 11.3）：
 // 单机只有表值的 10%，每多一架吃掉剩余差距的 5%，渐近表值的 85%。
 func airVisibilityFactor(count int) float64 {
 	if count < 1 {

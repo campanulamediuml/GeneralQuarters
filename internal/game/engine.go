@@ -1700,7 +1700,7 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 	// 潜艇：先按 1d6 相位随机巡逻，再结算同格潜艇战/反潜作业（规则书〈猎杀潜航〉）。
 	AdvanceSubmarines(state)
 	events = append(events, ResolveSubmarinePhase(state)...)
-	// 朝向已定，按风向与在航操作点数重算甲板作业长度；本回合起降容量以此为基准（规则书 13.4）。
+	// 朝向已定，按风向与在航操作点数重算甲板作业长度；本回合起降容量以此为基准（规则书 5.4）。
 	prepareWindAndHeadingForTurn(state, orders)
 	RefreshDeckLengths(state)
 	events = append(events, AdvanceShipConditions(state)...)
@@ -1849,7 +1849,7 @@ func ResolveOrders(state *State, orders []Order) []EngineEvent {
 	events = append(events, settleDayNightAtTurnEnd(state)...)
 	// 回合结束：到期进水在下一回合结束时修复（规则书 6.5）。
 	ResolveTurnEndFlooding(state)
-	// 回合结束：动态天气与风场按规则书结算顺序在回合末推进（规则书 2.2、13.2、13.3）。
+	// 回合结束：动态天气与风场按规则书结算顺序在回合末推进（规则书 2.2、5.2、5.3）。
 	events = append(events, StepWeather(state)...)
 	events = append(events, StepWind(state)...)
 	// 胜利条件（DESIGN.md 49 行）：每回合结算后统一判定一次。

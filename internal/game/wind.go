@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// —— 风向、在航操作点数与甲板作业（规则书 13.4）——
+// —— 风向、在航操作点数与甲板作业（规则书 5.4）——
 //
 // 风向按气象惯例记录来向（SE = 风从东南吹来，吹向西北）。
 // 舰艏与风的夹角分四档：para 逆风、ortho 侧逆风（60°）、meta 侧顺风（120°）、same 顺风（180°）。
@@ -476,7 +476,7 @@ func updateOverparkLocks(state *State) {
 		overparked := deckUsed(*state, unit.ID) > unit.Deck.BaseLength
 		unit.Deck.OverparkLocked = overparked
 		if overparked {
-			// 超停算子立即用空闲升降机下降（规则书 13.4）：下回合未降完前锁定起降。
+			// 超停算子立即用空闲升降机下降（规则书 5.4）：下回合未降完前锁定起降。
 			for _, elevator := range unit.Deck.Elevators {
 				if elevator == nil || elevator.Status != "idle" || deckUsed(*state, unit.ID) <= unit.Deck.BaseLength {
 					continue

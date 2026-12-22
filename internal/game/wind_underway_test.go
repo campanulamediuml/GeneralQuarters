@@ -2,7 +2,7 @@ package game
 
 import "testing"
 
-// —— 规则书 13.4：在航操作点数与双轨甲板模型 ——
+// —— 规则书 5.4：在航操作点数与双轨甲板模型 ——
 
 func windUnderwayState(relation string, underway bool) (State, *Unit) {
 	state := State{

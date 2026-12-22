@@ -65,12 +65,12 @@ func engageChanceForFormation(state State, faction, coord, fleetID, fleetCoord s
 	}
 	for _, unit := range enemy {
 		if EnsureDamage(&unit).Fire != "" {
-			return 100 // 规则书 9.2：目标舰队有起火舰船时直接接敌成功
+			return 100 // 规则书 11.2：目标舰队有起火舰船时直接接敌成功
 		}
 	}
 	for _, unit := range enemy {
 		if EnsureDamage(&unit).OilLeak {
-			chance += 50 // 规则书 9.2：目标舰队有漏油舰船 +50%（按舰队计一次）
+			chance += 50 // 规则书 11.2：目标舰队有漏油舰船 +50%（按舰队计一次）
 			break
 		}
 	}
@@ -243,7 +243,7 @@ func tryEngage(state *State, source Aircraft, coord string) []EngineEvent {
 	}
 	// 接敌成功：情报直逼 4，并记录下一回合进入目标上空
 	members := fleetMembers(state, fleetID)
-	// 接敌成功：情报直接 4 级（规则书 9.2），同样不进每回合 +1 的节奏。
+	// 接敌成功：情报直接 4 级（规则书 11.2），同样不进每回合 +1 的节奏。
 	raiseContactToMax(state, aircraft.Faction, fleetID, members)
 	for _, attacker := range attacks {
 		core := attacker.Core()

@@ -46,7 +46,7 @@ func farWaterCoord(t *testing.T, state State, near, defender string, within int)
 	return ""
 }
 
-// 回归：陆基打击编队在途中同样要接受敌方雷达发现判定和 CAP 前出拦截（规则书 9.3）。
+// 回归：陆基打击编队在途中同样要接受敌方雷达发现判定和 CAP 前出拦截（规则书 11.3）。
 // 以前这一步只接在舰载路径上，陆攻队飞到美军头顶都没有掷过一次雷达骰，
 // "提前发现 → 损管 +1" 也从不生效。
 func TestGroundStrikeInterceptedByRadar(t *testing.T) {

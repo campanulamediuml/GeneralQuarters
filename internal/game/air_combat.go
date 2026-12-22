@@ -1271,7 +1271,7 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 		ships = append(ships, unit)
 	}
 	// 未指定目标舰队时（如旧存档或机会攻击），才匹配同格敌舰；
-	// 明确指定了目标舰队且该舰队已离开或被歼灭时，不得擅自转打同格其他未指定舰队（规则书 8.4、9.5）。
+	// 明确指定了目标舰队且该舰队已离开或被歼灭时，不得擅自转打同格其他未指定舰队（规则书 9.11、11.5）。
 	if len(ships) == 0 && targetFleet == "" {
 		for _, unit := range unitsAt(*state, coord) {
 			if unit.Faction != faction {
@@ -1346,7 +1346,7 @@ func resolveAirStrike(state *State, taskID, coord string) []EngineEvent {
 			continue
 		}
 		bombers = append(bombers, aircraft)
-		// 规则书 9.5：水平／战略轰炸机、俯冲轰炸机、鱼雷机中任意两种混编 +10%。
+		// 规则书 11.5：水平／战略轰炸机、俯冲轰炸机、鱼雷机中任意两种混编 +10%。
 		switch {
 		case isTorpedoAttack(aircraft):
 			mixedKinds["torpedo"] = true
@@ -1702,7 +1702,7 @@ func landingFailureChance(reserve int) float64 {
 	}
 }
 
-// triggerDeckCrashAccident 结算规则书 7.8 甲板事故：
+// triggerDeckCrashAccident 结算规则书 9.4 甲板事故：
 // 剩余航程 <= -2 的飞机降落失败撞上甲板时，摧毁甲板上随机 1–2 个航空算子，并使航母暂停作业 1 回合。
 func triggerDeckCrashAccident(state *State, carrier *Unit) []EngineEvent {
 	if state == nil || carrier == nil || carrier.Deck == nil || !IsCarrier(carrier) {
@@ -1743,7 +1743,7 @@ func triggerDeckCrashAccident(state *State, carrier *Unit) []EngineEvent {
 }
 
 // resolveLandingRisk 在着舰前结算备用油透支。crashed 为 true 表示算子已经在着舰时损失，
-// 调用方不能再继续走落地流程。host 非空且为航母时，剩余航程 <= -2 着舰失败会触发甲板事故（规则书 7.8）。
+// 调用方不能再继续走落地流程。host 非空且为航母时，剩余航程 <= -2 着舰失败会触发甲板事故（规则书 9.4）。
 func resolveLandingRisk(state *State, aircraft *AirUnit, host *Unit) (bool, []EngineEvent) {
 	if state == nil || aircraft == nil {
 		return false, nil
@@ -1927,12 +1927,12 @@ func advanceAircraftReturn(state *State, aircraft *AirUnit) (result []EngineEven
 		delete(state.Aircraft, aircraft.ID)
 		return append(emergencyEvents, EngineEvent{Type: "damaged_diversion_crash", Audience: aircraft.Faction, Text: fmt.Sprintf("%s受损，备降非出击母舰%s时因舰务协同失败坠毁", model, host.Name)})
 	}
-	// 规则书 7.3：降落顺序为 备用油 → 跑道/甲板 → 夜间，算子被摧毁后停止后续判定。
+	// 规则书 8.3：降落顺序为 备用油 → 跑道/甲板 → 夜间，算子被摧毁后停止后续判定。
 	crashed, riskEvents := resolveLandingRisk(state, aircraft, host)
 	if crashed {
 		return append(emergencyEvents, riskEvents...)
 	}
-	// 夜航摔毁判定（规则书 12.1）：夜间实际着舰时每个算子额外 70% 摔毁。
+	// 夜航摔毁判定（规则书 5.5）：夜间实际着舰时每个算子额外 70% 摔毁。
 	// 舰队自带的水上飞机也走这条；水上飞机基地的回场由 landAtAirfield 单独处理。
 	if state.Night && probabilityRoll(&state.RNGState) < 70 {
 		model := aircraft.Model

@@ -131,7 +131,7 @@ func AviationAvailable(unit *Unit) bool {
 	}
 	damage := EnsureDamage(unit)
 	// 甲板损伤停止升降机和起降，但机库整备继续；起降另由 launchBlockReason / landingBlockReason 判定。
-	// 小型火灾和起火燃烧连整备和升降机一起停止；倾斜只禁止起降，整备和升降机调度照常（规则书 7.5、7.6）。
+	// 小型火灾和起火燃烧连整备和升降机一起停止；倾斜只禁止起降，整备和升降机调度照常（规则书 9.1、9.2）。
 	if shipDisabled(unit) || damage.DeckDestroyed || damage.Fire != "" {
 		return false
 	}
@@ -2506,7 +2506,7 @@ func advanceSingleCarrierAircraft(state *State, aircraft *AirUnit, processedAtta
 		}
 		aircraft.Spend(1)
 	case "attack":
-		// 母舰沉没不召回已经在路上的打击编队（规则书 7.9）：按原任务打完，返航时再走备降流程。
+		// 母舰沉没不召回已经在路上的打击编队（规则书 9.5）：按原任务打完，返航时再走备降流程。
 		// 以前这里一并检查母舰是否存在，于是同一回合先结算的一方打沉对方航母，
 		// 对方排在后面、还没结算的整波空袭就被掐掉，一架弹都投不出。
 		if aircraft.Returning {
@@ -2986,7 +2986,7 @@ func randomFleetLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *
 	return candidates[int(nextUint64(&state.RNGState)%uint64(len(candidates)))]
 }
 
-// emergencyLandingCarrier 在返航机剩余航程 <= -1 时寻找可被打断起飞执行紧急回收的航母（规则书 7.8）。
+// emergencyLandingCarrier 在返航机剩余航程 <= -1 时寻找可被打断起飞执行紧急回收的航母（规则书 9.4）。
 func emergencyLandingCarrier(state *State, aircraft *AirUnit, carrier *Unit) *Unit {
 	if aircraft == nil || aircraft.Seaplane || aircraft.ReserveLeft() > -1 {
 		return nil
@@ -3111,7 +3111,7 @@ func advanceAirfieldDivert(state *State, aircraft *AirUnit) (result []EngineEven
 
 // landAtAirfield 让舰载机在机场降落：转为机场地面算子（状态 recovery，下一回合进机库），
 // 并从舰载机列表移除，避免同一算子同时存在于航母和机场两套数据里。
-// 结算顺序严格遵循规则书 7.3：航程不足（备用油）→ 跑道状况 → 夜间降落；算子摧毁后立即停止后续判定。
+// 结算顺序严格遵循规则书 8.3：航程不足（备用油）→ 跑道状况 → 夜间降落；算子摧毁后立即停止后续判定。
 func landAtAirfield(state *State, aircraft *AirUnit, airfield *Airfield) []EngineEvent {
 	if state.GroundAir == nil {
 		state.GroundAir = map[string]*AirfieldAirUnit{}

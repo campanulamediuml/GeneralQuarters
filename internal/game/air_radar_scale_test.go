@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// 规则书 9.3：雷达发现率 = 表值 × 编队规模系数 × 天气。
+// 规则书 11.3：雷达发现率 = 表值 × 编队规模系数 × 天气。
 func TestAirVisibilityFactor(t *testing.T) {
 	for _, test := range []struct {
 		count int
