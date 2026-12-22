@@ -643,8 +643,18 @@ func recordAircraftLoss(report *AirCombatReport, aircraft *AirUnit, outcome stri
 		report.disabledSeen[aircraft.ID] = true
 		if attacker {
 			report.AttackerDisabled++
+			if outcome == "损伤" {
+				report.AttackerDamaged++
+			} else {
+				report.AttackerWithdrawn++
+			}
 		} else {
 			report.DefenderDisabled++
+			if outcome == "损伤" {
+				report.DefenderDamaged++
+			} else {
+				report.DefenderWithdrawn++
+			}
 		}
 	}
 }
@@ -2016,6 +2026,8 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 			if hasCAP {
 				report.DefenderLosses = report.ClaimedDefenderLosses
 				report.DefenderDisabled = 0
+				report.DefenderDamaged = 0
+				report.DefenderWithdrawn = 0
 			}
 			if report.Target == string(StrikeTargetAir) && !report.SupplyStrike {
 				report.GroundLoss = report.ClaimedGroundLosses
@@ -2092,6 +2104,8 @@ func filterReportFor(state State, report AirCombatReport, faction string) AirCom
 			if !report.SupplyStrike {
 				report.AttackerLosses = report.ClaimedAttackerLosses
 				report.AttackerDisabled = 0
+				report.AttackerDamaged = 0
+				report.AttackerWithdrawn = 0
 				// 防守方不看真实防空命中与重/轻防空击落明细，只拿玩家视角的击落数；否则拿命中数一对照就穿帮。
 				report.AAHits = 0
 				report.AirfieldHeavyAA = 0

@@ -490,6 +490,92 @@ export interface AirCombatReport {
   summary: string
 }
 
+export interface SurfaceShipState {
+  strength: number
+  max_strength: number
+  fire?: string
+  disabled?: boolean
+  tilt?: boolean
+  deck_damaged?: boolean
+  deck_destroyed?: boolean
+  main_gun_loss?: number
+  torpedo_disabled?: boolean
+  surface_radar_disabled?: boolean
+  fire_control_radar_disabled?: boolean
+  sunk?: boolean
+}
+
+export interface SurfaceBattleShip {
+  id: string
+  name: string
+  type: string
+  faction: Player['faction']
+  picture?: string
+  /** 玩家只对己方舰船返回精确状态；观战报告包含双方状态。 */
+  before?: SurfaceShipState
+  after?: SurfaceShipState
+}
+
+export interface SurfaceFleetReport {
+  fleet_id: string
+  fleet_name: string
+  faction: Player['faction']
+  moved: boolean
+  ships: SurfaceBattleShip[]
+  surprise_checked?: boolean
+  surprise_die?: number
+  surprise_score?: number
+  surprise_modifiers?: string[]
+  surprise_attacker?: boolean
+  surprised?: boolean
+  initiative_die?: number
+  initiative_score?: number
+  initiative_modifiers?: string[]
+  target_fleet_id?: string
+  position_seized?: boolean
+  confusion_delta?: number
+  reported_sunk?: number
+  reported_sunk_types?: Record<string, number>
+}
+
+export interface SurfaceBattleAction {
+  sequence: number
+  phase: 'surprise' | 'surprise_second' | 'failed_surprise_torpedo' | 'gunnery'
+  kind: 'gunnery' | 'torpedo'
+  attacker_fleet_id: string
+  attacker_id: string
+  attacker_name: string
+  attacker_type: string
+  attacker_faction: Player['faction']
+  target_fleet_id: string
+  target_id: string
+  target_name: string
+  target_type: string
+  target_faction: Player['faction']
+  shots: number
+  hits: number
+  chance_percent: number
+  half_guns?: boolean
+  long_range?: boolean
+  target_before?: SurfaceShipState
+  target_after?: SurfaceShipState
+}
+
+export interface SurfaceBattleReport {
+  id: string
+  turn: number
+  coord: string
+  night: boolean
+  long_range?: boolean
+  ongoing: boolean
+  can_surprise: boolean
+  fleets: SurfaceFleetReport[]
+  initiative_order?: string[]
+  actions: SurfaceBattleAction[]
+  totals: { gunnery_shots: number; gunnery_hits: number; torpedo_shots: number; torpedo_hits: number; ships_sunk: number }
+  summary: string
+}
+
 export interface AirfieldContact {
   id: string
   name: string
@@ -757,6 +843,8 @@ export interface GameView {
   clock?: GameClock | null
   radio_tasks?: { task_id: string; kind: string; coord: string; airborne: number; used: boolean; chance: number; distance: number }[]
   air_combats: AirCombatReport[]
+  /** 最近 20 场水面炮战的结构化报告；动作按 sequence 排列，可直接用于动画队列。 */
+  surface_battle_reports?: SurfaceBattleReport[]
   you: Player
   players: Player[]
   orders: Order[]

@@ -87,11 +87,12 @@ func TestStructuredNoteRoundTripIsPerRoomAndPersistent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reminder := summary.(map[string]any)["note"].(map[string]any)
+	gameView := summary.(map[string]any)["game"].(map[string]any)
+	reminder := gameView["note"].(map[string]any)
 	if reminder["needs_update"] != false || reminder["reason"] != "current" || reminder["needs_review"] != false {
 		t.Fatalf("当回合写入后不应再催更或复核：%#v", reminder)
 	}
-	digest := summary.(map[string]any)["plan_digest"].(map[string]any)
+	digest := gameView["plan_digest"].(map[string]any)
 	if digest["active_operations"] != 1 || digest["current_phase"] != "carrier_decision" || digest["next_handoff"] == "" {
 		t.Fatalf("状态摘要没有返回连续计划摘要：%#v", digest)
 	}
@@ -201,8 +202,9 @@ func TestNoteToolsOverStdio(t *testing.T) {
 	}
 	stateResponse := invoke(`{"id":"state","method":"gq_state","params":{}}`)
 	state := stateResponse.Result.(map[string]any)
-	if state["note"].(map[string]any)["needs_update"] != false {
-		t.Fatalf("stdio state 未返回正确笔记状态：%#v", state["note"])
+	gameView := state["game"].(map[string]any)
+	if gameView["note"].(map[string]any)["needs_update"] != false {
+		t.Fatalf("stdio state 未返回正确笔记状态：%#v", gameView["note"])
 	}
 }
 
@@ -313,7 +315,7 @@ func TestNotePlanReviewAndContinuityWarnings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	persisted := summary.(map[string]any)["plan_digest"].(map[string]any)["continuity_warnings"].([]string)
+	persisted := summary.(map[string]any)["game"].(map[string]any)["plan_digest"].(map[string]any)["continuity_warnings"].([]string)
 	if len(persisted) != 2 {
 		t.Fatalf("连续性提醒没有随笔记保存：%#v", summary)
 	}

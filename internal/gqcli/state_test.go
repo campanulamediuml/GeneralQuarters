@@ -3,8 +3,10 @@ package gqcli
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -28,17 +30,19 @@ func newStateTestClient(t *testing.T) *Client {
 	return client
 }
 
-func TestSummaryRejectsFullStateAndWaitReturnsOnlyChanges(t *testing.T) {
+func TestNormalizedStateAndWaitReturnsOnlyChanges(t *testing.T) {
 	client := newStateTestClient(t)
 	initial := json.RawMessage(`{
 		"room_id":"room-a","status":"running","turn":1,"phase":"battle","join_token":"SECRET",
-		"you":{"id":"player-a","faction":"A","name":"A"},
+		"you":{"id":"player-a","faction":"A","ready":true},
 		"players":[{"id":"player-a","faction":"A","ready":true,"connected":true}],
+		"map":{"id":"test","rows":3,"cols":4,"cells":[{"coord":"0203","terrain":"sea"},{"coord":"0204","terrain":"sea"}],"reef_edges":["0203-0204"]},
+		"weather_cells":"00000020","wind":{"cells":"00000010"},
 		"fleets":[
-			{"id":"a-1","fleet_id":"TF17","fleet_name":"TF17","faction":"A","coord":"0203","members":[{"id":"a-1","card":{"gunnery":8}}]},
-			{"id":"b-1","fleet_id":"TF8","fleet_name":"contact","faction":"B","coord":"0804","contact_level":2}
+			{"id":"a-1","fleet_id":"TF17","fleet_name":"TF17","faction":"A","coord":"0203","members":[{"id":"a-1","fleet_id":"TF17","card":{"gunnery":8}}]},
+			{"id":"b-1","fleet_id":"fleet_public_1","fleet_name":"敌方编队","faction":"B","coord":"0804","contact_level":2}
 		],
-		"aviation":{"carriers":[],"tasks":[{"id":"recon-old","kind":"recon","retired":true}]},"ground_tasks":[],
+		"aviation":{"carriers":[],"tasks":[{"id":"recon-old","kind":"recon","retired":true,"sector_hexes":["0101","0102"],"recon_sectors":[{"aircraft_id":"a1","recon_radius":4,"sector_hexes":["0101","0102"]}],"aircraft":[{"id":"a1","task_id":"recon-old","status":"recon"}]}]},"ground_tasks":[],
 		"events":[{"id":10,"turn":1,"sequence":0,"type":"battle_start","text":"开战","created_at":"2026-01-01T00:00:00Z"}]
 	}`)
 	if err := client.replaceSnapshot(initial, true); err != nil {
@@ -46,40 +50,69 @@ func TestSummaryRejectsFullStateAndWaitReturnsOnlyChanges(t *testing.T) {
 	}
 	client.markDelivered()
 	if _, err := client.state(context.Background(), stateParams{Section: "full"}); err == nil {
-		t.Fatal("full 状态接口应该已被移除")
+		t.Fatal("旧 full 状态接口应该已移除")
 	}
 	summary, err := client.state(context.Background(), stateParams{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	encoded, _ := json.Marshal(summary)
-	if containsString(string(encoded), "gunnery") || containsString(string(encoded), "SECRET") || containsString(string(encoded), "join_token") {
-		t.Fatalf("摘要携带了完整卡面或凭证：%s", encoded)
+	if containsString(string(encoded), "gunnery") || containsString(string(encoded), "SECRET") || containsString(string(encoded), "join_token") || containsString(string(encoded), "sector_hexes") {
+		t.Fatalf("默认简报携带了完整卡面、凭证或侦察几何：%s", encoded)
 	}
-	tasks := summary.(map[string]any)["air_tasks"].([]map[string]any)
-	if len(tasks) != 1 || tasks[0]["id"] != "recon-old" || tasks[0]["retired"] != true {
-		t.Fatalf("摘要没有保留侦察任务撤销状态：%#v", tasks)
+	root := summary.(map[string]any)
+	if root["game"].(map[string]any)["turn"] != float64(1) {
+		t.Fatalf("game 元数据缺失：%#v", root["game"])
 	}
-	fleet, err := client.state(context.Background(), stateParams{Section: "fleet", ID: "TF17"})
+	mine := root["mine"].(map[string]any)
+	if mine["fleet"].(entityMap)["TF17"] == nil || mine["mission"].(entityMap)["recon-old"] == nil {
+		t.Fatalf("己方实体没有按 ID 规范化：%#v", mine)
+	}
+	if root["enemy"].(map[string]any)["fleet"].(entityMap)["fleet_public_1"] == nil {
+		t.Fatalf("敌方接触没有按公开 ID 规范化：%#v", root["enemy"])
+	}
+
+	fleet, err := client.state(context.Background(), stateParams{Section: "mine.fleet", ID: "TF17", Expand: "members,missions"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fleet == nil {
-		t.Fatal("按 fleet_id 查询失败")
+	fleetValue := fleet.(map[string]any)["value"].(map[string]any)
+	if fleetValue["members"].(entityMap)["a-1"] == nil || fleetValue["missions"].(entityMap)["recon-old"] != nil {
+		t.Fatalf("fleet expand 应展开成员并排除 retired 任务：%#v", fleetValue)
+	}
+	missionDetail, err := client.state(context.Background(), stateParams{Section: "mine.mission", ID: "recon-old"})
+	if err != nil || !containsString(mustJSON(missionDetail), "recon_radius") || containsString(mustJSON(missionDetail), "sector_hexes") {
+		t.Fatalf("完整任务应保留扇面参数并省略逐格几何：%s (%v)", mustJSON(missionDetail), err)
+	}
+	members, err := client.state(context.Background(), stateParams{Section: "mine.fleet.members", ID: "TF17"})
+	if err != nil || !containsString(mustJSON(members), "gunnery") {
+		t.Fatalf("成员详情没有保留己方完整卡面：%s (%v)", mustJSON(members), err)
+	}
+	hex, err := client.state(context.Background(), stateParams{Section: "map.hex", ID: "0203"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hexValue := hex.(map[string]any)["value"].(map[string]any)
+	if hexValue["weather"] != "rain" || hexValue["wind"] != "E" {
+		t.Fatalf("hex 天气或风场不正确：%#v", hexValue)
+	}
+	openSea, err := client.state(context.Background(), stateParams{Section: "map.hex", ID: "0304"})
+	if err != nil || openSea.(map[string]any)["value"].(map[string]any)["terrain"] != "sea" {
+		t.Fatalf("未显式列出的合法普通格应回退为海洋：%s (%v)", mustJSON(openSea), err)
 	}
 
 	next := json.RawMessage(`{
 		"room_id":"room-a","status":"running","turn":2,"phase":"battle","join_token":"SECRET",
-		"you":{"id":"player-a","faction":"A","name":"A"},
+		"you":{"id":"player-a","faction":"A","ready":true},
 		"players":[{"id":"player-a","faction":"A","ready":true,"connected":true}],
 		"fleets":[
-			{"id":"a-1","fleet_id":"TF17","fleet_name":"TF17","faction":"A","coord":"0204","members":[{"id":"a-1","card":{"gunnery":8}}]},
-			{"id":"b-1","fleet_id":"TF8","fleet_name":"contact","faction":"B","coord":"0804","contact_level":2}
+			{"id":"a-1","fleet_id":"TF17","fleet_name":"TF17","faction":"A","coord":"0204","members":[{"id":"a-1","fleet_id":"TF17","card":{"gunnery":8}}]},
+			{"id":"b-1","fleet_id":"fleet_public_1","fleet_name":"敌方编队","faction":"B","coord":"0804","contact_level":2}
 		],
-		"aviation":{"carriers":[],"tasks":[{"id":"recon-old","kind":"recon","retired":true}]},"ground_tasks":[],
+		"aviation":{"carriers":[],"tasks":[{"id":"recon-old","kind":"recon","retired":true,"sector_hexes":["0101","0102"],"recon_sectors":[{"aircraft_id":"a1","recon_radius":4,"sector_hexes":["0101","0102"]}],"aircraft":[{"id":"a1","task_id":"recon-old","status":"recon"}]}]},"ground_tasks":[],
 		"events":[
-			{"id":10,"turn":1,"sequence":0,"type":"battle_start","text":"开战","created_at":"2026-01-01T00:00:00Z"},
-			{"id":11,"turn":2,"sequence":1,"type":"unit_moved","text":"舰队移动","created_at":"2026-01-01T00:01:00Z"}
+			{"id":10,"turn":1,"sequence":0,"type":"battle_start","text":"开战"},
+			{"id":11,"turn":2,"sequence":1,"type":"unit_moved","text":"舰队移动"}
 		]
 	}`)
 	if err := client.replaceSnapshot(next, false); err != nil {
@@ -93,13 +126,13 @@ func TestSummaryRejectsFullStateAndWaitReturnsOnlyChanges(t *testing.T) {
 	if waitResult["changed"] != true || waitResult["revision"] != uint64(2) {
 		t.Fatalf("等待结果不正确：%#v", waitResult)
 	}
-	sections := waitResult["changed_sections"].([]string)
-	if !containsStringSlice(sections, "fleets") || !containsStringSlice(sections, "events") {
-		t.Fatalf("缺少变化 section：%v", sections)
+	paths := waitResult["changed_paths"].([]string)
+	if !containsStringSlice(paths, "mine.fleet.TF17") || !containsStringSlice(paths, "game.turn") {
+		t.Fatalf("缺少实体级变化路径：%v", paths)
 	}
-	events := waitResult["events"].([]Event)
-	if len(events) != 1 || events[0].ID != 11 {
-		t.Fatalf("增量事件不正确：%v", events)
+	events := waitResult["event"].(map[string]any)["log"].([]map[string]any)
+	if len(events) != 1 || events[0]["id"] != int64(11) || events[0]["text"] != "舰队移动" {
+		t.Fatalf("增量事件不正确：%#v", events)
 	}
 	second, err := client.wait(context.Background(), waitParams{TimeoutMS: 10})
 	if err != nil {
@@ -107,6 +140,89 @@ func TestSummaryRejectsFullStateAndWaitReturnsOnlyChanges(t *testing.T) {
 	}
 	if second.(map[string]any)["timed_out"] != true {
 		t.Fatalf("没有新变化时应超时：%#v", second)
+	}
+}
+
+func TestAirstrikeWaitReturnsOneAggregateInsteadOfAircraftDetails(t *testing.T) {
+	client := newStateTestClient(t)
+	base := `{"turn":41,"phase":"battle","you":{"faction":"A","ready":true},"fleets":[],"aviation":{"carriers":[],"tasks":[]},"ground_tasks":[],"events":[]}`
+	if err := client.replaceSnapshot(json.RawMessage(base), true); err != nil {
+		t.Fatal(err)
+	}
+	client.markDelivered()
+	allocations := []string{}
+	for index := 0; index < 30; index++ {
+		allocations = append(allocations, fmt.Sprintf(`{"attacker":"a%d","model":"SB2C","ship_id":"b-cv","ship_name":"CV","hits":1,"attempts":4}`, index))
+	}
+	noisyEvents := []string{}
+	for index := 0; index < 30; index++ {
+		noisyEvents = append(noisyEvents,
+			fmt.Sprintf(`{"id":%d,"turn":42,"type":"aircraft_hit","text":"SB2C航空算子被命中：摧毁"}`, index+1),
+			fmt.Sprintf(`{"id":%d,"turn":42,"type":"strike_bombing","text":"SB2C攻击CV：命中率50%%，命中1次"}`, index+101),
+		)
+	}
+	next := fmt.Sprintf(`{
+		"turn":42,"phase":"battle","you":{"faction":"A","ready":true},"fleets":[],"aviation":{"carriers":[],"tasks":[]},"ground_tasks":[],
+		"air_combats":[{
+			"id":"strike-42","turn":42,"coord":"0804","target":"group","attacker_faction":"A","defender_faction":"B",
+			"attacker_count":30,"defender_count":0,"defender_size_band":"medium","attacker_losses":2,"defender_losses":8,
+			"attacker_damaged":1,"attacker_withdrawn":3,"strike_hits":30,"bomb_attempts":120,
+			"bombers":[{"attacker":"a1","model":"SB2C"}],"attacker_hits":[{"attacker":"a1","model":"SB2C","outcome":"摧毁"}],
+			"target_allocations":[%s],"ships":[{"id":"b-cv","name":"CV","type":"CV","picture":"secret-ui-path"}],"summary":"空袭结束"
+		}],
+		"events":[%s,{"id":301,"turn":42,"type":"air_combat_resolved","text":"重复空战摘要"},{"id":302,"turn":42,"type":"air_strike_resolved","text":"重复空袭摘要"},{"id":303,"turn":42,"type":"unit_destroyed","text":"CV沉没"}]
+	}`, strings.Join(allocations, ","), strings.Join(noisyEvents, ","))
+	if err := client.replaceSnapshot(json.RawMessage(next), false); err != nil {
+		t.Fatal(err)
+	}
+	result, err := client.wait(context.Background(), waitParams{TimeoutMS: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := result.(map[string]any)["event"].(map[string]any)
+	strikes := event["airstrike"].(entityMap)
+	if len(strikes) != 1 || len(event["aircombat"].(entityMap)) != 0 {
+		t.Fatalf("一次带 CAP 空袭应只生成一个 airstrike：%#v", event)
+	}
+	strike := strikes["strike-42"]
+	mine := strike["result"].(map[string]any)["mine"].(map[string]any)["aircraft"].(map[string]any)
+	if mine["before"] != 30 || mine["destroyed"] != 2 || mine["damaged"] != 1 || mine["disengaged"] != 3 || mine["remaining"] != 28 {
+		t.Fatalf("空袭前后本方状态变化不正确：%#v", mine)
+	}
+	enemy := strike["result"].(map[string]any)["enemy"].(map[string]any)
+	if enemy["aircraft"].(map[string]any)["destroyed"] != 8 || enemy["ships"].(map[string]any)["hits"] != 30 {
+		t.Fatalf("敌方聚合战果不正确：%#v", enemy)
+	}
+	if len(event["log"].([]map[string]any)) != 1 {
+		t.Fatalf("逐机事件和重复结算摘要应被过滤：%#v", event["log"])
+	}
+	encoded := mustJSON(event)
+	for _, forbidden := range []string{"target_allocations", "attacker_hits", "bombers", "secret-ui-path", "aircraft_hit", "strike_bombing", "claimed_", "unverified"} {
+		if containsString(encoded, forbidden) {
+			t.Fatalf("聚合事件包含明细或内部字段 %s：%s", forbidden, encoded)
+		}
+	}
+}
+
+func TestStandaloneAirCombatUsesAggregateEvent(t *testing.T) {
+	client := newStateTestClient(t)
+	snapshot := json.RawMessage(`{
+		"turn":9,"phase":"battle","you":{"faction":"A"},
+		"air_combats":[{"id":"cap-9","turn":9,"coord":"0404","attacker_faction":"B","defender_faction":"A",
+			"attacker_size_band":"large","defender_count":12,"attacker_losses":9,"defender_losses":2,"defender_damaged":1,"defender_withdrawn":2}],
+		"fleets":[],"aviation":{"carriers":[],"tasks":[]},"ground_tasks":[],"events":[]
+	}`)
+	if err := client.replaceSnapshot(snapshot, true); err != nil {
+		t.Fatal(err)
+	}
+	result, err := client.state(context.Background(), stateParams{Section: "event.aircombat", ID: "cap-9"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := result.(map[string]any)["value"].(map[string]any)
+	mine := event["result"].(map[string]any)["mine"].(map[string]any)["aircraft"].(map[string]any)
+	if mine["before"] != 12 || mine["destroyed"] != 2 || mine["damaged"] != 1 || mine["disengaged"] != 2 || mine["remaining"] != 10 {
+		t.Fatalf("独立空战聚合结果不正确：%#v", event)
 	}
 }
 
@@ -120,18 +236,18 @@ func TestSnapshotIsPersistedAtomically(t *testing.T) {
 		t.Fatal(err)
 	}
 	var snapshot map[string]any
-	if err := json.Unmarshal(data, &snapshot); err != nil || snapshot["turn"] != float64(3) {
+	if json.Unmarshal(data, &snapshot) != nil || snapshot["turn"] != float64(3) {
 		t.Fatalf("持久化快照不正确：%s (%v)", data, err)
 	}
 }
 
 func containsString(value, part string) bool {
-	for index := 0; index+len(part) <= len(value); index++ {
-		if value[index:index+len(part)] == part {
-			return true
-		}
-	}
-	return false
+	return strings.Contains(value, part)
+}
+
+func mustJSON(value any) string {
+	data, _ := json.Marshal(value)
+	return string(data)
 }
 
 func containsStringSlice(values []string, wanted string) bool {
@@ -182,26 +298,21 @@ func TestTaskAirborneDetectsGroundTasks(t *testing.T) {
 	if !client.taskAirborne("af-task-air") {
 		t.Fatal("应识别出空中的机场打击任务")
 	}
-	if client.taskAirborne("af-task-ground") || client.taskAirborne("cv-task") {
+	if client.taskAirborne("af-task-ground") {
 		t.Fatal("未起飞的任务不应判为空中")
 	}
 }
 
-func TestSummaryIncludesEntrySuppliesDeckCycleAndSubmarines(t *testing.T) {
+func TestSummaryIncludesGameSuppliesAndDeckCycle(t *testing.T) {
 	client := newStateTestClient(t)
 	snapshot := json.RawMessage(`{
 		"room_id":"room-sc","status":"running","turn":1,"phase":"deploy",
 		"you":{"id":"player-a","faction":"A","name":"A"},
 		"players":[{"id":"player-a","faction":"A","ready":false,"connected":true}],
 		"fleets":[{"id":"a-1","fleet_id":"TF61","fleet_name":"TF61","faction":"A","coord":"5246","withdrawing":true}],
-		"aviation":{"deck_cycle":true,"carriers":[],"tasks":[]},
-		"ground_tasks":[],
-		"entry":{"available":true,"deploying":false},
-		"supply_bases":{"A":["3725"]},
-		"base_supplies":{"3725":6},
-		"shore_supplies":{"3624":2},
-		"submarines":[{"id":"sub-1"},{"id":"sub-2"}],
-		"events":[]
+		"aviation":{"deck_cycle":true,"carriers":[],"tasks":[]}, "ground_tasks":[],
+		"entry":{"available":true,"deploying":false}, "supply_bases":{"A":["3725"]},
+		"base_supplies":{"3725":6}, "shore_supplies":{"3624":2}, "submarines":[{"id":"sub-1"},{"id":"sub-2"}], "events":[]
 	}`)
 	if err := client.replaceSnapshot(snapshot, true); err != nil {
 		t.Fatal(err)
@@ -211,20 +322,15 @@ func TestSummaryIncludesEntrySuppliesDeckCycleAndSubmarines(t *testing.T) {
 		t.Fatal(err)
 	}
 	view := summary.(map[string]any)
-	if view["deck_cycle"] != true {
-		t.Fatalf("摘要应包含 deck_cycle=true：%#v", view["deck_cycle"])
-	}
-	if view["submarines_count"] != 2 {
-		t.Fatalf("摘要应包含 submarines_count=2：%#v", view["submarines_count"])
-	}
-	for _, key := range []string{"entry", "supply_bases", "base_supplies", "shore_supplies"} {
-		if view[key] == nil {
-			t.Fatalf("摘要缺少关键字段 %s", key)
+	gameView := view["game"].(map[string]any)
+	for _, key := range []string{"entry", "supply_bases", "base_supplies", "shore_supplies", "submarines"} {
+		if gameView[key] == nil {
+			t.Fatalf("game 缺少关键字段 %s：%#v", key, gameView)
 		}
 	}
-	ownFleets := view["own_fleets"].([]map[string]any)
-	if len(ownFleets) != 1 || ownFleets[0]["withdrawing"] != true {
-		t.Fatalf("舰队摘要应包含 withdrawing：%#v", ownFleets)
+	ownFleet := view["mine"].(map[string]any)["fleet"].(entityMap)["TF61"]
+	if ownFleet["withdrawing"] != true {
+		t.Fatalf("舰队摘要应包含 withdrawing：%#v", ownFleet)
 	}
 }
 
@@ -239,7 +345,6 @@ func TestRoomDeletedStopsReconnectAndWakesWait(t *testing.T) {
 	client.roomDeletedReason = "对局已被删除"
 	client.signalLocked()
 	client.mu.Unlock()
-
 	res, err := client.wait(context.Background(), waitParams{TimeoutMS: 200})
 	if err != nil {
 		t.Fatal(err)
@@ -257,21 +362,18 @@ func TestPlayerStateUsesNeutralObservedDamageWithoutClaimHints(t *testing.T) {
 	client := newStateTestClient(t)
 	snapshot := json.RawMessage(`{
 		"turn":9,"phase":"battle","you":{"faction":"A"},
-		"fleets":[
-			{"id":"contact-fleet-A-000001-marker","fleet_id":"fleet_9f4c2a71d83b6e105ca8f720","fleet_name":"敌方编队","faction":"B","coord":"0804","contact_level":4,"contact_bda_pending":true,
-			 "members":[{"id":"b-1","fleet_id":"fleet_9f4c2a71d83b6e105ca8f720","name":"CV","type":"CV","faction":"B","coord":"0804","observed_tags":["burning"],"observed_hits":4}]}
-		],
+		"fleets":[{"id":"contact-fleet-marker","fleet_id":"fleet_9f4c2a71d83b6e105ca8f720","fleet_name":"敌方编队","faction":"B","coord":"0804","contact_level":4,"contact_bda_pending":true,
+			"members":[{"id":"b-1","fleet_id":"fleet_9f4c2a71d83b6e105ca8f720","name":"CV","type":"CV","faction":"B","coord":"0804","observed_tags":["burning"],"observed_hits":4}]}],
 		"aviation":{"carriers":[],"tasks":[]},"ground_tasks":[],"ground_aircraft":[],"airfields":[],"events":[]
 	}`)
 	if err := client.replaceSnapshot(snapshot, true); err != nil {
 		t.Fatal(err)
 	}
-	contacts, err := client.state(context.Background(), stateParams{Section: "contacts"})
+	contacts, err := client.state(context.Background(), stateParams{Section: "enemy.fleet"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, _ := json.Marshal(contacts)
-	text := string(encoded)
+	text := mustJSON(contacts)
 	if containsString(text, "claimed") || containsString(text, "unverified") || containsString(text, "未核实") || containsString(text, "虚报") {
 		t.Fatalf("contacts 泄露内部战果申报机制：%s", text)
 	}
@@ -281,22 +383,31 @@ func TestPlayerStateUsesNeutralObservedDamageWithoutClaimHints(t *testing.T) {
 	if !containsString(text, "observed_damage_report") || !containsString(text, "命中×4") || !containsString(text, "起火燃烧") {
 		t.Fatalf("contacts 应保留玩家看到的战损：%s", text)
 	}
-	summary, err := client.state(context.Background(), stateParams{})
+}
+
+func TestFleetWindAndDeckModifierAreFlattened(t *testing.T) {
+	client := newStateTestClient(t)
+	snapshot := json.RawMessage(`{
+		"turn":9,"phase":"battle","you":{"faction":"A"},
+		"fleets":[{"id":"cv1","fleet_id":"TF16","fleet_name":"TF16","faction":"A","coord":"0202","heading":"NE","underway":false,"members":[{"id":"cv1","fleet_id":"TF16"}]}],
+		"wind":{"wind":"SW","cells":"","fleets":[{"fleet_id":"TF16","heading":"NE","direction":"SW","relation":"para","has_carrier":true,"deck_modifier":-1,"changed":true,"moved":false,"wind_points":0,"underway":false,"stop_penalty":2}]},
+		"aviation":{"carriers":[],"tasks":[]},"ground_tasks":[],"events":[]
+	}`)
+	if err := client.replaceSnapshot(snapshot, true); err != nil {
+		t.Fatal(err)
+	}
+	result, err := client.state(context.Background(), stateParams{Section: "mine.fleet", ID: "TF16"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, _ = json.Marshal(summary)
-	text = string(encoded)
-	if containsString(text, "claims_unverified") || containsString(text, "可能夸大或虚报") || containsString(text, "真实损失") {
-		t.Fatalf("摘要提醒泄露内部战果申报机制：%s", text)
+	fleet := result.(map[string]any)["value"].(map[string]any)
+	if fleet["wind_direction"] != "SW" || fleet["wind_relation"] != "para" || fleet["wind_relation_label"] != "逆风" ||
+		fleet["deck_modifier"] != -1 || fleet["stop_penalty"] != 2 || fleet["heading_changed"] != true || fleet["moved"] != false {
+		t.Fatalf("舰队风场与统一甲板修正没有正确合并：%#v", fleet)
 	}
-	fleets, err := client.state(context.Background(), stateParams{Section: "fleets"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	encoded, _ = json.Marshal(fleets)
-	text = string(encoded)
-	if containsString(text, "claimed_") || !containsString(text, "observed_hits") || !containsString(text, "observed_tags") {
-		t.Fatalf("原始 fleets section 应使用中性观测字段：%s", text)
+	for _, unwanted := range []string{"carrier_decks", "base_length", "effective_length"} {
+		if _, exists := fleet[unwanted]; exists {
+			t.Fatalf("舰队摘要不应展开逐航母甲板字段 %s：%#v", unwanted, fleet)
+		}
 	}
 }

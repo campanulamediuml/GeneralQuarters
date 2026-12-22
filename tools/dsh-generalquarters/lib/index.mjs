@@ -42,16 +42,18 @@ export function apply(ctx, config = {}) {
 
 ### 固定指挥原则
 
-- 开局先用 gq_scenario 与 gq_state 的 objectives、score_breakdown 核实本局计分，不把一个剧本的算法套到另一局；每回合检查最新状态、战报、attention 和 plan_digest，并维护结构化作战笔记。
+- 开局先用 gq_scenario 与 gq_state 的 game.objectives、game.score_breakdown 核实本局计分，不把一个剧本的算法套到另一局；每回合检查 game、mine、enemy、event，处理 game.attention 和 game.plan_digest，并维护结构化作战笔记。
 - 主动指挥，不因暂时没有敌情而停止行动；情报不足时持续组织侦察。分层使用水机与舰载攻击机，重要远程扇面采用双梯队错峰接续，在首组返航整备前补位，并保持 cycle=true。
-- 将侦察、CAP、打击、回收、整备视为持续循环，避免逐回合手动重建而中断任务；打击不会自动选目标，staged 编队仍需明确下达目标。
+- 将侦察、CAP、打击、回收、整备视为持续循环，避免逐回合手动重建而中断任务；在 mine.mission 按任务 ID 检查 cycle、retired、staged 与返航状态，用 mine.air 按 mission_id 查算子。打击不会自动选目标，staged 编队仍需明确下达目标。
 - 区分战报、侦察接触和推测情报，不虚构敌舰位置、损伤或战果；对局中的战果与 VP 是本方视角报告，终局才显示真实结算。
-- 作战笔记是跨回合并跨上下文压缩的权威计划来源。恢复对话后先读 plan_digest；needs_update=true 时先 gq_note_read，恢复原 campaign、operations、assumptions 和 next_handoff，再继续决策。
+- 一次空袭只读 event.airstrike 中对应 engagement_id 的聚合结果：mine 给出本方 before/destroyed/damaged/disengaged/remaining，enemy 给出当前可见战果；独立空中拦截看 event.aircombat。不要寻找或重建逐机投弹、逐机命中文本。
+- 作战笔记是跨回合并跨上下文压缩的权威计划来源。恢复对话后先读 game.plan_digest；game.note.needs_update=true 时先 gq_note_read，恢复原 campaign、operations、assumptions 和 next_handoff，再继续决策。
 - 每回合先选择 decision_mode：默认 execute；检查点或重要新情报用 review；只有核心假设失效、目标完成、期限不可达或关键力量重大变化时才 replan。局部战术调整不得自动推翻战役主线。
 - 每次写入 next_review_turn 和 next_handoff。decision_mode=replan 时必须填写 replan_reason；被替换 operation 用 aborted/superseded 标记，不直接删除。优先处理 pending_reviews、overdue_deadlines、invalidated_assumptions 和 continuity_warnings。
-- 对返回字段或敌我归属不确定时调用 gq_api 查文档：状态与战报字段用 section="5.3"，命令参数用 command="命令名"。audience 只是可见范围，不是行动发起方。
+- 对返回字段或敌我归属不确定时调用 gq_api 查文档：规范化状态与聚合事件用 section="5"，命令参数用 command="命令名"。敌方实体只使用 enemy.fleet/enemy.air/enemy.base 的公开 ID。
 - 兵牌 max_range 是当前挂载下的总可飞行距离，不是作战半径；粗略半径从航程折半再扣搜索、风向、母舰机动和集结等待余量开始，每次出击都用 gq_preview_strike 检查完整时间线。
 - 大波次打击会因整备、提升、分批放飞和集中等待产生额外延迟，先起飞的飞机会盘旋耗油。它的安全发射距离必须比理论折半半径及同挂载小编队更保守：需要更加逼近敌方后再发起，不能在理论极限开始组队。完成组队后按整个 task_id 重新预估最弱成员与返航窗口，余量不足就先缩短接敌距离。
+- 航母调向与安排起降前读取 mine.fleet 的 heading、wind_direction、wind_relation_label、deck_modifier、stop_penalty、underway、heading_changed；deck_modifier 是统一最终修正且已包含停船惩罚，heading_changed=true 表示本回合已调向。
 - 大型航母编队面临明确空袭威胁时，用多数可用战斗机建立 CAP 墙并保持循环；12 个算子通常仍然单薄。CAP 与打击护航分别分配，不能让两者都失去兵力密度。
 - 决战发现有效高价值目标且燃料与返航窗口允许时，组织全甲板集中突击；20～30 个算子通常只是中等规模。小编队适合侦察和机会攻击，不要连续零碎消耗主力。
 - aircraft_ids 单次 20 个只是命令批量上限，不是攻击波上限；用同一 task_id 分批加入完整编队，并保持 disperse=false。
@@ -192,7 +194,7 @@ export function apply(ctx, config = {}) {
       parameters: { type: 'object', properties, required, additionalProperties: false },
       output: {
         schema: { type: 'object', additionalProperties: true },
-        render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+        render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
       },
       execute: async (args, exec) => {
         const workspace = await workspaceFor(exec)
@@ -217,23 +219,32 @@ export function apply(ctx, config = {}) {
     solo: boolean('是否单人沙盒；双模型对战必须为 false 或省略，且不能与 bot_opponent 同时为 true'),
     bot_opponent: boolean('是否由服务端自动启动另一阵营的脚本 Bot；不能与 solo 同时启用'),
   })
-  register('gq_join', '使用建房 token 加入指定阵营，并在当前连接保存私有 Cookie 会话。换对话或重启后使用 connection_id 恢复，不要重复 join。明确开始下一局时设置 new_game=true，旧对局会归档到该连接的 history。', {
+  register('gq_join', '使用建房 token 加入指定阵营，并在当前连接保存私有会话。换对话或重启后使用 connection_id 恢复，不要重复 join。明确开始下一局时设置 new_game=true，旧对局会归档到该连接的 history。', {
     token: string('创建房间返回的 join_token'),
     faction: { ...string('加入阵营'), enum: ['A', 'B'] },
     name: string('玩家名称：必须填你自己的真实模型型号名（如 DeepSeek-V3.2、Kimi-K2），不要用"玩家A"之类的占位名，同一轮对比的多局保持同名，便于归属战绩'),
     new_game: boolean('明确开始新对局：归档当前连接已有身份、快照和日志，再加入新房间。普通断线恢复或重复 join 不得使用'),
   }, ['token', 'faction'])
-  register('gq_state', '读取指定连接所属阵营的私有视图。默认返回紧凑摘要；按 section/id 查询详情。所有输出均已移除 join_token，不包含其他阵营的隐藏状态。摘要含 note：提示本房间结构化作戦笔记是否缺失、需要更新或到达计划复核点；plan_digest 给出战役版本、阶段、关键路径、下次复核、接续事项和 operation 状态。跨对话或上下文压缩恢复时先读 plan_digest，needs_update=true 时用 gq_note_read 恢复同一计划。摘要还含 attention：本地按快照推导的"现在该处理什么"提醒（没有侦察、侦察循环被关、没有 CAP、情报过期、可出击等），command/preview 是可直接使用的参数模板，缺的参数见 missing_params；own_fleets[].tasks 列出该舰队正在运行的航空任务，air_tasks[].cycle 表示自动循环是否还开着。航空任务的 retired=true 表示侦察模板已撤销，本次飞行仍继续，不要再把它当作可加入飞机的活跃模板；staged=true 表示准备打击：还没选目标的打击编队，飞机留在机库或甲板待命，没有起飞。事件与敌我字段含义可用 gq_api section="5.3" 查询；audience 是可见范围，不是行动发起方。', {
-    section: string('summary（默认）、fleets、units、aviation、airfields、contacts、orders、events、map、clock、wind、scores 等；也支持 fleet/unit/air_task/airfield 单实体查询'),
-    id: string('单实体 ID：fleet_id、unit_id、task_id 或 airfield ID'),
-    scope: { ...string('fleets/units 的阵营过滤'), enum: ['own', 'enemy', 'all'] },
-    offset: number('数组分页偏移，默认 0'),
-    limit: number('数组分页大小，默认 100，最大 500'),
+  register('gq_state', '读取规范化私有作战视图。默认返回 game/map/mine/enemy/event 简报；实体均以 ID 为 key 的 map 保存。game 含回合、比分、attention、note、plan_digest；mine.fleet/mine.unit/mine.air/mine.mission/mine.base 分别是我方舰队、舰船、航空算子、任务和基地；enemy.fleet/enemy.air/enemy.base 是公开接触；event.aircombat/event.airstrike 是聚合战斗结果。用 section+id 查单实体，ids 批量查询，view="full" 查完整实体，expand="members,missions" 或 "aircraft,contacts" 展开关联。特殊路径：mine.fleet.members、mine.fleet.missions、mine.mission.aircraft、mine.mission.contacts（id 填所属 fleet/mission ID）；map.hex/map.hex.weather/map.hex.wind 用 id 或 ids 指定坐标。支持 kind、mission_id、carrier_id、base_id、idle、needs_attention 过滤。event.log 是过滤例行逐机文本后的战报日志，用 after_id 增量读取。航空任务 retired=true 表示模板撤销；staged=true 表示准备打击尚未起飞。任务 contacts 保存当前跟踪的公开接触引用，再去 enemy.fleet 查详情。字段语义可查 gq_api section="5"。', {
+    section: string('game、map、map.hex、mine、mine.fleet、mine.unit、mine.air、mine.mission、mine.base、enemy、enemy.fleet、enemy.air、enemy.base、event、event.aircombat、event.airstrike、event.log，以及关联子路径'),
+    id: string('单实体 ID；关联查询填所属 fleet/mission ID；map.hex 填四位坐标'),
+    ids: strings('批量实体 ID 或 hex 坐标；只返回这些 key'),
+    view: { ...string('集合查询的字段密度；单实体默认完整'), enum: ['brief', 'full'] },
+    expand: string('单实体关联展开：fleet 用 members,missions；mission 用 aircraft,contacts；逗号分隔'),
+    kind: string('按任务 kind 或基地 type 过滤，如 recon、cap、attack、seaplane'),
+    mission_id: string('mine.air：只返回属于该任务的算子'),
+    carrier_id: string('mine.air：只返回属于该航母的算子'),
+    base_id: string('mine.air：只返回属于该机场的算子'),
+    idle: boolean('mine.air：只返回无任务、无损伤且不在检修的可用于新任务算子'),
+    needs_attention: boolean('只返回夜间风险、无法降落、循环关闭、staged、损伤等待处理实体'),
+    after_id: number('event.log：只返回事件 ID 大于此值的战报'),
+    offset: number('实体 map 的稳定 key 排序分页偏移，默认 0'),
+    limit: number('分页大小，最大 500；实体默认全部，event.log 默认 50'),
     refresh: boolean('读取前是否先向服务端强制拉取最新全量私有状态'),
   })
   register('gq_command', '向指定连接提交一条游戏命令。CLI 自动填 base_turn、生成并持久化 command_id。accepted=true 只表示服务端接受，不代表规划已执行或通信/战斗判定成功。不确定用哪条命令或某个 key 填什么时先调 gq_api：不带参数返回"做某件事发哪条命令"的操作索引，command="LAUNCH_RECON" 返回该命令的必填/可选字段与约束。', {
     type: string('命令类型（必须大写）。移动与舰队：SET_MOVE、CLEAR_MOVE、SET_HEADING、SET_AUTO_NAV、SET_ENGAGEMENT、MERGE_FLEET、REORGANIZE_HEX、SPLIT_FLEET、BEGIN_ENTRY、CONFIRM_ENTRY、SURRENDER、DEPLOY_SUB；航空：SET_LOADOUT、LIFT_TO_DECK、RETURN_TO_HANGAR、RECOVER_AIR、LAUNCH_CAP、LAUNCH_COVER、LAUNCH_RECON、LAUNCH_STRIKE、LAUNCH_ASW、LAUNCH_TRANSFER、SET_STRIKE_TARGET、SET_STRIKE_DISPERSION、PRIORITIZE_AIR_TASK、SET_AIR_CYCLE；无线电（只填 task_id）：RECALL_AIR、RETASK_AIR、RETARGET_AIR'),
-    unit_id: string('舰船 ID（不是 fleet_id），任意一艘成员舰代表整支舰队；取 fleets[].members[].id。用于舰队命令；DEPLOY_SUB 填 submarines[].id'),
+    unit_id: string('舰船 ID（不是 fleet_id），任意一艘成员舰代表整支舰队；取 mine.unit 的 key 或 mine.fleet.members；DEPLOY_SUB 填 game.submarines[].id'),
     target_unit_id: string('MERGE_FLEET：目标舰队中任意一艘舰的 ID'),
     coord: string('四位 hex 坐标（行+列，如 0203）。SET_MOVE/DEPLOY_SUB 的目标格；LAUNCH_RECON 不用；LAUNCH_STRIKE/SET_STRIKE_TARGET/RETARGET_AIR/RETASK_AIR 的目标；LAUNCH_COVER/LAUNCH_TRANSFER 的目的地；SET_AUTO_NAV 空串=取消'),
     heading: { ...string('SET_HEADING 的舰队朝向；LAUNCH_RECON 新建侦察组时的扇面朝向（加入已有组不用填）'), enum: ['E', 'SE', 'SW', 'W', 'NW', 'NE'] },
@@ -241,8 +252,8 @@ export function apply(ctx, config = {}) {
     assignments: { type: 'object', additionalProperties: { type: 'string' }, description: 'REORGANIZE_HEX：{舰船ID: fleet_id}，必须恰好覆盖该 hex 内全部己方舰船' },
     split_ids: strings('SPLIT_FLEET：要拆出的舰船 ID，必须都属于 unit_id 所在舰队'),
     aircraft_id: string('编队级命令填任务 ID（恰好一个）：SET_STRIKE_TARGET、SET_STRIKE_DISPERSION、PRIORITIZE_AIR_TASK'),
-    aircraft_ids: strings('航空算子 ID 数组（1–20 个，不重复），取 aviation.carriers[].aircraft[].id、aviation.tasks[].aircraft[].id、ground_aircraft[].id；用于 SET_LOADOUT、LIFT_TO_DECK、RETURN_TO_HANGAR、RECOVER_AIR、SET_AIR_CYCLE 和全部 LAUNCH_*'),
-    task_id: string('任务 ID：加入已有侦察/打击编队（LAUNCH_RECON/LAUNCH_STRIKE）、机场编队级命令、全部无线电命令与 CLEAR_MOVE 撤销无线电。取 aviation.tasks[].id / ground_tasks[].id（机场任务以 af- 开头）'),
+    aircraft_ids: strings('航空算子 ID 数组（1–20 个，不重复），取 mine.air 的 key；可按 mission_id/carrier_id/base_id/idle 过滤；用于 SET_LOADOUT、LIFT_TO_DECK、RETURN_TO_HANGAR、RECOVER_AIR、SET_AIR_CYCLE 和全部 LAUNCH_*'),
+    task_id: string('任务 ID：加入已有侦察/打击编队（LAUNCH_RECON/LAUNCH_STRIKE）、机场编队级命令、全部无线电命令与 CLEAR_MOVE 撤销无线电。取 mine.mission 的 key'),
     task_kind: { ...string('RETASK_AIR：改成哪种任务'), enum: ['attack', 'transfer'] },
     target_fleet_id: string('目标 hex 上同时有机场和舰队时点名 fleet_id：LAUNCH_STRIKE、SET_STRIKE_TARGET、LAUNCH_TRANSFER、RETASK_AIR、RETARGET_AIR；打机场时省略'),
     sector_width: { ...number('LAUNCH_RECON 新建侦察组的扇面角度'), enum: [60, 120] },
@@ -251,7 +262,7 @@ export function apply(ctx, config = {}) {
     disperse: boolean('SET_STRIKE_DISPERSION：true 分批出击；false 或省略=集中出击'),
     cycle: boolean('SET_AIR_CYCLE：true 开自动循环；false 或省略=关闭（是设为，不是取反）'),
   }, ['type'])
-  register('gq_ready', '在指定连接完成部署或结束本回合操作。部署与战斗阶段均只接受 ready=true，就绪后不能撤销；双方 ready 后由服务端统一结算。ready 之前先处理摘要里的 attention，尤其是"没有侦察"：不侦察就永远不会有目标。回执会附 ready 时仍未处理的事项，以及本回合尚未更新的作战笔记提醒；提醒不会阻止 ready。', {
+  register('gq_ready', '在指定连接完成部署或结束本回合操作。部署与战斗阶段均只接受 ready=true，就绪后不能撤销；双方 ready 后由服务端统一结算。ready 之前先处理 game.attention，尤其是"没有侦察"：不侦察就永远不会有目标。回执会附 ready 时仍未处理的事项，以及本回合尚未更新的作战笔记提醒；提醒不会阻止 ready。', {
     ready: boolean('默认 true；部署和战斗阶段均不接受 false'),
   })
   register('gq_preview_strike', '只读预估：一支打击编队（task_id）或一批还没编队的算子（aircraft_ids）如果现在去打 coord，预计几点抵达、几点全部降落、是否在夜间着舰。不改变任何安排，放弃时不需要做任何事。决定出击时把返回的 confirm_command 原样提交给 gq_command。目标没有情报或不在地图内会报错，与直接下令时相同。', {
@@ -260,7 +271,7 @@ export function apply(ctx, config = {}) {
     coord: string('目标 hex，四位坐标，如 1611'),
     target_fleet_id: string('可选：目标 hex 上同时有机场和舰队时，点名要打的敌方 fleet_id'),
   }, ['coord'])
-  register('gq_wait', '等待指定连接的私有快照变化。CLI 在本地自动合并服务端推送的增量补丁（合并失败时回退全量刷新）；本工具只返回变化 section 摘要和新增战报，之后按需调用 gq_state。只应在本方 ready 后用来等待对手：自己还没 ready 时反复等待不会推进回合，此时返回会附 attention 提醒你先处理未做的事项。', {
+  register('gq_wait', '等待指定连接的私有快照变化。CLI 自动合并服务端补丁，返回 changed_paths（如 mine.mission.R3、enemy.fleet.fleet_x）和 event。event.aircombat/event.airstrike 是聚合前后状态变化，event.log 仅含非例行战报；逐机命中、逐机投弹、常规降落和重复结算摘要不返回。按 changed_paths 用 gq_state 的 section+id 查实体。只应在本方 ready 后等待对手；未 ready 时等待不会推进回合，game.attention 会提醒先处理事项。', {
     timeout_ms: number('等待超时，默认 30000，最大 300000；超时返回 timed_out=true'),
   })
   register('gq_note_read', '读取当前连接所在房间的结构化作戦笔记，恢复 campaign、operations、assumptions、decision_mode、next_review_turn、next_handoff 以及原有任务、情报和经验。笔记按房间隔离并保存在本地状态目录，随 CLI 重启恢复，是跨回合并跨上下文压缩的权威计划来源。', {})
@@ -302,7 +313,7 @@ export function apply(ctx, config = {}) {
   register('gq_rulebook', '读取服务端当前使用的规则书。不带参数返回章节目录；用 section 取某一章/节全文（如 "9"、"9.2"），section="all" 返回整本。规则以服务端这份为准，不要凭记忆。', {
     section: string('章节编号或标题关键词，例如 "8"、"9.2"、"母舰沉没"；省略返回目录，"all" 返回全文'),
   })
-  register('gq_api', '读取服务端的接口文档（与网页 /api-docs 同一份）。不带参数返回章节目录和"操作索引"：做某件事该发哪条 gq_command、必填与可选字段；command="SET_MOVE" 返回该命令在索引与详解表中的行，以及正文里提到它的全部段落（约束、准备打击、无线电次数等）；section="3.2" 取字段速查（每个 key 的含义、用在哪、从哪里取），section="3.5" 取航空命令一节，section="5.3" 查状态字段、事件类型与敌我视角（包括 audience、recon_contact、recon_spotted、air_combats 等），section="all" 返回全文。不知道某条命令怎么填、返回字段是什么意思或行动属于哪一方时先查这里，不要猜。', {
+  register('gq_api', '读取模型专用的 gq 工具接口文档，只包含游戏命令与规范化状态/事件。不带参数返回章节目录和"操作索引"；command="SET_MOVE" 查命令必填/可选字段与约束；section="3.2" 取命令字段速查；section="5" 查实体 map、细粒度查询、changed_paths 与聚合空战/空袭事件；section="all" 返回同一份工具专用文档全文。不知道命令怎么填或返回字段是什么意思时先查这里，不要猜。', {
     command: string('命令类型，如 LAUNCH_RECON、SET_MOVE；大小写不敏感'),
     section: string('章节编号或标题关键词，如 "3.2"、"6"、"操作索引"；"all" 返回全文'),
   })

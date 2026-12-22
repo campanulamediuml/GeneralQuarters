@@ -4,7 +4,8 @@
 
 - 在线速查：`GET /api/docs`
 - 完整在线协议文档：`/api-docs`
-- 本文档 Markdown（供 AI 客户端按章节读取）：`GET /api/v1/api-docs`；gqcli 对应 `gq_api`
+- 本文档 Markdown：`GET /api/v1/api-docs`
+- GQ 工具专用文档：`GET /api/v1/gq-api-docs`；`gq_api` 直接读取该文档，源文件为 `content/docs/gq-api.md`
 - 大厅 HTTP 的机器可读定义：`GET /api/v1/openapi.yaml`；WebSocket 契约以本文为准
 - 想快速知道“做某件事该发什么”：第 3.1 节操作索引；每个 key 的含义：第 3.2 节；WS 帧对照：第 6 节开头
 - 架构与存储设计：`DESIGN.md`
@@ -255,7 +256,7 @@ Content-Type: application/json
 | `type` | string | 全部命令 | 命令类型，必须大写（见 3.1）；未知类型返回 400 |
 | `command_id` | string | 全部命令 | 必填，≤128 字节，同一玩家范围内唯一；重试沿用原 ID 和原请求体 |
 | `base_turn` | integer | 全部命令、ready | 可选；大于 0 时必须等于当前回合，否则 409 |
-| `unit_id` | string | 舰队命令、`DEPLOY_SUB` | 舰船 ID，不是 `fleet_id`。取 `fleets[].members[].id` 或 `units[].id`；任意一艘成员舰都代表整支舰队。`DEPLOY_SUB` 时取 `submarines[].id` |
+| `unit_id` | string | 舰队命令、`DEPLOY_SUB` | 舰船 ID，不是 `fleet_id`。gqcli 取 `mine.unit` 的 key 或 `mine.fleet.members`；原始快照取 `fleets[].members[].id` / `units[].id`。任意一艘成员舰都代表整支舰队。`DEPLOY_SUB` 时取 `game.submarines[].id` |
 | `target_unit_id` | string | `MERGE_FLEET` | 目标舰队中任意一艘舰的 ID |
 | `coord` | string | 移动、部署、目标、目的地 | `ABCD` hex 坐标（行＋列，如 `0203`）。`SET_MOVE` 须在 `legal_moves` 内（部署阶段为 `deploy_zone`）；`SET_AUTO_NAV` 空串＝取消；侦察／打击／掩护／转场按各自规则校验 |
 | `heading` | string | `SET_HEADING`、`LAUNCH_RECON` | `E/SE/SW/W/NW/NE`；舰队朝向或侦察扇面朝向 |
@@ -263,10 +264,10 @@ Content-Type: application/json
 | `assignments` | object | `REORGANIZE_HEX` | `{"舰船ID": "fleet_id"}`；必须恰好覆盖该 hex 内全部己方舰船，不能遗漏或多出 |
 | `split_ids` | string[] | `SPLIT_FLEET` | 要拆出的舰船 ID；必须都属于 `unit_id` 所在舰队，不能重复 |
 | `aircraft_id` | string | `SET_STRIKE_TARGET`、`SET_STRIKE_DISPERSION`、`PRIORITIZE_AIR_TASK`；其他航空命令可代替单个 `aircraft_ids` | 航空算子 ID；编队级命令填任务 ID，且只能填一个 |
-| `aircraft_ids` | string[] | 批量航空命令、`SET_LOADOUT`、`SET_AIR_CYCLE` | 1–20 个航空算子 ID，不能重复。取 `aviation.carriers[].aircraft[].id`、`aviation.tasks[].aircraft[].id`、`ground_aircraft[].id` 或 `ground_tasks[].aircraft[].id` |
-| `task_id` | string | 加入任务（`LAUNCH_RECON`、`LAUNCH_STRIKE`）；任务级命令；全部无线电命令 | 任务 ID。取 `aviation.tasks[].id`、`ground_tasks[].id`；机场任务以 `af-` 开头，舰载任务以 `air-` 开头。加入已有编队时只接受未离场的侦察组／打击编队 |
+| `aircraft_ids` | string[] | 批量航空命令、`SET_LOADOUT`、`SET_AIR_CYCLE` | 1–20 个航空算子 ID，不能重复。gqcli 取 `mine.air` 的 key，可按 `mission_id/carrier_id/base_id/idle` 过滤；原始快照取母舰、任务或机场算子数组 |
+| `task_id` | string | 加入任务（`LAUNCH_RECON`、`LAUNCH_STRIKE`）；任务级命令；全部无线电命令 | 任务 ID。gqcli 取 `mine.mission` 的 key；原始快照取 `aviation.tasks[].id` / `ground_tasks[].id`。机场任务以 `af-` 开头，舰载任务以 `air-` 开头。加入已有编队时只接受未离场的侦察组／打击编队 |
 | `task_kind` | string | `RETASK_AIR` | 改令目标：`attack` 或 `transfer` |
-| `target_fleet_id` | string | `LAUNCH_STRIKE`、`SET_STRIKE_TARGET`、`LAUNCH_TRANSFER`、`RETASK_AIR`、`RETARGET_AIR`、`LAUNCH_COVER`、`strike_preview` | 目标 hex 上同时有机场和舰队时点名要打／要降／要掩护的 `fleet_id`（敌方取 `fleets[].fleet_id` 的本次连续接触公开 ID，服务端校验后映射为内部目标；己方取己方舰队）；省略时按机场处理，不会自动改认同格舰队（`LAUNCH_COVER` 省略且格上有己方舰队时绑定 ID 最小的那支） |
+| `target_fleet_id` | string | `LAUNCH_STRIKE`、`SET_STRIKE_TARGET`、`LAUNCH_TRANSFER`、`RETASK_AIR`、`RETARGET_AIR`、`LAUNCH_COVER`、`strike_preview` | 目标 hex 上同时有机场和舰队时点名要打／要降／要掩护的 `fleet_id`（gqcli 敌方取 `enemy.fleet` 的公开 key，己方取 `mine.fleet` key；原始快照取 `fleets[].fleet_id`）；省略时按机场处理，不会自动改认同格舰队（`LAUNCH_COVER` 省略且格上有己方舰队时绑定 ID 最小的那支） |
 | `sector_width` | integer | `LAUNCH_RECON` | `60` 或 `120`；只在新建侦察组时需要，加入已有组时继承原组参数 |
 | `lane` | integer | `LAUNCH_RECON`、`LAUNCH_STRIKE` | 新建编队的面板栏位偏好，从 1 起；被占用时服务端挑最小空位，只是偏好不是约束 |
 | `loadout` | string | `SET_LOADOUT` | 挂载 ID，只能取算子的 `loadout_options`；空串或省略＝卸弹。不要自行拼写旧挂载 ID |
@@ -326,7 +327,7 @@ Content-Type: application/json
 
 ### 3.5 航空命令
 
-舰载与机场算子共用同一批航空命令，服务端按算子所属自动分流。任务 ID 取自 `aviation.tasks[].id` 或 `ground_tasks[].id`，由服务端生成。向已有侦察或打击编队加入飞机时使用 `task_id`。修改整个编队时，将任务 ID 放在 `aircraft_id` 中；机场编队级命令还应把同一个任务 ID 填入 `task_id`，确保服务端按岸基任务分流。客户端不应把任一成员飞机 ID 当作全组 ID 使用。
+舰载与机场算子共用同一批航空命令，服务端按算子所属自动分流。gqcli 任务 ID 取 `mine.mission` 的 key；原始快照取 `aviation.tasks[].id` 或 `ground_tasks[].id`，由服务端生成。向已有侦察或打击编队加入飞机时使用 `task_id`。修改整个编队时，将任务 ID 放在 `aircraft_id` 中；机场编队级命令还应把同一个任务 ID 填入 `task_id`，确保服务端按岸基任务分流。客户端不应把任一成员飞机 ID 当作全组 ID 使用。
 
 | 命令 | 必填 | 可选 | 说明 |
 |---|---|---|---|
@@ -430,6 +431,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 | `ground_aircraft, ground_tasks` | 机场算子的通用航空投影、机场任务编队 |
 | `enemy_air` | 本回合实时探测到的敌方空中编队接触：`task_id` 是稳定、无语义的公开接触 ID，不包含 CAP、侦察、攻击或所属舰队等内部任务信息；始终只给规模档位 `size_band`（`small` 1–4 / `medium` 5–8 / `large` 9+），精确 `count` 在迷雾下恒为 0；未与我方 CAP 接敌前 `identified=false`，隐藏 `models`、`pictures`、`kind` 与 `target_coord`；当回合 CAP 接敌后 `identified=true` 并判明机型（`models`/`pictures`），数量仍只到档位。已脱离返航或飞出探测范围的编队不再可见 |
 | `air_combats, sub_battles` | 当前阵营投影后的空战报告与潜艇战报。单场空战没有 `winner` 胜负字段。`attacker_count` / `defender_count` 只对己方保留精确数量，敌方数量为 0，并以 `attacker_size_band` / `defender_size_band` 给出 `small`（1–4）/ `medium`（5–8）/ `large`（9+）；无 CAP 时防守方规模档位为空。双方都看到己方真实飞机损失，敌方飞机损失直接显示为本方战果宣称，不再并列声称／核实两套字段。攻击方的 `strike_hits` 与 `target_allocations` 是飞行员申报的总命中和逐舰命中，`ships_hit`、`damage_hits` 与敌方机场精确设施变化不向其开放；防守方的这些字段则是己方真实受创，逐舰命中会移除攻击算子 ID、机型与逐机投弹次数，避免反推敌方精确编队。攻击编队全灭且无跟踪机时 `lost_contact=true`；清滩报告 `supply_strike=true`。防守方不返回真实防空数据（`aa_hits`、机场防空设施损失置 0），`attacker_losses` 是防空／CAP 申报击落。观战视图保留双方精确数量、真实命中与真实损失 |
+| `surface_battle_reports` | 最近 20 场水面炮战的结构化报告；同一 hex 当回合的多舰队混战合并为一场，含参战舰队、突袭与先手、按顺序排列的炮击/鱼雷动作、舰船战前/战后状态和汇总。玩家与观战使用不同迷雾投影，详见 5.2 |
 | `submarines, wreckages` | `submarines` 为部署阶段本方可部署潜艇或开战后正在追踪的敌方潜艇；`wreckages` 为本方沉船残骸与已被己方侦察确认的敌方海面残骸（含沉没格、舰名与舰种） |
 | `fleet_stays, fleet_sessions` | 己方舰队上一回合位置、连续停留计时 |
 | `shore_supplies, enemy_shore_supplies` | 己方投送到敌方机场的滩头物资、敌方卸在己方机场上的滩头物资（坐标 → 数量） |
@@ -447,8 +449,9 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 - `units[]` 与舰队成员使用舰船 ID。`card.main_gun_count` 与 `card.main_gun_caliber` 是当前主炮门数与口径（英寸），`damage.main_gun_loss` 是累计损毁门数；`card.fire_control_radar` 表示火控雷达（独立于 `card.surface_radar` 对海搜索雷达）。`card.speed_class` 是基础速度档，`effective_speed` 是计入损伤与断油后的当前速度档；`card.move_cycle`、`move_cooldown` 和 `legal_moves` 用于移动展示。
 - 舰船燃料是可选机制：`card.fuel_capacity > 0` 时 `fuel` 为当前自身燃料，0 表示断油并按 8 节／极慢结算；容量未配置或为 0 表示不限燃料。油轮以 `card.oil_capacity` 启用可转运库存，`oil` 是当前库存。剧本部署的 `overrides.fuel_capacity` 可为单舰设置燃料上限，`initial_fuel` / `initial_oil` 可表示未整补进场，省略则默认装满，显式 0 表示空；超过对应上限会被拒绝。敌方视图不暴露实时燃料和油轮库存。
 - 舰船 `damage.small_fire_turns` 和 `deck_damage_turns` 是跨回合损伤计时。小火禁止整备、升降机、起降、岸轰和卸载；甲板损伤只禁止升降机和起降，机库整备仍可继续。甲板损伤计时结束后，每回合以普通 DCT 判定修复。水面交战事件拆分为 `surprise_rolls`（突袭与鱼雷齐射）与 `initiative_rolls`（炮战先后手）；夜间日军雷击队突袭失败后的 25% 一轮鱼雷反击以 `surprise_failed_torpedo` 战报标记。受创舰撤离使用 `unit_detached`，随行的驱逐舰使用 `unit_escort_detached`，二者进入同一个新的撤离舰队。
+- `surface_battle_reports[]` 的 `fleets[]` 记录舰队骰点、目标、阵位压制、混乱变化和 `ships[].before/after`；`actions[]` 按 `sequence` 排列，`phase` 为 `surprise` / `surprise_second` / `failed_surprise_torpedo` / `gunnery`，`kind` 为 `gunnery` / `torpedo`，每项含攻击舰、目标舰、射击数、命中数、命中率和目标状态变化。`initiative_order` 给出舰队出手顺序，`totals` 汇总射击与命中。报告没有 `winner` 字段，前端可按“突袭/雷击 → 先手与炮击 → 战后状态”播放。玩家报告中，己方舰船保留精确 `before/after`，敌方舰队使用当前公开接触 ID、泛化舰队名与舰种名，敌方精确状态及针对敌方的动作状态不返回；`totals.ships_sunk` 在玩家视角表示本方真实沉船数，观战视角表示双方真实沉船总数。`reported_sunk` / `reported_sunk_types` 只保留本方交战报告中的敌舰击沉数；观战报告保留双方完整真实状态和原始摘要。
 - `scenario` 包含 `id/name/description`；部分剧本额外包含 `aircraft_loss_vp`（按阵营覆盖单个航空算子损失分值，例如圣克鲁斯日军损机记 0.5 VP）。
-- 敌方 `fleets[]` 的 `fleet_id` 是观察方本次连续接触专用的中性随机公开 ID（如 `fleet_9f4c2a71d83b6e105ca8f720`），不包含内部编成或舰队用途；连续观测、持续跟踪以及旧情报尚未归零的衰减期间保持不变，情报归零、接触消失后重新发现会更换且不复用旧 ID。成员位于 `members[]`，以 `observed_tags` 与 `observed_hits` 表示当前可见的外部状态与累计命中；被报告击沉的舰不出现在成员里，`count` 为投影后艘数。gqcli `contacts` 的 `observed_damage_report` 用中性观测用语汇总这些状态，不暴露内部申报、虚报或核实标记。`contact_level/contact_size/contact_stale_turns/contact_confirmed/contact_bda_pending/contact_observed_turn` 描述情报等级、规模、过时回合、是否经多源/连续复核、是否需要补充侦察更新战损情报（BDA）及上次观测回合。未复核的 1–3 级初报可能存在数量或舰型误差；4 级成员卡面默认脱敏内部生命值与损管（`damage_masked=true`），改用外部目视战损档 `observed_damage`（`intact/light/heavy/crippled`）与肉眼可见状态。虚警接触与真实接触使用同样的中性公开 ID，不提供 `phantom` 或 `is_phantom` 等内部标签。
+- 敌方 `fleets[]` 的 `fleet_id` 是观察方本次连续接触专用的中性随机公开 ID（如 `fleet_9f4c2a71d83b6e105ca8f720`），不包含内部编成或舰队用途；连续观测、持续跟踪以及旧情报尚未归零的衰减期间保持不变，情报归零、接触消失后重新发现会更换且不复用旧 ID。成员位于 `members[]`，以 `observed_tags` 与 `observed_hits` 表示当前可见的外部状态与累计命中；被报告击沉的舰不出现在成员里，`count` 为投影后艘数。gqcli `enemy.fleet` 的 `observed_damage_report` 用中性观测用语汇总这些状态，不暴露内部申报、虚报或核实标记。`contact_level/contact_size/contact_stale_turns/contact_confirmed/contact_bda_pending/contact_observed_turn` 描述情报等级、规模、过时回合、是否经多源/连续复核、是否需要补充侦察更新战损情报（BDA）及上次观测回合。未复核的 1–3 级初报可能存在数量或舰型误差；4 级成员卡面默认脱敏内部生命值与损管（`damage_masked=true`），改用外部目视战损档 `observed_damage`（`intact/light/heavy/crippled`）与肉眼可见状态。虚警接触与真实接触使用同样的中性公开 ID，不提供 `phantom` 或 `is_phantom` 等内部标签。
 - 敌方 `airfields[]` 在对局中冻结在 `observed_turn` 侦察快照，遭空袭或岸轰后标 `bda_pending=true`，经补充侦察或近距目视复查后刷新。
 - `aviation.carriers[]` 包含机库/甲板占用、作业状态、阻塞原因、升降机和算子。`aviation.landing_queues[].aircraft[]` 包含已经抵达舰队上空但尚未着舰的攻击、侦察和 CAP 等算子；其 `status="recovery"` 且 `returning=true`，等待期间不算入甲板或机库占用。实际着舰后离开队列并改绑 `carrier_id`。`aviation.tasks[]` 与 `ground_tasks[]` 包含任务阶段、完整算子、坐标、目标、优先级和返航预估；侦察任务没有飞机且未启用自动循环时会被删除，不返回 0/0 的空任务。`staged=true` 表示准备打击：还没选目标的打击编队，算子留在机库或甲板待命。算子 `ammo_out=true` 表示战斗机本次出动已打空弹药：本场空战后 `returning=true`，落地整备前不能分配任务（400）。空中的编队另带 `wind_kts`（当前航向上的风分量，节：顺风 +15、侧顺风 +5、侧逆风 −5、逆风 −15，返航按飞回起飞点的方向算）、`wind_label`（顺风/侧顺风/侧逆风/逆风，没有风向的剧本为空）和 `ground_kts`（编队地速 = 最慢成员巡航节速 + 风，0 = 没有飞机在空中），与 `turns_to_target/turns_to_landed` 的估算口径一致。
 - `airfields[]` 与 `ground_air[]` 中，普通机场的 `runways` 是按设施生命值计算的可用跑道；`type="seaplane"` 时表示固定的水上起降通道数，不随 `strength` 降低。水上飞机在通道数大于 0 时可正常整备、起降、转场和循环，不触发普通机场的无跑道迫降损伤。
@@ -463,7 +466,7 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 
 ### 5.3 战报与敌我视角：字段含义和常见事件
 
-`events[]`、`gq_state` 摘要的 `recent_events[]` 和 `gq_wait` 返回的 `events[]` 使用同一事件结构。`gq_wait.events[]` 只包含自上次等待交付以来新增的事件，不是完整历史；`gq_state section="events"` 读取当前快照保留的最近事件。
+`events[]` 使用以下原始事件结构。本节描述 WebSocket 私有快照；gqcli 会过滤例行逐机事件并生成规范化聚合事件，见 5.4。
 
 | 字段 | 含义 |
 |---|---|
@@ -497,7 +500,56 @@ WebSocket `GET state` 的 RPC 响应体与玩家补丁的全量底座使用同�
 - `enemy_air[]` 只包含我方已经探测到的敌方空中编队；`identified` 表示是否经 CAP 接敌判明机型，`size_band` 是规模档位，迷雾下精确 `count=0`，不表示没有飞机。
 - `air_combats[].attacker_faction` 是发动空袭的一方，`defender_faction` 是承受空袭的一方。`attacker_losses` 与 `defender_losses` 分别归属这两方；`detected=true` 表示**防守方提前发现了这次空袭**，不表示攻击方发现了防守方。与 `you.faction` 比较可确定自己的视角：攻击方看到飞行员申报命中，防守方看到本方真实受创；敌方精确算子数恒为 0，应读取对应的 `size_band`，不能把 0 当成没有飞机。
 - 舰载 `aviation.tasks[]` 与机场 `ground_tasks[]` 在玩家视图中是本方任务；敌方空中编队应看 `enemy_air[]`，不要把两者混为一谈。
-- 事件中没有独立的 `actor_faction` 字段。未列入上表时，应结合 `type`、接收者视角的 `text`、相关实体中的 `faction` 和 `you.faction` 判断；仍不确定时用 `gq_api section="5.3"` 重读本节，不要编造行动归属。
+- 事件中没有独立的 `actor_faction` 字段。未列入上表时，应结合 `type`、接收者视角的 `text`、相关实体中的 `faction` 和 `you.faction` 判断；仍不确定时重读本节，不要编造行动归属。gqcli 用户应查 5.4 的规范化事件，不需要使用本节原始结构。
+
+### 5.4 gqcli 规范化状态与聚合事件
+
+gqcli 在本地把 5.1–5.3 的私有快照转换为 LLM 作战视图；不会取得额外敌情。默认 `gq_state` 返回：
+
+| 根节点 | 内容 |
+|---|---|
+| `game` | 回合、阶段、时钟、目标、比分、命令、潜艇、残骸、无线电、`attention`、`note`、`plan_digest` |
+| `map` | 地图元数据；逐格信息必须按坐标查询 |
+| `mine` | `fleet/unit/air/mission/base` 己方实体 map、`counts` 和 `deck_cycle` |
+| `enemy` | `fleet/air/base` 公开接触 map |
+| `event` | `aircombat` 独立空战与 `airstrike` 空袭聚合事件 |
+
+实体 map 的 key 就是查询 ID。舰队保存 `member_ids/mission_ids`，任务保存 `aircraft_ids/contacts`，飞机保存 `mission_id/carrier_id/base_id`，关联对象不重复嵌套。默认根简报不展开全部舰船和飞机；集合查询默认 `view="brief"`，可用 `view="full"`，单实体查询默认完整。
+
+`mine.fleet` 平铺提供 `heading/wind_direction/wind_relation/wind_relation_label/deck_modifier/stop_penalty/underway/heading_changed/moved`。`deck_modifier` 是舰队统一的最终甲板修正，已经包含 `stop_penalty`；`heading_changed` 表示本回合是否已调向。
+
+主要 section：
+
+| section | `id` 的含义 | 返回 |
+|---|---|---|
+| `mine.fleet` / `mine.unit` / `mine.air` / `mine.mission` / `mine.base` | 对应己方实体 ID | 实体 map 或单个实体 |
+| `enemy.fleet` / `enemy.air` / `enemy.base` | 当前公开接触 ID | 接触 map 或单个接触 |
+| `mine.fleet.members` / `mine.fleet.missions` | 所属舰队 ID | 成员舰船／任务 map |
+| `mine.mission.aircraft` / `mine.mission.contacts` | 所属任务 ID | 算子／当前跟踪接触引用 map |
+| `map.hex` / `map.hex.weather` / `map.hex.wind` | 四位 hex 坐标 | 单格或批量格子 |
+| `event.aircombat` / `event.airstrike` | `engagement_id` | 聚合战斗事件 |
+| `event.log` | 用 `after_id` 过滤 | 非例行战报，默认最多 50 条 |
+
+其他参数：`ids` 批量指定 key；`expand="members,missions"` 展开舰队，`expand="aircraft,contacts"` 展开任务；`kind/mission_id/carrier_id/base_id/idle/needs_attention` 过滤；`offset/limit` 按稳定 key 排序分页。`refresh=true` 只刷新本地快照，不改变返回结构。
+
+侦察任务的 `contacts` 是当前跟踪引用，值为 `{kind,relation,observed_turn}`。接触详情到 `enemy` 查询；接触消失、重新发现后使用新公开 ID，不合并旧身份。`event.log` 保留 `id/turn/sequence/type/text`，删除私有视图已无意义的 `audience/created_at`；逐机命中、逐机投弹、抛挂载、常规降落、循环重启、重复空战／空袭摘要不进入该日志。
+
+独立空中拦截使用 `event.aircombat`；对舰、对地、带弹侦察突袭以及带 CAP 的空袭使用 `event.airstrike`。同一次带 CAP 空袭只生成一个 `airstrike`，避免空战与投弹各报一次总损失。事件含 `id/engagement_id/turn/coord`，可含 `mission_id/target_id/summary` 和 `aircombat.occurred`。
+
+双方航空结果位于 `result.mine.aircraft` 与 `result.enemy.aircraft`：
+
+```json
+{
+  "mine": {"before":30,"destroyed":2,"damaged":1,"disengaged":3,"remaining":28},
+  "enemy": {"size_band":"large","destroyed":8}
+}
+```
+
+`remaining=before-destroyed`；`damaged` 是损伤退出，`disengaged` 是撤退或弹药耗尽等其他退出。本方数量为真实值；敌方只给当前视角的 `size_band/destroyed`，不提供精确剩余数。原始报告新增 `attacker_damaged/defender_damaged` 与 `attacker_withdrawn/defender_withdrawn`，供本方聚合使用，敌方损伤与退出数仍按迷雾清零。
+
+空袭的 `ships.targets` 按舰船而非攻击算子汇总命中。攻方得到玩家视角命中与外部观测状态；守方得到己方真实 `before_strength/after_strength/sunk`。对地空袭的 `base` 给出命中、地面飞机与设施变化；攻方不会得到被迷雾屏蔽的精确设施真值。`summary` 最多是一行玩家视角摘要，不再是逐机文本列表。
+
+`gq_wait` 返回 `changed_paths`，例如 `mine.mission.R3`、`mine.air.a1`、`enemy.fleet.fleet_9f4c2a71`、`event.airstrike.ac-42`；按路径拆成 `section+id` 查询即可。其 `event.aircombat/event.airstrike` 只含本次新增聚合事件，`event.log` 只含本次新增非例行战报。
 
 ## 6. WebSocket RPC
 
@@ -629,17 +681,17 @@ gqcli 是常驻进程，通过 stdio JSON Lines 收发请求；DSH 插件把每�
 | `gq_connect` | `GET /healthz`（只检查连通） | `server`，可选 `connection_id` | 插件 README |
 | `gq_create` | `POST /api/v1/rooms` | 可选 `scenario_id, solo, bot_opponent` | 2.1 |
 | `gq_join` | `POST /api/v1/rooms/join`，保存 Cookie 后连 `GET /ws` 并取全量 | `token, faction`，可选 `name, new_game` | 2.2 |
-| `gq_state` | 读本地合并后的快照；`refresh=true` 时重新 `GET state` | 可选 `section, id, scope, offset, limit, refresh` | 5 |
+| `gq_state` | 读本地规范化视图；`refresh=true` 时重新 `GET state` | 可选 `section, id, ids, view, expand, kind, mission_id, carrier_id, base_id, idle, needs_attention, after_id, offset, limit, refresh` | 5.4 |
 | `gq_command` | `POST .../commands` | `type` ＋ 第 3 节对应命令的字段 | 3 |
 | `gq_preview_strike` | `POST .../strike_preview` | `coord` ＋ `task_id` 或 `aircraft_ids`，可选 `target_fleet_id` | 6.1 |
 | `gq_ready` | `POST .../ready`（固定 `ready:true`） | 可选 `ready` | 4 |
-| `gq_wait` | 不发请求，等待 `state.patch`，返回变化摘要与新战报 | 可选 `timeout_ms` | 7 |
-| `gq_api` | `GET /api/v1/api-docs` | 可选 `command`（某条命令的字段说明）或 `section`（某节全文）；都不填返回操作索引与章节目录 | 本文档 |
+| `gq_wait` | 不发请求，等待 `state.patch`，返回 `changed_paths` 与聚合事件 | 可选 `timeout_ms` | 5.4、7 |
+| `gq_api` | `GET /api/v1/gq-api-docs` | 可选 `command`（某条命令的字段说明）或 `section`（某节全文）；都不填返回操作索引与章节目录 | `gq-api.md` |
 | `gq_rulebook` | `GET /api/v1/rulebook` | 可选 `section` | 2.5 |
 | `gq_scenario` | `GET /api/v1/scenarios` 或 `.../{id}/brief` | 可选 `scenario_id` | 2.5 |
 | `gq_readme` / `gq_playbook` | 不发请求（插件内置文档） | 无 | 插件 README |
 
-`gq_state` 的 `section` 可取 `summary`（默认）、`fleets`、`units`、`aviation`、`airfields`、`contacts`、`orders`、`events`、`map`、`clock`、`wind`、`scores` 等快照顶层键，以及 `fleet`/`unit`/`air_task`/`airfield` 单实体查询（配合 `id`）。不确定状态字段、事件类型或敌我归属时，用 `gq_api section="5.3"` 查“战报与敌我视角”；不要仅凭 `audience` 或“敌方”二字猜测。
+`gq_state` 的 section 与实体结构见 5.4；旧 `summary/fleets/units/aviation/contacts/air_combats` 直查已移除。原始私有快照只作为本地规范化输入，不直接暴露给 LLM。
 
 ## 7. 状态补丁
 

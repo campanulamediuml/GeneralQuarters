@@ -13,7 +13,7 @@ General Quarters 模拟 1942–1944 年太平洋战场上的航母机动部队�
 - **严格战争迷雾**：敌方舰队与机场按情报等级（1–4 级）分层显露位置误差、规模与编成；服务端按阵营独立投影快照与补丁，客户端无法窥探未发现目标。
 - **完整航母作业链路**：从机库选挂弹药、整备、升降机提升、迎风甲板容量、放飞回收、等待降落队列到美军甲板热加油循环，还原航母放飞节拍与夜间回收风险。
 - **多兵种协同战场**：扇面航空侦察、CAP 拦截与雷达引导前出、多波次舰载/陆基空袭、突袭鱼雷与先手轮流炮战、潜艇伏击与反潜巡逻、岸轰与滩头/补给基地物资投送。
-- **灵活对战与复盘**：支持网页双人房、网页一键单人对抗内置脚本 Bot、独立观战链接（`/watch/:token`）、公开逐回合回放（`/replays`），以及面向 LLM / 外部程序开放的 WebSocket RPC 与常驻 CLI。
+- **灵活对战与复盘**：支持网页双人房、网页一键单人对抗内置脚本 Bot、独立观战链接（`/watch/:token`）、公开逐回合回放（`/replays`）；外部程序可使用 WebSocket RPC，LLM 通过常驻 CLI 与 DSH 工具接入。
 
 ---
 
@@ -67,7 +67,7 @@ General Quarters 模拟 1942–1944 年太平洋战场上的航母机动部队�
 
 - `GET /api/docs`：在线 API 速查页
 - `/api-docs`：完整在线协议文档
-- `GET /api/v1/api-docs`：同一份协议文档的 Markdown（供 gqcli、AI 客户端按章节读取）
+- `GET /api/v1/api-docs`：完整协议 Markdown；`gq_api` 只提取游戏命令与规范化状态，过滤 WS/HTTP/Cookie/补丁细节后提供给模型
 - `GET /api/v1/openapi.yaml`：大厅 HTTP OpenAPI 3.0 定义
 
 ### 4.1 网页双人、单人 Bot 与观战回放
@@ -89,15 +89,15 @@ printf '%s\n' '{"id":"1","method":"gq_state","params":{}}' | \
   .gq/bin/gqcli -server http://127.0.0.1:8100 -state-dir .gq/dsh/player-a
 ```
 
-支持方法：`gq_create`（支持 `scenario_id`、`solo`、`bot_opponent`）、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`、`gq_rulebook`、`gq_scenario`、`gq_cancel`。断线恢复必须复用原 `-state-dir`，不要重复 `gq_join`。
+支持方法：`gq_create`（支持 `scenario_id`、`solo`、`bot_opponent`）、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`、`gq_note_read`、`gq_note_write`、`gq_api`、`gq_rulebook`、`gq_scenario`、`gq_cancel`。断线恢复必须复用原 `-state-dir`，不要重复 `gq_join`。
 
 `gq_rulebook` 按章节读服务端规则书（默认只返回目录），`gq_scenario` 读剧本公开说明（不带参数时读本局剧本，未进房时列出公开剧本）。
 
-默认摘要带 `attention`（本地推导的每回合提醒：没有侦察、侦察循环关闭、无 CAP、情报过期、可出击、航母起降受阻等，附可直接提交的命令模板）和 `own_fleets[].tasks`（每支舰队正在运行的任务及其循环开关）；未 ready 时 `gq_wait` 也会附 `attention`，避免空等回合。
+默认返回 `game/map/mine/enemy/event` 规范化简报：实体按 ID 存入 map，舰队、任务、算子和公开接触通过 ID 引用。`game.attention` 提供每回合提醒，`game.plan_digest` 提供跨会话计划摘要；`mine.fleet/mission` 查看力量与任务，`enemy` 查看有限敌情。地图 hex、舰船成员、任务算子等通过 `section+id` 细查。`gq_wait` 返回实体级 `changed_paths` 和聚合事件；空战与空袭只给前后数量、损伤和剩余状态，不转发逐机命中与投弹文本。
 
 ### 4.3 DSH 双模型对战插件
 
-插件位于 [`tools/dsh-generalquarters`](tools/dsh-generalquarters)（详细说明见 [tools/dsh-generalquarters/README.md](tools/dsh-generalquarters/README.md)），为两个独立工作区的 DeepSeek Harness（DSH）session 注册 12 个受约束工具：`gq_connect`、`gq_create`、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`，无需连接即可读取文档的 `gq_readme`、`gq_playbook`，以及读取服务端规则书与剧本公开说明的 `gq_rulebook`、`gq_scenario`。
+插件位于 [`tools/dsh-generalquarters`](tools/dsh-generalquarters)（详细说明见 [tools/dsh-generalquarters/README.md](tools/dsh-generalquarters/README.md)），为两个独立工作区的 DeepSeek Harness（DSH）session 注册 15 个受约束工具：`gq_connect`、`gq_create`、`gq_join`、`gq_state`、`gq_command`、`gq_preview_strike`、`gq_ready`、`gq_wait`，结构化笔记 `gq_note_read`、`gq_note_write`，无需连接即可读取文档的 `gq_readme`、`gq_playbook`、`gq_api`，以及读取服务端规则书与剧本公开说明的 `gq_rulebook`、`gq_scenario`。
 
 ```bash
 go build -o .gq/bin/gqcli ./cmd/gqcli

@@ -427,13 +427,22 @@ type firingSlot struct {
 }
 
 type volleySegment struct {
-	weaponName   string
-	targetID     string
-	targetName   string
-	fired        int
-	hits         int
-	chance       float64
-	damageEvents []EngineEvent
+	weaponID      string
+	weaponName    string
+	weaponType    string
+	weaponFaction string
+	weaponFleetID string
+	targetID      string
+	targetName    string
+	targetType    string
+	targetFaction string
+	targetFleetID string
+	targetBefore  SurfaceShipState
+	targetAfter   SurfaceShipState
+	fired         int
+	hits          int
+	chance        float64
+	damageEvents  []EngineEvent
 }
 
 // buildFiringSchedule 按队内各舰开火次数排出交错开火列表：
@@ -549,10 +558,16 @@ func gunneryVolley(state *State, attackers, enemies []Unit, halfGuns bool) ([]Hi
 }
 
 func gunneryVolleyAtRange(state *State, attackers, enemies []Unit, halfGuns, longRange bool) ([]Hit, []EngineEvent) {
+	hits, events, _ := gunneryVolleyDetailedAtRange(state, attackers, enemies, halfGuns, longRange)
+	return hits, events
+}
+
+func gunneryVolleyDetailedAtRange(state *State, attackers, enemies []Unit, halfGuns, longRange bool) ([]Hit, []EngineEvent, []SurfaceBattleAction) {
 	hits := []Hit{}
 	events := []EngineEvent{}
+	actions := []SurfaceBattleAction{}
 	if len(aliveUnits(state, enemies)) == 0 {
-		return hits, events
+		return hits, events, actions
 	}
 	label := ""
 	if longRange {
@@ -580,7 +595,7 @@ func gunneryVolleyAtRange(state *State, attackers, enemies []Unit, halfGuns, lon
 		shots = append(shots, count)
 	}
 	if len(ships) == 0 {
-		return hits, events
+		return hits, events, actions
 	}
 	schedule := buildFiringSchedule(state, shots)
 	targets := make([]*Unit, len(ships))
@@ -607,10 +622,20 @@ func gunneryVolleyAtRange(state *State, attackers, enemies []Unit, halfGuns, lon
 				break
 			}
 			targets[idx] = target
+			targetBefore := surfaceShipSnapshot(target)
 			activeSegs[idx] = &volleySegment{
-				weaponName: weapon.Name,
-				targetID:   target.ID,
-				targetName: target.Name,
+				weaponID:      weapon.ID,
+				weaponName:    weapon.Name,
+				weaponType:    weapon.Type,
+				weaponFaction: weapon.Faction,
+				weaponFleetID: FleetKey(weapon),
+				targetID:      target.ID,
+				targetName:    target.Name,
+				targetType:    target.Type,
+				targetFaction: target.Faction,
+				targetFleetID: FleetKey(target),
+				targetBefore:  targetBefore,
+				targetAfter:   targetBefore,
 			}
 		}
 		seg := activeSegs[idx]
@@ -625,6 +650,7 @@ func gunneryVolleyAtRange(state *State, attackers, enemies []Unit, halfGuns, lon
 			hits = append(hits, hit)
 			seg.hits++
 			seg.damageEvents = append(seg.damageEvents, applyHits(state, []Hit{hit})...)
+			seg.targetAfter = *surfaceShipAfter(state, seg.targetID, seg.targetBefore)
 		}
 	}
 	for _, seg := range activeSegs {
@@ -639,8 +665,28 @@ func gunneryVolleyAtRange(state *State, attackers, enemies []Unit, halfGuns, lon
 			Text:     fmt.Sprintf("%s%s炮击%s：%d次判定，命中率%.1f%%，命中%d次", seg.weaponName, label, seg.targetName, seg.fired, seg.chance, seg.hits),
 		})
 		events = append(events, seg.damageEvents...)
+		actions = append(actions, SurfaceBattleAction{
+			Kind:            "gunnery",
+			AttackerFleetID: seg.weaponFleetID,
+			AttackerID:      seg.weaponID,
+			AttackerName:    seg.weaponName,
+			AttackerType:    seg.weaponType,
+			AttackerFaction: seg.weaponFaction,
+			TargetFleetID:   seg.targetFleetID,
+			TargetID:        seg.targetID,
+			TargetName:      seg.targetName,
+			TargetType:      seg.targetType,
+			TargetFaction:   seg.targetFaction,
+			Shots:           seg.fired,
+			Hits:            seg.hits,
+			ChancePercent:   seg.chance,
+			HalfGuns:        halfGuns,
+			LongRange:       longRange,
+			TargetBefore:    surfaceShipStateCopy(&seg.targetBefore),
+			TargetAfter:     surfaceShipStateCopy(&seg.targetAfter),
+		})
 	}
-	return hits, events
+	return hits, events, actions
 }
 
 // torpedoChance 计算一次齐射的命中率：
@@ -678,11 +724,17 @@ func torpedoVolley(state *State, attackers, enemies []Unit) ([]Hit, []EngineEven
 }
 
 func torpedoVolleyAtRange(state *State, attackers, enemies []Unit, longRange bool) ([]Hit, []EngineEvent) {
+	hits, events, _ := torpedoVolleyDetailedAtRange(state, attackers, enemies, longRange)
+	return hits, events
+}
+
+func torpedoVolleyDetailedAtRange(state *State, attackers, enemies []Unit, longRange bool) ([]Hit, []EngineEvent, []SurfaceBattleAction) {
 	hits := []Hit{}
 	events := []EngineEvent{}
+	actions := []SurfaceBattleAction{}
 	enemies = aliveUnits(state, enemies)
 	if len(enemies) == 0 {
-		return hits, events
+		return hits, events, actions
 	}
 	for _, attacker := range attackers {
 		enemies = aliveUnits(state, enemies)
@@ -698,6 +750,7 @@ func torpedoVolleyAtRange(state *State, attackers, enemies []Unit, longRange boo
 			continue
 		}
 		target := enemies[nextUint64(&state.RNGState)%uint64(len(enemies))]
+		targetBefore := surfaceShipSnapshot(&target)
 		chance := torpedoChance(*state, weapon, &target)
 		// 远距离交战压低命中率，但日军氧气鱼雷射程够远，不吃这一刀。
 		if longRange && !rulesFor(*state, weapon.Faction).OxygenTorpedo {
@@ -716,8 +769,27 @@ func torpedoVolleyAtRange(state *State, attackers, enemies []Unit, longRange boo
 		}
 		events = append(events, EngineEvent{Type: "torpedo_volley", Audience: "all", Text: fmt.Sprintf("%s向%s齐射4枚鱼雷：命中率%.1f%%，命中%d次", weapon.Name, target.Name, chance, count)})
 		events = append(events, damageEvents...)
+		actions = append(actions, SurfaceBattleAction{
+			Kind:            "torpedo",
+			AttackerFleetID: FleetKey(weapon),
+			AttackerID:      weapon.ID,
+			AttackerName:    weapon.Name,
+			AttackerType:    weapon.Type,
+			AttackerFaction: weapon.Faction,
+			TargetFleetID:   FleetKey(&target),
+			TargetID:        target.ID,
+			TargetName:      target.Name,
+			TargetType:      target.Type,
+			TargetFaction:   target.Faction,
+			Shots:           4,
+			Hits:            count,
+			ChancePercent:   chance,
+			LongRange:       longRange,
+			TargetBefore:    surfaceShipStateCopy(&targetBefore),
+			TargetAfter:     surfaceShipAfter(state, target.ID, targetBefore),
+		})
 	}
-	return hits, events
+	return hits, events, actions
 }
 
 // positionChancePerKnot 是目标每比己方快 1 节时压制阵位的概率（百分数，10 节及以上封顶 100%）。
@@ -941,6 +1013,10 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 	left, right := names[0], names[1]
 	events := []EngineEvent{}
 	fleets := append(battleFleetsOf(state, left, factions[left]), battleFleetsOf(state, right, factions[right])...)
+	report, fleetReportIndices := newSurfaceBattleReport(state, coord, fleets, ongoing, longRange)
+	fleetReport := func(key string) *SurfaceFleetReport {
+		return &report.Fleets[fleetReportIndices[key]]
+	}
 	enemyShips := func(faction string) []Unit {
 		if faction == left {
 			return factions[right]
@@ -967,6 +1043,7 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 	surprised := (*battleFleet)(nil)
 	surpriseAttacker := (*battleFleet)(nil)
 	if canSurprise && len(fleets) > 0 {
+		report.CanSurprise = true
 		// 同一格里有两支同名舰队时，战报用首舰名区分，免得两条「机动部队（甲）分队=…」分不清谁是谁。
 		labels := battleFleetLabels(fleets)
 		surpriseRolls := make([]string, 0, len(fleets))
@@ -974,6 +1051,11 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 			var die int
 			var mods []string
 			fleet.surprise, die, mods = surpriseRoll(state, fleet.faction, fleet.members, enemyShips(fleet.faction), prior[fleet.faction])
+			entry := fleetReport(fleet.key)
+			entry.SurpriseChecked = true
+			entry.SurpriseDie = die
+			entry.SurpriseScore = fleet.surprise
+			entry.SurpriseModifiers = append([]string(nil), mods...)
 			surpriseRolls = append(surpriseRolls, fmt.Sprintf("%s=%d（骰%d %v）", labels[fleet.key], fleet.surprise, die, mods))
 		}
 		events = append(events, EngineEvent{Type: "surprise_rolls", Audience: "all", Text: fmt.Sprintf("%s突袭判定：%s", coord, strings.Join(surpriseRolls, "，"))})
@@ -995,18 +1077,22 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 			if low != nil && top.surprise-low.surprise >= threshold && torpedoReady(state, top.members) {
 				surprised = low
 				surpriseAttacker = top
+				fleetReport(top.key).SurpriseAttacker = true
+				fleetReport(low.key).Surprised = true
 				events = append(events, EngineEvent{Type: "surprise", Audience: "all", Text: fmt.Sprintf("%s取得突袭优势，向%s齐射鱼雷", top.name, low.name)})
 				waveTargets[top] = low
-				torpedoHits, torpedoEvents := torpedoVolleyAtRange(state, top.members, low.members, longRange)
+				torpedoHits, torpedoEvents, torpedoActions := torpedoVolleyDetailedAtRange(state, top.members, low.members, longRange)
 				events = append(events, torpedoEvents...)
+				report.addActions(torpedoActions, "surprise")
 				for _, hit := range torpedoHits {
 					hitShips[low.key][hit.TargetID] = true
 				}
 				// 夜里氧气鱼雷从远处就开始放：突袭方再补一轮，仍按剩余鱼雷库存结算。
 				if state.Night && rulesFor(*state, top.faction).OxygenTorpedo && torpedoReady(state, top.members) && low.alive(state) > 0 {
 					events = append(events, EngineEvent{Type: "surprise_second_torpedo", Audience: "all", Text: fmt.Sprintf("%s自远处持续放雷，再齐射一轮鱼雷", top.name)})
-					torpedoHits, torpedoEvents = torpedoVolleyAtRange(state, top.members, low.members, longRange)
+					torpedoHits, torpedoEvents, torpedoActions = torpedoVolleyDetailedAtRange(state, top.members, low.members, longRange)
 					events = append(events, torpedoEvents...)
+					report.addActions(torpedoActions, "surprise_second")
 					for _, hit := range torpedoHits {
 						hitShips[low.key][hit.TargetID] = true
 					}
@@ -1031,8 +1117,9 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 				}
 				events = append(events, EngineEvent{Type: "surprise_failed_torpedo", Audience: "all", Text: fmt.Sprintf("%s未能取得突袭优势，仍抢先向%s齐射一轮鱼雷", fleet.name, low.name)})
 				waveTargets[fleet] = low
-				torpedoHits, torpedoEvents := torpedoVolleyAtRange(state, fleet.members, low.members, longRange)
+				torpedoHits, torpedoEvents, torpedoActions := torpedoVolleyDetailedAtRange(state, fleet.members, low.members, longRange)
 				events = append(events, torpedoEvents...)
+				report.addActions(torpedoActions, "failed_surprise_torpedo")
 				for _, hit := range torpedoHits {
 					hitShips[low.key][hit.TargetID] = true
 				}
@@ -1059,10 +1146,17 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 			var die int
 			var mods []string
 			fleet.score, die, mods = gunneryInitiativeRoll(state, fleet.faction, aliveMembers)
+			entry := fleetReport(fleet.key)
+			entry.InitiativeDie = die
+			entry.InitiativeScore = fleet.score
+			entry.InitiativeModifiers = append([]string(nil), mods...)
 			rolls = append(rolls, fmt.Sprintf("%s=%d（骰%d %v）", labels[fleet.key], fleet.score, die, mods))
 		}
 		events = append(events, EngineEvent{Type: "initiative_rolls", Audience: "all", Text: fmt.Sprintf("%s炮战先手判定：%s", coord, strings.Join(rolls, "，"))})
 		sortBattleFleetsRandomTies(state, gunneryOrder, func(f *battleFleet) int { return f.score })
+		for _, fleet := range gunneryOrder {
+			report.InitiativeOrder = append(report.InitiativeOrder, fleet.key)
+		}
 
 		living := func(fleet *battleFleet) []*battleFleet {
 			enemies := []*battleFleet{}
@@ -1088,14 +1182,17 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 				fleet.target = enemies[nextUint64(&state.RNGState)%uint64(len(enemies))]
 			}
 			waveTargets[fleet] = fleet.target
+			fleetReport(fleet.key).TargetFleetID = fleet.target.key
 			if chance := positionSeizeChance(fleet.knots, fleet.target.knots, fleet.target.line); chance > 0 {
 				if chance >= 100 || probabilityRoll(&state.RNGState) < chance {
 					fleet.half = true
+					fleetReport(fleet.key).PositionSeized = true
 					events = append(events, EngineEvent{Type: "position_seized", Audience: "all", Text: fmt.Sprintf("%s：%s（%d节）比%s（%d节）慢%d节（压制率%.0f%%），阵位被压住，本轮只有一半火炮能开火", coord, fleet.name, fleet.knots, fleet.target.name, fleet.target.knots, fleet.target.knots-fleet.knots, chance)})
 				}
 			}
-			hits, volleyEvents := gunneryVolleyAtRange(state, fleet.aliveMembers(state), fleet.target.aliveMembers(state), fleet.half, longRange)
+			hits, volleyEvents, volleyActions := gunneryVolleyDetailedAtRange(state, fleet.aliveMembers(state), fleet.target.aliveMembers(state), fleet.half, longRange)
 			events = append(events, volleyEvents...)
+			report.addActions(volleyActions, "gunnery")
 			if state.Night && len(hits) > 0 {
 				markFleetBDAPending(state, fleet.faction, fleet.target.key)
 			}
@@ -1110,6 +1207,9 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 			continue
 		}
 		claims := applyJapaneseWaveShipClaims(state, fleet.faction, target.key, target.members, len(fleet.members), nil)
+		entry := fleetReport(fleet.key)
+		entry.ReportedSunk = claims.Sunk
+		entry.ReportedSunkTypes = cloneIntMap(claims.SunkTypes)
 		if claims.Sunk == 0 {
 			continue
 		}
@@ -1146,7 +1246,9 @@ func resolveSurfaceBattleAtRange(state *State, coord string, factions map[string
 				unit.Confusion = 0
 			}
 		}
+		fleetReport(fleet.key).ConfusionDelta = delta
 		events = append(events, EngineEvent{Type: "confusion", Audience: fleet.faction, Text: fmt.Sprintf("%s交战结束，混乱值变化%+d", fleet.name, delta)})
 	}
+	appendSurfaceBattleReport(state, report)
 	return events
 }

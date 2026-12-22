@@ -1042,8 +1042,12 @@ type AirCombatReport struct {
 	DefenderLosses   int    `json:"defender_losses"`
 	// Disabled 是"退出战斗但没被击落"的算子：损伤、撤退、弹药耗尽。
 	// 损失数只统计被摧毁的，两者分开，避免战报把驱散说成击落。
-	AttackerDisabled int `json:"attacker_disabled"`
-	DefenderDisabled int `json:"defender_disabled"`
+	AttackerDisabled  int `json:"attacker_disabled"`
+	DefenderDisabled  int `json:"defender_disabled"`
+	AttackerDamaged   int `json:"attacker_damaged"`
+	DefenderDamaged   int `json:"defender_damaged"`
+	AttackerWithdrawn int `json:"attacker_withdrawn"`
+	DefenderWithdrawn int `json:"defender_withdrawn"`
 	// disabledSeen 防止同一架飞机在一次交战中因多次命中被重复计入"退出战斗"。
 	disabledSeen map[string]bool `json:"-"`
 	AAHits       int             `json:"aa_hits"`
@@ -1230,6 +1234,10 @@ type State struct {
 	// SurfaceBattles 是本回合发生过水面炮战的 hex。下一回合再结算时，这些 hex 里原本就在
 	// 交战的舰队不算新来者、不能突袭，只有开进来的舰队能。
 	SurfaceBattles map[string]bool `json:"surface_battles"`
+	// SurfaceBattleReports 保存最近的水面炮战结构化战报，供玩家投影、观战和前端动画使用。
+	SurfaceBattleReports []SurfaceBattleReport `json:"surface_battle_reports"`
+	// SurfaceBattleSerial 是持久化的战报序号；生成战报 ID 不消耗战斗随机数。
+	SurfaceBattleSerial int `json:"surface_battle_serial,omitempty"`
 	// ShoreSupplies 是已经卸到岸上的物资，键为 "阵营|坐标"
 	ShoreSupplies map[string]int `json:"shore_supplies"`
 	// 胜利条件（DESIGN.md 49 行）：剧本目标 + 回合上限，结算后统一判定。

@@ -44,8 +44,7 @@ func (s *Server) rulebookDoc(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"document": "rulebook", "markdown": markdown})
 }
 
-// apiDocs 下发 API 文档（content/docs/api.md）。gqcli 的 gq_api 工具按章节、按命令切分它，
-// 让模型在不下发整份文档的前提下查到"做某件事发哪条命令、每个 key 填什么"。
+// apiDocs 下发完整游戏协议文档（content/docs/api.md），供客户端开发者查阅。
 func (s *Server) apiDocs(w http.ResponseWriter, r *http.Request) {
 	markdown, err := readPublicDoc(filepath.Join(s.contentDir, "docs", "api.md"))
 	if err != nil {
@@ -53,6 +52,16 @@ func (s *Server) apiDocs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"document": "api", "markdown": markdown})
+}
+
+// gqAPIDocs 下发独立的 gq 工具文档，内容只描述模型实际可调用的工具、命令字段和规范化状态。
+func (s *Server) gqAPIDocs(w http.ResponseWriter, r *http.Request) {
+	markdown, err := readPublicDoc(filepath.Join(s.contentDir, "docs", "gq-api.md"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "GQ 工具文档不可用")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"document": "gq-api", "markdown": markdown})
 }
 
 type scenarioDocSummary struct {

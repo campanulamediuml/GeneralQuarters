@@ -23,7 +23,7 @@ func attentionCodes(t *testing.T, client *Client) ([]attentionItem, map[string]a
 	if err != nil {
 		t.Fatal(err)
 	}
-	items, ok := summary.(map[string]any)["attention"].([]attentionItem)
+	items, ok := summary.(map[string]any)["game"].(map[string]any)["attention"].([]attentionItem)
 	if !ok {
 		t.Fatalf("摘要没有 attention：%#v", summary)
 	}
@@ -71,8 +71,8 @@ func TestAttentionWarnsWhenNoReconAndNoCAP(t *testing.T) {
 	client.mu.Lock()
 	wait := client.connectionResultLocked(true)
 	client.mu.Unlock()
-	if _, ok := wait["attention"]; !ok {
-		t.Fatal("未 ready 时等待结果应附 attention")
+	if _, ok := wait["game"].(map[string]any)["attention_note"]; !ok {
+		t.Fatal("未 ready 时等待结果应在 game 中附 attention_note")
 	}
 }
 
@@ -99,22 +99,24 @@ func TestAttentionClearsWithCyclicReconAndAirborneCAP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	own := summary.(map[string]any)["own_fleets"].([]map[string]any)
+	mine := summary.(map[string]any)["mine"].(map[string]any)
+	own := mine["fleet"].(entityMap)
 	if len(own) != 1 {
 		t.Fatalf("己方舰队摘要缺失：%#v", own)
 	}
-	tasks := own[0]["tasks"].([]map[string]any)
-	if len(tasks) != 2 {
-		t.Fatalf("舰队应挂 2 支运行中的任务：%#v", tasks)
+	missionIDs := stringIDs(own["TF16"]["mission_ids"])
+	if len(missionIDs) != 2 {
+		t.Fatalf("舰队应挂 2 支运行中的任务：%#v", own["TF16"])
 	}
-	if tasks[0]["id"] != "r1" || tasks[0]["cycle"] != true || tasks[0]["heading"] != "NE" {
-		t.Fatalf("舰队任务摘要缺少持续指令：%#v", tasks[0])
+	tasks := mine["mission"].(entityMap)
+	if tasks["r1"]["id"] != "r1" || tasks["r1"]["cycle"] != true || tasks["r1"]["heading"] != "NE" {
+		t.Fatalf("任务摘要缺少持续指令：%#v", tasks["r1"])
 	}
 	client.mu.Lock()
 	wait := client.connectionResultLocked(true)
 	client.mu.Unlock()
-	if _, ok := wait["attention"]; ok {
-		t.Fatal("已 ready 后等待不应再附 attention")
+	if _, ok := wait["game"].(map[string]any)["attention_note"]; ok {
+		t.Fatal("已 ready 后等待不应再附 attention_note")
 	}
 }
 

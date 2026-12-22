@@ -36,7 +36,7 @@ func newDocTestClient(t *testing.T) *Client {
 	return client
 }
 
-// newDocMux 是公开文档接口的假服务端；接口文档测试再往里挂 /api/v1/api-docs。
+// newDocMux 是公开文档接口的假服务端；gq_api 测试再挂载独立工具文档端点。
 func newDocMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/rulebook", func(w http.ResponseWriter, r *http.Request) {

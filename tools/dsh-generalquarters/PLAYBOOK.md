@@ -1,6 +1,6 @@
 # General Quarters 功利打法（AI 玩家）
 
-你要最大化的是**终局 VP 比值**，不是存活，也不是“这局没输”。规则细节用 `gq_rulebook`（按章节）和 `gq_scenario`（本局剧本公开说明）查，以服务端文档为准；读不到时以 `gq_state` 返回的 `objectives`、`scores`、`score_breakdown` 为准，不要凭印象编规则。命令被服务端拒绝时读错误信息，不要反复重试同一条；不确定某个 key 怎么填，先用 `gq_api command="命令名"` 查必填与可选字段。
+你要最大化的是**终局 VP 比值**，不是存活，也不是“这局没输”。规则细节用 `gq_rulebook`（按章节）和 `gq_scenario`（本局剧本公开说明）查，以服务端文档为准；读不到时以 `gq_state` 的 `game.objectives`、`game.scores`、`game.score_breakdown` 为准，不要凭印象编规则。命令被服务端拒绝时读错误信息，不要反复重试同一条；不确定某个 key 怎么填，先用 `gq_api command="命令名"` 查必填与可选字段。
 
 ## 1. 终局 VP、交换比与残局
 
@@ -28,7 +28,7 @@
 
 ### 2.1 用结构化笔记保持战役连续性
 
-- `gq_note` 是跨回合、跨会话和上下文压缩后的权威计划来源。恢复对话先看 `gq_state` 的 `plan_digest`；`note.needs_update=true` 时用 `gq_note_read` 恢复同一个计划，不从最近几条战报重新发明主线。
+- `gq_note` 是跨回合、跨会话和上下文压缩后的权威计划来源。恢复对话先看 `gq_state` 的 `game.plan_digest`；`game.note.needs_update=true` 时用 `gq_note_read` 恢复同一个计划，不从最近几条战报重新发明主线。
 - 每回合先选 `decision_mode`：**execute** 执行既定计划；**review** 在检查点比较预期与实际；**replan** 只用于核心假设失效、目标完成、期限不可达或关键力量重大变化。局部接敌、一次空袭或单舰损伤默认只调整所属 operation，不自动推翻 campaign。
 - `campaign` 记录 `theory_of_victory`、`current_phase`、`risk_posture`、`critical_path` 和 `campaign_revision`。战略门槛投送、主力决战、关键防守目标等必须进入关键路径并写明最晚回合；普通执行和局部改令时原样保留 campaign。
 - `operations` 是中期执行主干。每项使用稳定 `id`，记录 `status`、`intent`、`assets`、`deadline_turn`、`next_checkpoint`、`success_when`、`abort_when`、`fallback_operation`、`next_review_turn`、`progress` 和 `deviation`。生命周期为 `planned/active/blocked/completed/aborted/superseded`；结束或被替换时改状态，不直接删除，以免后续会话复活旧计划。
@@ -37,11 +37,11 @@
 
 ### 2.2 每回合形成闭环
 
-1. 用 `gq_state` 读比分、目标、`attention`、舰队任务、接触和 `plan_digest`；先处理 `pending_reviews`、`overdue_deadlines`、`invalidated_assumptions` 与 `continuity_warnings`。
+1. 用 `gq_state` 读 `game` 的比分、目标、`attention`、`plan_digest`，`mine.fleet/mine.mission` 的力量与任务，`enemy` 的接触和 `event` 的聚合战果；先处理 `pending_reviews`、`overdue_deadlines`、`invalidated_assumptions` 与 `continuity_warnings`。
 2. 到检查点先问：“原计划认为现在应该发生什么、实际发生了什么、期限还成立吗？”没有触发事件就继续执行。
 3. 检查任务循环、目的地、航程和下一截止回合，再下令；需要细节时按 section/id 查询，不确定字段用 `gq_api`，需要出击用 `gq_preview_strike`。
 4. 写入 `next_review_turn` 与 `next_handoff`，说明下一回合先检查什么、等待什么战报、属于哪个 operation；更新笔记后再 `gq_ready`。
-5. 只有 ready 后才用 `gq_wait` 等对手。没有触发重规划条件时，坚持原计划比反复改写目标更有连续性。
+5. 只有 ready 后才用 `gq_wait` 等对手。按 `changed_paths` 查变化实体；空袭只读 `event.airstrike`，独立空中拦截只读 `event.aircombat`。聚合结果的 `mine.aircraft` 给出 `before/destroyed/damaged/disengaged/remaining`，不要重建逐机战报。没有触发重规划条件时，坚持原计划比反复改写目标更有连续性。
 
 ## 3. 持续自动化与甲板作业
 
@@ -49,13 +49,13 @@
 
 - **自动航行 `SET_AUTO_NAV`**（`unit_id` + `coord`，可带 `engagement`）：设好目的地后舰队每回合自行推进，不需要反复 `SET_MOVE`。`engagement` 决定遭遇时的取舍：`aggressive` 主动求战、`advantage` 有优势才打、`avoid` 避战；传空 `coord` 取消。
 - **任务自动循环**：CAP、侦察、空中掩护、反潜巡逻可开启循环，返航、整备后自动再次出动。`LAUNCH_CAP` / `LAUNCH_RECON` 时带 `cycle=true`；要修改就用 `SET_AIR_CYCLE`（`aircraft_ids` + `cycle`）。**关掉侦察循环会造成情报断档，关掉 CAP 循环会让下一次空袭缺少掩护。**
-- **自动化不等于撒手**：每回合看 `attention` 和 `own_fleets[].tasks` 里的 `cycle`、舰队 `destination`，确认循环仍开启、航向与目的地仍符合当前意图；`retired`、`stale_contact` 出现时及时补侦察。
+- **自动化不等于撒手**：每回合看 `game.attention`、`mine.mission` 里的 `cycle` 和 `mine.fleet` 的 `destination`，确认循环仍开启、航向与目的地仍符合当前意图；`retired`、`stale_contact` 出现时及时补侦察。
 - **进攻不自动**：打击编队不会自己找目标，`staged` 待命编队需要 `SET_STRIKE_TARGET` 才会出击。自动化省下巡航和循环操作，目标选择与出击时机仍由你负责。
 
 ### 3.2 保住甲板节奏
 
-- 如果本方有热加油能力（摘要里的 `deck_cycle`，回收后不回机库），它是持续作战能力的核心，不要用手动重建任务打断它。
-- 航母停船会逐回合削减作业长度，风向还会叠加；`carrier_blocked` 出现时调整航向或让航母重新在航，避免攻击波卡在甲板上错过白昼窗口。
+- 如果本方有热加油能力（`mine.deck_cycle=true`，回收后不回机库），它是持续作战能力的核心，不要用手动重建任务打断它。
+- 航母停船会逐回合削减作业长度，风向还会叠加；调向和安排起降前看 `mine.fleet` 的 `heading/wind_direction/wind_relation_label/deck_modifier/stop_penalty/underway/heading_changed`。`deck_modifier` 已包含停船惩罚，不要重复扣减；`carrier_blocked` 出现时调整航向或让航母重新在航，避免攻击波卡在甲板上错过白昼窗口。
 - 把整备、提升、起飞、集结、返航、降落和再次整备当成一条时间线。甲板拥堵、空袭暂停起降、损伤和天气都会延误后续波次，计划要留缓冲。
 
 ## 4. 侦察体系、接续覆盖与情报复核
@@ -127,7 +127,7 @@
 
 ### 8.1 先识别本局计分函数
 
-- **每局开始先读 `gq_scenario` 和 `gq_state` 的 `objectives`，不要根据剧本名称或“投送”二字猜规则。**对每条 `kind="supplies"` 目标记录 `faction`、`coord`、`value`、`points`、`per_unit_vp`、`bonus_vp`、`penalty_vp`、`contested_vp` 与目标文本，再用 `score_breakdown` 核对当前是谁持有这笔 VP。
+- **每局开始先读 `gq_scenario` 和 `gq_state` 的 `game.objectives`，不要根据剧本名称或“投送”二字猜规则。**对每条 `kind="supplies"` 目标记录 `faction`、`coord`、`value`、`points`、`per_unit_vp`、`bonus_vp`、`penalty_vp`、`contested_vp` 与目标文本，再用 `game.score_breakdown` 核对当前是谁持有这笔 VP。
 - 投送完成度都看**当前仍存在的物资**，不看历史累计卸载量。清除滩头或基地存货可以让完成状态与 VP 回落；门槛型目标的额外货物通常只是抗清滩缓冲，逐点型目标的额外货物则继续增加 VP。
 - **逐点计分：`per_unit_vp > 0`。**当前每 1 单位物资提供 `per_unit_vp` VP，没有门槛、没有未完成阻止分，也不限制战略胜利。圣克鲁斯与对称海域都是每单位 1 VP：持续分批送货和削减对方存货都能逐点改变比分，不能套用“不到门槛就是零”的思路。
 - **普通门槛型：`per_unit_vp=0`、`bonus_vp=false`、`contested_vp=false`。**当前物资达到 `value` 才由 `faction` 获得固定 `points`（未写 `points` 时等于 `value`），未达到时投送方没有这笔固定 VP。没有 `penalty_vp` 的普通目标在终局未完成时，阻止方获得同额阻止分；带 `penalty_vp` 时按对方初始持有分结算，不另加一笔 `points` 阻止分。若最终 VP 领先方背负这类目标，必须完成全部此类目标才能获得战略胜利，否则最高为战术胜利。

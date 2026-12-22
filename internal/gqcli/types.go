@@ -70,12 +70,21 @@ type joinParams struct {
 }
 
 type stateParams struct {
-	Section string `json:"section"`
-	ID      string `json:"id"`
-	Scope   string `json:"scope"`
-	Offset  int    `json:"offset"`
-	Limit   int    `json:"limit"`
-	Refresh bool   `json:"refresh"`
+	Section        string   `json:"section"`
+	ID             string   `json:"id"`
+	IDs            []string `json:"ids"`
+	View           string   `json:"view"`
+	Expand         string   `json:"expand"`
+	Kind           string   `json:"kind"`
+	MissionID      string   `json:"mission_id"`
+	CarrierID      string   `json:"carrier_id"`
+	BaseID         string   `json:"base_id"`
+	Idle           bool     `json:"idle"`
+	NeedsAttention bool     `json:"needs_attention"`
+	AfterID        int64    `json:"after_id"`
+	Offset         int      `json:"offset"`
+	Limit          int      `json:"limit"`
+	Refresh        bool     `json:"refresh"`
 }
 
 type waitParams struct {

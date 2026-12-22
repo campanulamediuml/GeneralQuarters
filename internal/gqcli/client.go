@@ -50,7 +50,7 @@ type Client struct {
 	roomDeletedReason string
 	conn              *wsConn
 	changeCh          chan struct{}
-	pendingSections   map[string]bool
+	pendingPaths      map[string]bool
 	pendingResync     bool
 	eventUncertain    bool
 	commands          map[string]*commandRecord
@@ -97,15 +97,15 @@ func NewClient(cfg Config) (*Client, error) {
 		cfg.Logger = log.New(os.Stderr, "gqcli: ", log.LstdFlags)
 	}
 	client := &Client{
-		cfg:             cfg,
-		logger:          cfg.Logger,
-		http:            &http.Client{Timeout: 15 * time.Second},
-		stopCh:          make(chan struct{}),
-		changeCh:        make(chan struct{}),
-		pendingSections: map[string]bool{},
-		commands:        map[string]*commandRecord{},
-		refreshCh:       make(chan struct{}, 1),
-		reconnectCh:     make(chan struct{}, 1),
+		cfg:          cfg,
+		logger:       cfg.Logger,
+		http:         &http.Client{Timeout: 15 * time.Second},
+		stopCh:       make(chan struct{}),
+		changeCh:     make(chan struct{}),
+		pendingPaths: map[string]bool{},
+		commands:     map[string]*commandRecord{},
+		refreshCh:    make(chan struct{}, 1),
+		reconnectCh:  make(chan struct{}, 1),
 	}
 	client.loadSession()
 	client.loadSnapshot()

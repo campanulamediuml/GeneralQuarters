@@ -24,6 +24,7 @@ func newDocTestServer(t *testing.T) (*Server, *httptest.Server) {
 	}
 	mustWrite("docs/rulebook.md", "# 9. 空袭\n内容\n")
 	mustWrite("docs/api.md", "# General Quarters API\n\n## 3. 命令 RPC\n内容\n")
+	mustWrite("docs/gq-api.md", "# General Quarters GQ 工具 API\n\n## 2. 工具调用\n内容\n")
 	mustWrite("scenarios/_coral_real/scenario.json", `{"id":"_coral_real","name":"珊瑚海","year":1942,"max_turns":120}`)
 	mustWrite("scenarios/_coral_real/brief.md", "珊瑚海公开说明\n")
 	mustWrite("maps/_coral_real/map.json", `{"rows":40,"cols":30}`)
@@ -36,6 +37,7 @@ func newDocTestServer(t *testing.T) (*Server, *httptest.Server) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/rulebook", s.rulebookDoc)
 	mux.HandleFunc("GET /api/v1/api-docs", s.apiDocs)
+	mux.HandleFunc("GET /api/v1/gq-api-docs", s.gqAPIDocs)
 	mux.HandleFunc("GET /api/v1/scenarios", s.listScenarioDocs)
 	mux.HandleFunc("GET /api/v1/scenarios/{id}/brief", s.scenarioBriefDoc)
 	server := httptest.NewServer(mux)
@@ -65,10 +67,14 @@ func TestPublicDocEndpoints(t *testing.T) {
 		t.Fatalf("规则书接口异常：%d %#v", status, rulebook)
 	}
 
-	// API 文档与规则书同源：读数据目录，原样下发，供 gqcli 的 gq_api 切分。
+	// 两份文档分别服务客户端开发者与 gq 工具调用方，均直接读取数据目录。
 	status, apiDocument := getDocJSON(t, server.URL+"/api/v1/api-docs")
 	if status != 200 || apiDocument["document"] != "api" || apiDocument["markdown"] != "# General Quarters API\n\n## 3. 命令 RPC\n内容\n" {
 		t.Fatalf("API 文档接口异常：%d %#v", status, apiDocument)
+	}
+	status, gqDocument := getDocJSON(t, server.URL+"/api/v1/gq-api-docs")
+	if status != 200 || gqDocument["document"] != "gq-api" || gqDocument["markdown"] != "# General Quarters GQ 工具 API\n\n## 2. 工具调用\n内容\n" {
+		t.Fatalf("GQ 工具文档接口异常：%d %#v", status, gqDocument)
 	}
 
 	status, list := getDocJSON(t, server.URL+"/api/v1/scenarios")

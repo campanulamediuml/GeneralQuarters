@@ -139,10 +139,10 @@ test('DSH 插件注入海军指挥官人格并注册受约束的 GQ 工具', asy
   assert.match(commander, /decision_mode=replan/)
   assert.match(commander, /replan_reason/)
   assert.match(commander, /局部战术调整不得自动推翻战役主线/)
-  assert.match(commander, /objectives、score_breakdown 核实本局计分/)
+  assert.match(commander, /game\.objectives、game\.score_breakdown 核实本局计分/)
   assert.match(commander, /对返回字段或敌我归属不确定时调用 gq_api/)
-  assert.match(commander, /section="5.3"/)
-  assert.match(commander, /audience 只是可见范围/)
+  assert.match(commander, /section="5"/)
+  assert.match(commander, /event\.airstrike/)
   assert.match(commander, /双梯队错峰接续/)
   assert.match(commander, /总可飞行距离，不是作战半径/)
   assert.match(commander, /全甲板集中突击/)
@@ -196,7 +196,14 @@ test('DSH 插件注入海军指挥官人格并注册受约束的 GQ 工具', asy
   assert.deepEqual(noteWrite.parameters.properties.decision_mode.enum, ['execute', 'review', 'replan'])
   assert.match(noteWrite.parameters.properties.operations.description, /deadline_turn/)
   assert.match(noteWrite.parameters.properties.assumptions.description, /invalidates/)
-  assert.match(tools.find(tool => tool.name === 'gq_state').description, /plan_digest/)
+  const stateTool = tools.find(tool => tool.name === 'gq_state')
+  assert.match(stateTool.description, /event\.airstrike/)
+  assert.match(stateTool.description, /changed_paths|plan_digest/)
+  for (const key of ['ids', 'view', 'expand', 'kind', 'mission_id', 'carrier_id', 'base_id', 'idle', 'needs_attention', 'after_id']) {
+    assert.ok(stateTool.parameters.properties[key], `gq_state 缺少 ${key}`)
+  }
+  assert.ok(!stateTool.parameters.properties.scope)
+  assert.match(tools.find(tool => tool.name === 'gq_wait').description, /changed_paths/)
   await dispose()
 })
 
@@ -210,6 +217,11 @@ test('文档工具无需连接即可读取 README 与 PLAYBOOK', async () => {
     const result = await tool.execute({})
     assert.equal(result.doc, name === 'gq_readme' ? 'README.md' : 'PLAYBOOK.md')
     assert.ok(result.content.length > 1000)
+    if (name === 'gq_readme') {
+      for (const forbidden of ['WebSocket', 'state.patch', 'wss', 'Cookie', '原始 RPC']) {
+        assert.ok(!result.content.includes(forbidden), `gq_readme 不应包含传输细节：${forbidden}`)
+      }
+    }
     assert.equal(tool.output.render({}, result)[0].text, result.content)
   }
   const readme = await tools.find(item => item.name === 'gq_readme').execute({})

@@ -448,3 +448,17 @@ func TestStrikeCAPGroupsUseDistanceAndPrivacy(t *testing.T) {
 		t.Fatalf("空战报告隐私过滤错误：%+v", visible)
 	}
 }
+
+func TestRecordAircraftLossSplitsDamageAndWithdrawal(t *testing.T) {
+	report := &AirCombatReport{}
+	damaged := &AirUnit{AircraftState: AircraftState{ID: "damaged"}}
+	withdrawn := &AirUnit{AircraftState: AircraftState{ID: "withdrawn"}}
+	destroyed := &AirUnit{AircraftState: AircraftState{ID: "destroyed"}}
+	recordAircraftLoss(report, damaged, "损伤", true)
+	recordAircraftLoss(report, damaged, "损伤", true)
+	recordAircraftLoss(report, withdrawn, "撤退", true)
+	recordAircraftLoss(report, destroyed, "摧毁", false)
+	if report.AttackerDisabled != 2 || report.AttackerDamaged != 1 || report.AttackerWithdrawn != 1 || report.DefenderLosses != 1 {
+		t.Fatalf("航空损失分类不正确：%+v", report)
+	}
+}

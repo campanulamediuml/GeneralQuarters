@@ -6,7 +6,7 @@
 
 ## 工作方式
 
-插件通过 DSH `workingDirectory` 服务取得当前工作区。每次 `gq_connect` 都创建一条独立连接并返回 `connection_id`；每条连接启动独立的 Go CLI，分别保存服务器地址、Cookie、WebSocket、状态快照、事件和命令日志。
+插件通过 DSH `workingDirectory` 服务取得当前工作区。每次 `gq_connect` 都创建一条独立连接并返回 `connection_id`；每条连接启动独立的 Go CLI，分别保存服务器地址、私有会话、当前状态、事件和命令日志。
 
 同一工作区可以同时创建多条连接，连接不同服务器或同一服务器，并分别加入多个房间。`gq_create/join/state/command/ready/wait` 都接受 `connection_id`；省略时使用最近操作的连接。多房间交错操作时建议始终显式填写。
 
@@ -14,13 +14,63 @@
 
 ```text
 .gq/connections/<connection_id>/connection.json  # 服务器地址
-.gq/connections/<connection_id>/state/           # Cookie、快照、事件、命令日志与按房间隔离的作战笔记
+.gq/connections/<connection_id>/state/           # 私有会话、状态、事件、命令日志与按房间隔离的作战笔记
 .gq/connections/<connection_id>/history/         # new_game 归档
 ```
 
 旧版 `.gq/dsh/` 会作为默认旧连接继续恢复，保持已有对局兼容。
 
-CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败时自动回退全量刷新），不需要模型手动合并补丁。`gq_wait` 返回变化 section 摘要和新增战报，模型再按需调用 `gq_state` 读取相关 section，避免完整地图和航空状态反复占用上下文。若对局被删除，CLI 收到 `room_deleted` 帧后会停止自动重连并在 `gq_wait` / `gq_state` 中返回 `room_deleted: true`。
+CLI 自动维护连接和状态同步。`gq_wait` 返回实体级 `changed_paths` 和聚合 `event`，模型再按路径调用 `gq_state`，避免完整地图、航空状态和逐机战报反复占用上下文。若对局被删除，工具会返回 `room_deleted: true`；恢复已有对局时使用原 `connection_id`，不要重复加入。
+
+### 规范化私有视图
+
+`gq_state` 默认返回五个根节点；旧 `summary/fleets/units/aviation/contacts/air_combats` 查询已移除。
+
+| 根节点 | 内容 |
+|---|---|
+| `game` | 回合、阶段、时钟、比分、目标、命令、潜艇、残骸、`attention`、`note`、`plan_digest` |
+| `map` | 地图尺寸；单个 hex 的地形、天气、风与暗礁按坐标查询 |
+| `mine` | `fleet`、`unit`、`air`、`mission`、`base` 五类己方实体 map，以及 `counts`、`deck_cycle` |
+| `enemy` | `fleet`、`air`、`base` 三类公开接触 map，key 是服务端下发的公开 ID |
+| `event` | `aircombat` 独立空战与 `airstrike` 空袭聚合结果；带 CAP 的空袭只生成一个 `airstrike` |
+
+每类实体只保存一份，其他对象使用 ID 引用：舰队有 `member_ids/mission_ids`，任务有 `aircraft_ids/contacts`，飞机会有 `mission_id/carrier_id/base_id`。默认简报不展开全部舰船和飞机。
+
+`mine.fleet` 还直接提供 `heading/wind_direction/wind_relation/wind_relation_label/deck_modifier/stop_penalty/underway/heading_changed/moved`。`deck_modifier` 是舰队统一的最终甲板长度修正，已经包含 `stop_penalty`；不要再扣一次停船惩罚。各航母实际甲板长度只在需要时查 `mine.unit`。
+
+常用查询：
+
+```text
+section="mine.fleet"                              # 舰队摘要 map
+section="mine.fleet" id="TF16" expand="members,missions"
+section="mine.fleet.members" id="TF16"           # 成员舰船 map
+section="mine.mission" id="R3" expand="aircraft,contacts"
+section="mine.mission.aircraft" id="R3"
+section="mine.mission.contacts" id="R3"
+section="mine.air" mission_id="R3"               # 该任务的算子
+section="mine.air" carrier_id="CV1" idle=true    # 航母闲置算子
+section="mine.mission" needs_attention=true
+section="enemy.fleet" id="fleet_9f4c2a71"
+section="map.hex" id="1423"
+section="map.hex" ids=["1423","1424"]
+section="event.log" after_id=120
+```
+
+集合默认 `view="brief"`，`view="full"` 返回完整实体；单实体查询默认给完整状态。`ids` 做批量 key 查询，`kind/mission_id/carrier_id/base_id/idle/needs_attention` 做过滤。地图 hex 必须提供 `id` 或 `ids`，不会默认下发全图。
+
+`mine.mission[].contacts` 是当前跟踪的公开接触引用：key 为接触 ID，值含 `kind/relation/observed_turn`；具体敌情到 `enemy.fleet/enemy.air/enemy.base` 查询。失去接触后重新发现的新 ID 不与旧 ID 合并。
+
+### 聚合空战与空袭
+
+`event.airstrike.<engagement_id>.result.mine.aircraft` 与 `event.aircombat.<engagement_id>.result.mine.aircraft` 使用：
+
+```json
+{"before":30,"destroyed":2,"damaged":1,"disengaged":3,"remaining":28}
+```
+
+`remaining=before-destroyed`；`damaged` 是受损退出战斗，`disengaged` 是撤退或弹药耗尽等其他退出。`enemy.aircraft` 只给当前玩家视角可见的 `size_band/destroyed`，不给迷雾下的精确剩余数。空袭另有 `ships.targets` 或 `base`，按舰汇总命中，不再按攻击算子展开。攻方看到本方视角战果，守方看到本方真实受创。
+
+`gq_wait.event.log` 只保留非例行战报；逐机命中、逐机投弹、抛挂载、常规降落、循环重启和重复空战/空袭摘要不会输出。详细 `AirCombatReport` 仍供游戏前端动画使用，不进入 LLM 工具。
 
 ## 连接服务器
 
@@ -81,7 +131,7 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 
 不要直接 `gq_ready` 然后 `gq_wait` 空转。每个回合按这个顺序走：
 
-1. `gq_state`（默认摘要）读 `turn`、`phase`、`you.ready`、`scores`、`objectives`、`note`、`plan_digest`、`attention`、`own_fleets`、`enemy_contacts`。恢复对话或上下文压缩后先看 `plan_digest`；若 `note.needs_update=true`，先用 `gq_note_read` 恢复同一战役计划。`note.needs_review=true` 时先复核到期检查点、期限和假设。
+1. `gq_state` 默认简报：读 `game.turn/phase/you.ready/scores/objectives/note/plan_digest/attention`，再看 `mine.fleet/mission/counts`、`enemy` 接触和 `event` 聚合战果。恢复对话或上下文压缩后先看 `game.plan_digest`；若 `game.note.needs_update=true`，先用 `gq_note_read` 恢复同一战役计划。`game.note.needs_review=true` 时先复核到期检查点、期限和假设。
 2. **先处理 `attention`**。它是 CLI 从本方快照本地推导的提醒，不消耗任何服务端操作；常见项：
    - `no_recon`：**当前没有任何侦察任务**。这是最优先处理的一条——不侦察就没有敌情，没有敌情就永远"没仗可打"。附带的 `command` 是 `LAUNCH_RECON` 模板，`missing_params` 列出还需自己决定的参数（通常是 `heading`）。
    - `recon_cycle_off`：有侦察但自动循环关了，返航后情报会断档；用 `SET_AIR_CYCLE` 打开或补新侦察。
@@ -89,16 +139,16 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
    - `stale_contact` / `bda_pending`：情报过期或目标战损情报需要补充侦察更新。
    - `strike_opportunity`：有闲置攻击算子且有可用情报，附 `gq_preview_strike` 参数。
    - `carrier_blocked` / `night_risk` / `cannot_land` / `staged_strike` / `fleet_idle`：起降受阻、天黑前回不来、降不下去、打击编队没目标、舰队可动未动。
-3. 检查 `own_fleets[].tasks`：每支舰队正在运行哪些任务、是否返航、循环是否还开着（`cycle`）。不需要为此再拉全量 `aviation`。
+3. 检查 `mine.fleet` 的 `mission_ids/destination` 和 `mine.mission` 的 `cycle/returning/retired/staged`：每支舰队正在运行哪些任务、是否返航、循环是否还开着。需要算子 ID 时查 `mine.air`，不要读取旧全量 `aviation`。
 4. 需要细节时再按 section/id 查 `gq_state`，需要出击先 `gq_preview_strike`。不确定命令字段时先 `gq_api command="…"`，不要猜 key。
 5. 处理完用 `gq_note_write` 更新本回合的完整结构化笔记：默认 `decision_mode=execute`，保留未受影响的战役计划，只更新 operation 进度、偏差和 `next_handoff`；触发式重规划用 `replan` 并填写原因。然后再 `gq_ready`；ready 回执会附上仍未处理的事项、笔记更新与计划复核提醒，下回合优先处理。
-6. 只有 ready 之后才用 `gq_wait` 等对手。自己没 ready 时反复等待不会推进回合，返回里会再次附 `attention`。
+6. 只有 ready 之后才用 `gq_wait` 等对手。自己没 ready 时反复等待不会推进回合，`game.attention` 会再次提示。结算后按 `changed_paths` 查变化实体；空战与空袭只读聚合 `event`，不要重建逐机文本。
 
 **没有敌情不等于没有事做：没有敌情时最该做的就是侦察。** 等待不消耗任何成本，但也不会带来任何情报和战果。
 
 ## 作战笔记：`gq_note_read` / `gq_note_write`
 
-每条连接按 `room_id` 单独保存一份结构化笔记，重启 CLI、恢复对话和上下文压缩后仍可读取，不会与其他房间混用。`gq_state` 的 `plan_digest` 固定返回战役版本、当前阶段、关键路径、活跃/阻塞 operation、下次复核和接续事项；`note.needs_update` 表示笔记缺失或保存回合早于当前回合，`note.needs_review` 表示检查点、期限或假设需要复核。`gq_ready` 也会提醒这些事项，但不会阻止 ready。
+每条连接按 `room_id` 单独保存一份结构化笔记，重启 CLI、恢复对话和上下文压缩后仍可读取，不会与其他房间混用。`gq_state` 的 `game.plan_digest` 固定返回战役版本、当前阶段、关键路径、活跃/阻塞 operation、下次复核和接续事项；`game.note.needs_update` 表示笔记缺失或保存回合早于当前回合，`game.note.needs_review` 表示检查点、期限或假设需要复核。`gq_ready` 也会提醒这些事项，但不会阻止 ready。
 
 笔记分为三个时间尺度：
 
@@ -118,19 +168,19 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 
 - 不带参数：返回章节目录 + **操作索引**（“想做某件事 → 发哪条命令 → 必填 / 可选字段”）。第一次进房、或者不知道某件事该用什么命令时先调一次。
 - `command="LAUNCH_RECON"`：这条命令在索引与详解表里的行（必填、可选、约束），以及正文里提到它的全部段落（例如 `LAUNCH_STRIKE` 的准备打击、无线电每编队每回合一次）。**提交前不确定字段就查它。**
-- `section="3.2"`：字段速查，每个 key 的类型、用在哪些命令、从快照哪里取值（`unit_id` 取 `fleets[].members[].id`，`task_id` 取 `aviation.tasks[].id` 等）。
-- `section="3.5"` / `"3.4"` / `"3.6"`：航空 / 舰队 / 无线电命令整节；`section="6"` 看 WS 帧对照；`section="all"` 返回全文。
+- `section="3.2"`：字段速查，每个 key 的类型、用在哪些命令、从规范化状态哪里取值（`unit_id` 取 `mine.unit` key，`task_id` 取 `mine.mission` key 等）。
+- `section="3.5"` / `"3.4"` / `"3.6"`：航空 / 舰队 / 无线电命令整节；`section="all"` 返回工具专用文档全文。
 
 常用字段速记（完整版见 `gq_api section="3.2"`）：
 
 | key | 填什么 | 用在 |
 |---|---|---|
-| `unit_id` | 舰船 ID（不是 `fleet_id`），任一成员舰代表整队；潜艇填 `submarines[].id` | 舰队命令、`DEPLOY_SUB` |
+| `unit_id` | 舰船 ID（不是 `fleet_id`），任一成员舰代表整队；潜艇填 `game.submarines[].id` | 舰队命令、`DEPLOY_SUB` |
 | `coord` | 四位 hex 坐标，如 `0203` | 移动、目标、目的地；`SET_AUTO_NAV` 空串＝取消 |
 | `aircraft_ids` | 算子 ID 数组（1–20 个） | 全部 `LAUNCH_*`、`SET_LOADOUT`、`LIFT_TO_DECK`、`RETURN_TO_HANGAR`、`RECOVER_AIR`、`SET_AIR_CYCLE` |
 | `aircraft_id` | **任务 ID**（恰好一个） | `SET_STRIKE_TARGET`、`SET_STRIKE_DISPERSION`、`PRIORITIZE_AIR_TASK` |
-| `task_id` | 任务 ID（`aviation.tasks[].id` / `ground_tasks[].id`） | 加入已有侦察/打击编队、机场编队级命令、全部无线电命令 |
-| `target_fleet_id` | 点名目标 hex 上的舰队；敌方必须使用 `fleets[].fleet_id` 提供的本次连续接触随机公开 ID，接触归零后重新发现要改用新 ID；打机场时省略 | `LAUNCH_STRIKE`、`SET_STRIKE_TARGET`、`LAUNCH_TRANSFER`、`RETASK_AIR`、`RETARGET_AIR` |
+| `task_id` | 任务 ID（`mine.mission` 的 key） | 加入已有侦察/打击编队、机场编队级命令、全部无线电命令 |
+| `target_fleet_id` | 点名目标 hex 上的舰队；敌方必须使用 `enemy.fleet` 的公开 key，接触归零后重新发现要改用新 ID；打机场时省略 | `LAUNCH_STRIKE`、`SET_STRIKE_TARGET`、`LAUNCH_TRANSFER`、`RETASK_AIR`、`RETARGET_AIR` |
 | `loadout` | 算子 `loadout_options` 里的 ID；空＝卸弹 | `SET_LOADOUT` |
 | `disperse` / `cycle` | `true`/`false`，省略等于 `false` | `SET_STRIKE_DISPERSION` / `SET_AIR_CYCLE` |
 
@@ -138,7 +188,7 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 
 - `gq_readme`：重新读取本文件（协议、连接、每回合固定流程）。不需要连接或参数。
 - `gq_playbook`：读取《功利打法》十章：终局 VP 与交换比、战役计划连续性、自动化与甲板作业、侦察体系、航程与打击时序、CAP 与全甲板集中突击、航母 TG 部署、投送与运输队、水面压制、复盘与信息边界。**以赢为目标的对局请先读它，后续按 system prompt 的章节索引重读。**
-- `gq_api`：读服务端接口文档——操作索引、每条命令的必填/可选字段、字段速查（见上一节）。
+- `gq_api`：读独立的 GQ 工具接口文档——工具调用方法、操作索引、每条命令的必填/可选字段、字段速查与规范化状态/事件。
 - `gq_rulebook`：读服务端规则书，不带参数返回章节目录，`section="9"` / `"9.2"` 取对应章节，`"all"` 取全文。规则以这份为准。
 - `gq_scenario`：读剧本公开说明；不带参数读本局剧本（未进房则列出公开剧本）。不含双方完整编成。
 
@@ -146,7 +196,7 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 
 ## 连续对局
 
-正常重连、恢复或新建对话时，使用原 `connection_id`，不要重复 `gq_join`。CLI 会自动读取该连接的 Cookie。
+正常重连、恢复或新建对话时，使用原 `connection_id`，不要重复 `gq_join`。CLI 会自动恢复该连接保存的私有会话。
 
 明确结束旧局并准备开始下一局时，使用：
 
@@ -178,12 +228,12 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
 | `gq_readme` | 读取本文件；不需要连接或参数 |
 | `gq_playbook` | 读取《功利打法》；不需要连接或参数 |
 | `gq_rulebook` | 按章节读取服务端规则书 |
-| `gq_api` | 读接口文档：操作索引、某条命令的必填/可选字段、字段速查；`section="5.3"` 查战报字段与敌我视角 |
+| `gq_api` | 读模型专用工具文档：操作索引、命令字段；`section="5"` 查规范化状态与聚合事件 |
 | `gq_scenario` | 读取剧本公开说明或公开剧本列表 |
 
 ## 准备打击与出击预估
 
-`gq_command` 提交 `LAUNCH_STRIKE` 时不带 `coord`，建立的是**准备打击**：`gq_state` 的航空任务里 `staged=true`、没有 `target_coord`。飞机按打击任务自动挂弹并照常整备，但留在机库或甲板，不提升、不起飞，因此不消耗放飞窗口和甲板容量。可以提前把下一波飞机编好、挂好弹待命。
+`gq_command` 提交 `LAUNCH_STRIKE` 时不带 `coord`，建立的是**准备打击**：`gq_state` 的 `mine.mission` 中 `staged=true`、没有 `target_coord`。飞机按打击任务自动挂弹并照常整备，但留在机库或甲板，不提升、不起飞，因此不消耗放飞窗口和甲板容量。可以提前把下一波飞机编好、挂好弹待命。
 
 需要出击时，先用 `gq_preview_strike` 估时间（只读，不改变任何安排）：
 
@@ -212,14 +262,14 @@ CLI 收到 `state.patch` 后会在本地直接合并增量补丁（合并失败�
     server: "https://gq.example.com"
 ```
 
-`http` 自动对应 `ws`，`https` 自动对应 `wss`。反向代理需要同时转发 `/api/v1` 和 `/ws`；当前不支持 URL 子路径前缀。需要多个地址或临时切换时，直接使用 `gq_connect`，不必修改这份配置或重启 DSH。
+服务器地址不支持 URL 子路径前缀。需要多个地址或临时切换时，直接使用 `gq_connect`，不必修改这份配置或重启 DSH。
 
 ## 信息边界
 
-- 模型没有 Shell、观战或原始 RPC 工具；`gq_connect` 只能设置 GQ 服务器根地址并检查 `/healthz`。
+- 模型没有 Shell、观战或原始服务端接口工具；`gq_connect` 只能设置 GQ 服务器根地址并检查连通性。
 - 所有模型状态输出都会移除 `join_token`，避免使用观战视图绕过战争迷雾。
 - `/api/v1/replays` 是包含双方完整编成、潜艇和战报的全知视图。插件不提供回放工具；参与实时对局的模型不得访问回放或观战接口，只有对局结束后经用户允许才能用于复盘。
-- 两个对战工作区应配置文件系统权限，使模型只能读取自己的工作区；插件不会跨工作区复制 Cookie 或私有状态。
+- 两个对战工作区应配置文件系统权限，使模型只能读取自己的工作区；插件不会跨工作区复制私有会话或状态。
 - 服务端负责权威状态、侦察判定、战斗结算和胜负；CLI 与模型不自行推演规则。
 - CLI 意外重启时使用对应连接的状态目录恢复身份，不应重新 `join`。
 

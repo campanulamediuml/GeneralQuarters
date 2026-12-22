@@ -546,6 +546,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/rooms/join", s.joinRoom)
 	mux.HandleFunc("GET /api/v1/rulebook", s.rulebookDoc)
 	mux.HandleFunc("GET /api/v1/api-docs", s.apiDocs)
+	mux.HandleFunc("GET /api/v1/gq-api-docs", s.gqAPIDocs)
 	mux.HandleFunc("GET /api/v1/scenarios", s.listScenarioDocs)
 	mux.HandleFunc("GET /api/v1/scenarios/{id}/brief", s.scenarioBriefDoc)
 	mux.HandleFunc("GET /api/v1/watch/", s.resolveWatchRoom)
@@ -1304,21 +1305,22 @@ func (s *Server) privateView(ctx context.Context, room store.Room, players []sto
 		"room_id": room.ID, "status": room.Status, "turn": room.Turn,
 		"scenario": scenarioInfo,
 		"map":      game.MapForView(room.State.Map), "units": game.VisibleUnits(viewState, player.Faction), "fleets": game.VisibleFleets(windPreview, player.Faction),
-		"aviation":             game.VisibleAviation(windPreview, player.Faction),
-		"airfields":            game.VisibleAirfields(room.State, player.Faction),
-		"ground_air":           game.VisibleGroundAir(room.State, player.Faction),
-		"ground_tasks":         game.GroundAviationView(room.State, player.Faction).Tasks,
-		"ground_aircraft":      game.GroundAircraftView(room.State, player.Faction),
-		"air_combats":          game.VisibleAirCombats(room.State, player.Faction),
-		"fleet_stays":          game.VisibleFleetStays(room.State, player.Faction),
-		"fleet_sessions":       game.VisibleFleetSessions(room.State, player.Faction),
-		"shore_supplies":       game.VisibleShoreSupplies(room.State, player.Faction),
-		"enemy_shore_supplies": game.VisibleEnemyShoreSupplies(room.State, player.Faction),
-		"base_supplies":        game.VisibleBaseSupplies(room.State, player.Faction),
-		"enemy_base_supplies":  game.VisibleEnemyBaseSupplies(room.State, player.Faction),
-		"radio_used":           game.VisibleRadioUsage(room.State, player.Faction),
-		"radio_tasks":          game.AirborneRadioTasks(room.State, player.Faction),
-		"wind":                 game.VisibleWind(windPreview, player.Faction),
+		"aviation":               game.VisibleAviation(windPreview, player.Faction),
+		"airfields":              game.VisibleAirfields(room.State, player.Faction),
+		"ground_air":             game.VisibleGroundAir(room.State, player.Faction),
+		"ground_tasks":           game.GroundAviationView(room.State, player.Faction).Tasks,
+		"ground_aircraft":        game.GroundAircraftView(room.State, player.Faction),
+		"air_combats":            game.VisibleAirCombats(room.State, player.Faction),
+		"surface_battle_reports": game.VisibleSurfaceBattles(room.State, player.Faction),
+		"fleet_stays":            game.VisibleFleetStays(room.State, player.Faction),
+		"fleet_sessions":         game.VisibleFleetSessions(room.State, player.Faction),
+		"shore_supplies":         game.VisibleShoreSupplies(room.State, player.Faction),
+		"enemy_shore_supplies":   game.VisibleEnemyShoreSupplies(room.State, player.Faction),
+		"base_supplies":          game.VisibleBaseSupplies(room.State, player.Faction),
+		"enemy_base_supplies":    game.VisibleEnemyBaseSupplies(room.State, player.Faction),
+		"radio_used":             game.VisibleRadioUsage(room.State, player.Faction),
+		"radio_tasks":            game.AirborneRadioTasks(room.State, player.Faction),
+		"wind":                   game.VisibleWind(windPreview, player.Faction),
 		// weather_cells：行优先、每格一个字符 '0'..'3'（晴/多云/降雨/风暴）。
 		// 内部记的是层数，4 层以上一律按风暴显示，所以这里要过一遍 CloudCells。
 		"weather_cells": game.CloudCells(room.State.Map),

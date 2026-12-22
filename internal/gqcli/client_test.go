@@ -69,10 +69,8 @@ func TestPatchAppliesLocallyWithoutSnapshotRefresh(t *testing.T) {
 		t.Fatal(err)
 	case result := <-waitResult:
 		object := result.(map[string]any)
-		var turn int
-		raw, _ := json.Marshal(object["turn"])
-		_ = json.Unmarshal(raw, &turn)
-		if turn != 2 || object["resynced"] != false {
+		gameView := object["game"].(map[string]any)
+		if gameView["turn"] != float64(2) || object["resynced"] != false {
 			t.Fatalf("补丁合并结果不正确：%#v", object)
 		}
 	case <-time.After(3 * time.Second):

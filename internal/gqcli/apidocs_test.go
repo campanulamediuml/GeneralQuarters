@@ -73,8 +73,8 @@ var engineCommandTypes = []string{
 func newAPIDocTestClient(t *testing.T, markdown string) *Client {
 	t.Helper()
 	mux := newDocMux()
-	mux.HandleFunc("GET /api/v1/api-docs", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"document": "api", "markdown": markdown})
+	mux.HandleFunc("GET /api/v1/gq-api-docs", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"document": "gq-api", "markdown": markdown})
 	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -149,7 +149,7 @@ func TestAPIDocCatalogAndCommand(t *testing.T) {
 // 真实文档必须覆盖引擎的全部命令：索引表里能查到，详解表里有必填/可选字段。
 // 引擎新增命令而忘了写文档时，这个测试会先红。
 func TestRealAPIDocCoversEveryCommand(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "content", "docs", "api.md"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "content", "docs", "gq-api.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,41 +192,50 @@ func TestRealAPIDocCoversEveryCommand(t *testing.T) {
 	if len(knownCommands(index)) != len(engineCommandTypes) {
 		t.Errorf("文档收录 %d 条命令，引擎有 %d 条", len(knownCommands(index)), len(engineCommandTypes))
 	}
-	// 字段速查必须覆盖命令结构体 Order 的全部 json key，加上信封字段。
+	// 字段速查必须覆盖命令结构体 Order 的全部 json key 和命令类型。
 	orderKeys := orderJSONKeys(t)
 	fieldSection := findSection(sections, "3.2")
 	if fieldSection == nil {
 		t.Fatal("文档缺少 3.2 字段速查")
 	}
 	documentedKeys := strings.Join(lines[fieldSection.start:fieldSection.end], "\n")
-	for _, key := range append(orderKeys, "type", "command_id", "base_turn") {
+	for _, key := range append(orderKeys, "type") {
 		if !strings.Contains(documentedKeys, "| `"+key+"` |") {
 			t.Errorf("3.2 字段速查缺少 key %s", key)
 		}
 	}
 }
 
-func TestRealAPIDocExplainsEventPerspective(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "content", "docs", "api.md"))
+func TestRealAPIDocExcludesTransportAndExplainsNormalizedView(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "content", "docs", "gq-api.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	client := newAPIDocTestClient(t, string(data))
-	result, err := client.apiDoc(context.Background(), apiDocParams{Section: "5.3"})
+	result, err := client.apiDoc(context.Background(), apiDocParams{Section: "5"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	markdown := result.(map[string]any)["markdown"].(string)
 	for _, expected := range []string{
-		"可见范围，不是行动发起方",
-		"本方侦察机发现了敌方舰队",
-		"本方侦察机的位置被敌方发现",
-		"敌方 CAP 攻击了本方正在跟踪的侦察机",
-		"attacker_faction",
-		"defender_faction",
+		"mine.fleet", "enemy.fleet", "event.aircombat", "event.airstrike",
+		"before", "destroyed", "damaged", "disengaged", "remaining", "changed_paths",
 	} {
 		if !strings.Contains(markdown, expected) {
-			t.Errorf("5.3 缺少 %q", expected)
+			t.Errorf("第 5 节缺少 %q", expected)
+		}
+	}
+	if _, err := client.apiDoc(context.Background(), apiDocParams{Section: "5.3"}); err == nil {
+		t.Fatal("gq_api 不应提供原始 WebSocket 战报协议章节")
+	}
+	all, err := client.apiDoc(context.Background(), apiDocParams{Section: "all"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := all.(map[string]any)["markdown"].(string)
+	for _, forbidden := range []string{"WebSocket", "WS RPC", "rpc_request", "state.patch", "Cookie", "/api/v1/rooms", "`command_id`", "`base_turn`"} {
+		if strings.Contains(text, forbidden) {
+			t.Errorf("gq_api 不应包含传输细节 %q：%s", forbidden, text)
 		}
 	}
 }

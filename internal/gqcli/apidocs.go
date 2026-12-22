@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// 接口文档入口：与规则书一样由服务端权威提供（content/docs/api.md），
-// CLI 只拉取并切分。三种用法：
+// 接口文档入口：CLI 读取服务端独立的 gq 工具文档。
+// 三种用法：
 //   - 不带参数：章节目录 + 3.1 节"操作索引"（做某件事发哪条命令、必填/可选字段）；
 //   - command="SET_MOVE"：这条命令在索引与详解表里的行，加上正文里提到它的全部段落；
 //   - section="3.5"：某一节全文。
@@ -190,7 +190,7 @@ func (c *Client) apiDoc(ctx context.Context, params apiDocParams) (any, error) {
 	var response struct {
 		Markdown string `json:"markdown"`
 	}
-	if err := c.getJSON(ctx, "/api/v1/api-docs", &response); err != nil {
+	if err := c.getJSON(ctx, "/api/v1/gq-api-docs", &response); err != nil {
 		return nil, err
 	}
 	sections, lines := splitRulebook(response.Markdown)
@@ -217,7 +217,7 @@ func (c *Client) apiDoc(ctx context.Context, params apiDocParams) (any, error) {
 			return nil, &ToolError{Message: "接口文档里没有这条命令：" + command + "；可用命令：" + strings.Join(knownCommands(index), "、"), Kind: "not_found"}
 		}
 		return map[string]any{
-			"document": "api", "command": command,
+			"document": "gq-api", "command": command,
 			"operations": operations, "details": details, "notes": commandNotes(sections, lines, command),
 			"usage": "operations 是这条命令能做的事；details 是必填/可选字段与约束；notes 是正文中提到它的段落。字段含义用 gq_api section=\"3.2\" 查",
 		}, nil
@@ -231,13 +231,13 @@ func (c *Client) apiDoc(ctx context.Context, params apiDocParams) (any, error) {
 			}
 		}
 		return map[string]any{
-			"document": "api", "total_chars": len(response.Markdown),
+			"document": "gq-api", "total_chars": len(response.Markdown),
 			"sections": catalog, "operations": parseOperationIndex(sections, lines),
 			"usage": "operations 列出做某件事该发哪条命令及必填/可选字段；用 gq_api 的 command 参数（如 command=\"LAUNCH_RECON\"）取某条命令的约束与相关说明，用 section 参数（如 section=\"3.2\"）取字段速查或某一节全文，section=\"all\" 返回整份文档",
 		}, nil
 	}
 	if section == "all" {
-		return map[string]any{"document": "api", "section": "all", "markdown": response.Markdown}, nil
+		return map[string]any{"document": "gq-api", "section": "all", "markdown": response.Markdown}, nil
 	}
 	matched := []rulebookSection{}
 	for _, item := range sections {
@@ -261,7 +261,7 @@ func (c *Client) apiDoc(ctx context.Context, params apiDocParams) (any, error) {
 	}
 	item := matched[0]
 	return map[string]any{
-		"document": "api", "section": item.ID, "title": item.Title,
+		"document": "gq-api", "section": item.ID, "title": item.Title,
 		"markdown": strings.Join(lines[item.start:item.end], "\n"),
 	}, nil
 }
