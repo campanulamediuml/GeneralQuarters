@@ -53,7 +53,7 @@ class Player:
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    parser = argparse.ArgumentParser(description="Validate a release through real room and WebSocket flows")
+    parser = argparse.ArgumentParser(description="Validate a release through real room and gq tool flows")
     parser.add_argument("--server", default=os.environ.get("GQ_SERVER", "http://127.0.0.1:8100"))
     parser.add_argument("--cli", default=os.environ.get("GQ_CLI_PATH", str(root / ".gq/bin/gqcli")))
     args = parser.parse_args()
@@ -72,6 +72,16 @@ def main():
         a = Player(root, cli, server, state_dir / "a", "A")
         b = Player(root, cli, server, state_dir / "b", "B")
         players = [a, b]
+        api = a.call("gq_api", {"command": "SET_MOVE"})
+        if api.get("document") != "gq-api" or not api.get("operations") or not api.get("details"):
+            raise RuntimeError(f"gq_api command documentation failed: {api}")
+        full_api = a.call("gq_api", {"section": "all"})
+        markdown = full_api.get("markdown", "")
+        if "## 2. 工具调用" not in markdown or "gq_command" not in markdown:
+            raise RuntimeError("gq_api full documentation is missing tool usage")
+        for forbidden in ("WebSocket", "WS RPC", "rpc_request", "state.patch", "Cookie", "/api/v1/rooms", "command_id", "base_turn"):
+            if forbidden in markdown:
+                raise RuntimeError(f"gq_api leaked transport detail: {forbidden}")
         created = a.call("gq_create", {"scenario_id": "_symmetric", "solo": False})
         room_id = created["room_id"]
         token = created["join_token"]
@@ -84,11 +94,14 @@ def main():
                 raise RuntimeError("watch token resolution failed")
         for player in players:
             state = player.call("gq_state")
-            if state.get("room_id") != room_id or state.get("phase") != "deploy":
+            game = state.get("game", {})
+            if game.get("room_id") != room_id or game.get("phase") != "deploy":
                 raise RuntimeError(f"deployment snapshot failed for {player.faction}: {state}")
-            if state.get("you", {}).get("faction") != player.faction or len(state.get("players", [])) != 2:
+            if game.get("you", {}).get("faction") != player.faction or len(game.get("players", [])) != 2:
                 raise RuntimeError(f"player snapshot mismatch for {player.faction}: {state}")
-        print(f"release business smoke OK: room={room_id}, create/join/watch/websocket-state")
+            if not state.get("mine", {}).get("fleet"):
+                raise RuntimeError(f"normalized fleet view missing for {player.faction}: {state}")
+        print(f"release business smoke OK: room={room_id}, gq-api/create/join/watch/gq-state")
     finally:
         for player in players:
             player.close()
