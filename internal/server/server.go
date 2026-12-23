@@ -547,6 +547,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/rulebook", s.rulebookDoc)
 	mux.HandleFunc("GET /api/v1/api-docs", s.apiDocs)
 	mux.HandleFunc("GET /api/v1/gq-api-docs", s.gqAPIDocs)
+	mux.HandleFunc("GET /api/v1/airplanes", s.airplaneCatalog)
 	mux.HandleFunc("GET /api/v1/scenarios", s.listScenarioDocs)
 	mux.HandleFunc("GET /api/v1/scenarios/{id}/brief", s.scenarioBriefDoc)
 	mux.HandleFunc("GET /api/v1/watch/", s.resolveWatchRoom)

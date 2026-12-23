@@ -164,6 +164,7 @@ onUnmounted(() => {
       <div class="manual-nav-links">
         <RouterLink :class="{ active: document === 'rules' }" to="/rules">规则书</RouterLink>
         <RouterLink :class="{ active: document === 'guide' }" to="/guide">操作指引</RouterLink>
+        <RouterLink to="/airplanes">飞机属性</RouterLink>
         <RouterLink :class="{ active: document === 'api' }" to="/api-docs">API 文档</RouterLink>
         <RouterLink v-if="document === 'scenario'" class="active" :to="`/scenarios/${scenarioID}`">剧本详情</RouterLink>
         <a v-if="document === 'api'" class="manual-api-quick" href="/api/docs" target="_blank" rel="noopener">API 速查 ↗</a>

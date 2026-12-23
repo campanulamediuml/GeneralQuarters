@@ -1,4 +1,4 @@
-import type { GameView, Order, ReplayInfo, RoomResponse, SpectatorView, StrikePreview, StrikePreviewRequest } from './types'
+import type { AirplaneCatalog, GameView, Order, ReplayInfo, RoomResponse, SpectatorView, StrikePreview, StrikePreviewRequest } from './types'
 import { applyViewPatch, type ViewPatch } from './patch'
 import { messageFor } from './display'
 
@@ -104,6 +104,9 @@ function commandID() {
 }
 
 export const api = {
+  airplanes() {
+    return request<AirplaneCatalog>('/api/v1/airplanes')
+  },
   // 观战链接 /watch/{token}：token 换 room_id，之后连 /ws?mode=spectator 订阅。
   watchRoom(token: string) {
     return request<{ room_id: string }>('/api/v1/watch/' + encodeURIComponent(token))

@@ -80,6 +80,12 @@ func (c *Client) call(ctx context.Context, request Request) (any, error) {
 			return nil, err
 		}
 		return c.scenarioDoc(ctx, params)
+	case "gq_airplanes", "gq.airplanes":
+		var params airplanesParams
+		if err := decodeParams(request.Params, &params); err != nil {
+			return nil, err
+		}
+		return c.airplanes(ctx, params)
 	default:
 		return nil, &ToolError{Message: "未知工具：" + request.Method, Kind: "protocol"}
 	}

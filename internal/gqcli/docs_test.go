@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"generalquarters/internal/game"
 )
 
 const testRulebook = `# General Quarters 规则书
@@ -46,10 +48,20 @@ func newDocMux() *http.ServeMux {
 		_ = json.NewEncoder(w).Encode(map[string]any{"scenarios": []map[string]any{{"id": "_coral_real", "name": "珊瑚海"}}})
 	})
 	mux.HandleFunc("GET /api/v1/scenarios/_coral_real/brief", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": "_coral_real", "name": "珊瑚海", "markdown": "公开说明"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": "_coral_real", "name": "珊瑚海", "markdown": "公开说明", "order_of_battle": map[string]any{"A": map[string]any{"ship_count": 12}, "B": map[string]any{"ship_count": 15}}})
 	})
 	mux.HandleFunc("GET /api/v1/scenarios/_midway/brief", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": "_midway", "name": "中途岛", "markdown": "中途岛说明"})
+	})
+	mux.HandleFunc("GET /api/v1/airplanes", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"range_note": "航程不是作战半径",
+			"airplanes": []map[string]any{{
+				"key": "f6f", "id": "f6f", "faction": "A", "model": "F6F-5 地狱猫", "name": "战斗机", "kind": "fighter", "kind_label": "战斗机",
+				"strength": 3, "base_range": 15, "air_combat": 5, "anti_ship": 0, "anti_ground": 0, "scenario_ids": []string{"_symmetric"},
+				"loadouts": []map[string]any{{"id": "tank", "label": "副油箱", "range": 23, "air_combat": 5, "anti_ship": 0, "anti_ground": 0}, {"id": "bomb+tank", "label": "炸弹（副油箱）", "range": 20, "air_combat": 5, "anti_ship": 1, "anti_ground": 1}},
+			}},
+		})
 	})
 	return mux
 }
@@ -99,6 +111,40 @@ func TestRulebookCatalogAndSections(t *testing.T) {
 	}
 }
 
+func TestAirplaneCatalogQueries(t *testing.T) {
+	client := newDocTestClient(t)
+	brief, err := client.call(context.Background(), Request{Method: "gq.airplanes"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	briefResult := brief.(map[string]any)
+	if briefResult["count"] != 1 || briefResult["view"] != "brief" {
+		t.Fatalf("飞机摘要回执不正确：%#v", briefResult)
+	}
+	summary := briefResult["airplanes"].([]map[string]any)[0]
+	if summary["model"] != "F6F-5 地狱猫" || summary["strength"] != 3 {
+		t.Fatalf("飞机基础属性缺失：%#v", summary)
+	}
+	if _, exists := summary["loadouts"]; exists {
+		t.Fatalf("默认摘要不应返回逐挂载明细：%#v", summary)
+	}
+
+	detailed, err := client.call(context.Background(), Request{Method: "gq_airplanes", Params: json.RawMessage(`{"id":"f6f","loadout":"bomb+tank"}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	airplanes := detailed.(map[string]any)["airplanes"].([]game.AircraftCatalogEntry)
+	if len(airplanes) != 1 || len(airplanes[0].Loadouts) != 1 || airplanes[0].Loadouts[0].Range != 20 || airplanes[0].Loadouts[0].AntiShip != 1 {
+		t.Fatalf("按 ID 与挂载查询不正确：%#v", detailed)
+	}
+	if _, err := client.call(context.Background(), Request{Method: "gq.airplanes", Params: json.RawMessage(`{"id":"missing"}`)}); err == nil {
+		t.Fatal("未知机型 ID 应报错")
+	}
+	if _, err := client.call(context.Background(), Request{Method: "gq.airplanes", Params: json.RawMessage(`{"faction":"C"}`)}); err == nil {
+		t.Fatal("非法阵营应报错")
+	}
+}
+
 func TestScenarioDocDefaultsToCurrentRoom(t *testing.T) {
 	client := newDocTestClient(t)
 	list, err := client.scenarioDoc(context.Background(), scenarioDocParams{})
@@ -122,6 +168,10 @@ func TestScenarioDocDefaultsToCurrentRoom(t *testing.T) {
 	other, err := client.scenarioDoc(context.Background(), scenarioDocParams{ScenarioID: "_coral_real"})
 	if err != nil || other.(map[string]any)["markdown"] != "公开说明" {
 		t.Fatalf("指定剧本读取失败：%#v %v", other, err)
+	}
+	order := other.(map[string]any)["order_of_battle"].(map[string]any)
+	if order["A"].(map[string]any)["ship_count"] != 12.0 || order["B"].(map[string]any)["ship_count"] != 15.0 {
+		t.Fatalf("gq_scenario 没有透传双方编成：%#v", other)
 	}
 	if _, err := client.scenarioDoc(context.Background(), scenarioDocParams{ScenarioID: "_unknown"}); err == nil {
 		t.Fatal("未知剧本应报错")

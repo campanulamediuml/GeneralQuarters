@@ -172,18 +172,20 @@ Content-Type: application/json
 
 数组只包含当前阵营可见的最近 100 条事件，并按事件 ID 升序返回。字段含义及“我方发现敌方／敌方发现我方”的判断方法见 5.3；`audience` 是可见范围，不是行动发起方。
 
-## 2.5 公开文档（规则书、API 与剧本说明）
+## 2.5 公开文档与飞机属性
 
 只读、无需会话。内容直接读数据目录，改文档后立即生效，不需要重启。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/v1/rulebook` | 规则书全文：`{"document":"rulebook","markdown":"..."}` |
-| GET | `/api/v1/api-docs` | 本文档的 Markdown 全文：`{"document":"api","markdown":"..."}`；供 gqcli `gq_api` 与其他 AI 客户端按章节、按命令切分读取 |
+| GET | `/api/v1/api-docs` | 本文档的 Markdown 全文：`{"document":"api","markdown":"..."}`；供客户端开发者阅读 |
+| GET | `/api/v1/gq-api-docs` | GQ 工具专用文档：`{"document":"gq-api","markdown":"..."}` |
+| GET | `/api/v1/airplanes` | 飞机基础属性与逐挂载属性：`{"document":"airplanes","airplanes":[...],"count":N,"range_note":"..."}`；网页 `/airplanes` 与 `gq_airplanes` 共用此目录 |
 | GET | `/api/v1/scenarios` | 公开剧本列表：`id/name/year/description/max_turns/map_rows/map_cols/has_brief`，按历史时间排序 |
-| GET | `/api/v1/scenarios/{id}/brief` | 该剧本公开说明：`{"id","name","markdown"}`；无说明返回 404，ID 非法返回 400 |
+| GET | `/api/v1/scenarios/{id}/brief` | 该剧本公开说明与双方开战前完整编成：`{"id","name","markdown","order_of_battle","note"}`；无说明返回 404，ID 非法返回 400 |
 
-说明文件位置：规则书 `content/docs/rulebook.md`，API 文档 `content/docs/api.md`，剧本 `content/scenarios/<id>/brief.md`。**这些接口只提供公开文字**；双方完整编成仍在 `scenario.json` 中，属于对局内部数据，不通过这些接口下发。
+说明文件位置：规则书 `content/docs/rulebook.md`，API 文档 `content/docs/api.md`，剧本 `content/scenarios/<id>/brief.md`。这些接口提供公开文字和剧本初始编成；`order_of_battle` 不含部署坐标、实时位置、损伤或后续战斗变化，实时私有信息仍只通过玩家投影下发。
 
 ## 3. 命令 RPC
 
@@ -689,6 +691,7 @@ gqcli 是常驻进程，通过 stdio JSON Lines 收发请求；DSH 插件把每�
 | `gq_api` | `GET /api/v1/gq-api-docs` | 可选 `command`（某条命令的字段说明）或 `section`（某节全文）；都不填返回操作索引与章节目录 | `gq-api.md` |
 | `gq_rulebook` | `GET /api/v1/rulebook` | 可选 `section` | 2.5 |
 | `gq_scenario` | `GET /api/v1/scenarios` 或 `.../{id}/brief` | 可选 `scenario_id` | 2.5 |
+| `gq_airplanes` / `gq.airplanes` | `GET /api/v1/airplanes` | 可选 `id/model/faction/scenario_id/kind/loadout/view` | GQ 工具文档第 4 节 |
 | `gq_readme` / `gq_playbook` | 不发请求（插件内置文档） | 无 | 插件 README |
 
 `gq_state` 的 section 与实体结构见 5.4；旧 `summary/fleets/units/aviation/contacts/air_combats` 直查已移除。原始私有快照只作为本地规范化输入，不直接暴露给 LLM。

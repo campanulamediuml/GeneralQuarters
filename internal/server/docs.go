@@ -7,12 +7,13 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"generalquarters/internal/game"
 )
 
-// 公开文档接口：规则书、API 文档和各剧本的公开说明。
-// 内容直接读数据目录（content/docs/rulebook.md、content/docs/api.md、content/scenarios/<id>/brief.md），
-// 和机型默认库一样改文件即生效，不需要重启。
-// 这里只提供公开文字，绝不返回双方编成、部署等内部剧本数据。
+// 公开资料接口：规则书、API 文档、剧本公开说明和飞机属性目录。
+// 内容直接读数据目录，和机型默认库一样改文件即生效，不需要重启。
+// 这里只提供公开资料，绝不返回双方编成、部署等内部剧本数据。
 
 func validScenarioDocID(id string) bool {
 	if id == "" || len(id) > 64 {
@@ -62,6 +63,18 @@ func (s *Server) gqAPIDocs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"document": "gq-api", "markdown": markdown})
+}
+
+func (s *Server) airplaneCatalog(w http.ResponseWriter, r *http.Request) {
+	airplanes, err := game.LoadAircraftCatalog(s.contentDir)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "读取飞机属性目录失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"document": "airplanes", "airplanes": airplanes, "count": len(airplanes),
+		"range_note": "base_range 是机内油基础航程；loadouts[].range 是该挂载不含备用油的正常总航程，不是作战半径，也不含转场任务加成",
+	})
 }
 
 type scenarioDocSummary struct {
@@ -137,14 +150,19 @@ func (s *Server) scenarioBriefDoc(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "该剧本没有公开说明："+id)
 		return
 	}
-	name := ""
-	if data, err := os.ReadFile(filepath.Join(s.contentDir, "scenarios", id, "scenario.json")); err == nil {
-		var scenario struct {
-			Name string `json:"name"`
-		}
-		if json.Unmarshal(data, &scenario) == nil {
-			name = scenario.Name
-		}
+	scenario, _, catalog, err := game.LoadScenario(s.contentDir, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "读取剧本编成失败")
+		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"id": id, "name": name, "markdown": strings.TrimSpace(markdown) + "\n"})
+	orderOfBattle, err := game.BuildScenarioOrderOfBattle(scenario, catalog)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "整理剧本编成失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"id": id, "name": scenario.Name, "markdown": strings.TrimSpace(markdown) + "\n",
+		"order_of_battle": orderOfBattle,
+		"note":            "order_of_battle 是双方开战前的完整编成，包含初始待命部队；不包含实时位置、损伤或后续战斗变化",
+	})
 }

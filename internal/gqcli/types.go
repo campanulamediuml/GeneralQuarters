@@ -117,6 +117,16 @@ type scenarioDocParams struct {
 	ScenarioID string `json:"scenario_id"`
 }
 
+type airplanesParams struct {
+	ID         string `json:"id"`
+	Model      string `json:"model"`
+	Faction    string `json:"faction"`
+	ScenarioID string `json:"scenario_id"`
+	Kind       string `json:"kind"`
+	Loadout    string `json:"loadout"`
+	View       string `json:"view"`
+}
+
 type readyParams struct {
 	Ready *bool `json:"ready"`
 }

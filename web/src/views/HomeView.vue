@@ -126,6 +126,7 @@ async function joinGame() {
       <div class="home-nav-actions">
         <RouterLink class="nav-doc" to="/rules">规则书</RouterLink>
         <RouterLink class="nav-doc" to="/guide">操作指引</RouterLink>
+        <RouterLink class="nav-doc" to="/airplanes">飞机属性</RouterLink>
         <RouterLink class="nav-doc replay-entry" to="/replays">观看回放 <span>▶</span></RouterLink>
         <RouterLink class="nav-doc api-entry" to="/api-docs" target="_blank">API 文档 <span>↗</span></RouterLink>
       </div>

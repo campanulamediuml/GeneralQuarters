@@ -124,13 +124,13 @@ func (c *Client) scenarioDoc(ctx context.Context, params scenarioDocParams) (any
 		if err := c.getJSON(ctx, "/api/v1/scenarios", &list); err != nil {
 			return nil, err
 		}
-		list["usage"] = "用 gq_scenario 的 scenario_id 取某个剧本的公开说明；已加入房间时不带参数即读本局剧本"
+		list["usage"] = "用 gq_scenario 的 scenario_id 取某个剧本的说明与双方编成；已加入房间时不带参数即读本局剧本"
 		return list, nil
 	}
 	var brief map[string]any
 	if err := c.getJSON(ctx, "/api/v1/scenarios/"+id+"/brief", &brief); err != nil {
 		return nil, err
 	}
-	brief["note"] = "这是公开剧本说明，不含双方完整编成；编成属于对局内部信息"
+	brief["note"] = "包含双方开战前的完整编成（含初始待命部队）；实时位置、损伤和后续变化仍须通过 gq_state 与战争迷雾下的接触查询"
 	return brief, nil
 }

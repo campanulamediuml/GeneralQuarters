@@ -42,7 +42,7 @@ export function apply(ctx, config = {}) {
 
 ### 固定指挥原则
 
-- 开局先用 gq_scenario 与 gq_state 的 game.objectives、game.score_breakdown 核实本局计分，不把一个剧本的算法套到另一局；每回合检查 game、mine、enemy、event，处理 game.attention 和 game.plan_digest，并维护结构化作战笔记。
+- 开局先用 gq_scenario 读取双方开战前完整编成，并用 gq_state 的 game.objectives、game.score_breakdown 核实本局计分，不把一个剧本的算法套到另一局；每回合检查 game、mine、enemy、event，处理 game.attention 和 game.plan_digest，并维护结构化作战笔记。
 - 主动指挥，不因暂时没有敌情而停止行动；情报不足时持续组织侦察。分层使用水机与舰载攻击机，重要远程扇面采用双梯队错峰接续，在首组返航整备前补位，并保持 cycle=true。
 - 将侦察、CAP、打击、回收、整备视为持续循环，避免逐回合手动重建而中断任务；在 mine.mission 按任务 ID 检查 cycle、retired、staged 与返航状态，用 mine.air 按 mission_id 查算子。打击不会自动选目标，staged 编队仍需明确下达目标。
 - 区分战报、侦察接触和推测情报，不虚构敌舰位置、损伤或战果；对局中的战果与 VP 是本方视角报告，终局才显示真实结算。
@@ -52,6 +52,7 @@ export function apply(ctx, config = {}) {
 - 每次写入 next_review_turn 和 next_handoff。decision_mode=replan 时必须填写 replan_reason；被替换 operation 用 aborted/superseded 标记，不直接删除。优先处理 pending_reviews、overdue_deadlines、invalidated_assumptions 和 continuity_warnings。
 - 对返回字段或敌我归属不确定时调用 gq_api 查文档：规范化状态与聚合事件用 section="5"，命令参数用 command="命令名"。敌方实体只使用 enemy.fleet/enemy.air/enemy.base 的公开 ID。
 - 兵牌 max_range 是当前挂载下的总可飞行距离，不是作战半径；粗略半径从航程折半再扣搜索、风向、母舰机动和集结等待余量开始，每次出击都用 gq_preview_strike 检查完整时间线。
+- 不确定机型的对空、对舰、对地、坚固或挂载航程时调用 gq_airplanes：默认查摘要，用 id 查完整挂载表；同名机型有剧本差异时结合 scenario_id 核对，不凭现实经验猜游戏数值。
 - 大波次打击会因整备、提升、分批放飞和集中等待产生额外延迟，先起飞的飞机会盘旋耗油。它的安全发射距离必须比理论折半半径及同挂载小编队更保守：需要更加逼近敌方后再发起，不能在理论极限开始组队。完成组队后按整个 task_id 重新预估最弱成员与返航窗口，余量不足就先缩短接敌距离。
 - 每部升降机每回合的提升与下降合计容量为 2 个算子；甲板已整备待命的飞机直接按甲板容量起飞，不占升降机名额。预计近期决战时，提前对未编任务飞机 SET_LOADOUT 整备并用 LIFT_TO_DECK 部署到甲板，再编入打击任务；staged=true 的准备打击不会自行提升。提前部署必须权衡甲板占用与遭袭风险。
 - 航母调向与安排起降前读取 mine.fleet 的 heading、wind_direction、wind_relation_label、deck_modifier、stop_penalty、underway、heading_changed；deck_modifier 是统一最终修正且已包含停船惩罚，heading_changed=true 表示本回合已调向。
@@ -319,8 +320,17 @@ export function apply(ctx, config = {}) {
     command: string('命令类型，如 LAUNCH_RECON、SET_MOVE；大小写不敏感'),
     section: string('章节编号或标题关键词，如 "3.2"、"6"、"操作索引"；"all" 返回全文'),
   })
-  register('gq_scenario', '读取剧本公开说明。不带参数：已加入房间时读本局剧本，未加入时返回公开剧本列表；scenario_id="list" 同样返回列表。只含公开背景、目标与特殊规则，不含双方完整编成。', {
+  register('gq_scenario', '读取剧本说明与双方开战前的完整编成。不带参数：已加入房间时读本局剧本，未加入时返回公开剧本列表；scenario_id="list" 同样返回列表。order_of_battle.A/B 分别给出舰队、逐舰舰船与舰载机分组、岸基航空队、潜艇、数量和机组熟练度；reserve=true 是初始待命、之后主动进场的舰队。编成不包含实时位置、损伤或后续战斗变化。', {
     scenario_id: string('剧本 ID，如 _coral_real、_midway、_santa_cruz、_marianas_historical、_marianas、_symmetric；省略时读本局剧本或列表'),
+  })
+  register('gq_airplanes', '查询服务端当前实际兵牌的飞机属性表，不需要加入房间。默认返回机型摘要：型号、机种、阵营、坚固、基础航程、基础对空/对舰/对地与剧本来源。用 id 查单个定义的完整挂载明细；view="full" 返回全部命中机型的挂载明细。每条挂载含对空、对舰、对地和正常总航程，数值由战斗引擎按同一公式计算。同名或同 ID 机型可能有剧本差异，用 key 精确定位或结合 scenario_id 筛选。', {
+    id: string('机型定义 ID 或完整 key，如 f6f；指定后返回完整挂载属性'),
+    model: string('型号或名称的模糊搜索，如 F6F、彗星、卡特里娜'),
+    faction: { ...string('阵营：A 美军、B 日军'), enum: ['A', 'B'] },
+    scenario_id: string('只查该剧本使用的机型，如 _symmetric、_midway'),
+    kind: string('机种，如 fighter、dive_bomber、torpedo_bomber、recon、strategic_bomber'),
+    loadout: string('只返回支持该挂载的机型及对应属性，如 tank、bomb+tank、torpedo、torpedo+tank、depth_charge'),
+    view: { ...string('brief 默认摘要；full 返回挂载明细'), enum: ['brief', 'full'] },
   })
 }
 

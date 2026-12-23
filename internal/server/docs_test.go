@@ -28,6 +28,7 @@ func newDocTestServer(t *testing.T) (*Server, *httptest.Server) {
 	mustWrite("scenarios/_coral_real/scenario.json", `{"id":"_coral_real","name":"珊瑚海","year":1942,"max_turns":120}`)
 	mustWrite("scenarios/_coral_real/brief.md", "珊瑚海公开说明\n")
 	mustWrite("maps/_coral_real/map.json", `{"rows":40,"cols":30}`)
+	mustWrite("units/sandbox.json", `{"aircraft":[{"id":"f6f","faction":"A","model":"F6F-5 地狱猫","kind":"fighter","strength":3,"range":15,"air_combat":5,"bomb_capable":true}]}`)
 	mustWrite("scenarios/_marianas/scenario.json", `{"id":"_marianas","name":"马里亚纳","year":1944,"map":"big"}`)
 	mustWrite("maps/big/map.json", `{"rows":60,"cols":89}`)
 	// 没有 scenario.json 的目录不该出现在列表里。
@@ -38,6 +39,7 @@ func newDocTestServer(t *testing.T) (*Server, *httptest.Server) {
 	mux.HandleFunc("GET /api/v1/rulebook", s.rulebookDoc)
 	mux.HandleFunc("GET /api/v1/api-docs", s.apiDocs)
 	mux.HandleFunc("GET /api/v1/gq-api-docs", s.gqAPIDocs)
+	mux.HandleFunc("GET /api/v1/airplanes", s.airplaneCatalog)
 	mux.HandleFunc("GET /api/v1/scenarios", s.listScenarioDocs)
 	mux.HandleFunc("GET /api/v1/scenarios/{id}/brief", s.scenarioBriefDoc)
 	server := httptest.NewServer(mux)
@@ -76,17 +78,26 @@ func TestPublicDocEndpoints(t *testing.T) {
 	if status != 200 || gqDocument["document"] != "gq-api" || gqDocument["markdown"] != "# General Quarters GQ 工具 API\n\n## 2. 工具调用\n内容\n" {
 		t.Fatalf("GQ 工具文档接口异常：%d %#v", status, gqDocument)
 	}
+	airplaneStatus, airplanes := getDocJSON(t, server.URL+"/api/v1/airplanes")
+	if airplaneStatus != 200 {
+		t.Fatalf("飞机属性接口状态码：%d %#v", airplaneStatus, airplanes)
+	}
+	items := airplanes["airplanes"].([]any)
+	fighter := items[0].(map[string]any)
+	if airplanes["count"] != 1.0 || fighter["model"] != "F6F-5 地狱猫" || fighter["base_range"] != 15.0 || len(fighter["loadouts"].([]any)) != 3 {
+		t.Fatalf("飞机属性接口异常：%d %#v", status, airplanes)
+	}
 
 	status, list := getDocJSON(t, server.URL+"/api/v1/scenarios")
 	if status != 200 {
 		t.Fatalf("剧本列表状态码：%d", status)
 	}
-	items := list["scenarios"].([]any)
-	if len(items) != 2 {
-		t.Fatalf("应只列出有效剧本：%#v", items)
+	scenarioItems := list["scenarios"].([]any)
+	if len(scenarioItems) != 2 {
+		t.Fatalf("应只列出有效剧本：%#v", scenarioItems)
 	}
-	first := items[0].(map[string]any)
-	second := items[1].(map[string]any)
+	first := scenarioItems[0].(map[string]any)
+	second := scenarioItems[1].(map[string]any)
 	if first["id"] != "_coral_real" || second["id"] != "_marianas" {
 		t.Fatalf("列表应按历史时间排序：%#v", items)
 	}
@@ -100,6 +111,10 @@ func TestPublicDocEndpoints(t *testing.T) {
 	status, brief := getDocJSON(t, server.URL+"/api/v1/scenarios/_coral_real/brief")
 	if status != 200 || brief["name"] != "珊瑚海" || brief["markdown"] != "珊瑚海公开说明\n" {
 		t.Fatalf("剧本说明接口异常：%d %#v", status, brief)
+	}
+	order := brief["order_of_battle"].(map[string]any)
+	if order["A"].(map[string]any)["fleets"] == nil || order["B"].(map[string]any)["airfields"] == nil {
+		t.Fatalf("剧本双方编成没有完整返回：%#v", brief)
 	}
 	if status, _ := getDocJSON(t, server.URL+"/api/v1/scenarios/_marianas/brief"); status != 404 {
 		t.Fatalf("没有说明的剧本应返回 404，得到 %d", status)

@@ -112,12 +112,12 @@ paths:
   /api/v1/scenarios/{id}/brief:
     get:
       tags: [Docs]
-      summary: 剧本公开说明
+      summary: 剧本公开说明与双方初始编成
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         '200':
-          description: 剧本 brief.md；不含双方完整编成
+          description: 剧本 brief.md 与双方开战前完整编成；不包含部署坐标和实时战损
           content:
             application/json:
               schema:
@@ -126,6 +126,11 @@ paths:
                   id: {type: string}
                   name: {type: string}
                   markdown: {type: string}
+                  order_of_battle:
+                    type: object
+                    description: A/B 双方的舰队、舰船、舰载机、岸基航空队与潜艇编成
+                    additionalProperties: true
+                  note: {type: string}
         '400': {description: 剧本 ID 非法}
         '404': {description: 该剧本没有公开说明}
   /api/v1/rooms:

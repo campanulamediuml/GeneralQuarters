@@ -164,7 +164,7 @@ test('DSH 插件注入海军指挥官人格并注册受约束的 GQ 工具', asy
   assert.deepEqual(chapters.map(chapter => chapter.number), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
   for (const chapter of chapters) assert.ok(commander.includes(`《${chapter.title}》`), `system prompt 缺少章节索引：${chapter.title}`)
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    'gq_api', 'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_note_read', 'gq_note_write', 'gq_playbook', 'gq_preview_strike', 'gq_readme', 'gq_ready', 'gq_rulebook', 'gq_scenario', 'gq_state', 'gq_wait',
+    'gq_airplanes', 'gq_api', 'gq_command', 'gq_connect', 'gq_create', 'gq_join', 'gq_note_read', 'gq_note_write', 'gq_playbook', 'gq_preview_strike', 'gq_readme', 'gq_ready', 'gq_rulebook', 'gq_scenario', 'gq_state', 'gq_wait',
   ])
   const preview = tools.find(tool => tool.name === 'gq_preview_strike')
   assert.deepEqual(preview.parameters.required, ['coord'])
@@ -191,6 +191,11 @@ test('DSH 插件注入海军指挥官人格并注册受约束的 GQ 工具', asy
   assert.match(command.description, /gq_api/)
   assert.match(command.parameters.properties.unit_id.description, /不是 fleet_id/)
   assert.match(command.parameters.properties.aircraft_id.description, /任务 ID/)
+  const airplanes = tools.find(tool => tool.name === 'gq_airplanes')
+  assert.match(airplanes.description, /完整挂载明细/)
+  assert.deepEqual(Object.keys(airplanes.parameters.properties).sort(), ['connection_id', 'faction', 'id', 'kind', 'loadout', 'model', 'scenario_id', 'view'])
+  assert.match(commander, /gq_airplanes/)
+  assert.match(commander, /gq_scenario 读取双方开战前完整编成/)
   const noteWrite = tools.find(tool => tool.name === 'gq_note_write')
   assert.deepEqual(noteWrite.parameters.required, ['goal', 'plan'])
   assert.deepEqual(Object.keys(noteWrite.parameters.properties).sort(), [

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from './views/HomeView.vue'
+import AirplanesView from './views/AirplanesView.vue'
 import GameView from './views/GameView.vue'
 import WatchView from './views/WatchView.vue'
 import ReplayListView from './views/ReplayListView.vue'
@@ -11,6 +12,7 @@ export const router = createRouter({
     { path: '/', component: HomeView },
     { path: '/rules', component: ManualView, props: { document: 'rules' } },
     { path: '/guide', component: ManualView, props: { document: 'guide' } },
+    { path: '/airplanes', component: AirplanesView },
     { path: '/api-docs', component: ManualView, props: { document: 'api' } },
     { path: '/scenarios/:scenarioID', component: ManualView, props: (route) => ({ document: 'scenario', scenarioID: String(route.params.scenarioID) }) },
     { path: '/replays', component: ReplayListView },

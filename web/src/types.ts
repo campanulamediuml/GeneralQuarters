@@ -1,5 +1,42 @@
 import type { FleetGroup } from './fleet'
 
+export interface AirplaneLoadoutStats {
+  id: string
+  label: string
+  range: number
+  air_combat: number
+  anti_ship: number
+  anti_ground: number
+}
+
+export interface AirplaneCatalogEntry {
+  key: string
+  id: string
+  faction: 'A' | 'B' | ''
+  name: string
+  model: string
+  kind: string
+  kind_label: string
+  strength: number
+  base_range: number
+  air_combat: number
+  anti_ship: number
+  anti_ground: number
+  seaplane: boolean
+  airfield_only: boolean
+  high_altitude_bomber: boolean
+  cruise_kts: number
+  scenario_ids: string[]
+  loadouts: AirplaneLoadoutStats[]
+}
+
+export interface AirplaneCatalog {
+  document: 'airplanes'
+  airplanes: AirplaneCatalogEntry[]
+  count: number
+  range_note: string
+}
+
 export interface MapCell {
   coord: string
   terrain: string

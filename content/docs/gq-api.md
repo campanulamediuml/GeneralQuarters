@@ -82,11 +82,23 @@
 | 工具 | 用途 |
 |---|---|
 | `gq_api` | 查询本文档；不带参数返回目录和操作索引，`command="SET_MOVE"` 查单条命令，`section="3.2"` 查字段，`section="5"` 查状态，`section="all"` 取全文 |
+| `gq_airplanes` | 查询飞机基础属性与逐挂载属性；原始 stdio 方法名也可用 `gq.airplanes` |
 | `gq_rulebook` | 查询游戏规则 |
-| `gq_scenario` | 查询剧本公开说明 |
+| `gq_scenario` | 查询剧本说明与双方开战前完整编成 |
 | `gq_note_write` / `gq_note_read` | 保存和读取当前房间的结构化作战笔记 |
 | `gq_playbook` / `gq_readme` | 读取作战手册和工具使用说明 |
 | `gq_create` / `gq_join` / `gq_connect` | 创建、加入和连接对局 |
+
+`gq_scenario` 返回的 `order_of_battle` 以 `A/B` 为键，每方包含：
+
+- `ship_count/aircraft_count/ship_types`：初始舰船、航空算子与舰种数量汇总。
+- `fleets`：每支舰队的 `id/name/reserve/ship_count/aircraft_count/ship_types/ships`；`reserve=true` 表示初始待命、之后主动进场。
+- `ships`：逐舰 `id/name/type/class/aircraft_count/aircraft`。
+- `aircraft`：按机型与熟练度聚合的 `definition_id/model/kind/kind_label/skill/skill_label/count`，不逐个列出航空算子。
+- `airfields`：岸基机场、水上飞机基地及其航空队。
+- `submarines`：可部署潜艇数量与随机预备潜艇数量。
+
+这是双方开战前的完整编成，包含待命部队，不含部署坐标、实时位置、损伤或后续战斗变化。实时战场状态仍通过 `gq_state` 查询。
 
 ## 3. 游戏命令
 
@@ -252,6 +264,32 @@ CAP 和侦察只能召回，不能在空中改任务或改目标。通信成功�
 | 该编队本回合已经发过无线电 | 每编队每回合一次通信机会，下回合再发 |
 | 侦察航向或扇面错误 | 新建 `LAUNCH_RECON` 必须带合法 `heading` 和 `sector_width` |
 | 本回合已就绪，操作已锁定 | 等待下一回合；不要重复提交作业命令 |
+
+## 4. 飞机属性查询：`gq_airplanes`
+
+`gq_airplanes` 直接读取服务端当前剧本单位库，不需要加入房间。原始 `gqcli` stdio 同时接受 `gq.airplanes` 方法名。网页 `/airplanes` 展示同一份数据。
+
+| 参数 | 含义 |
+|---|---|
+| `id` | 定义 ID 或完整 `key`；指定后返回完整挂载表 |
+| `model` | 型号或名称模糊搜索，如 `F6F`、`彗星` |
+| `faction` | `A` 美军 / `B` 日军 |
+| `scenario_id` | 只查该剧本使用的机型 |
+| `kind` | `fighter`、`dive_bomber`、`torpedo_bomber`、`recon` 等机种 |
+| `loadout` | 只返回支持该挂载的机型及对应配置，如 `tank`、`bomb+tank`、`torpedo` |
+| `view` | `brief` 默认摘要；`full` 返回全部命中机型的挂载明细 |
+
+默认返回的每个机型含 `key/id/faction/model/name/kind/kind_label/strength/base_range/air_combat/anti_ship/anti_ground/scenario_ids`。`strength` 是坚固，`base_range` 是机内油基础航程，三个攻击字段是基础值。
+
+`id="f6f"` 或 `view="full"` 时另有 `loadouts`，每项含：
+
+```json
+{"id":"bomb+tank","label":"炸弹（副油箱）","range":20,"air_combat":5,"anti_ship":1,"anti_ground":1}
+```
+
+这里 `range` 是该挂载下不含备用油的正常总航程，不是作战半径，也不含转场任务加成。挂载属性不含机组熟练度修正；具体母舰或机场的弹药补给限制仍以算子的 `loadout_options` 为准。
+
+同一个 `id` 在不同剧本可能对应不同子型号或数值，目录会保留为不同条目。需要精确定位时使用返回的完整 `key`，或结合 `scenario_id` 查询。
 
 ## 5. 规范化状态与聚合事件
 
