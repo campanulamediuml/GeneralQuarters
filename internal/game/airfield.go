@@ -3492,8 +3492,8 @@ func sortedGroundAirIDsByFaction(state State, faction string) []string {
 }
 
 // forwardIntercept 处理"雷达截获 + CAP 自动前出"：
-// 截获成功 → 再过一次年度引导判定（美军 5→75%，日军 2→10%）→ 2 hex 内的 CAP 自动前出（最多 2 hex）
-// 到攻击编队所在 hex，与本回合打一次空战；
+// 截获成功 → 再过一次年度引导判定（美军 5→75%，日军 2→10%）→ 2 hex 内的 CAP 自动前出（单次最多 2 hex）
+// 到攻击编队所在 hex，与本回合打一次空战；连续前出的接敌点距巡逻岗位也不得超过 3 hex。
 // 截获失败或引导失败 → 不拦截，攻击编队继续飞，最终只承受目标头顶的舰队/机场防空。
 // 每回合最多一次，直到攻击机进入目标上空发起攻击。
 func interceptIncoming(state *State, faction, coord string, attackers []*AirUnit, defender string) []EngineEvent {
@@ -3523,6 +3523,9 @@ func interceptIncoming(state *State, faction, coord string, attackers []*AirUnit
 	}
 	return append(events, forwardIntercept(state, faction, coord, attackers, defender)...)
 }
+
+const capForwardInterceptLimit = 3
+
 func forwardIntercept(state *State, faction, coord string, attackers []*AirUnit, defender string) []EngineEvent {
 	if state == nil || len(attackers) == 0 || defender == "" {
 		return nil
@@ -3572,7 +3575,7 @@ func forwardIntercept(state *State, faction, coord string, attackers []*AirUnit,
 		state.AirCombats = state.AirCombats[len(state.AirCombats)-20:]
 	}
 	events = append(events, airCombatResolvedEvents(*state, report)...)
-	// CAP 自动前出：记录前出点（最多 2 hex），覆盖原来的岗位；前出+返回都按实际距离扣航程。
+	// CAP 自动前出：记录前出点（单次最多 2 hex，距巡逻岗位总计最多 3 hex），覆盖原来的岗位；前出+返回都按实际距离扣航程。
 	// 被击中或弹药耗尽自动返航的 CAP 已由 resolveDogfight 置 Returning，回程走返航流程。
 	for _, group := range groups {
 		for _, aircraft := range group {
@@ -3600,7 +3603,7 @@ func forwardIntercept(state *State, faction, coord string, attackers []*AirUnit,
 	return events
 }
 
-// capGroupsAbleToIntercept 从拦截范围内的 CAP 里只留下烧得起一趟往返的算子，返回可派出的编组和被留下的算子数。
+// capGroupsAbleToIntercept 先排除接敌点距巡逻岗位超过 3 hex 的 CAP，再只留下烧得起一趟往返的算子。
 // 以前只看距离：主油只剩一点、下一回合就该自动回收的 CAP 也会被派出去两格，回程只能烧备用油。
 func capGroupsAbleToIntercept(state State, groups [][]*AirUnit, coord string) ([][]*AirUnit, int) {
 	ready := [][]*AirUnit{}
@@ -3608,6 +3611,9 @@ func capGroupsAbleToIntercept(state State, groups [][]*AirUnit, coord string) ([
 	for _, group := range groups {
 		able := make([]*AirUnit, 0, len(group))
 		for _, aircraft := range group {
+			if Distance(capPatrolCoord(state, aircraft), coord) > capForwardInterceptLimit {
+				continue
+			}
 			if canForwardIntercept(state, aircraft, coord) {
 				able = append(able, aircraft)
 				continue

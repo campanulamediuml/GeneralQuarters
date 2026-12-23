@@ -165,6 +165,37 @@ func TestForwardInterceptNeedsRoundTripFuel(t *testing.T) {
 	}
 }
 
+// TestForwardInterceptChainLimitedToThreeHexesFromPatrol 连续前出可以利用当前位置继续接敌，
+// 但 CAP 与空中掩护都不得借此跳到距巡逻岗位 3 hex 以外。
+func TestForwardInterceptChainLimitedToThreeHexesFromPatrol(t *testing.T) {
+	for _, status := range []string{"cap", "cover"} {
+		t.Run(status, func(t *testing.T) {
+			state := sandboxState(t)
+			state.Units["b-cv-01"].Coord = "0608"
+			cap := &AirUnit{AircraftState: AircraftState{ID: "cap-b", Faction: "B", Kind: "fighter", Model: "A6M", Status: status,
+				Strength: 2, AirCombat: 5, TaskID: "cap-b", TaskKind: "cap", RemainingRange: 50, MaxRange: 50,
+				PatrolCoord: "0608", TargetCoord: "0608", Coord: "0608"}, CarrierID: "b-cv-01", ForwardCoord: "0610"}
+			state.Aircraft = map[string]*AirUnit{cap.ID: cap}
+
+			withinLimit := "0611"
+			if groups := capGroupsWithin(state, "B", withinLimit, 2); len(groups) != 1 {
+				t.Fatalf("3 hex 接敌点应在当前前出点的单次调度范围内：%+v", groups)
+			}
+			if groups, held := capGroupsAbleToIntercept(state, capGroupsWithin(state, "B", withinLimit, 2), withinLimit); len(groups) != 1 || held != 0 {
+				t.Fatalf("距巡逻岗位 3 hex 的接敌点应允许前出：groups=%d held=%d", len(groups), held)
+			}
+
+			beyondLimit := "0612"
+			if groups := capGroupsWithin(state, "B", beyondLimit, 2); len(groups) != 1 {
+				t.Fatalf("4 hex 接敌点应满足单次 2 hex 调度条件，才能验证总距离限制：%+v", groups)
+			}
+			if groups, held := capGroupsAbleToIntercept(state, capGroupsWithin(state, "B", beyondLimit, 2), beyondLimit); len(groups) != 0 || held != 0 {
+				t.Fatalf("距巡逻岗位 4 hex 的接敌点应被总距离限制拦截：groups=%d held=%d", len(groups), held)
+			}
+		})
+	}
+}
+
 // TestRadarContactHoldsCAPShortOfFuel 回归：雷达截获、引导也成功，但主油不够前出往返的 CAP 留在巡逻点，
 // 不扣油、不接战；"已被提前发现"照常生效。
 func TestRadarContactHoldsCAPShortOfFuel(t *testing.T) {
