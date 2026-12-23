@@ -242,7 +242,7 @@ func TestMarianasFourHeadwindCarriersLaunchThirtySix(t *testing.T) {
 		fleet.Members = append(fleet.Members, game.Unit{ID: carrierID, Type: "CV", FleetID: "TG2", Faction: "B", Coord: "1850"})
 		carrier := game.CarrierAirStatus{
 			UnitID: carrierID, Faction: "B", DeckLength: 9, DeckCapacity: 8,
-			Elevators: []game.AircraftElevator{{ID: carrierID + "-e1", Capacity: 4, Status: "idle"}, {ID: carrierID + "-e2", Capacity: 4, Status: "idle"}, {ID: carrierID + "-e3", Capacity: 1, Status: "idle"}},
+			Elevators: []game.AircraftElevator{{ID: carrierID + "-e1", Capacity: 2, Status: "idle"}, {ID: carrierID + "-e2", Capacity: 2, Status: "idle"}, {ID: carrierID + "-e3", Capacity: 2, Status: "idle"}},
 		}
 		for aircraftIndex := 0; aircraftIndex < 9; aircraftIndex++ {
 			carrier.Aircraft = append(carrier.Aircraft, game.AirUnit{AircraftState: game.AircraftState{ID: fmt.Sprintf("%s-d-%d", carrierID, aircraftIndex), Faction: "B", Kind: "dive_bomber", Status: "ready", BaseRange: 40, AntiShip: 4, AntiGround: 4}, CarrierID: carrierID})
@@ -263,14 +263,14 @@ func TestMarianasFourHeadwindCarriersLaunchThirtySix(t *testing.T) {
 			snapshot.Aviation.Carriers[carrierIndex].Aircraft[aircraftIndex].Status = "hangar"
 		}
 	}
-	if extra := carrierWaveExtraTurns(snapshot, nil, orders[0].AircraftIDs); extra != 0 {
-		t.Fatalf("每艘9个机库算子用4/4/1升降机应一批提升：%d", extra)
+	if extra := carrierWaveExtraTurns(snapshot, nil, orders[0].AircraftIDs); extra != 2 {
+		t.Fatalf("每艘9个机库算子用2/2/2升降机应分两批并增加2回合：%d", extra)
 	}
 	for carrierIndex := range snapshot.Aviation.Carriers {
 		snapshot.Aviation.Carriers[carrierIndex].Elevators[0].Status = "damaged"
 	}
-	if extra := carrierWaveExtraTurns(snapshot, nil, orders[0].AircraftIDs); extra != 2 {
-		t.Fatalf("每艘损坏一部4算子升降机后，9算子应分两批并增加2回合：%d", extra)
+	if extra := carrierWaveExtraTurns(snapshot, nil, orders[0].AircraftIDs); extra != 4 {
+		t.Fatalf("每艘损坏一部2算子升降机后，9算子应分三批并增加4回合：%d", extra)
 	}
 }
 

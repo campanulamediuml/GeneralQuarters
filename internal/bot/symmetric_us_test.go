@@ -71,6 +71,24 @@ func TestSymmetricUSCarrierClosesShortRangeByDayAndWithdrawsAtNight(t *testing.T
 	}
 }
 
+func TestSymmetricUSTransportWaitsForLateCommitWindow(t *testing.T) {
+	strategy := symmetricUSStrategy(t)
+	snapshot := symmetricJapanSnapshot("A")
+	transport := game.Unit{ID: "tr", Type: "TRS", FleetID: "A-TR2", Faction: "A", Coord: "2525", Card: game.ShipCard{Cargo: 10}}
+	snapshot.Fleets = []game.FleetGroup{{ID: "tr", FleetID: "A-TR2", Faction: "A", Coord: "2525", Members: []game.Unit{transport}}}
+	fleet := snapshot.OwnFleets()[0]
+	if destination := strategy.symmetricUSTransportDestination(snapshot, fleet); destination != fleet.Coord {
+		t.Fatalf("前期没有水面威胁时运输队应保存货物并待机，实际目的地 %s", destination)
+	}
+
+	snapshot.Turn = symmetricUSTransportCommitTurn
+	battleship := game.Unit{ID: "jp-bb", Type: "BB", FleetID: "B-SF", Faction: "B", Coord: "2323"}
+	snapshot.Fleets = append(snapshot.Fleets, game.FleetGroup{FleetID: "B-SF", Faction: "B", Coord: "2323", ContactLevel: 4, ContactCapitals: []string{"battleship"}, Members: []game.Unit{battleship}})
+	if destination := strategy.symmetricUSTransportDestination(snapshot, fleet); destination != symmetricUSObjectiveCoord {
+		t.Fatalf("后期投送窗口开启后应强行前往目标，实际目的地 %s", destination)
+	}
+}
+
 func TestSymmetricUSTransportAvoidsSurfaceThreat(t *testing.T) {
 	strategy := symmetricUSStrategy(t)
 	snapshot := symmetricJapanSnapshot("A")

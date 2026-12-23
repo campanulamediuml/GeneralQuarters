@@ -56,7 +56,7 @@ func TestCarrierStrikeLaunchAndDepartureTimeline(t *testing.T) {
 	AdvanceAviation(&state)
 	for index, id := range ids {
 		want := "service"
-		if index < 9 {
+		if index < 6 {
 			want = "elevator"
 		}
 		if state.Aircraft[id].Status != want {
@@ -67,36 +67,57 @@ func TestCarrierStrikeLaunchAndDepartureTimeline(t *testing.T) {
 	AdvanceAviation(&state)
 	for index, id := range ids {
 		plane := state.Aircraft[id]
-		if index < 9 {
+		switch {
+		case index < 6:
 			if plane.Status != "deck" || !plane.DeckArrived || plane.Range() != initialRange {
 				t.Fatalf("首批提升后只能在甲板等待：%+v", plane)
 			}
-		} else if plane.Status != "service" {
-			t.Fatalf("剩余飞机应等待下一次提升：%+v", plane)
+		case index < 9:
+			if plane.Status != "elevator" {
+				t.Fatalf("首批占用 6 个甲板位后，第二批只能提升 3 个：%+v", plane)
+			}
+		default:
+			if plane.Status != "service" {
+				t.Fatalf("剩余飞机应等待下一次提升：%+v", plane)
+			}
 		}
 	}
 
 	AdvanceAviation(&state)
 	for index, id := range ids {
 		plane := state.Aircraft[id]
-		if index < 9 {
+		switch {
+		case index < 6:
 			if plane.Status != "attack_holding" || plane.Range() != initialRange {
 				t.Fatalf("首批应在独立回合放飞且尚未耗油：%+v", plane)
 			}
-		} else if plane.Status != "elevator" {
-			t.Fatalf("首批放飞后剩余飞机应开始提升：%+v", plane)
+		case index < 9:
+			if plane.Status != "deck" || !plane.DeckArrived {
+				t.Fatalf("第二批提升后不能直接放飞：%+v", plane)
+			}
+		default:
+			if plane.Status != "elevator" {
+				t.Fatalf("首批放飞后最后 5 个算子应开始提升：%+v", plane)
+			}
 		}
 	}
 
 	AdvanceAviation(&state)
 	for index, id := range ids {
 		plane := state.Aircraft[id]
-		if index < 9 {
+		switch {
+		case index < 6:
 			if plane.Status != "attack_holding" || plane.Range() != initialRange-1 {
 				t.Fatalf("首批等待时应消耗 1 航程：%+v", plane)
 			}
-		} else if plane.Status != "deck" || !plane.DeckArrived {
-			t.Fatalf("最后一批提升后不能直接放飞：%+v", plane)
+		case index < 9:
+			if plane.Status != "attack_holding" || plane.Range() != initialRange {
+				t.Fatalf("第二批应在独立回合放飞：%+v", plane)
+			}
+		default:
+			if plane.Status != "deck" || !plane.DeckArrived {
+				t.Fatalf("最后一批提升后不能直接放飞：%+v", plane)
+			}
 		}
 	}
 
@@ -107,8 +128,10 @@ func TestCarrierStrikeLaunchAndDepartureTimeline(t *testing.T) {
 			t.Fatalf("全员升空后应转为统一离场状态：%+v", plane)
 		}
 		wantRange := initialRange
-		if index < 9 {
+		if index < 6 {
 			wantRange -= 2
+		} else if index < 9 {
+			wantRange--
 		}
 		if plane.Range() != wantRange {
 			t.Fatalf("最后一批放飞时 %s 航程应为 %d，实际 %d", id, wantRange, plane.Range())
@@ -122,8 +145,10 @@ func TestCarrierStrikeLaunchAndDepartureTimeline(t *testing.T) {
 			t.Fatalf("编队应在离场后的下一回合共同前进 2 hex：%s at %s", id, plane.Coord)
 		}
 		wantRange := initialRange - 2
-		if index < 9 {
+		if index < 6 {
 			wantRange -= 2
+		} else if index < 9 {
+			wantRange--
 		}
 		if plane.Range() != wantRange {
 			t.Fatalf("共同前进后 %s 航程应为 %d，实际 %d", id, wantRange, plane.Range())
@@ -157,12 +182,38 @@ func TestCarrierLandingAndLoweringTimeline(t *testing.T) {
 	AdvanceAviation(&state)
 	for index, id := range ids {
 		plane := state.Aircraft[id]
-		if index < 9 {
+		switch {
+		case index < 6:
 			if plane.Status != "elevator" || plane.Returning {
-				t.Fatalf("容量内的 9 架应着舰并开始下降：%+v", plane)
+				t.Fatalf("升降机容量内的 6 个算子应着舰并开始下降：%+v", plane)
 			}
-		} else if plane.Status != "recovery" || !plane.Returning || plane.Range() != 29 {
-			t.Fatalf("容量外的飞机应排队并耗油：%+v", plane)
+		case index < 9:
+			if plane.Status != "recovery" || plane.Returning || plane.Range() != 30 {
+				t.Fatalf("甲板容量内但升降机容量外的 3 个算子应留在甲板等待下降：%+v", plane)
+			}
+		default:
+			if plane.Status != "recovery" || !plane.Returning || plane.Range() != 29 {
+				t.Fatalf("甲板容量外的飞机应排队并耗油：%+v", plane)
+			}
+		}
+	}
+
+	AdvanceAviation(&state)
+	for index, id := range ids {
+		plane := state.Aircraft[id]
+		switch {
+		case index < 6:
+			if plane.Status != "hangar" {
+				t.Fatalf("本回合应完成首批下降：%+v", plane)
+			}
+		case index < 9:
+			if plane.Status != "elevator" || plane.Returning {
+				t.Fatalf("甲板等待的 3 个算子应接续下降：%+v", plane)
+			}
+		default:
+			if plane.Status != "recovery" || !plane.Returning || plane.Range() != 28 {
+				t.Fatalf("下降回合不应同时补降下一批：%+v", plane)
+			}
 		}
 	}
 
@@ -171,21 +222,19 @@ func TestCarrierLandingAndLoweringTimeline(t *testing.T) {
 		plane := state.Aircraft[id]
 		if index < 9 {
 			if plane.Status != "hangar" {
-				t.Fatalf("本回合应完成首批下降：%+v", plane)
+				t.Fatalf("前两批 9 个算子应全部回到机库：%+v", plane)
 			}
-		} else if plane.Status != "recovery" || plane.Range() != 28 {
-			t.Fatalf("首批下降回合不应同时补降下一批：%+v", plane)
+		} else if plane.Status != "recovery" || !plane.Returning || plane.Range() != 27 {
+			t.Fatalf("最后 5 个算子应继续等待下一次着舰窗口：%+v", plane)
 		}
 	}
 
 	AdvanceAviation(&state)
 	for index, id := range ids {
-		if index >= 9 && state.Aircraft[id].Status != "elevator" {
-			t.Fatalf("下一回合应着舰剩余 5 架并开始下降：%+v", state.Aircraft[id])
+		if index >= 9 && (state.Aircraft[id].Status != "elevator" || state.Aircraft[id].Returning) {
+			t.Fatalf("最后 5 个算子应着舰并开始下降：%+v", state.Aircraft[id])
 		}
 	}
-
-	AdvanceAviation(&state)
 	AdvanceAviation(&state)
 	for _, id := range ids {
 		if plane := state.Aircraft[id]; plane == nil || plane.Status != "hangar" || plane.Returning {

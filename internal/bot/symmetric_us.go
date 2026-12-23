@@ -3,9 +3,10 @@ package bot
 import "generalquarters/internal/game"
 
 const (
-	symmetricUSObjectiveCoord = "2120"
-	symmetricUSEnemyObjective = "2021"
-	symmetricUSNightStandoff  = 13
+	symmetricUSObjectiveCoord      = "2120"
+	symmetricUSEnemyObjective      = "2021"
+	symmetricUSNightStandoff       = 13
+	symmetricUSTransportCommitTurn = 240
 )
 
 func (s *HeuristicStrategy) symmetricUS() bool {
@@ -99,6 +100,9 @@ func (s *HeuristicStrategy) newSymmetricUSMovementIntent(snapshot *Snapshot, fle
 }
 
 func (s *HeuristicStrategy) symmetricUSTransportDestination(snapshot *Snapshot, fleet game.FleetGroup) string {
+	if snapshot.Turn >= symmetricUSTransportCommitTurn {
+		return symmetricUSObjectiveCoord
+	}
 	threatened := false
 	for _, contact := range snapshot.Contacts() {
 		if !symmetricJapanFreshContact(contact) || fleetHasCarrierContact(contact) {
@@ -110,7 +114,7 @@ func (s *HeuristicStrategy) symmetricUSTransportDestination(snapshot *Snapshot, 
 		}
 	}
 	if !threatened {
-		return symmetricUSObjectiveCoord
+		return fleet.Coord
 	}
 	return s.scoredMovementDestination(snapshot, fleet, MovementIntent{}, func(coord string) int {
 		score := game.Distance(coord, "2828") * 12

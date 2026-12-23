@@ -59,7 +59,7 @@ func carrierLaunchPrep(aircraft *AirUnit) int {
 // 都从当前回合算起（0 = 本回合结算就发生）。home 是回收母舰。
 //
 // 着舰排队按"甲板一次收得下几架 + 升降机每回合清几架"折算：一波 12 架回来、
-// 甲板只剩 8 个空位、每回合能下降 4 架时，后 4 架要等下回合才落得下来。
+// 甲板只剩 8 个空位、每回合能下降 6 架时，后 6 架要等下回合才落得下来。
 func EstimateCarrierStrike(state State, members []*AirUnit, home *Unit) (int, int) {
 	return estimateCarrierStrike(state, members, home, "")
 }

@@ -28,6 +28,8 @@ func syncAttackHoldingPositions(state *State) {
 	}
 }
 
+const carrierElevatorCapacity = 2
+
 func EnsureAviation(state *State) {
 	for _, unit := range state.Units {
 		if unit.Card.HangarCapacity <= 0 {
@@ -54,10 +56,10 @@ func EnsureAviation(state *State) {
 		}
 		// Card.DeckCapacity 是卡面印刷的基础值，不跟着本回合风向改写；
 		// 当前可用容量看 Deck.Length（航空面板/作业判定都用它）。
-		// 每部可用升降机提供 4 算子的"提升+下降合计容量"（规则书 205、458 行）；
+		// 每部可用升降机提供 2 算子的"提升+下降合计容量"（规则书 9.1）；
 		// 非航母用吊车，一次 1 个。
 		kind := "elevator"
-		capacity := 4
+		capacity := carrierElevatorCapacity
 		if !IsCarrier(unit) {
 			kind = "crane"
 			capacity = 1
@@ -71,8 +73,8 @@ func EnsureAviation(state *State) {
 			elevator := unit.Deck.Elevators[index]
 			elevator.ID = id
 			elevator.Kind = kind
-			// 容量是设计值，不随战况变：航母每部 4 个算子、吊车 1 个。
-			// 老存档里可能还是旧的 2，这里统一按规则纠正，否则"坏一部少 4 个名额"对不上。
+			// 容量是设计值，不随战况变：航母每部 2 个算子、吊车 1 个。
+			// 老存档可能仍是旧容量，这里统一按当前规则纠正。
 			elevator.Capacity = capacity
 			if elevator.Status == "" {
 				elevator.Status = "idle"
@@ -1557,7 +1559,7 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 		}
 		return events
 	case "LIFT_TO_DECK":
-		// 只是排队提升：真正的提升动作在回合结束时由升降机执行（每部升降机每回合 4 个）。
+		// 只是排队提升：真正的提升动作在回合结束时由升降机执行（每部升降机每回合 2 个）。
 		// 机库里的算子先转成"整备中/待提升"（service），空载的立刻就能上去，
 		// 有挂载的要等这一轮整备走完。
 		for _, aircraft := range aircraftList {
@@ -2040,7 +2042,7 @@ func serviceComplete(aircraft *AirUnit) bool {
 }
 
 // elevatorBudget 是这艘船本回合"提升 + 下降"合计能处理的算子数：
-// 可用升降机每部 4 个，损坏的整部不计入（规则书 205、458 行）。
+// 可用升降机每部 2 个，损坏的整部不计入（规则书 9.1）。
 func elevatorBudget(unit *Unit) int {
 	if unit == nil || unit.Deck == nil {
 		return 0

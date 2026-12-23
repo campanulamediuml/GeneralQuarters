@@ -131,6 +131,8 @@ test('DSH 插件注入海军指挥官人格并注册受约束的 GQ 工具', asy
   assert.match(commander, /《9\. 航空优势、水面压制与阵营节奏》/)
   assert.match(commander, /PLAYBOOK 章节索引/)
   assert.match(commander, /大波次打击会因整备、提升、分批放飞和集中等待产生额外延迟/)
+  assert.match(commander, /每部升降机每回合的提升与下降合计容量为 2 个算子/)
+  assert.match(commander, /staged=true 的准备打击不会自行提升/)
   assert.match(commander, /需要更加逼近敌方后再发起/)
   assert.match(commander, /按整个 task_id 重新预估/)
   assert.match(commander, /维护结构化作战笔记/)

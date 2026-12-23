@@ -235,6 +235,8 @@ section="event.log" after_id=120
 
 `gq_command` 提交 `LAUNCH_STRIKE` 时不带 `coord`，建立的是**准备打击**：`gq_state` 的 `mine.mission` 中 `staged=true`、没有 `target_coord`。飞机按打击任务自动挂弹并照常整备，但留在机库或甲板，不提升、不起飞，因此不消耗放飞窗口和甲板容量。可以提前把下一波飞机编好、挂好弹待命。
 
+每部可用升降机每回合的提升与下降合计容量为 2 个算子。需要提前部署甲板时，对尚未编入任务的飞机先 `SET_LOADOUT` 完成挂载整备，再 `LIFT_TO_DECK`；飞机提升并度过甲板待命阶段后，再编入打击任务。甲板待发飞机直接按甲板容量起飞，不占升降机名额。`staged=true` 的准备打击不会自行提升，不能替代这条提前部署流程。
+
 需要出击时，先用 `gq_preview_strike` 估时间（只读，不改变任何安排）：
 
 ```json

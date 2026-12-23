@@ -18,17 +18,17 @@ func prepareHangar(state *State, ids ...string) {
 	}
 }
 
-// 升降机是硬预算：只剩一部升降机（4 个名额）时，低优先级任务只能拿到剩下的名额，
+// 升降机是硬预算：只剩一部升降机（2 个名额）时，低优先级任务只能拿到剩下的名额，
 // 而且优先级的任务先占——这就是"设优先级抢升降机"。
 func TestPriorityPreemptsElevatorBudget(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["a2-cv-01"]
-	// 坏两部升降机，本回合只剩 4 个提升名额。
+	// 坏两部升降机，本回合只剩 2 个提升名额。
 	EnsureDamage(carrier).ElevatorDamage = 2
 	EnsureAviation(&state)
 
-	firstIDs := []string{"a2-cv-01-dive_bomber-x1", "a2-cv-01-dive_bomber-x2", "a2-cv-01-dive_bomber-x3"}
-	secondIDs := []string{"a2-cv-01-dive_bomber-x4", "a2-cv-01-dive_bomber-x5", "a2-cv-01-dive_bomber-x6"}
+	firstIDs := []string{"a2-cv-01-dive_bomber-x1", "a2-cv-01-dive_bomber-x2"}
+	secondIDs := []string{"a2-cv-01-dive_bomber-x4", "a2-cv-01-dive_bomber-x5"}
 	prepareHangar(&state, append(append([]string{}, firstIDs...), secondIDs...)...)
 	for _, group := range [][]string{firstIDs, secondIDs} {
 		order := Order{Type: "LAUNCH_RECON", AircraftIDs: group, Heading: "W", SectorWidth: 60}
@@ -51,7 +51,7 @@ func TestPriorityPreemptsElevatorBudget(t *testing.T) {
 	scheduleElevators(&state)
 
 	// 只剩一部升降机、一次作业：这一回合只有高优先级那组能上去。
-	if got := state.Aircraft[secondIDs[0]].Status; got != "elevator" || state.Aircraft[secondIDs[2]].Status != "elevator" {
+	if got := state.Aircraft[secondIDs[0]].Status; got != "elevator" || state.Aircraft[secondIDs[1]].Status != "elevator" {
 		t.Fatalf("高优先级任务应先占用升降机，实际 %s", got)
 	}
 	for _, id := range firstIDs {
@@ -69,14 +69,14 @@ func TestPriorityPreemptsElevatorBudget(t *testing.T) {
 	}
 }
 
-// 升降机单次容量 4：一次提升放不下的部分留到下一回合，高优先级任务的分批也要排在
+// 升降机单次容量 2：一次提升放不下的部分留到下一回合，高优先级任务的分批也要排在
 // 低优先级任务前面。
 func TestElevatorCapacitySpillsToNextTurnBeforeLowerPriority(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["a2-cv-01"]
 	EnsureDamage(carrier).ElevatorDamage = 2
 	EnsureAviation(&state)
-	// 一台升降机一次 4 个算子。
+	// 一台升降机一次 2 个算子。
 	manyIDs := []string{"a2-cv-01-fighter-x1", "a2-cv-01-fighter-x2", "a2-cv-01-fighter-x3", "a2-cv-01-fighter-x4", "a2-cv-01-fighter-x5", "a2-cv-01-fighter-x6"}
 	otherIDs := []string{"a2-cv-01-fighter-x7", "a2-cv-01-fighter-x8"}
 	for _, id := range append(append([]string{}, manyIDs...), otherIDs...) {
@@ -85,7 +85,7 @@ func TestElevatorCapacitySpillsToNextTurnBeforeLowerPriority(t *testing.T) {
 		plane.LoadoutManual = true
 		plane.ServiceTurns = 1
 	}
-	// 高优先级任务 6 架（要分两批），低优先级任务 2 架。
+	// 高优先级任务 6 架（要分三批），低优先级任务 2 架。
 	// 直接下发打击任务：这里的焦点是提升顺序，任务本身的情报校验另有用例。
 	ApplyAirOrder(&state, Order{Type: "LAUNCH_STRIKE", AircraftIDs: manyIDs, Coord: "0708"})
 	ApplyAirOrder(&state, Order{Type: "LAUNCH_RECON", AircraftIDs: otherIDs, Heading: "W", SectorWidth: 60})
@@ -102,8 +102,8 @@ func TestElevatorCapacitySpillsToNextTurnBeforeLowerPriority(t *testing.T) {
 			liftedOther++
 		}
 	}
-	if liftedMany != 4 || liftedOther != 0 {
-		t.Fatalf("一次提升只能带 4 架：高优先级 %d、低优先级 %d", liftedMany, liftedOther)
+	if liftedMany != 2 || liftedOther != 0 {
+		t.Fatalf("一次提升只能带 2 架：高优先级 %d、低优先级 %d", liftedMany, liftedOther)
 	}
 	completeElevatorCycles(&state)
 	scheduleElevators(&state)
