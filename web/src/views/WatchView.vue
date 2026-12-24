@@ -633,7 +633,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.watch-page { min-height: calc(100dvh / var(--command-ui-scale)); width: 100%; display: flex; flex-direction: column; zoom: var(--command-ui-scale); background: var(--bg, #091418); color: var(--text, #dce7e3); }
+.watch-page { width: 1100px; height: 550px; min-height: 550px; display: flex; flex-direction: column; overflow: hidden; zoom: var(--command-ui-scale); background: var(--bg, #091418); color: var(--text, #dce7e3); }
 .watch-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 16px; align-items: flex-start; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
 .kicker { font: 600 11px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: .18em; color: #8fb3ad; text-transform: uppercase; }
 .watch-title h1 { margin: 4px 0 0; font-size: 20px; }
@@ -660,8 +660,8 @@ onUnmounted(() => {
 .watch-status.error { color: #f08a7c; border-color: #8a3a31; }
 .watch-problem { margin: 10px 18px 0; color: #e6b35c; font-size: 13px; }
 .watch-problem.fatal { color: #f08a7c; }
-.watch-body { flex: 1; display: grid; grid-template-columns: 1fr; gap: 10px; padding: 10px; min-height: 0; }
-.watch-map { position: relative; min-height: calc(60dvh / var(--command-ui-scale)); border: 1px solid rgba(255,255,255,.07); border-radius: 10px; overflow: hidden; background: #0b1b20; }
+.watch-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 10px; padding: 10px; min-height: 0; overflow: hidden; }
+.watch-map { position: relative; min-height: 0; border: 1px solid rgba(255,255,255,.07); border-radius: 10px; overflow: hidden; background: #0b1b20; }
 .watch-map-canvas { position: absolute; inset: 0; min-height: 0; }
 .watch-detail { position: absolute; top: 52px; right: 12px; width: min(300px, calc(100% - 24px)); max-width: 420px; max-height: calc(100% - 64px); overflow: auto; background: rgba(9, 22, 27, .97); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 8px 10px; box-shadow: 0 18px 40px rgba(0,0,0,.45); }
 .watch-detail > header { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
@@ -708,7 +708,7 @@ onUnmounted(() => {
 .watch-airfield-air li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .watch-airfield-air li b { font: 600 12px 'Rajdhani', sans-serif; color: #9fd7ea; }
 .watch-airfield-air li small { opacity: .6; font-size: 10px; }
-.watch-side { min-height: 0; max-height: none; overflow: visible; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
+.watch-side { min-height: 0; max-height: none; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
 .watch-card { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 10px 12px; background: rgba(255,255,255,.02); }
 .watch-card h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: .08em; color: #9fc4be; }
 .watch-card h3 { margin: 8px 0 4px; font-size: 11px; color: #7fa39d; }

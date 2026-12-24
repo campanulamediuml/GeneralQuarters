@@ -3,9 +3,10 @@ import App from './App.vue'
 import { router } from './router'
 import './style.css'
 
-const mobileCommandWidth = 1100
+const commandWidth = 1100
+const commandHeight = 550
 function updateCommandScale() {
-  const scale = Math.max(1, window.innerWidth / mobileCommandWidth)
+  const scale = Math.min(window.innerWidth / commandWidth, window.innerHeight / commandHeight)
   document.documentElement.style.setProperty('--command-ui-scale', String(scale))
 }
 updateCommandScale()
