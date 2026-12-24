@@ -793,7 +793,7 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .aviation-command-deck .aviation-title{position:static;display:flex;flex:none;height:40px;min-height:40px;margin:0 0 8px;justify-content:flex-start;border-bottom:1px solid #29434b;pointer-events:auto;text-align:left}
 .aviation-command-deck .aviation-title h1{margin:0;font-size:20px;line-height:36px;letter-spacing:1px}
 .aviation-command-deck>.air-selection-hint{position:static;margin:0 0 8px}
-.aviation-mode .mission-grid{flex:1;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:72px 72px 84px 68px 78px 76px;grid-template-areas:"recon1 cap strike1" "recon2 landing strike2" "asw deck cover" "transfer elevator elevator" "hangar hangar hangar" "ship roster roster";gap:7px;width:100%;height:auto;min-height:0}
+.aviation-mode .mission-grid{flex:1;grid-template-columns:1.05fr 1.2fr .8fr .8fr .65fr 1.45fr;grid-template-rows:1fr 1fr 1.15fr 70px;grid-template-areas:"recon1 cap cover transfer asw strike1" "recon2 landing landing deck deck strike2" "ship hangar hangar hangar hangar elevator" "roster roster roster roster roster roster";gap:7px;width:100%;height:auto;min-height:0}
 .mission-cap{margin-top:0}
 .mission-roster>button{flex-basis:100px}
 .mission-roster .ship-counter{width:90px}
@@ -854,3 +854,7 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .mission-roster .ship-counter,.aviation-mode .mission-ship>.ship-counter{zoom:.6667}
 .mission-roster>button{flex-basis:67px}
 .aviation-mode .mission-ship>.ship-counter{flex-basis:56px}
+.mission-ship .hangar-meter{gap:4px}
+.mission-ship .hangar-meter span,.mission-ship .hangar-meter strong{white-space:nowrap}
+.mission-ship .hangar-meter strong{font-size:14px}
+.aviation-mode .mission-elevator .elevator-card{min-width:0;flex:1 1 0}
