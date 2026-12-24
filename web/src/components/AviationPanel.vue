@@ -15,7 +15,7 @@ type TaskLane = { id: string; name: string; kind: string; slot?: number }
 type AirZone = 'hangar' | 'deck' | 'elevator'
 type AircraftStack = { aircraft: AirUnit; ids: string[] }
 
-const props = defineProps<{ aviation: AviationView; units: Unit[]; fleetId: string; targets: StrikeTarget[]; playerFaction: Player['faction']; focusUnitId?: string; selectedAircraftId?: string; busy: boolean; clock?: import('../types').GameClock | null; locked?: boolean; airfield?: GroundAirStatus | null; radioTasks?: { task_id: string; kind: string; coord: string; airborne: number; used: boolean; chance: number; distance: number }[] }>()
+const props = defineProps<{ aviation: AviationView; units: Unit[]; fleetId: string; targets: StrikeTarget[]; playerFaction: Player['faction']; focusUnitId?: string; selectedAircraftId?: string; busy: boolean; clock?: import('../types').GameClock | null; locked?: boolean; airfield?: GroundAirStatus | null; airfields?: GroundAirStatus[]; radioTasks?: { task_id: string; kind: string; coord: string; airborne: number; used: boolean; chance: number; distance: number }[] }>()
 
 // 本回合已就绪 = 冻结：界面只保留查看，任何会改动状态的动作都就地拦下，
 // 不要等命令发到服务端再弹一个 409。
@@ -95,6 +95,9 @@ const AIRFIELD_TYPES = new Set(['small', 'medium', 'large', 'seaplane'])
 function isAirfield(carrier: CarrierAirStatus) {
   // carrier.type 是服务端归一过的枚举（small/medium/large/seaplane），这里只做集合判断。
   return AIRFIELD_TYPES.has(carrier.type)
+}
+function airfieldUnit(unitID: string) {
+  return props.airfields?.find((airfield) => airfield.unit_id === unitID)
 }
 function isSeaplaneBase(carrier: CarrierAirStatus) {
   return carrier.type === 'seaplane'
@@ -724,6 +727,7 @@ function deckUsageText(carrier: CarrierAirStatus) {
 }
 
 function operationName(carrier: CarrierAirStatus) {
+  if (isSeaplaneBase(carrier)) return `泊地待命 · ${carrier.deck_length} 个起降位`
   if (isAirfield(carrier)) return `跑道待命 · ${carrier.deck_length} 条`
   if (carrier.operation === 'launch') return '甲板：放飞作业'
   if (carrier.operation === 'recover') return '甲板：回收作业'
@@ -889,7 +893,7 @@ function operationName(carrier: CarrierAirStatus) {
           <small>{{ isSeaplaneBase(selectedCarrier) ? `水上起降位 ${selectedCarrier.deck_length}` : `可用跑道 ${selectedCarrier.deck_length} 条` }}</small>
         </div>
         <div class="carrier-current-info">
-          <header><span class="unit-type-badge">{{ selectedCarrier.type }}</span><h2>{{ selectedCarrier.name }}</h2></header>
+          <header><span class="unit-type-badge">{{ isAirfield(selectedCarrier) ? (isSeaplaneBase(selectedCarrier) ? '水机' : '机场') : selectedCarrier.type }}</span><h2>{{ selectedCarrier.name }}</h2></header>
           <div v-if="airfield" class="airfield-spec">
             <span>生命值 <b>{{ airfield.strength }} / {{ airfield.max_strength }}</b></span>
             <span v-if="!isSeaplaneBase(selectedCarrier)" title="可用跑道 = ceil(生命值 / 5)，不超过总跑道数">可用跑道 <b>{{ airfield.runways }} / {{ airfield.max_runways }}</b></span>
@@ -899,7 +903,7 @@ function operationName(carrier: CarrierAirStatus) {
             <span>雷达 <b>{{ airfield.radar ? '有' : '无' }}</b></span>
           </div>
           <div class="hangar-meter"><span>停机位</span><strong>{{ hangarText(selectedCarrier) }}</strong></div>
-          <div class="carrier-operation"><span :class="`operation-${selectedCarrier.operation || 'idle'}`">{{ operationName(selectedCarrier) }}</span><small>{{ isSeaplaneBase(selectedCarrier) ? `水上起降位 ${selectedCarrier.deck_length}` : isAirfield(selectedCarrier) ? `可用跑道 ${selectedCarrier.deck_length}` : `起飞 ${selectedCarrier.launch_used} / ${selectedCarrier.deck_length}` }}</small></div>
+          <div class="carrier-operation"><span :class="`operation-${selectedCarrier.operation || 'idle'}`">{{ operationName(selectedCarrier) }}</span><small v-if="!airfield">{{ isSeaplaneBase(selectedCarrier) ? `水上起降位 ${selectedCarrier.deck_length}` : isAirfield(selectedCarrier) ? `可用跑道 ${selectedCarrier.deck_length}` : `起飞 ${selectedCarrier.launch_used} / ${selectedCarrier.deck_length}` }}</small></div>
           <p v-if="selectedCarrier.blocked_reason" class="carrier-blocked">⚠ {{ selectedCarrier.blocked_reason }}</p>
           <p v-else-if="selectedCarrier.prevented_by" class="carrier-blocked">⚠ 甲板已满：{{ selectedCarrier.prevented_by }}</p>
         </div>
@@ -946,6 +950,7 @@ function operationName(carrier: CarrierAirStatus) {
       <aside class="carrier-roster mission-roster">
         <button v-for="carrier in carriers" :key="carrier.unit_id" :class="{ active: selectedCarrierID === carrier.unit_id, airfield: isAirfield(carrier) }" :data-roster-id="carrier.unit_id" @click="selectCarrier(carrier)">
           <ShipCounter v-if="carrierUnit(carrier.unit_id)" :unit="carrierUnit(carrier.unit_id)!" />
+          <AirfieldCounter v-else-if="isAirfield(carrier) && airfieldUnit(carrier.unit_id)" :airfield="airfieldUnit(carrier.unit_id)!" />
           <span v-else-if="isAirfield(carrier)" class="roster-airfield"><b>{{ carrier.name }}</b><small>{{ carrier.deck_length }} 条跑道</small></span>
           <span v-else>{{ carrier.type }} · {{ carrier.name }}</span>
         </button>

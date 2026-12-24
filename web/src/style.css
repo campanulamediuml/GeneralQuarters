@@ -793,27 +793,23 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .aviation-command-deck .aviation-title{position:static;display:flex;flex:none;height:40px;min-height:40px;margin:0 0 8px;justify-content:flex-start;border-bottom:1px solid #29434b;pointer-events:auto;text-align:left}
 .aviation-command-deck .aviation-title h1{margin:0;font-size:20px;line-height:36px;letter-spacing:1px}
 .aviation-command-deck>.air-selection-hint{position:static;margin:0 0 8px}
-.aviation-mode .mission-grid{flex:1;grid-template-columns:1.05fr 1.2fr .8fr .8fr .65fr 1.45fr;grid-template-rows:1fr 1fr 1.15fr 70px;grid-template-areas:"recon1 cap cover transfer asw strike1" "recon2 landing landing deck deck strike2" "ship hangar hangar hangar hangar elevator" "roster roster roster roster roster roster";gap:7px;width:100%;height:auto;min-height:0}
+.aviation-mode .mission-grid{flex:1;grid-template-columns:1.05fr 1.2fr .8fr .8fr .65fr 1.45fr;grid-template-rows:1fr 1fr 1.15fr 90px;grid-template-areas:"recon1 cap cover transfer asw strike1" "recon2 landing landing deck deck strike2" "ship hangar hangar hangar hangar elevator" "roster roster roster roster roster roster";gap:7px;width:100%;height:auto;min-height:0}
 .mission-cap{margin-top:0}
-.mission-roster>button{flex-basis:100px}
-.mission-roster .ship-counter{width:90px}
-.mission-roster .counter-face{height:76px}
-.mission-roster .counter-top{height:19px}
-.mission-roster .counter-top>strong,.mission-roster .counter-top>b{font-size:14px}
-.mission-roster .counter-middle{height:38px}
-.mission-roster .counter-silhouette{width:80px;height:32px}
-.mission-roster .counter-bottom{height:19px;font-size:11px}
-.mission-roster .counter-bottom strong{font-size:12px}
-.mission-roster .counter-dc{font-size:12px}
-.mission-roster .counter-payload{font-size:10px}
-.aviation-mode .mission-ship{padding:2px 8px}
-.aviation-mode .mission-ship>.ship-counter{flex-basis:84px;width:84px}
-.aviation-mode .mission-ship .counter-face{height:64px}
-.aviation-mode .mission-ship .counter-top{height:17px}
-.aviation-mode .mission-ship .counter-middle{height:30px}
-.aviation-mode .mission-ship .counter-silhouette{width:74px;height:26px}
-.aviation-mode .mission-ship .counter-bottom{height:17px}
-.aviation-mode .mission-ship .ship-counter figcaption{padding-top:1px;font-size:8px}
+.mission-roster>button{flex-basis:90px}
+.mission-roster .ship-counter,.aviation-mode .mission-ship>.ship-counter{width:126px}
+.mission-roster .counter-face,.aviation-mode .mission-ship .counter-face{height:105px}
+.mission-roster .counter-top,.aviation-mode .mission-ship .counter-top{height:25px}
+.mission-roster .counter-top>strong,.mission-roster .counter-top>b,.aviation-mode .mission-ship .counter-top>strong,.aviation-mode .mission-ship .counter-top>b{font-size:20px}
+.mission-roster .counter-top>b,.aviation-mode .mission-ship .counter-top>b{font-size:19px}
+.mission-roster .counter-middle,.aviation-mode .mission-ship .counter-middle{height:53px}
+.mission-roster .counter-silhouette,.aviation-mode .mission-ship .counter-silhouette{width:112px;height:38px}
+.mission-roster .counter-bottom,.aviation-mode .mission-ship .counter-bottom{height:25px;font-size:16px}
+.mission-roster .counter-bottom strong,.aviation-mode .mission-ship .counter-bottom strong{font-size:17px}
+.mission-roster .counter-dc,.aviation-mode .mission-ship .counter-dc{font-size:17px}
+.mission-roster .counter-payload,.aviation-mode .mission-ship .counter-payload{font-size:14px}
+.aviation-mode .mission-ship{gap:6px;padding:2px 6px}
+.aviation-mode .mission-ship>.ship-counter{flex-basis:84px}
+.aviation-mode .mission-ship .ship-counter figcaption{padding-top:3px;font-size:10px}
 .aviation-mode .mission-ship .carrier-current-info .hangar-meter{margin-top:4px}
 .aviation-mode .mission-ship .carrier-current-info .carrier-operation{margin-top:4px;padding-top:4px}
 .task-drag-dock{left:76px;right:8px;top:8px;grid-template-columns:repeat(4,minmax(90px,1fr));max-height:calc(100dvh - 16px);overflow:auto}
@@ -848,13 +844,18 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .hangar-selection-count{font-size:7px}
 .hangar-selection-count b{font-size:10px}
 .hangar-selection-tools button{font-size:7px}
-.mission-roster .ship-counter figcaption{font-size:7px}
+.mission-roster .ship-counter figcaption{font-size:10px}
 
 .mission-grid .air-counter-item,.mission-grid .air-task-counters>div,.mission-grid .fleet-landing-list>div{zoom:.6667}
 .mission-roster .ship-counter,.aviation-mode .mission-ship>.ship-counter{zoom:.6667}
-.mission-roster>button{flex-basis:67px}
-.aviation-mode .mission-ship>.ship-counter{flex-basis:56px}
+.mission-roster .airfield-counter,.aviation-mode .mission-ship>.airfield-counter{zoom:.6667}
+.mission-roster .airfield-counter{margin:auto;pointer-events:none}
+.aviation-mode .mission-ship>.airfield-counter{flex-basis:84px}
 .mission-ship .hangar-meter{gap:4px}
 .mission-ship .hangar-meter span,.mission-ship .hangar-meter strong{white-space:nowrap}
-.mission-ship .hangar-meter strong{font-size:14px}
+.mission-ship .hangar-meter strong{font-size:12px}
+.mission-ship .carrier-current-info>header{flex-wrap:wrap;gap:4px}
+.mission-ship .carrier-current-info>header h2{flex-basis:100%;font-size:10px;line-height:1.2}
+.mission-ship .airfield-spec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px;margin-top:3px;font-size:7px;line-height:1.25}
+.mission-ship .airfield-spec span{min-width:0;white-space:nowrap}
 .aviation-mode .mission-elevator .elevator-card{min-width:0;flex:1 1 0}
