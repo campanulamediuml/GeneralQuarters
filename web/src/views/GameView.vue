@@ -13,6 +13,7 @@ import { contentImageURL } from '../silhouette-masks'
 import { airTaskTargetLabel } from '../strikeTargets'
 import { airFormationTitle, airTaskSpeedLabel, groupAirFormationAircraft, isAirFormation } from '../airFormation'
 import HexMap from '../components/HexMap.vue'
+import MapLegend from '../components/MapLegend.vue'
 import AirfieldCounter from '../components/AirfieldCounter.vue'
 import ShipCard from '../components/ShipCard.vue'
 import ShipCounter from '../components/ShipCounter.vue'
@@ -382,6 +383,7 @@ const initialDeploying = computed(() => state.value?.phase === 'deploy')
 const entryDeploying = computed(() => Boolean(state.value?.entry?.deploying))
 const entryTurnLocked = computed(() => Boolean(state.value?.entry?.locked))
 const deploying = computed(() => initialDeploying.value || entryDeploying.value)
+const showMapHeader = computed(() => Boolean(state.value) && !activeAirCombat.value && (activePanel.value === 'map' || activePanel.value === 'submarines'))
 const entryFleetLabel = computed(() => (state.value?.entry?.fleets || []).map((fleet) => fleet.name).join(' / '))
 
 // 就绪即冻结：点"完成部署"那一刻，本回合的操作就锁死了（服务端同样拒绝任何命令），
@@ -1439,15 +1441,32 @@ const aircraftScoreRule = computed(() => {
     </aside>
 
     <div class="command-main">
-      <header class="game-header">
+      <header class="game-header" :class="{ 'map-game-header': showMapHeader }">
         <div class="brand game-brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>GENERAL QUARTERS</span></div>
-        <div v-if="state" class="operation-title"><span>当前剧本</span><strong>{{ state.scenario.name }}</strong></div>
-        <div class="header-right"><div class="connection"><span class="live-dot" :class="`status-${socketStatus}`"></span>{{ socketStatus === 'online' ? '实时连接' : socketStatus === 'connecting' ? '连接中' : roomDeleted ? '对局已删除' : '连接断开 · 正在重连' }}</div><a href="/api/docs" target="_blank">API ↗</a></div>
+        <div v-if="state" class="operation-title"><span>{{ showMapHeader ? '海图' : '当前剧本' }}</span><strong>{{ showMapHeader ? state.map.name : state.scenario.name }}</strong></div>
+        <template v-if="showMapHeader && state">
+          <div class="header-turn"><span class="turn-label">{{ deploying ? 'DEPLOY' : 'TURN' }}</span><strong>{{ entryDeploying ? '进场' : initialDeploying ? '部署' : String(state.turn).padStart(2, '0') }}</strong></div>
+          <div v-if="state.clock" class="turn-clock" :class="{ night: state.clock.night }" :data-clock="state.clock.time"><span class="clock-day">DAY {{ state.clock.day }}</span><strong>{{ state.clock.time }}</strong></div>
+          <div v-if="state.wind" class="wind-indicator map-header-wind" :data-wind="state.wind.wind">
+            <span>盛行风 <b>{{ state.wind.wind }}</b></span>
+            <span v-if="selectedFleetWind && selectedFleetWind.direction">本格 <b>{{ selectedFleetWind.direction }}</b></span>
+            <template v-if="selectedFleetWind">
+              <i>朝向 {{ selectedFleetWind.heading }}</i>
+              <span v-if="selectedFleetWind.has_carrier" :class="selectedFleetWind.underway ? 'gain' : 'loss'" class="wind-status">{{ selectedFleetWind.underway ? `在航·操作点 ${selectedFleetWind.wind_points}` : `停船 · 甲板 −${selectedFleetWind.stop_penalty || 0}` }}</span>
+              <em v-if="selectedFleetWind.has_carrier" :class="selectedFleetWind.deck_modifier > 0 ? 'gain' : selectedFleetWind.deck_modifier < 0 ? 'loss' : ''">{{ label('wind_relation', selectedFleetWind.relation) }} {{ selectedFleetWind.deck_modifier > 0 ? '+' : '' }}{{ selectedFleetWind.deck_modifier }} 作业</em>
+              <em v-else class="wind-neutral">{{ label('wind_relation', selectedFleetWind.relation) }}（无航母，甲板不受风向影响）</em>
+              <span class="heading-picker" :class="{ spent: selectedFleetWind.changed || selectedFleetWind.moved }"><button v-for="h in headingChoices" :key="h" :disabled="selectedFleetWind.changed || selectedFleetWind.moved || actionBusy || locked || deploying" :title="headingButtonTitle(h)" @click.stop="setFleetHeading(h)">{{ h }}</button></span>
+            </template>
+          </div>
+          <div v-if="strikeTargetTaskID" class="strike-map-target"><span>{{ strikeTargetSelection.verb }}：{{ strikeTargetLabel }}</span><button @click="cancelStrikeTarget">取消</button></div>
+          <div class="turn-actions"><div v-if="initialDeploying && !entryDeploying" class="deployment-status"><span>部署阶段 · 仅能调整部署</span><b>{{ readyCount }} / {{ state.players.length }} 已准备</b></div><span v-else class="ready-count">{{ readyCount }} / {{ state.players.length }} 已就绪</span><button v-if="!state.outcome" class="surrender-button" :disabled="actionBusy" @click="requestSurrender">投降</button></div>
+        </template>
+        <div class="header-right"><div class="connection" :title="socketStatus === 'online' ? '实时连接' : socketStatus === 'connecting' ? '连接中' : roomDeleted ? '对局已删除' : '连接断开 · 正在重连'"><span class="live-dot" :class="`status-${socketStatus}`"></span><span>{{ socketStatus === 'online' ? '实时连接' : socketStatus === 'connecting' ? '连接中' : roomDeleted ? '对局已删除' : '连接断开 · 正在重连' }}</span></div><a href="/api/docs" target="_blank">API ↗</a></div>
       </header>
 
       <div v-if="loading" class="loading-screen"><span class="loader"></span>正在载入海图与战局…</div>
       <template v-else-if="state">
-        <div class="turn-strip">
+        <div v-if="!showMapHeader" class="turn-strip">
           <div><span class="turn-label">{{ deploying ? 'DEPLOY' : 'TURN' }}</span><strong>{{ entryDeploying ? '进场' : initialDeploying ? '部署' : String(state.turn).padStart(2, '0') }}</strong><span class="turn-sub">{{ entryDeploying ? '只能部署 · 禁止作业' : entryTurnLocked ? '进场完成 · 本回合禁止作业' : initialDeploying ? '双方在部署区摆船' : waitingForOpponent ? '等待对手进房' : '等待双方命令' }}</span></div>
           <div v-if="state.clock" class="turn-clock" :class="{ night: state.clock.night }" :data-clock="state.clock.time">
             <span class="clock-day">DAY {{ state.clock.day }}</span>
@@ -1494,23 +1513,6 @@ const aircraftScoreRule = computed(() => {
             <p v-if="placingSubmarine" class="submarine-placing">「{{ placingSubmarine.name }}」：点击海图上的海面格放置<button type="button" class="text-button" @click="subPlacementID = ''">取消</button></p>
           </section>
           <section class="map-panel">
-            <div class="map-toolbar"><div><span class="section-kicker">OPERATIONAL MAP</span><h1>{{ state.map.name }}</h1></div>
-              <div v-if="state.wind" class="wind-indicator" :data-wind="state.wind.wind">
-                <span>盛行风 <b>{{ state.wind.wind }}</b></span>
-                <span v-if="selectedFleetWind && selectedFleetWind.direction">本格 <b>{{ selectedFleetWind.direction }}</b></span>
-                <template v-if="selectedFleetWind">
-                  <i>朝向 {{ selectedFleetWind.heading }}</i>
-                  <span v-if="selectedFleetWind.has_carrier" :class="selectedFleetWind.underway ? 'gain' : 'loss'" class="wind-status">
-                    {{ selectedFleetWind.underway ? `在航·操作点 ${selectedFleetWind.wind_points}` : `停船 · 甲板 −${selectedFleetWind.stop_penalty || 0}` }}
-                  </span>
-                  <!-- 风力只影响航母甲板：没有航母的舰队（巡洋舰水侦、驱逐舰）只显示风从哪来。 -->
-                  <em v-if="selectedFleetWind.has_carrier" :class="selectedFleetWind.deck_modifier > 0 ? 'gain' : selectedFleetWind.deck_modifier < 0 ? 'loss' : ''">{{ label('wind_relation', selectedFleetWind.relation) }} {{ selectedFleetWind.deck_modifier > 0 ? '+' : '' }}{{ selectedFleetWind.deck_modifier }} 作业</em>
-                  <em v-else class="wind-neutral">{{ label('wind_relation', selectedFleetWind.relation) }}（无航母，甲板不受风向影响）</em>
-                  <span class="heading-picker" :class="{ spent: selectedFleetWind.changed || selectedFleetWind.moved }">
-                    <button v-for="h in headingChoices" :key="h" :disabled="selectedFleetWind.changed || selectedFleetWind.moved || actionBusy || locked || deploying" :title="headingButtonTitle(h)" @click.stop="setFleetHeading(h)">{{ h }}</button>
-                  </span>
-                </template>
-              </div><div v-if="strikeTargetTaskID" class="strike-map-target"><span>{{ strikeTargetSelection.verb }}：{{ strikeTargetLabel }} · {{ strikeTargetSelection.hint }}</span><button @click="cancelStrikeTarget">取消</button></div><div class="map-legend"><span><i class="legend-a"></i>A 阵营</span><span><i class="legend-b"></i>B 阵营</span><span><i class="legend-move"></i>可移动</span><span><i class="legend-reef"></i>红线=暗礁不可穿越</span><span><i class="legend-wind"></i>格底箭头=风吹向</span><span><svg class="legend-wx" viewBox="-10 -10 20 20" aria-hidden="true"><circle cx="-5.4" cy="1.4" r="3.4" /><circle cx="-0.6" cy="-1.2" r="4.8" /><circle cx="3.6" cy="1.2" r="3.2" /><rect x="-8.6" y="1.2" width="12.8" height="3.6" rx="1.8" /></svg>多云</span><span><svg class="legend-wx" viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0 -7.4c0 0 3.2 4.8 3.2 7a3.2 3.2 0 0 1-6.4 0c0-2.2 3.2-7 3.2-7Z" /><path transform="translate(-7.6 4.2) scale(.76)" d="M0 -7.4c0 0 3.2 4.8 3.2 7a3.2 3.2 0 0 1-6.4 0c0-2.2 3.2-7 3.2-7Z" /><path transform="translate(7.6 4.2) scale(.76)" d="M0 -7.4c0 0 3.2 4.8 3.2 7a3.2 3.2 0 0 1-6.4 0c0-2.2 3.2-7 3.2-7Z" /></svg>降雨</span><span><svg class="legend-wx" viewBox="-10 -10 20 20" aria-hidden="true"><path d="M1.6 -9.6 L-5.6 0.9 H-1.4 L-2.4 9.6 L6 -1.2 H1.4 L4.8 -9.6 Z" /></svg>风暴</span></div></div>
             <div class="map-canvas" :class="{ night: state.clock?.night }">
               <HexMap :map="state.map" :fleets="fleets" :player-faction="state.you.faction" :selected-unit="selectedUnit" :orders="state.orders" :recon-tasks="[...state.aviation.tasks, ...(state.ground_tasks || [])].filter((task) => task.kind === 'recon')" :air-tasks="state.aviation.tasks" :airfields="airfields" :supply-bases="state.supply_bases" :ground-aircraft="groundAircraft" :ground-tasks="groundTasks" :enemy-air="state.enemy_air || []" :distance-reference="distanceReference" :distance-origin="distanceOrigin" :selected-air-task-id="mapAirTaskID" :locked="locked" :strike-targeting="Boolean(strikeTargetTaskID)" :nav-targeting="navTargeting" :wind-cells="state.wind?.cells || ''" :weather-cells="state.weather_cells || ''" :submarines="submarineUnits" :selected-submarine-id="subPlacementID" :sub-battles="subBattles" :wreckages="state.wreckages || []" :turn="state.turn" :night="Boolean(state.clock?.night)" @select-submarine="selectSubmarine" @select-airfield="selectAirfield" @inspect-airfield="inspectAirfield" @select-unit="selectMapUnit" @select-hex="selectHex" @manage-hex="openFleetChoices" @move="move" @notice="mapNotice" @select-air-task="selectMapAirTask" />
               <HexPanel
@@ -1646,7 +1648,7 @@ const aircraftScoreRule = computed(() => {
                 </div>
               </details>
             </div>
-            <div class="map-help"><b>操作方式</b><span>拖动 = 规划本回合航向（结算时执行）</span><i>→</i><span>黄框虚线为已规划，箭头标出目标hex</span><i>→</i><span>点击多舰队hex可整编</span><i>→</i><span>舰队面板里可设目的地，自动航行</span></div>
+            <div class="map-help"><b>操作方式</b><span>拖动 = 规划本回合航向（结算时执行）</span><i>→</i><span>黄框虚线为已规划，箭头标出目标hex</span><i>→</i><span>点击多舰队hex可整编</span><i>→</i><span>舰队面板里可设目的地，自动航行</span><MapLegend /></div>
           </section>
         </div>
 
