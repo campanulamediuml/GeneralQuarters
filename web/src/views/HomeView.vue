@@ -186,6 +186,37 @@ async function joinGame() {
 @keyframes hero-photo-in{from{opacity:.35}to{opacity:1}}
 .replay-entry{padding:7px 11px;border:1px solid #49636b;color:var(--gold)}
 .replay-entry:hover{border-color:var(--gold);background:#d7bb7b0d}
-@media(max-width:760px){.home-nav{height:auto;min-height:98px;padding:20px 0;align-items:flex-start;flex-direction:column;gap:17px}.home-nav-actions{width:100%;justify-content:space-between;gap:10px}.home-nav-actions .nav-doc{font-size:11px}.replay-entry{padding:6px 8px}}
-@media(max-width:420px){.home-nav-actions .api-entry{display:none}}
+@media(max-width:1100px),(pointer:coarse) and (orientation:portrait){
+  .home-shell{padding:0 18px}
+  .home-nav{height:auto;min-height:64px;padding:12px 0;gap:12px}
+  .home-nav .brand{font-size:12px;letter-spacing:1.2px}
+  .home-nav-actions{flex-wrap:wrap;justify-content:flex-end;gap:8px 12px}
+  .home-nav-actions .nav-doc{font-size:9px}
+  .home-nav-actions .api-entry{display:none}
+  .hero-grid{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:16px;min-height:calc(100vh - 124px);padding:20px 0}
+  .hero-copy h1{margin:0;font-size:clamp(28px,5vw,46px)}
+  .hero-lead{font-size:12px;line-height:1.7}
+  .hero-photo{width:100%;margin-top:18px}
+  .access-panel{justify-self:stretch;max-width:none;padding:18px}
+  .access-panel h2{font-size:23px}
+  .access-panel>p{margin-bottom:18px;font-size:11px}
+  .field-label{margin:12px 0 6px;font-size:9px}
+  .text-input{height:40px;padding:0 10px;font-size:12px}
+  .primary-button{height:44px;margin-top:12px;padding:0 12px;font-size:12px}
+  .create-note,.solo-toggle{font-size:9px}
+  .divider{margin:18px 0 3px;font-size:9px}
+  .join-row{grid-template-columns:minmax(0,1fr) 62px;gap:6px}
+  .home-footer{height:40px;font-size:8px}
+}
+@media(max-width:520px){
+  .home-shell{padding:0 10px}
+  .home-nav{align-items:flex-start;flex-direction:column;gap:8px}
+  .home-nav-actions{justify-content:flex-start;gap:7px 10px}
+  .hero-grid{gap:10px;min-height:0;padding:16px 0}
+  .hero-copy h1{font-size:28px}
+  .hero-photo{margin-top:12px}
+  .access-panel{padding:12px}
+  .access-panel h2{font-size:20px}
+  .panel-kicker{font-size:8px}
+}
 </style>
