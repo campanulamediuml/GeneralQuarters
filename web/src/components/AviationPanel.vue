@@ -337,6 +337,10 @@ function assignTarget(target: string, taskID = '') {
 // 但算子在窄任务栏里被挤掉或者手边没鼠标时，玩家得有个能点的地方——
 // 否则拖进转场以后就没有任何按钮能把这架飞机要回来。
 const airborneStatus = new Set(['cap', 'asw', 'recon', 'attack', 'attack_holding', 'cover', 'transfer'])
+const strikePendingStatus = new Set(['hangar', 'service', 'deck', 'ready', 'elevator'])
+function pendingStrikeAircraft(aircraft: AirUnit) {
+  return !aircraft.returning && strikePendingStatus.has(aircraft.status)
+}
 function withdrawableIDs(task: AirTask) {
   return (task.aircraft || [])
     .filter((aircraft) => !airborneStatus.has(aircraft.status))
@@ -520,10 +524,7 @@ function laneTasks(lane: TaskLane) {
   const slot = lane.slot
   if (lane.kind === 'recon') return matching.filter((_, index) => index === slot)
   if (lane.kind !== 'attack') return matching
-  const pending = matching.filter((task) => {
-    if (lane.kind !== 'attack') return !departedPhases.includes(task.phase)
-    return task.aircraft.some((aircraft) => !airborneStatus.has(aircraft.status))
-  })
+  const pending = matching.filter((task) => task.aircraft.some(pendingStrikeAircraft))
   const assigned = pending.filter((task) => task.lane === slot + 1)
   const legacy = pending.filter((task) => !task.lane)
   return assigned.concat(legacy.filter((_, index) => index % 2 === slot))
@@ -621,7 +622,7 @@ function stackAircraft(aircraftList: AirUnit[]) {
 }
 
 function taskAircraftStacks(task: AirTask) {
-  const aircraft = task.kind === 'attack' ? task.aircraft.filter((item) => !airborneStatus.has(item.status)) : task.aircraft
+  const aircraft = task.kind === 'attack' ? task.aircraft.filter(pendingStrikeAircraft) : task.aircraft
   return stackAircraft(aircraft)
 }
 
@@ -645,6 +646,7 @@ function counterHint(aircraft: AirUnit) {
   if (aircraft.status === 'service') return '整备中 · 可拖回机库'
   if (aircraft.status === 'elevator') return elevatorZone(aircraft.id) === 'deck' ? '提升中 · 即将上甲板' : '下降中 · 即将进机库'
   // 岸基没有升降机：落地就是在跑道上，下一步回机位，不存在"排队下降"。
+  if (aircraft.status === 'recovery' && aircraft.returning) return `返航中 · 等待降落 · 剩余航程 ${aircraft.remaining_range}`
   if (aircraft.status === 'recovery' && aircraft.deck_cycle) return airfieldMode.value ? '已着陆 · 留在跑道 · 下一回合热加油整备' : '已着舰 · 留在甲板 · 下一回合热加油整备'
   if (aircraft.status === 'recovery') return airfieldMode.value ? '已着陆 · 即将回机库' : '已着舰 · 等待升降机下降'
   if (aircraft.status === 'deck' || aircraft.status === 'ready') {

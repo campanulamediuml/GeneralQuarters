@@ -121,6 +121,39 @@ func TestCarrierTaskLaneFreesAfterDeparture(t *testing.T) {
 	}
 }
 
+func TestCarrierStrikeLaneStaysFreeThroughReturnAndLanding(t *testing.T) {
+	state := coralCombatState(t)
+	ids := carrierTaskCandidates(&state, "A", 3)
+	if len(ids) < 3 {
+		t.Fatalf("需要至少 3 架待命舰载机，实际 %v", ids)
+	}
+	applyStrike := func(id string) *AirUnit {
+		ApplyAirOrder(&state, Order{Type: "LAUNCH_STRIKE", AircraftIDs: []string{id}, Coord: "1611"})
+		aircraft := state.Aircraft[id]
+		if aircraft.TaskLane != 1 {
+			t.Fatalf("返航和已着舰编队不应占栏，新编队应拿 I 栏，实际 %d", aircraft.TaskLane)
+		}
+		return aircraft
+	}
+
+	first := applyStrike(ids[0])
+	first.Status = "recovery"
+	first.Returning = true
+	fleetID := aircraftFleetKey(state, first)
+	if carrierTaskLanes(state, fleetID, "attack")[1] {
+		t.Fatal("等待降落的返航编队不应重新占用打击栏")
+	}
+
+	second := applyStrike(ids[1])
+	second.Status = "attack"
+	second.Launched = true
+	LandAircraft(&state, first, state.Units[first.CarrierID])
+	if first.TaskID != "" || first.TaskLane != 0 {
+		t.Fatalf("着舰后应彻底退出打击编队，实际 task=%q lane=%d", first.TaskID, first.TaskLane)
+	}
+	applyStrike(ids[2])
+}
+
 // groundTaskCandidates 挑出指定机场里还没上天的飞机。
 func groundTaskCandidates(state *State, airfieldID string, want int) []string {
 	ids := []string{}

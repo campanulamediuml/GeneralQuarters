@@ -493,19 +493,23 @@ func countAirborne(state State) int {
 
 // clearCycleParams 抹掉自动循环参数。夜间清场用：第二天 04:00 之后由玩家重新分配任务，
 // 而不是靠昨天的循环参数自己续上（那样等于无视"夜间全员回机库"）。
-func clearCycleParams(aircraft *AirUnit) {
-	if aircraft == nil {
+func clearCycleParams(aircraft Aircraft) {
+	if aircraft == nil || aircraft.Core() == nil {
 		return
 	}
-	aircraft.OnCycle = false
-	aircraft.CycleKind = ""
-	aircraft.CycleTaskID = ""
-	aircraft.CycleHeading = ""
-	aircraft.CycleSector = 0
-	aircraft.CycleTarget = ""
-	aircraft.CycleLoadout = LoadoutNone
-	aircraft.CyclePatrol = ""
-	aircraft.DeckCycle = false
+	core := aircraft.Core()
+	core.OnCycle = false
+	core.CycleOptOut = true
+	core.CycleKind = ""
+	core.CycleTaskID = ""
+	core.CycleHeading = ""
+	core.CycleSector = 0
+	core.CycleTarget = ""
+	core.CycleLoadout = LoadoutNone
+	core.DeckCycle = false
+	if carrierAircraft, ok := aircraft.(*AirUnit); ok {
+		carrierAircraft.CyclePatrol = ""
+	}
 }
 
 // parkAircraftForNight 把舰上（未升空）的算子全部解除任务并收回机库。
@@ -516,54 +520,66 @@ func parkAircraftForNight(state *State) []EngineEvent {
 	parked := 0
 	for _, id := range sortedAirUnitIDs(*state) {
 		aircraft := state.Aircraft[id]
-		if aircraft == nil || airborne(aircraft) {
+		if aircraft == nil {
 			continue
 		}
-		if aircraft.TaskID == "" && aircraft.TaskKind == "" && aircraft.Status == "hangar" && !aircraft.OnCycle {
+		if airborne(aircraft) {
+			// 当前航次继续飞完，但夜间必须作废自动循环；CycleOptOut 防止黎明着舰时又被默认重启。
+			clearCycleParams(aircraft)
 			continue
 		}
+		needsClear := aircraft.TaskID != "" || aircraft.TaskKind != "" || aircraft.OnCycle || aircraft.CycleKind != "" || aircraft.CycleTaskID != "" || aircraft.DeckCycle
+		if !needsClear && aircraft.Status == "hangar" {
+			continue
+		}
+		clearCycleParams(aircraft)
 		switch aircraft.Status {
 		case "service", "deck", "ready":
 			clearAirTask(aircraft)
-			clearCycleParams(aircraft)
 			aircraft.Status = "hangar"
 			aircraft.ServiceTurns = 0
 			aircraft.Armed = false
 			// 甲板整备/待发的算子天黑一律回机库：第二天重新选挂载、重新整备。
 			aircraft.DeckService = false
 			aircraft.LiftRequested = false
-			aircraft.DeckCycle = false
 			parked++
 		case "hangar":
 			clearAirTask(aircraft)
-			clearCycleParams(aircraft)
-		case "recovery":
-			// 甲板上等热加油的循环算子入夜同样收工：解除任务，照常下降回机库。
-			if airborne(aircraft) || !aircraft.DeckCycle {
-				continue
+		case "recovery", "elevator":
+			// 物理回收/升降过程继续完成，任务和循环立即结束；否则黎明落回机库会触发昨天的自动整备。
+			if needsClear {
+				clearAirTask(aircraft)
+				aircraft.DeckService = false
+				aircraft.LiftRequested = false
+				parked++
 			}
-			clearAirTask(aircraft)
-			clearCycleParams(aircraft)
-			aircraft.DeckCycle = false
-			parked++
 		}
 	}
 	// 机场算子同样入夜收场：跑道晚上不开工，任务和循环都不留到第二天。
 	for _, id := range sortedGroundAirIDsAll(*state) {
 		aircraft := state.GroundAir[id]
-		if aircraft == nil || airborne(aircraft) {
+		if aircraft == nil {
+			continue
+		}
+		seaplaneBase := fromSeaplaneBase(*state, aircraft)
+		if airborne(aircraft) {
+			if !seaplaneBase {
+				clearCycleParams(aircraft)
+			}
 			continue
 		}
 		// 水上飞机基地的水上飞机夜里照常值班：不撤任务、不回机库（规则书"夜间航空行动"）。
 		// 别的机场算子还是天一黑就收场，第二天重新选挂载。
-		if fromSeaplaneBase(*state, aircraft) {
+		if seaplaneBase {
 			continue
 		}
-		if aircraft.TaskID == "" && aircraft.TaskKind == "" && aircraft.Status == "hangar" {
+		if aircraft.TaskID == "" && aircraft.TaskKind == "" && aircraft.Status == "hangar" && !aircraft.OnCycle {
 			continue
 		}
+		clearCycleParams(aircraft)
 		aircraft.TaskID = ""
 		aircraft.TaskKind = ""
+		aircraft.TaskLane = 0
 		aircraft.TargetCoord = ""
 		aircraft.TrackingFleetID = ""
 		aircraft.Returning = false

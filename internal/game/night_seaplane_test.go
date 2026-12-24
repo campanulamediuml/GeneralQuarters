@@ -335,6 +335,10 @@ func TestNightSeaplaneCycleRestarts(t *testing.T) {
 	aircraft.CycleHeading = "E"
 	aircraft.CycleSector = 60
 
+	parkAircraftForNight(&state)
+	if !aircraft.OnCycle || aircraft.CycleKind != string(MissionRecon) {
+		t.Fatalf("入夜清理不应取消水上飞机基地循环：%+v", aircraft)
+	}
 	restartCycledGroundTask(&state, aircraft)
 	if aircraft.Status != "service" || !aircraft.OnCycle {
 		t.Fatalf("夜间水机循环没有重新整备：status=%s cycle=%t", aircraft.Status, aircraft.OnCycle)
