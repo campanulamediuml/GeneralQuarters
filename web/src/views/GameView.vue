@@ -1454,20 +1454,16 @@ const aircraftScoreRule = computed(() => {
             <strong>{{ state.clock.time }}</strong>
             <span class="clock-window">{{ clockWindowLabel }}</span>
           </div>
-          <div class="turn-actions"><span class="ready-count">{{ readyCount }} / {{ state.players.length }} 已就绪</span><button v-if="!state.outcome" class="surrender-button" :disabled="actionBusy" @click="requestSurrender">投降</button><button class="ready-button" :class="{ locked: state.you.ready }" :disabled="actionBusy || (waitingForOpponent && !entryDeploying) || state.you.ready" :title="entryDeploying ? (initialDeploying ? '确认后继续正常的开局部署流程' : '确认后锁定进场位置，本回合仍不能作业；对手不会收到部署提示') : entryTurnLocked ? '本回合作业已锁定，点击结束回合；下一回合恢复' : initialDeploying ? (state.you.ready ? '已经点过部署完毕：操作已锁定，等对手也点完就开战' : '双方都把舰队摆好后各点一次：进第 1 回合，部署不算回合') : waitingForOpponent ? '对手还没进房：把房间 token 发给他，两名玩家都到齐后回合才会推进' : state.you.ready ? '已就绪，等对方完成部署后本回合结算' : ''" @click="toggleReady">{{ entryDeploying ? '确认进场' : entryTurnLocked ? '结束回合' : waitingForOpponent ? '等待对手进房' : initialDeploying ? (state.you.ready ? '已部署完毕 · 等待对手' : '部署完毕') : state.you.ready ? '已就绪 · 等待对方' : '完成部署，结束回合' }}</button></div>
+          <div class="turn-actions"><div v-if="initialDeploying && !entryDeploying" class="deployment-status"><span>部署阶段 · 仅能调整部署</span><b>{{ readyCount }} / {{ state.players.length }} 已准备</b></div><span v-else class="ready-count">{{ readyCount }} / {{ state.players.length }} 已就绪</span><button v-if="!state.outcome" class="surrender-button" :disabled="actionBusy" @click="requestSurrender">投降</button><button class="ready-button" :class="{ locked: state.you.ready }" :disabled="actionBusy || (waitingForOpponent && !entryDeploying) || state.you.ready" :title="entryDeploying ? (initialDeploying ? '确认后继续正常的开局部署流程' : '确认后锁定进场位置，本回合仍不能作业；对手不会收到部署提示') : entryTurnLocked ? '本回合作业已锁定，点击结束回合；下一回合恢复' : initialDeploying ? (state.you.ready ? '已经点过部署完毕：操作已锁定，等对手也点完就开战' : '双方都把舰队摆好后各点一次：进第 1 回合，部署不算回合') : waitingForOpponent ? '对手还没进房：把房间 token 发给他，两名玩家都到齐后回合才会推进' : state.you.ready ? '已就绪，等对方完成部署后本回合结算' : ''" @click="toggleReady">{{ entryDeploying ? '确认进场' : entryTurnLocked ? '结束回合' : waitingForOpponent ? '等待对手进房' : initialDeploying ? (state.you.ready ? '已部署完毕 · 等待对手' : '部署完毕') : state.you.ready ? '已就绪 · 等待对方' : '完成部署，结束回合' }}</button></div>
         </div>
-        <div v-if="deploying || entryTurnLocked" class="deploy-strip">
+        <div v-if="entryDeploying || entryTurnLocked" class="deploy-strip">
           <template v-if="entryTurnLocked">
             <span>进场部署完成。本回合不能进行舰队机动、航空或其他作业，只能结束当前回合。</span>
             <b>点击「结束回合」；下一回合恢复正常操作</b>
           </template>
-          <template v-else-if="entryDeploying">
+          <template v-else>
             <span>进场部署：把 {{ entryFleetLabel }} 拖到高亮区内，可以整编、拆分、合并。{{ initialDeploying ? '确认后继续正常的开局部署流程。' : '本回合只能部署，不能进行其他作业；对手仍保持战斗视图。' }}</span>
             <b>{{ initialDeploying ? '开局进场不附加回合作业锁' : '确认进场后锁定位置，本回合仍只能结束回合，下一回合恢复作业' }}</b>
-          </template>
-          <template v-else>
-            <span>部署阶段：把舰队拖到高亮区内（锚点 {{ state.deploy_zone?.anchor }} · 半径 {{ state.deploy_zone?.radius }} 格），可以整编、拆分、合并；潜艇在左侧「潜艇」标签中部署（开战后双方都看不见）；点过「部署完毕」后操作锁定。</span>
-            <b>{{ readyCount }} / {{ state.players.length }} 已部署完毕 · 双方都点完才进第 1 回合</b>
           </template>
         </div>
         <!-- 玩家在等对手时，邀请 token 必须摆在明面上：它原本藏在"战局 / 房间"折叠面板里，

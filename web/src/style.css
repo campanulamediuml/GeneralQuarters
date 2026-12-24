@@ -767,6 +767,9 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .turn-clock .clock-day{font-size:9px}
 .turn-clock strong{font-size:16px}
 .turn-actions{gap:6px!important}
+.deployment-status{display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin-right:4px;white-space:nowrap}
+.deployment-status span{color:#9eb2b3;font-size:9px}
+.deployment-status b{color:var(--gold);font:600 11px 'Rajdhani',var(--font-sans),sans-serif}
 .ready-button,.surrender-button{padding:8px 10px;font-size:10px;white-space:nowrap}
 .deploy-strip{margin:8px 10px 0;padding:8px 10px;font-size:10px}
 .invite-strip{flex-wrap:wrap;gap:7px;margin:8px 10px 0;padding:7px 9px;font-size:10px}
