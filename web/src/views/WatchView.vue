@@ -633,7 +633,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.watch-page { width: 1100px; height: 550px; min-height: 550px; display: flex; flex-direction: column; overflow: hidden; zoom: var(--command-ui-scale); background: var(--bg, #091418); color: var(--text, #dce7e3); }
+.watch-page { width: var(--command-ui-width, 1100px); height: 550px; min-height: 550px; display: flex; flex-direction: column; overflow: hidden; zoom: var(--command-ui-scale); background: var(--bg, #091418); color: var(--text, #dce7e3); }
 .watch-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 16px; align-items: flex-start; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
 .kicker { font: 600 11px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: .18em; color: #8fb3ad; text-transform: uppercase; }
 .watch-title h1 { margin: 4px 0 0; font-size: 20px; }

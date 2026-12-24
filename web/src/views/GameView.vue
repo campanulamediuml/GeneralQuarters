@@ -25,6 +25,9 @@ import AirCombatPanel from '../components/AirCombatPanel.vue'
 const props = defineProps<{ roomID: string }>()
 const router = useRouter()
 const state = ref<GameView | null>(null)
+const fullscreenSupported = ref(false)
+const fullscreenActive = ref(false)
+const fullscreenError = ref('')
 const selectedID = ref('')
 const shipDetailOpen = ref(false)
 const selectedAirTaskID = ref('')
@@ -1379,6 +1382,23 @@ function unitName(unitID?: string) {
   return state.value?.units.find((unit) => unit.id === unitID)?.name || unitID || ''
 }
 
+async function toggleFullscreen() {
+  fullscreenError.value = ''
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen()
+    } else {
+      await document.documentElement.requestFullscreen({ navigationUI: 'show' })
+    }
+  } catch (cause) {
+    fullscreenError.value = cause instanceof Error ? cause.message : '浏览器未允许进入全屏'
+  }
+}
+
+function syncFullscreenState() {
+  fullscreenActive.value = Boolean(document.fullscreenElement)
+}
+
 async function copyToken() {
   if (!state.value?.join_token) return
   await navigator.clipboard.writeText(state.value.join_token)
@@ -1389,11 +1409,15 @@ async function copyToken() {
 onMounted(() => {
   // 服务端推来一份新视图就直接落地；首帧按"初始"处理，不重播历史战报。
   onPushedState((view) => applyState(view, !state.value))
+  fullscreenSupported.value = Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen)
+  syncFullscreenState()
+  document.addEventListener('fullscreenchange', syncFullscreenState)
   connectSocket()
   window.addEventListener('keydown', onErrorKeydown)
 })
 
 onUnmounted(() => {
+  document.removeEventListener('fullscreenchange', syncFullscreenState)
   window.removeEventListener('keydown', onErrorKeydown)
   onPushedState(undefined)
   if (reconnectTimer) clearTimeout(reconnectTimer)
@@ -1460,6 +1484,7 @@ const aircraftScoreRule = computed(() => {
           </div>
           <div v-if="strikeTargetTaskID" class="strike-map-target"><span>{{ strikeTargetSelection.verb }}：{{ strikeTargetLabel }}</span><button @click="cancelStrikeTarget">取消</button></div>
           <div class="turn-actions"><div v-if="initialDeploying && !entryDeploying" class="deployment-status"><span>部署阶段 · 仅能调整部署</span><b>{{ readyCount }} / {{ state.players.length }} 已准备</b></div><span v-else class="ready-count">{{ readyCount }} / {{ state.players.length }} 已就绪</span><button v-if="!state.outcome" class="surrender-button" :disabled="actionBusy" @click="requestSurrender">投降</button></div>
+          <button v-if="fullscreenSupported" class="fullscreen-toggle" :aria-label="fullscreenActive ? '退出全屏' : '进入全屏'" :title="fullscreenError || (fullscreenActive ? '退出沉浸全屏' : '隐藏系统状态栏，进入沉浸全屏')" @click="toggleFullscreen">{{ fullscreenActive ? '退出' : '全屏' }}</button>
         </template>
         <div class="header-right"><div class="connection" :title="socketStatus === 'online' ? '实时连接' : socketStatus === 'connecting' ? '连接中' : roomDeleted ? '对局已删除' : '连接断开 · 正在重连'"><span class="live-dot" :class="`status-${socketStatus}`"></span><span>{{ socketStatus === 'online' ? '实时连接' : socketStatus === 'connecting' ? '连接中' : roomDeleted ? '对局已删除' : '连接断开 · 正在重连' }}</span></div><a href="/api/docs" target="_blank">API ↗</a></div>
       </header>
@@ -1666,7 +1691,7 @@ const aircraftScoreRule = computed(() => {
             </div>
           </article>
           <div class="document-grid"><article><h2>剧本详情</h2><RouterLink class="secondary-link" :to="`/scenarios/${state.scenario.id}`">查看战役背景、部署、编成与特殊规则 →</RouterLink></article><article><h2>完整规则</h2><RouterLink class="secondary-link" to="/rules">查看判定、数值与结算顺序 →</RouterLink></article><article><h2>界面操作</h2><RouterLink class="secondary-link" to="/guide">查看操作指引 →</RouterLink></article></div></section>
-        <section v-else-if="activePanel === 'settings'" class="workspace-page"><span class="section-kicker">SETTINGS</span><h1>作战室设置</h1><div class="settings-grid"><div class="side-card"><h2>当前会话</h2><p>指挥官：{{ state.you.name }}</p><p>阵营：{{ state.you.faction }} · 内部房间 ID：<code>{{ state.room_id }}</code></p><p v-if="state.join_token">房间 token：<code>{{ state.join_token }}</code></p><p>连接方式：{{ socketStatus === 'online' ? 'WebSocket实时同步' : 'WebSocket重连中' }}</p></div><div class="side-card"><h2>地图与资源</h2><p>坐标格式：ABCD（行 + 列）</p><p>地图与剧本从服务器持久化内容目录载入。</p><RouterLink class="secondary-link" to="/api-docs" target="_blank">查看API与AI扩展文档 ↗</RouterLink></div></div></section>
+        <section v-else-if="activePanel === 'settings'" class="workspace-page"><span class="section-kicker">SETTINGS</span><h1>作战室设置</h1><div class="settings-grid"><div class="side-card"><h2>当前会话</h2><p>指挥官：{{ state.you.name }}</p><p>阵营：{{ state.you.faction }} · 内部房间 ID：<code>{{ state.room_id }}</code></p><p v-if="state.join_token">房间 token：<code>{{ state.join_token }}</code></p><p>连接方式：{{ socketStatus === 'online' ? 'WebSocket实时同步' : 'WebSocket重连中' }}</p></div><div class="side-card"><h2>地图与资源</h2><p>坐标格式：ABCD（行 + 列）</p><p>地图与剧本从服务器持久化内容目录载入。</p><RouterLink class="secondary-link" to="/api-docs" target="_blank">查看API与AI扩展文档 ↗</RouterLink></div><div class="side-card"><h2>屏幕显示</h2><p>全屏会请求隐藏安卓状态栏并保留三键导航，实际系统栏行为由浏览器和安卓版本决定。宽屏工作区会横向扩展，并为触屏设备保留对称的系统导航边距。</p><button v-if="fullscreenSupported" class="secondary-button fullscreen-settings-button" @click="toggleFullscreen">{{ fullscreenActive ? '退出沉浸全屏' : '进入沉浸全屏' }}</button><p v-else>当前浏览器不支持网页全屏，可将游戏安装到主屏幕后使用全屏模式。</p><p v-if="fullscreenError" class="fullscreen-error">{{ fullscreenError }}</p></div></div></section>
         <AviationPanel v-else-if="activePanel === 'aviation'" :key="selectedAirfield ? 'airfield-' + selectedAirfield.unit_id : 'fleet'" :aviation="aviationCarriers ?? state.aviation" :units="ownUnits" :fleet-id="aviationFleetId" :targets="strikeTargets" :player-faction="state.you.faction" :focus-unit-id="aviationFocusID" :selected-aircraft-id="selectedAirTaskID" :busy="actionBusy || locked" :locked="locked" :airfield="selectedAirfield" :airfields="myAirfields" :radio-tasks="state.radio_tasks" :clock="state.clock" @command="airCommand" @select-aircraft="selectAircraft" @select-target="chooseStrikeTarget" @retask-target="retaskAviationTask" @night-eta="openStrikeEta" />
         <ResultsPanel v-else-if="activePanel === 'results'" :state="state" />
         <section v-else class="workspace-page"><span class="section-kicker">EVENT LOG</span><h1>日志信息</h1><div class="full-log"><div v-for="event in orderedEvents" :key="event.id" class="full-log-row"><span>T{{ String(event.turn).padStart(2, '0') }}</span><code>#{{ event.id }}</code><p>{{ event.text }}</p><time>{{ new Date(event.created_at).toLocaleTimeString() }}</time></div></div></section>
