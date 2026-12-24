@@ -48,8 +48,6 @@ const gunneryTitle = computed(() => {
   if (fireControlRadarDisabled.value) return '主炮门数-口径（英寸），黑字＝火控雷达损坏，无 ×1.5 命中加成'
   return hasFireControlRadar.value ? '主炮门数-口径（英寸），白字＝有火控雷达' : '主炮门数-口径（英寸），黑字＝无火控雷达'
 })
-// 兵牌中部的剪影没有文字说明，这里用一行舰种中文名标注，避免只靠外形辨认。
-const shipClassLabel = computed(() => label('ship_type', props.unit.type))
 // 角标显示的是"这艘船最多能装多少架"（机库容量），不是当前在编数量。
 // 当前在编数量会随起降每回合变化，兵牌上要的是这艘舰的固有容量。
 const aircraftPayload = computed(() => {
@@ -86,7 +84,6 @@ const maskedStrengthText = computed(() => {
       </header>
       <div class="counter-middle">
         <span class="counter-dc" :title="unit.damage_masked ? '敌舰损管能力未知' : '损管能力'">{{ unit.damage_masked ? '?' : unit.card.damage_control }}</span>
-        <span v-if="unit.type !== 'TRS'" class="counter-class" :title="shipClassLabel">{{ shipClassLabel }}</span>
         <!-- 损伤标记：橙条=失去动力、白条=推进器受损，垫在剪影后面，和实体卡牌一个画法 -->
         <i v-if="markers.disabled" class="counter-band counter-band-disabled" title="失去动力"></i>
         <i v-else-if="markers.slow" class="counter-band counter-band-slow" :title="fuelExhausted ? '燃料耗尽（极慢）' : markers.slowLabel"></i>

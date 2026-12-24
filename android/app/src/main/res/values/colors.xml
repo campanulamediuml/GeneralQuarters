@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#0A171B</color>
+    <color name="gold">#D7BB7B</color>
+    <color name="text_primary">#E7ECE8</color>
+    <color name="text_muted">#9BAEB2</color>
+</resources>

@@ -74,15 +74,14 @@ const size = 43
 // 缩放记在 localStorage：地图是 v-if 挂载的，切到航空界面再回来组件会重建，
 // 之前缩放跟着丢，每次回来都跳回 100%。
 const ZOOM_STORAGE_KEY = 'gq_map_zoom'
-// 缩放档位而不是固定步长：50%–500% 用 20% 步长要点二十下才能拉到头，
+// 缩放档位而不是固定步长：50%–1000% 用固定步长要点很多次才能拉到头，
 // 所以做成档位，加减各跳一档，越往后步子越大。
-const ZOOM_STEPS = [0.5, 0.6, 0.75, 1, 1.2, 1.5, 2, 2.5, 3, 4, 5]
-function nearestZoomStep(value: number) {
-  return ZOOM_STEPS.reduce((best, step) => (Math.abs(step - value) < Math.abs(best - value) ? step : best), ZOOM_STEPS[0])
-}
+const MIN_ZOOM = 0.5
+const MAX_ZOOM = 10
+const ZOOM_STEPS = [MIN_ZOOM, 0.6, 0.75, 1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 7.5, MAX_ZOOM]
 function storedZoom() {
   const saved = Number(localStorage.getItem(ZOOM_STORAGE_KEY))
-  return Number.isFinite(saved) && saved >= ZOOM_STEPS[0] && saved <= ZOOM_STEPS[ZOOM_STEPS.length - 1] ? nearestZoomStep(saved) : 1
+  return Number.isFinite(saved) && saved >= MIN_ZOOM && saved <= MAX_ZOOM ? saved : 1
 }
 const zoom = ref(storedZoom())
 watch(zoom, (value) => {
@@ -460,24 +459,138 @@ function clampCamera() {
 }
 
 function applyZoom(level: number) {
+  const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, level))
   const map = fullView.value
-  const w = map.w / level
-  const h = map.h / level
+  const w = map.w / clamped
+  const h = map.h / clamped
   const cx = camera.value.x + camera.value.w / 2
   const cy = camera.value.y + camera.value.h / 2
   camera.value = { x: cx - w / 2, y: cy - h / 2, w, h }
   clampCamera()
-  zoom.value = level
+  zoom.value = clamped
 }
 
 function adjustZoom(direction: number) {
-  const index = ZOOM_STEPS.indexOf(nearestZoomStep(zoom.value))
-  applyZoom(ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, index + direction))])
+  const next = direction > 0
+    ? ZOOM_STEPS.find((step) => step > zoom.value + 0.001) ?? MAX_ZOOM
+    : [...ZOOM_STEPS].reverse().find((step) => step < zoom.value - 0.001) ?? MIN_ZOOM
+  applyZoom(next)
 }
 
 const mapPanning = ref(false)
 let mapPanState: { startX: number; startY: number; cameraX: number; cameraY: number; scaleX: number; scaleY: number; moved: boolean } | null = null
 let mapPanLastMovedAt = 0
+
+type ScreenPoint = { x: number; y: number }
+type PinchState = {
+  startDistance: number
+  startZoom: number
+  startMidX: number
+  startMidY: number
+  startCamera: Camera
+  anchor: ScreenPoint
+  anchorRatioX: number
+  anchorRatioY: number
+  scaleX: number
+  scaleY: number
+}
+const touchPointers = new Map<number, ScreenPoint>()
+let pinchState: PinchState | null = null
+
+function pinchPoints() {
+  return [...touchPointers.values()].slice(0, 2)
+}
+
+function beginMapPinch() {
+  const svg = mapElement.value
+  const ctm = svg?.getScreenCTM()
+  const [first, second] = pinchPoints()
+  if (!svg || !ctm || !first || !second || !ctm.a || !ctm.d) return
+  const startMidX = (first.x + second.x) / 2
+  const startMidY = (first.y + second.y) / 2
+  const point = svg.createSVGPoint()
+  point.x = startMidX
+  point.y = startMidY
+  const anchor = point.matrixTransform(ctm.inverse())
+  const startCamera = { ...camera.value }
+  pinchState = {
+    startDistance: Math.max(1, Math.hypot(second.x - first.x, second.y - first.y)),
+    startZoom: zoom.value,
+    startMidX,
+    startMidY,
+    startCamera,
+    anchor,
+    anchorRatioX: (anchor.x - startCamera.x) / startCamera.w,
+    anchorRatioY: (anchor.y - startCamera.y) / startCamera.h,
+    scaleX: ctm.a,
+    scaleY: ctm.d,
+  }
+}
+
+function startMapPointer(event: PointerEvent) {
+  if (event.pointerType === 'mouse') return
+  touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+  if (touchPointers.size === 1) {
+    window.addEventListener('pointermove', moveMapPointer)
+    window.addEventListener('pointerup', endMapPointer)
+    window.addEventListener('pointercancel', endMapPointer)
+  }
+  if (touchPointers.size < 2) return
+  event.preventDefault()
+  event.stopPropagation()
+  cancelDrag()
+  endMapPan()
+  mapPanLastMovedAt = performance.now()
+  if (!pinchState) beginMapPinch()
+}
+
+function moveMapPointer(event: PointerEvent) {
+  if (!touchPointers.has(event.pointerId)) return
+  touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+  if (touchPointers.size < 2) return
+  event.preventDefault()
+  if (!pinchState) beginMapPinch()
+  const state = pinchState
+  const [first, second] = pinchPoints()
+  if (!state || !first || !second) return
+  const distance = Math.hypot(second.x - first.x, second.y - first.y)
+  const level = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, state.startZoom * distance / state.startDistance))
+  const map = fullView.value
+  const w = map.w / level
+  const h = map.h / level
+  const midX = (first.x + second.x) / 2
+  const midY = (first.y + second.y) / 2
+  const scaleRatio = level / state.startZoom
+  camera.value = {
+    x: state.anchor.x - state.anchorRatioX * w - (midX - state.startMidX) / (state.scaleX * scaleRatio),
+    y: state.anchor.y - state.anchorRatioY * h - (midY - state.startMidY) / (state.scaleY * scaleRatio),
+    w,
+    h,
+  }
+  clampCamera()
+  zoom.value = level
+}
+
+function endMapPointer(event: PointerEvent) {
+  if (!touchPointers.delete(event.pointerId)) return
+  if (pinchState) {
+    mapPanLastMovedAt = performance.now()
+    pinchState = null
+    if (touchPointers.size >= 2) beginMapPinch()
+  }
+  if (touchPointers.size) return
+  window.removeEventListener('pointermove', moveMapPointer)
+  window.removeEventListener('pointerup', endMapPointer)
+  window.removeEventListener('pointercancel', endMapPointer)
+}
+
+function resetMapPointers() {
+  touchPointers.clear()
+  pinchState = null
+  window.removeEventListener('pointermove', moveMapPointer)
+  window.removeEventListener('pointerup', endMapPointer)
+  window.removeEventListener('pointercancel', endMapPointer)
+}
 
 function startMapPan(event: PointerEvent) {
   if (event.pointerType === 'mouse' && event.button !== 0) return
@@ -1060,6 +1173,7 @@ function cancelDrag() {
 onUnmounted(() => {
   cancelDrag()
   endMapPan()
+  resetMapPointers()
 })
 
 function mapFleetLabel(unit: FleetGroup) {
@@ -1103,7 +1217,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
   </div>
   <!-- 摄像机层：+ / − 只改 viewBox，拖动地图改 viewBox 原点；滚轮不再改变缩放。 -->
   <div class="map-scroll">
-  <svg ref="mapElement" class="hex-map" :class="{ panning: mapPanning, night: props.night }" :viewBox="viewBox" :data-zoom="zoom.toFixed(1)" role="img" aria-label="沙盒海图" @pointerdown="startMapPan" @click.capture="onMapClickCapture">
+  <svg ref="mapElement" class="hex-map" :class="{ panning: mapPanning, night: props.night }" :viewBox="viewBox" :data-zoom="zoom.toFixed(1)" role="img" aria-label="沙盒海图" @pointerdown.capture="startMapPointer" @pointerdown="startMapPan" @click.capture="onMapClickCapture">
   <defs>
     <!-- 天气图案符号：云朵 / 水滴 / 闪电。按 hex 半径 17 的坐标系画，使用时整体缩放。 -->
     <symbol id="wx-cloud" overflow="visible">
