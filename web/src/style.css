@@ -819,7 +819,7 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .mission-roster .counter-dc,.aviation-mode .mission-ship .counter-dc{font-size:17px}
 .mission-roster .counter-payload,.aviation-mode .mission-ship .counter-payload{font-size:14px}
 .aviation-mode .mission-ship{gap:6px;padding:2px 6px}
-.aviation-mode .mission-ship>.ship-counter{flex-basis:63px}
+.aviation-mode .mission-ship>.ship-counter{flex-basis:126px}
 .aviation-mode .mission-ship .ship-counter figcaption{padding-top:3px;font-size:10px}
 .aviation-mode .mission-ship .carrier-current-info .hangar-meter{margin-top:4px}
 .aviation-mode .mission-ship .carrier-current-info .carrier-operation{margin-top:4px;padding-top:4px}
@@ -900,3 +900,19 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .map-game-header .fullscreen-toggle:hover{border-color:var(--gold);color:var(--gold)}
 .fullscreen-settings-button{padding:9px 14px}
 .fullscreen-error{color:#e6a08c}
+
+.command-layout .ship-counter{flex-shrink:0;width:126px;zoom:.5}
+.command-layout .counter-face{height:105px}
+.command-layout .counter-top{height:25px;padding:2px 5px}
+.command-layout .counter-top>strong{font-size:20px}
+.command-layout .counter-top>b{font-size:19px}
+.command-layout .counter-radars{gap:4px;padding-top:2px}
+.command-layout .counter-radars i{width:11px;height:11px}
+.command-layout .counter-middle{height:53px}
+.command-layout .counter-silhouette{width:112px;height:38px}
+.command-layout .counter-dc{left:5px;font-size:17px}
+.command-layout .counter-payload{min-width:19px;padding:1px 3px;font-size:14px}
+.command-layout .counter-bottom{height:25px;padding:1px 5px;font-size:14px}
+.command-layout .counter-bottom strong{font-size:14px}
+.command-layout .ship-counter figcaption{padding:3px 2px 0;font-size:10px}
+.command-layout .manager-counter-grid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:5px;padding:8px}
