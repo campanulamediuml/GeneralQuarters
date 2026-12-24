@@ -385,6 +385,7 @@ onUnmounted(() => {
 
     <main v-if="state" class="watch-body">
       <section class="watch-map" :class="{ night: state.clock?.night }">
+        <div class="map-canvas watch-map-canvas">
         <HexMap
           :map="state.map"
           :fleets="fleets"
@@ -415,6 +416,7 @@ onUnmounted(() => {
           @select-air-task="selectAirTask"
           @select-hex="selectHex"
         />
+        </div>
         <div v-if="replayMode" class="replay-controls">
           <div><span>观看回放</span><b>T{{ currentTurn }} / T{{ latestTurn }}</b></div>
           <button :disabled="replayLoading || currentTurn >= latestTurn" @click="nextReplayTurn">
@@ -631,11 +633,11 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.watch-page { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg, #091418); color: var(--text, #dce7e3); }
-.watch-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; padding: 14px 18px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.watch-page { min-height: calc(100dvh / var(--command-ui-scale)); width: 100%; display: flex; flex-direction: column; zoom: var(--command-ui-scale); background: var(--bg, #091418); color: var(--text, #dce7e3); }
+.watch-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 16px; align-items: flex-start; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
 .kicker { font: 600 11px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: .18em; color: #8fb3ad; text-transform: uppercase; }
 .watch-title h1 { margin: 4px 0 0; font-size: 20px; }
-.watch-commanders { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; }
+.watch-commanders { order: 3; width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px 22px; }
 .watch-commanders span { font-size: 14px; font-weight: 700; white-space: nowrap; }
 .watch-commanders .commander-a { color: #7fb8ff; }
 .watch-commanders .commander-b { color: #ff9186; }
@@ -658,9 +660,10 @@ onUnmounted(() => {
 .watch-status.error { color: #f08a7c; border-color: #8a3a31; }
 .watch-problem { margin: 10px 18px 0; color: #e6b35c; font-size: 13px; }
 .watch-problem.fatal { color: #f08a7c; }
-.watch-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; padding: 12px; min-height: 0; }
-.watch-map { position: relative; min-height: 60vh; border: 1px solid rgba(255,255,255,.07); border-radius: 10px; overflow: hidden; background: #0b1b20; }
-.watch-detail { position: absolute; top: 52px; right: 12px; width: min(300px, 36%); max-height: calc(100% - 64px); overflow: auto; background: rgba(9, 22, 27, .97); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 8px 10px; box-shadow: 0 18px 40px rgba(0,0,0,.45); }
+.watch-body { flex: 1; display: grid; grid-template-columns: 1fr; gap: 10px; padding: 10px; min-height: 0; }
+.watch-map { position: relative; min-height: calc(60dvh / var(--command-ui-scale)); border: 1px solid rgba(255,255,255,.07); border-radius: 10px; overflow: hidden; background: #0b1b20; }
+.watch-map-canvas { position: absolute; inset: 0; min-height: 0; }
+.watch-detail { position: absolute; top: 52px; right: 12px; width: min(300px, calc(100% - 24px)); max-width: 420px; max-height: calc(100% - 64px); overflow: auto; background: rgba(9, 22, 27, .97); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 8px 10px; box-shadow: 0 18px 40px rgba(0,0,0,.45); }
 .watch-detail > header { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .watch-detail h2 { margin: 3px 0 0; font-size: 14px; }
 .watch-detail header button { background: none; border: 1px solid rgba(255,255,255,.15); color: inherit; border-radius: 6px; width: 26px; height: 26px; cursor: pointer; }
@@ -705,7 +708,7 @@ onUnmounted(() => {
 .watch-airfield-air li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .watch-airfield-air li b { font: 600 12px 'Rajdhani', sans-serif; color: #9fd7ea; }
 .watch-airfield-air li small { opacity: .6; font-size: 10px; }
-.watch-side { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
+.watch-side { min-height: 0; max-height: none; overflow: visible; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
 .watch-card { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 10px 12px; background: rgba(255,255,255,.02); }
 .watch-card h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: .08em; color: #9fc4be; }
 .watch-card h3 { margin: 8px 0 4px; font-size: 11px; color: #7fa39d; }
@@ -748,6 +751,4 @@ onUnmounted(() => {
 .watch-event-faction.event-all { color: #9fc4be; background: rgba(159,196,190,.1); }
 .watch-event-text { flex: 1; min-width: 0; }
 .watch-loading { flex: 1; display: grid; place-items: center; font-size: 14px; opacity: .7; }
-@media (max-width: 760px) { .watch-head { flex-wrap: wrap; align-items: flex-start; } .watch-commanders { order: 3; width: 100%; justify-content: flex-start; } .watch-stats { gap: 10px; } }
-@media (max-width: 1100px) { .watch-body { grid-template-columns: 1fr; } .watch-side { max-height: none; } .watch-detail { width: calc(100% - 24px); max-width: 420px; } }
 </style>

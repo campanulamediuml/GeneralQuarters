@@ -6,6 +6,7 @@ import select
 import shutil
 import subprocess
 import tempfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -93,12 +94,18 @@ def main():
             if json.load(response).get("room_id") != room_id:
                 raise RuntimeError("watch token resolution failed")
         for player in players:
-            state = player.call("gq_state")
-            game = state.get("game", {})
+            deadline = time.monotonic() + 5
+            while True:
+                state = player.call("gq_state")
+                game = state.get("game", {})
+                if game.get("you", {}).get("faction") == player.faction and len(game.get("players", [])) == 2:
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise RuntimeError(f"player snapshot mismatch for {player.faction}: {state}")
+                player.call("gq_wait", {"timeout_ms": max(1, min(250, int(remaining * 1000)))})
             if game.get("room_id") != room_id or game.get("phase") != "deploy":
                 raise RuntimeError(f"deployment snapshot failed for {player.faction}: {state}")
-            if game.get("you", {}).get("faction") != player.faction or len(game.get("players", [])) != 2:
-                raise RuntimeError(f"player snapshot mismatch for {player.faction}: {state}")
             if not state.get("mine", {}).get("fleet"):
                 raise RuntimeError(f"normalized fleet view missing for {player.faction}: {state}")
         print(f"release business smoke OK: room={room_id}, gq-api/create/join/watch/gq-state")

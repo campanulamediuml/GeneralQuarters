@@ -727,4 +727,91 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
 .hex-map.night .hex-cell.drop-hover .hex-fill{fill:#32775b;stroke:#b0efc6}
 .hex-map.night .coord-label{fill:#dce7e3}
 .hex-map.night .terrain-label{fill:#91a398}
+
+:root{--command-ui-scale:1}
+.command-layout{grid-template-columns:64px minmax(0,1fr);width:100%;min-height:calc(100dvh / var(--command-ui-scale));zoom:var(--command-ui-scale)}
+.left-rail{height:calc(100dvh / var(--command-ui-scale));max-height:calc(100dvh / var(--command-ui-scale));overflow:hidden}
+.rail-brand{flex:0 0 48px;height:48px}
+.rail-brand span{font-size:20px}
+.rail-brand small{display:none}
+.rail-menu{flex:1;min-height:0;padding-top:4px;overflow-y:auto;scrollbar-width:none}
+.rail-menu::-webkit-scrollbar{display:none}
+.rail-menu button{flex:0 0 46px;min-height:46px;gap:4px}
+.rail-icon{font-size:18px}
+.rail-menu b{font-size:8px}
+.rail-spacer,.rail-clock{display:none}
+.rail-entry{flex:none;margin:4px;padding:7px 3px}
+.rail-vp{flex:none;padding:8px 4px;gap:3px}
+.rail-vp small{display:none}
+.rail-vp strong{font-size:13px}
+.rail-vp-detail{margin-top:2px;padding:3px 0;font-size:8px}
+.rail-next{flex:none;min-height:44px;margin:6px 5px 8px;font-size:9px}
+.game-header{height:48px;padding:0 12px;gap:16px}
+.game-brand{font-size:13px;letter-spacing:1px}
+.game-brand .brand-mark{transform:skew(-14deg) scale(.8);transform-origin:left center}
+.operation-title{padding-left:12px;gap:7px;font-size:11px}
+.operation-title span{font-size:9px}
+.header-right{gap:8px;font-size:9px}
+.header-right>a{display:none}
+.turn-strip{min-height:56px;padding:6px 10px;gap:8px}
+.turn-strip>div{gap:8px}
+.turn-label{font-size:9px;letter-spacing:1px}
+.turn-strip strong{font-size:24px}
+.turn-sub,.ready-count,.turn-clock .clock-window{display:none}
+.turn-clock{gap:7px;padding:5px 8px;white-space:nowrap}
+.turn-clock .clock-day{font-size:9px}
+.turn-clock strong{font-size:16px}
+.turn-actions{gap:6px!important}
+.ready-button,.surrender-button{padding:8px 10px;font-size:10px;white-space:nowrap}
+.deploy-strip{margin:8px 10px 0;padding:8px 10px;font-size:10px}
+.invite-strip{flex-wrap:wrap;gap:7px;margin:8px 10px 0;padding:7px 9px;font-size:10px}
+.invite-strip small{font-size:9px}
+.map-command-layout{height:calc((100dvh - 104px) / var(--command-ui-scale));min-height:240px;padding:6px}
+.map-command-layout .map-panel{height:100%;min-height:0}
+.map-command-layout .map-toolbar{min-height:44px;padding:5px 10px}
+.map-command-layout .map-toolbar h1{font-size:13px}
+.map-command-layout .map-help{min-height:25px;padding:4px 7px;font-size:8px}
+.map-command-layout .wind-indicator{gap:6px;font-size:9px}
+.map-command-layout .wind-indicator b{font-size:10px}
+.map-command-layout .heading-picker button{font-size:8px}
+.map-fleet-workbench>header{align-items:center;flex-direction:row}
+.map-selection-card{width:min(310px,calc(100% - 14px))}
+.map-command-layout.submarine-mode{grid-template-columns:200px minmax(0,1fr);gap:6px}
+.game-shell.aviation-mode{height:auto;min-height:calc(100dvh / var(--command-ui-scale));overflow:visible}
+.aviation-mode .command-main{height:auto;min-height:calc(100dvh / var(--command-ui-scale))}
+.aviation-mode .invite-strip{position:static;margin:0 0 8px}
+.aviation-command-deck{position:relative;display:flex;width:100%;height:auto;min-height:calc(100dvh / var(--command-ui-scale));max-width:none;margin:0;padding:8px;overflow:visible}
+.aviation-command-deck .aviation-title{position:static;display:flex;flex:none;height:40px;min-height:40px;margin:0 0 8px;justify-content:flex-start;border-bottom:1px solid #29434b;pointer-events:auto;text-align:left}
+.aviation-command-deck .aviation-title h1{margin:0;font-size:20px;line-height:36px;letter-spacing:1px}
+.aviation-command-deck>.air-selection-hint{position:static;margin:0 0 8px}
+.aviation-mode .mission-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:160px 150px 110px 160px 130px 110px 120px auto 150px 240px 110px;grid-template-areas:"recon1 recon2" "cap cap" "landing landing" "strike1 strike2" "asw cover" "transfer transfer" "deck deck" "elevator elevator" "ship ship" "hangar hangar" "roster roster";gap:7px;width:100%;height:auto;min-height:0}
+.mission-cap{margin-top:0}
+.mission-roster>button{flex-basis:100px}
+.mission-roster .ship-counter{width:90px}
+.mission-roster .counter-face{height:76px}
+.mission-roster .counter-top{height:19px}
+.mission-roster .counter-top>strong,.mission-roster .counter-top>b{font-size:14px}
+.mission-roster .counter-middle{height:38px}
+.mission-roster .counter-silhouette{width:80px;height:32px}
+.mission-roster .counter-bottom{height:19px;font-size:11px}
+.mission-roster .counter-bottom strong{font-size:12px}
+.mission-roster .counter-dc{font-size:12px}
+.mission-roster .counter-payload{font-size:10px}
+.task-drag-dock{left:76px;right:8px;top:8px;grid-template-columns:repeat(4,minmax(90px,1fr));max-height:calc(100dvh - 16px);overflow:auto}
+.task-drag-dock>span{display:none}
+@media(max-width:599px){
+  body{min-width:340px}
+  .command-layout{grid-template-columns:54px minmax(0,1fr)}
+  .operation-title{display:none}
+  .game-brand{font-size:11px}
+  .turn-strip{flex-wrap:wrap}
+  .map-command-layout{height:auto;min-height:calc(100dvh - 104px)}
+  .map-command-layout .map-panel{height:65dvh;min-height:300px}
+  .map-command-layout.submarine-mode{grid-template-columns:1fr}
+  .aviation-mode .mission-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,160px) 180px 110px repeat(2,160px) 130px 130px 110px 120px auto 150px 240px 110px;grid-template-areas:"recon1" "recon2" "cap" "landing" "strike1" "strike2" "asw" "cover" "transfer" "deck" "elevator" "ship" "hangar" "roster"}
+  .aviation-command-deck .aviation-title h1{font-size:17px}
+  .mission-grid .hangar-header{align-items:flex-start}
+  .hangar-selection-tools{order:3;flex-basis:100%;justify-content:flex-start;flex-wrap:wrap}
+  .task-drag-dock{left:62px;grid-template-columns:repeat(2,minmax(100px,1fr))}
+}
 .hex-map.night .hex-wind{stroke:#d4e2de;opacity:.65}
