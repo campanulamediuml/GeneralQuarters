@@ -8,9 +8,12 @@ import android.content.pm.ApplicationInfo;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.net.http.SslError;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebResourceError;
@@ -33,7 +36,11 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(false);
+        }
         setContentView(R.layout.activity_main);
+        configureSystemBars();
 
         gameUrl = getString(R.string.game_url);
         gameHost = Uri.parse(gameUrl).getHost();
@@ -60,6 +67,44 @@ public final class MainActivity extends Activity {
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             loadGame();
+        }
+    }
+
+    private void configureSystemBars() {
+        hideStatusBar();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            View rootView = findViewById(R.id.root_view);
+            rootView.setOnApplyWindowInsetsListener((view, windowInsets) -> {
+                android.graphics.Insets navigationBars =
+                        windowInsets.getInsets(WindowInsets.Type.navigationBars());
+                view.setPadding(navigationBars.left, 0, navigationBars.right, navigationBars.bottom);
+                return windowInsets;
+            });
+            rootView.requestApplyInsets();
+        }
+    }
+
+    private void hideStatusBar() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.hide(WindowInsets.Type.statusBars());
+                controller.setSystemBarsBehavior(
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            hideStatusBar();
         }
     }
 

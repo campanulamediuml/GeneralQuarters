@@ -730,7 +730,11 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
 
 :root{--command-ui-scale:1}
 body:has(.command-layout),body:has(.watch-page){overflow:hidden}
-body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-items:center;justify-content:center;width:100vw;height:100dvh;padding-right:var(--command-side-inset-right,0px);padding-left:var(--command-side-inset-left,0px);overflow:hidden}
+body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-items:center;justify-content:center;width:100vw;height:100dvh;overflow:hidden}
+@media(pointer:coarse){
+  body:has(.home-shell){min-width:0}
+  body:has(.home-shell) #app{display:flex;align-items:flex-start;justify-content:center;width:100vw;min-height:100dvh;overflow-x:hidden}
+}
 .command-layout{grid-template-columns:64px minmax(0,1fr);width:var(--command-ui-width,1100px);height:550px;min-height:550px;overflow:hidden;zoom:var(--command-ui-scale)}
 .command-main{display:flex;flex-direction:column;height:550px;min-height:0;overflow:hidden}
 .command-main>.game-header,.command-main>.turn-strip,.command-main>.deploy-strip,.command-main>.invite-strip,.command-main>.outcome-banner{flex:none}

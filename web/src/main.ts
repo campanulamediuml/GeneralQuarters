@@ -9,16 +9,11 @@ function updateCommandScale() {
   const viewport = window.visualViewport
   const viewportWidth = viewport?.width || window.innerWidth
   const viewportHeight = viewport?.height || window.innerHeight
-  const coarsePointer = window.matchMedia('(pointer: coarse)').matches
-  const sideInset = coarsePointer && viewportWidth > viewportHeight ? Math.max(0, window.screen.width - window.innerWidth) : 0
-  const navigationOnLeft = (window.screen.orientation?.angle || 0) === 270
-  const availableWidth = Math.max(1, viewportWidth - sideInset)
+  const availableWidth = viewportWidth
   const scale = Math.min(availableWidth / minCommandWidth, viewportHeight / commandHeight)
   const commandWidth = Math.max(minCommandWidth, availableWidth / scale)
   document.documentElement.style.setProperty('--command-ui-scale', String(scale))
   document.documentElement.style.setProperty('--command-ui-width', `${commandWidth}px`)
-  document.documentElement.style.setProperty('--command-side-inset-left', `${navigationOnLeft ? 0 : sideInset}px`)
-  document.documentElement.style.setProperty('--command-side-inset-right', `${navigationOnLeft ? sideInset : 0}px`)
 }
 updateCommandScale()
 window.addEventListener('resize', updateCommandScale, { passive: true })

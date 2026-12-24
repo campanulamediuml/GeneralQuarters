@@ -219,4 +219,24 @@ async function joinGame() {
   .access-panel h2{font-size:20px}
   .panel-kicker{font-size:8px}
 }
+@media(pointer:coarse){
+  .home-shell{width:var(--command-ui-width,1100px);min-height:550px;padding:0 24px;zoom:var(--command-ui-scale)}
+  .home-nav{height:64px;min-height:64px;padding:0;flex-direction:row;align-items:center}
+  .home-nav .brand{font-size:14px}
+  .home-nav-actions{flex-wrap:nowrap;gap:16px}
+  .home-nav-actions .nav-doc{font-size:11px}
+  .hero-grid{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:center;gap:24px;min-height:446px;padding:20px 0}
+  .hero-copy h1{font-size:46px}
+  .hero-lead{font-size:14px}
+  .hero-photo{margin-top:20px}
+  .access-panel{max-width:470px;padding:24px}
+  .access-panel h2{font-size:25px}
+  .access-panel>p{margin-bottom:16px;font-size:12px}
+  .field-label{margin:12px 0 6px;font-size:10px}
+  .text-input{height:40px;font-size:13px}
+  .primary-button{height:44px;margin-top:12px;font-size:13px}
+  .create-note,.solo-toggle{font-size:10px}
+  .divider{margin:16px 0 3px;font-size:10px}
+  .home-footer{height:40px;font-size:9px}
+}
 </style>
