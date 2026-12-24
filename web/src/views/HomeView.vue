@@ -135,7 +135,7 @@ async function joinGame() {
     <section class="hero-grid">
       <div class="hero-copy">
         <h1>战斗位置</h1>
-        <p class="hero-lead">在同一张海图上部署、侦查与交锋。所有判定由权威服务器完成，你只需专注于下一步决策。</p>
+        <p class="hero-lead">在同一张海图上部署、侦查与交锋。</p>
         <figure class="hero-photo">
           <img :key="current.id" :src="current.image" :alt="current.imageAlt" :style="{ objectPosition: current.imagePosition }" />
         </figure>
@@ -144,7 +144,7 @@ async function joinGame() {
       <div class="access-panel">
         <div class="panel-kicker">NEW OPERATION</div>
         <h2>进入作战室</h2>
-        <p>选择剧本后创建作战室；双方在同一张海图上搜索、交战。</p>
+        <p>选择剧本后创建作战室。</p>
         <label class="field-label" for="scenario">剧本</label>
         <AppSelect id="scenario" v-model="scenarioID" :options="scenarioOptions" />
         <label class="field-label" for="faction">你的阵营</label>
@@ -169,13 +169,11 @@ async function joinGame() {
             <footer class="error-modal-actions"><button class="apply-button" @click="error = ''">知道了</button></footer>
           </section>
         </div>
-        <div class="panel-footer"><span>GO SERVER</span><span>VUE CLIENT</span><span>SQLITE</span></div>
       </div>
     </section>
 
     <footer class="home-footer">
       <span>GQ / FIELD COMMAND SYSTEM</span>
-      <span>地图与剧本数据可在服务器持久化目录中编辑</span>
     </footer>
   </main>
 </template>
