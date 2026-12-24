@@ -819,3 +819,33 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .task-drag-dock{left:76px;right:8px;top:8px;grid-template-columns:repeat(4,minmax(90px,1fr));max-height:calc(100dvh - 16px);overflow:auto}
 .task-drag-dock>span{display:none}
 .hex-map.night .hex-wind{stroke:#d4e2de;opacity:.65}
+
+.aviation-command-deck .aviation-title{height:34px;min-height:34px;margin-bottom:6px}
+.aviation-command-deck .aviation-title h1{font-size:17px;line-height:32px}
+.mission-grid .air-task-lane>header{min-height:24px;padding:5px 8px}
+.mission-grid .air-task-lane>header span{font-size:10px}
+.mission-grid .air-task-lane>header small{font-size:7px}
+.mission-empty p{font-size:8px}
+.mission-empty small{font-size:7px}
+.mission-grid .fleet-landing-queue>header{font-size:8px}
+.mission-grid .fleet-landing-queue>header small{font-size:6px}
+.mission-grid .fleet-landing-empty{font-size:8px}
+.mission-grid .air-storage-zone>header h3,.mission-grid .elevator-zone>header h3{font-size:9px}
+.mission-grid .air-storage-zone>header>strong{font-size:13px}
+.mission-grid .air-storage-zone>header .section-kicker,.mission-grid .elevator-zone>header .section-kicker{font-size:6px}
+.mission-grid .empty-air-zone{font-size:8px}
+.mission-grid .elevator-zone>header>strong{font-size:11px}
+.mission-grid .elevator-card>header strong{font-size:8px}
+.mission-grid .elevator-card>header span{font-size:7px}
+.mission-grid .elevator-card .elevator-idle{font-size:7px}
+.carrier-current-info h2{font-size:11px}
+.mission-ship .unit-type-badge{font-size:10px}
+.carrier-current-info .hangar-meter span{font-size:8px}
+.carrier-current-info .hangar-meter strong{font-size:16px}
+.carrier-current-info .carrier-operation{font-size:8px}
+.carrier-current-info .carrier-operation small{font-size:7px}
+.mission-grid .hangar-header>strong{font-size:13px}
+.hangar-selection-count{font-size:7px}
+.hangar-selection-count b{font-size:10px}
+.hangar-selection-tools button{font-size:7px}
+.mission-roster .ship-counter figcaption{font-size:7px}
