@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import type { AirTask, AirUnit, AviationView, CarrierAirStatus, GroundAirStatus, Player, ReconHeading, StrikeTarget, Unit } from '../types'
 import { airfieldTypeHint, airfieldTypeLabel, coastalGunHint, formatCoastalGuns } from '../airfields'
 import { airTaskTargetLabel } from '../strikeTargets'
@@ -244,6 +244,16 @@ function startTaskDrag(task: AirTask, stack: AircraftStack, event: DragEvent) {
   startDrag(selected.aircraft, event, ids, selected.aircraft.status === 'cap')
 }
 
+function startTaskPointerDrag(task: AirTask, stack: AircraftStack, event: PointerEvent) {
+  const selected = selectedTaskStack(task, stack)
+  if (!selected) {
+    notifyNoOwnAircraft()
+    return
+  }
+  const ids = selected.aircraft.status === 'cap' && selectionMode.value === 'single' ? [selected.aircraft.id] : selected.ids
+  startPointerDrag(selected.aircraft, event, ids, selected.aircraft.status === 'cap')
+}
+
 function selectCounter(aircraft: AirUnit, stackIDs: string[] = [aircraft.id], exactGroup = false) {
   if (!['hangar', 'service', 'deck', 'ready', 'cap'].includes(aircraft.status)) {
     emit('selectAircraft', aircraft.id)
@@ -295,6 +305,123 @@ function endDrag() {
   draggingIDs.value = []
   dragOver.value = ''
 }
+
+type AirPointerDrag = {
+  pointerId: number
+  aircraft: AirUnit
+  stackIDs: string[]
+  ids: string[]
+  exactGroup: boolean
+  startX: number
+  startY: number
+  x: number
+  y: number
+  active: boolean
+}
+type AirDropLocation = { key: string; target: string; taskID?: string }
+
+const airPointerDrag = ref<AirPointerDrag>()
+let suppressAirClickUntil = 0
+
+function startPointerDrag(aircraft: AirUnit, event: PointerEvent, stackIDs: string[] = [aircraft.id], exactGroup = false) {
+  if (event.pointerType === 'mouse' || !event.isPrimary || event.button !== 0 || props.busy || props.locked) return
+  cancelPointerDrag()
+  airPointerDrag.value = {
+    pointerId: event.pointerId,
+    aircraft,
+    stackIDs: [...stackIDs],
+    ids: [...stackIDs],
+    exactGroup,
+    startX: event.clientX,
+    startY: event.clientY,
+    x: event.clientX,
+    y: event.clientY,
+    active: false,
+  }
+  window.addEventListener('pointermove', continuePointerDrag, { passive: false })
+  window.addEventListener('pointerup', finishPointerDrag)
+  window.addEventListener('pointercancel', cancelPointerDrag)
+}
+
+function continuePointerDrag(event: PointerEvent) {
+  const drag = airPointerDrag.value
+  if (!drag || drag.pointerId !== event.pointerId) return
+  if (!drag.active && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 8) return
+  if (props.busy || refuseLocked()) {
+    cancelPointerDrag()
+    return
+  }
+  event.preventDefault()
+  if (!drag.active) {
+    drag.active = true
+    if (drag.exactGroup) selectedIDs.value = [...drag.stackIDs]
+    else if (!selectedIDs.value.includes(drag.aircraft.id)) selectedIDs.value = counterSelection(drag.aircraft, drag.stackIDs)
+    else if (selectionMode.value === 'type') selectedIDs.value = [...new Set([...selectedIDs.value, ...counterSelection(drag.aircraft, drag.stackIDs)])]
+    drag.ids = [...selectedIDs.value]
+    draggingIDs.value = [...drag.ids]
+  }
+  drag.x = event.clientX
+  drag.y = event.clientY
+  dragOver.value = airDropLocationAt(event.clientX, event.clientY)?.key || ''
+}
+
+function airDropLocationAt(x: number, y: number): AirDropLocation | undefined {
+  for (const element of document.elementsFromPoint(x, y)) {
+    const lane = element.closest<HTMLElement>('[data-lane-id]')
+    if (lane) {
+      const task = element.closest<HTMLElement>('[data-task-id]')
+      const laneID = lane.dataset.laneId || ''
+      if (task?.dataset.taskId) return { key: `task-${task.dataset.taskId}`, target: laneID, taskID: task.dataset.taskId }
+      return { key: laneID, target: laneID }
+    }
+    if (element.closest('[data-deck-zone]')) return { key: 'deck', target: 'deck' }
+    if (element.closest('[data-landing-queue]')) return { key: 'landing', target: 'hangar' }
+    if (element.closest('[data-drop-target="hangar"]')) return { key: 'hangar', target: 'hangar' }
+  }
+  return undefined
+}
+
+function finishPointerDrag(event: PointerEvent) {
+  const drag = airPointerDrag.value
+  if (!drag || drag.pointerId !== event.pointerId) return
+  if (drag.active) {
+    suppressAirClickUntil = Date.now() + 400
+    const location = airDropLocationAt(event.clientX, event.clientY)
+    if (location) {
+      draggingIDs.value = [...drag.ids]
+      if (location.target === 'deck') liftToDeck()
+      else if (location.target === 'hangar') assignTarget('hangar')
+      else {
+        const task = location.taskID ? tasks.value.find((item) => item.id === location.taskID) : undefined
+        const lane = lanes.find((item) => item.id === location.target)
+        if (task && lane) dropOnTask(task, lane)
+        else assignTarget(location.target)
+      }
+    }
+  }
+  cancelPointerDrag()
+}
+
+function cancelPointerDrag() {
+  window.removeEventListener('pointermove', continuePointerDrag)
+  window.removeEventListener('pointerup', finishPointerDrag)
+  window.removeEventListener('pointercancel', cancelPointerDrag)
+  if (airPointerDrag.value?.active) endDrag()
+  airPointerDrag.value = undefined
+  dragOver.value = ''
+}
+
+function suppressAirClick(event: MouseEvent) {
+  if (Date.now() > suppressAirClickUntil) return
+  suppressAirClickUntil = 0
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+onUnmounted(() => {
+  cancelPointerDrag()
+  endDrag()
+})
 
 function assignTarget(target: string, taskID = '') {
   if (refuseLocked()) return
@@ -737,7 +864,7 @@ function operationName(carrier: CarrierAirStatus) {
 </script>
 
 <template>
-  <section class="workspace-page aviation-workspace aviation-command-deck">
+  <section class="workspace-page aviation-workspace aviation-command-deck" @click.capture="suppressAirClick">
     <header class="aviation-title">
       <div><span class="section-kicker">AVIATION COMMAND</span><h1>{{ selectedUnit?.fleet_name || '航空指挥界面' }}</h1></div>
       <div v-if="selectedCarrier" class="aviation-title-status"><span>{{ selectedCarrier.name }}</span><strong>{{ operationName(selectedCarrier) }}</strong></div>
@@ -755,10 +882,10 @@ function operationName(carrier: CarrierAirStatus) {
       <section v-for="lane in lanes" :key="lane.id" class="air-task-lane" :class="[`mission-${lane.id}`, { 'drop-active': dragOver === lane.id }]" :data-lane-id="lane.id" @click="assignTarget(lane.id)" @dragover.prevent="dragOver = lane.id" @dragleave="dragOver = ''" @drop.prevent="assignTarget(lane.id)">
         <header><span>{{ lane.name }}</span><small>{{ laneTasks(lane).length }} 项</small></header>
         <div v-if="laneTasks(lane).length" class="air-task-list">
-          <article v-for="task in laneTasks(lane)" :key="task.id" class="air-task with-air-task-counters" :class="{ prioritized: task.priority === 1, 'recon-task': task.kind === 'recon' }" :data-task-id="task.id" :data-phase="task.phase" @click.stop="selectTask(task)" @dragover.prevent.stop="dragOver = `task-${task.id}`" @dragleave="dragOver = ''" @drop.prevent.stop="dropOnTask(task, lane)">
+          <article v-for="task in laneTasks(lane)" :key="task.id" class="air-task with-air-task-counters" :class="{ prioritized: task.priority === 1, 'recon-task': task.kind === 'recon', 'drop-active': dragOver === `task-${task.id}` }" :data-task-id="task.id" :data-phase="task.phase" @click.stop="selectTask(task)" @dragover.prevent.stop="dragOver = `task-${task.id}`" @dragleave="dragOver = ''" @drop.prevent.stop="dropOnTask(task, lane)">
             <div class="air-task-counters" @click.stop>
               <div v-for="stack in taskAircraftStacks(task)" :key="`${stack.aircraft.id}-${stack.aircraft.status}`" :data-task-aircraft-id="stack.aircraft.id" :data-status="stack.aircraft.status">
-                <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: (selectedAircraftId && stack.ids.includes(selectedAircraftId)) || stack.ids.some((id) => selectedIDs.includes(id)) }" :draggable="['service', 'deck', 'ready', 'cap'].includes(stack.aircraft.status)" @click="selectTaskCounter(task, stack)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @dragstart="['service', 'deck', 'ready', 'cap'].includes(stack.aircraft.status) && startTaskDrag(task, stack, $event)" @dragend="endDrag" />
+                <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: (selectedAircraftId && stack.ids.includes(selectedAircraftId)) || stack.ids.some((id) => selectedIDs.includes(id)) }" :draggable="['service', 'deck', 'ready', 'cap'].includes(stack.aircraft.status)" @click="selectTaskCounter(task, stack)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @pointerdown="['service', 'deck', 'ready', 'cap'].includes(stack.aircraft.status) && startTaskPointerDrag(task, stack, $event)" @dragstart="['service', 'deck', 'ready', 'cap'].includes(stack.aircraft.status) && startTaskDrag(task, stack, $event)" @dragend="endDrag" />
                 <small>{{ counterHint(stack.aircraft) }}</small>
                 <AppSelect
                   v-if="['hangar', 'service', 'deck', 'ready'].includes(stack.aircraft.status)"
@@ -829,7 +956,7 @@ function operationName(carrier: CarrierAirStatus) {
         <small v-if="departedCount(lane)" class="lane-departed-hint">{{ departedCount(lane) }} 支编队已出发 · 在地图上点编队牌改目标 / 召回</small>
       </section>
 
-      <section v-if="selectedCarrier" class="fleet-landing-queue mission-landing" data-landing-queue @dragover.prevent.stop @drop.prevent.stop="assignTarget('hangar')">
+      <section v-if="selectedCarrier" class="fleet-landing-queue mission-landing" :class="{ 'drop-active': dragOver === 'landing' }" data-landing-queue @dragover.prevent.stop @drop.prevent.stop="assignTarget('hangar')">
         <header><span>降落队列</span><small>全舰队共享 · {{ landingAircraft.length }} 架</small></header>
         <div v-if="landingStacks.length" class="fleet-landing-list">
           <div v-for="stack in landingStacks" :key="stack.aircraft.id" :data-landing-aircraft-id="stack.aircraft.id">
@@ -845,7 +972,7 @@ function operationName(carrier: CarrierAirStatus) {
         <header><div><span class="section-kicker">{{ isSeaplaneBase(selectedCarrier) ? 'SEAPLANE BASE' : isAirfield(selectedCarrier) ? 'RUNWAY' : 'FLIGHT DECK' }}</span><h3>{{ isSeaplaneBase(selectedCarrier) ? '水上起降 / 待回收' : isAirfield(selectedCarrier) ? '跑道 / 待回收' : '飞行甲板 / 待回收' }} · {{ selectedCarrier.name }}</h3></div><strong>{{ deckUsageText(selectedCarrier) }}</strong></header>
         <div class="air-counter-grid">
           <div v-for="stack in aircraftStacks('deck')" :key="stack.aircraft.id" class="air-counter-item" :data-aircraft-id="stack.aircraft.id" :data-status="stack.aircraft.status" :data-stack-count="stack.ids.length">
-            <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: stack.ids.some((id) => selectedIDs.includes(id)), selectable: stack.aircraft.status !== 'recovery' }" :draggable="stack.aircraft.status !== 'recovery'" @click="stack.aircraft.status !== 'recovery' && selectCounter(stack.aircraft, stack.ids)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @dragstart="stack.aircraft.status !== 'recovery' && startDrag(stack.aircraft, $event, stack.ids)" @dragend="endDrag" />
+            <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: stack.ids.some((id) => selectedIDs.includes(id)), selectable: stack.aircraft.status !== 'recovery' }" :draggable="stack.aircraft.status !== 'recovery'" @click="stack.aircraft.status !== 'recovery' && selectCounter(stack.aircraft, stack.ids)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @pointerdown="stack.aircraft.status !== 'recovery' && startPointerDrag(stack.aircraft, $event, stack.ids)" @dragstart="stack.aircraft.status !== 'recovery' && startDrag(stack.aircraft, $event, stack.ids)" @dragend="endDrag" />
             <span class="air-no-action">{{ counterHint(stack.aircraft) }}</span>
             <AppSelect
               v-if="!stack.aircraft.task_id && ['deck', 'ready'].includes(stack.aircraft.status)"
@@ -925,7 +1052,7 @@ function operationName(carrier: CarrierAirStatus) {
         </header>
         <div class="air-counter-grid">
           <div v-for="stack in aircraftStacks('hangar')" :key="stack.aircraft.id" class="air-counter-item" :data-aircraft-id="stack.aircraft.id" :data-status="stack.aircraft.status" :data-loadout="stack.aircraft.loadout || ''" :data-damaged="String(Boolean(stack.aircraft.damaged))" :data-stack-count="stack.ids.length">
-            <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: stack.ids.some((id) => selectedIDs.includes(id)), selectable: !stack.aircraft.task_id }" :draggable="!stack.aircraft.task_id" @click.stop="!stack.aircraft.task_id && selectCounter(stack.aircraft, stack.ids)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @dragstart="!stack.aircraft.task_id && startDrag(stack.aircraft, $event, stack.ids)" @dragend="endDrag" />
+            <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: stack.ids.some((id) => selectedIDs.includes(id)), selectable: !stack.aircraft.task_id }" :draggable="!stack.aircraft.task_id" @click.stop="!stack.aircraft.task_id && selectCounter(stack.aircraft, stack.ids)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @pointerdown="!stack.aircraft.task_id && startPointerDrag(stack.aircraft, $event, stack.ids)" @dragstart="!stack.aircraft.task_id && startDrag(stack.aircraft, $event, stack.ids)" @dragend="endDrag" />
             <span class="air-no-action">{{ hangarCounterHint(stack.aircraft) }}</span>
             <!-- 机库里选挂载就开始整备：不需要先把算子拖进任务栏。 -->
             <AppSelect
@@ -977,6 +1104,10 @@ function operationName(carrier: CarrierAirStatus) {
         </div>
         <footer><button class="reset-button" @click="reconAircraftIDs = []; reconTaskID = ''">取消</button><button class="apply-button" :disabled="busy" @click="launchRecon">{{ ['deck', 'ready'].includes(reconAircraft.status) ? '起飞执行扇面侦察' : '加入侦察任务' }}</button></footer>
       </section>
+    </div>
+
+    <div v-if="airPointerDrag?.active" class="air-touch-drag-preview" :style="{ left: airPointerDrag.x + 'px', top: airPointerDrag.y + 'px' }" aria-hidden="true">
+      <AircraftCounter :aircraft="airPointerDrag.aircraft" :stack-count="airPointerDrag.ids.length" :player-faction="playerFaction" :cycle-clickable="false" />
     </div>
 
   </section>
