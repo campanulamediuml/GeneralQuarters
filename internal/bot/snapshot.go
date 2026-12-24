@@ -77,74 +77,12 @@ type Snapshot struct {
 	objectiveETAs      map[string]int
 }
 
-type sectionResult struct {
-	Revision int64           `json:"revision"`
-	Items    json.RawMessage `json:"items"`
-	Value    json.RawMessage `json:"value"`
-}
-
 func loadSnapshot(ctx context.Context, client *cliClient) (*Snapshot, error) {
-	const maxAttempts = 16
-	for attempt := 0; attempt < maxAttempts; attempt++ {
-		var snapshot Snapshot
-		if err := client.call(ctx, "gq_state", map[string]any{}, &snapshot.Summary); err != nil {
-			return nil, err
-		}
-		baseRevision := snapshot.Revision
-		sections := []struct {
-			name   string
-			target any
-		}{
-			{"map", &snapshot.Map},
-			{"fleets", &snapshot.Fleets},
-			{"aviation", &snapshot.Aviation},
-			{"airfields", &snapshot.Airfields},
-			{"ground_aircraft", &snapshot.GroundAircraft},
-			{"ground_air", &snapshot.GroundAir},
-			{"ground_tasks", &snapshot.GroundTasks},
-			{"submarines", &snapshot.Submarines},
-			{"shore_supplies", &snapshot.ShoreSupplies},
-			{"enemy_shore_supplies", &snapshot.EnemyShoreSupplies},
-			{"base_supplies", &snapshot.BaseSupplies},
-			{"enemy_base_supplies", &snapshot.EnemyBaseSupplies},
-			{"scores", &snapshot.Scores},
-			{"clock", &snapshot.Clock},
-			{"deploy_zone", &snapshot.DeployZone},
-			{"entry", &snapshot.Entry},
-			{"enemy_air", &snapshot.EnemyAir},
-			{"wind", &snapshot.Wind},
-		}
-		torn := false
-		for _, section := range sections {
-			revision, err := loadSection(ctx, client, section.name, section.target)
-			if err != nil {
-				return nil, fmt.Errorf("读取%s：%w", section.name, err)
-			}
-			if baseRevision > 0 && revision > 0 && revision != baseRevision {
-				torn = true
-				break
-			}
-		}
-		if !torn {
-			return &snapshot, nil
-		}
+	var snapshot Snapshot
+	if err := client.call(ctx, "gq_bot_snapshot", map[string]any{}, &snapshot); err != nil {
+		return nil, fmt.Errorf("读取Bot快照：%w", err)
 	}
-	return nil, fmt.Errorf("快照持续变更，未能读取一致版本")
-}
-
-func loadSection(ctx context.Context, client *cliClient, name string, target any) (int64, error) {
-	var result sectionResult
-	if err := client.call(ctx, "gq_state", map[string]any{"section": name}, &result); err != nil {
-		return 0, err
-	}
-	raw := result.Items
-	if len(raw) == 0 {
-		raw = result.Value
-	}
-	if len(raw) == 0 || string(raw) == "null" {
-		return result.Revision, nil
-	}
-	return result.Revision, json.Unmarshal(raw, target)
+	return &snapshot, nil
 }
 
 func (s *Snapshot) Faction() string { return s.You.Faction }

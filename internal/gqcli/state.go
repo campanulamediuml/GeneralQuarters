@@ -205,6 +205,26 @@ func (c *Client) addCurrentMetaLocked(result map[string]any) {
 	result["game"] = c.gameViewLocked(n)
 }
 
+func (c *Client) botSnapshot() (any, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.snapshot == nil {
+		return nil, &ToolError{Message: "尚无状态快照，请先加入房间并等待同步", Kind: "state"}
+	}
+	result := map[string]any{"revision": c.revision, "synced": c.synced}
+	for _, key := range []string{
+		"room_id", "status", "turn", "phase", "scenario", "you", "players", "objectives", "outcome",
+		"map", "fleets", "aviation", "airfields", "ground_aircraft", "ground_air", "ground_tasks",
+		"submarines", "shore_supplies", "enemy_shore_supplies", "base_supplies", "enemy_base_supplies",
+		"scores", "clock", "deploy_zone", "entry", "enemy_air", "radio_used", "wind",
+	} {
+		if raw, ok := c.snapshot[key]; ok {
+			result[key] = raw
+		}
+	}
+	return result, nil
+}
+
 func (c *Client) state(ctx context.Context, params stateParams) (any, error) {
 	if params.Refresh {
 		if err := c.refresh(ctx); err != nil {

@@ -56,52 +56,22 @@ func mustRaw(t *testing.T, v any) json.RawMessage {
 	return data
 }
 
-func TestLoadSnapshotRetriesOnRevisionSkew(t *testing.T) {
-	var mu sync.Mutex
-	revision := int64(10)
-	fleetsReads := 0
+func TestLoadSnapshotReadsInternalBotSnapshot(t *testing.T) {
+	calls := 0
 	client := newMockCLIClient(t, func(req rpcRequest) rpcResponse {
-		if req.Method != "gq_state" {
-			return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{})}
+		if req.Method != "gq_bot_snapshot" {
+			return rpcResponse{OK: false, Error: &RPCError{Message: "unexpected method " + req.Method, Kind: "protocol"}}
 		}
-		params, _ := req.Params.(map[string]any)
-		section, _ := params["section"].(string)
-		mu.Lock()
-		defer mu.Unlock()
-		if section == "" {
-			return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{
-				"revision": revision,
-				"room_id":  "r1",
-				"turn":     86,
-				"phase":    game.PhaseBattle,
-				"you":      map[string]any{"faction": "A"},
-			})}
-		}
-		if section == "fleets" {
-			fleetsReads++
-			if fleetsReads == 1 {
-				// 第 1 次读 fleets 时仍是旧 revision=10（空舰队），随后模拟 WS 推到 revision=11
-				rev := revision
-				revision = 11
-				return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{
-					"revision": rev,
-					"items":    []game.FleetGroup{},
-				})}
-			}
-			return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{
-				"revision": revision,
-				"items":    []game.FleetGroup{{ID: "a-cv-enterprise", FleetID: "TF16", Faction: "A", Coord: "1660"}},
-			})}
-		}
-		if section == "entry" {
-			return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{
-				"revision": revision,
-				"value":    Entry{Available: false, Deploying: revision >= 11},
-			})}
-		}
+		calls++
 		return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{
-			"revision": revision,
-			"value":    nil,
+			"revision": 11,
+			"room_id":  "r1",
+			"turn":     86,
+			"phase":    game.PhaseBattle,
+			"you":      map[string]any{"faction": "A"},
+			"fleets":   []game.FleetGroup{{ID: "a-cv-enterprise", FleetID: "TF16", Faction: "A", Coord: "1660"}},
+			"entry":    Entry{Deploying: true},
+			"clock":    Clock{Time: "05:20", ServiceOpen: true},
 		})}
 	})
 
@@ -109,11 +79,11 @@ func TestLoadSnapshotRetriesOnRevisionSkew(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadSnapshot failed: %v", err)
 	}
-	if snap.Revision != 11 {
-		t.Fatalf("expected atomic revision 11, got %d", snap.Revision)
+	if calls != 1 || snap.Revision != 11 {
+		t.Fatalf("expected one atomic snapshot at revision 11, got calls=%d revision=%d", calls, snap.Revision)
 	}
-	if !snap.Entry.Deploying || len(snap.OwnFleets()) != 1 {
-		t.Fatalf("expected consistent deploying snapshot with TF16, got deploying=%v fleets=%d", snap.Entry.Deploying, len(snap.OwnFleets()))
+	if !snap.Entry.Deploying || len(snap.OwnFleets()) != 1 || snap.Clock == nil || !snap.Clock.ServiceOpen {
+		t.Fatalf("internal snapshot was not decoded completely: %+v", snap)
 	}
 }
 
@@ -177,9 +147,7 @@ func TestRunnerMidwayEntryWaitsForDeployingSnapshotAndDoesNotDoubleReady(t *test
 				stage = 3
 			}
 			return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{"changed": true})}
-		case "gq_state":
-			params, _ := req.Params.(map[string]any)
-			section, _ := params["section"].(string)
+		case "gq_bot_snapshot":
 			rev := int64(stage + 1)
 			turn := 86
 			if stage >= 3 {
@@ -189,29 +157,20 @@ func TestRunnerMidwayEntryWaitsForDeployingSnapshotAndDoesNotDoubleReady(t *test
 			if stage >= 3 {
 				outcome = &game.GameOutcome{Winner: "A", Reason: "done"}
 			}
-			if section == "" {
-				return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{
-					"revision": rev,
-					"room_id":  "r-midway",
-					"turn":     turn,
-					"phase":    game.PhaseBattle,
-					"you":      map[string]any{"faction": "A", "ready": false},
-					"outcome":  outcome,
-				})}
+			fleets := []game.FleetGroup{}
+			if stage >= 1 {
+				fleets = append(fleets, game.FleetGroup{ID: "a-cv-enterprise", FleetID: "TF16", Faction: "A", Coord: "1660", LegalMoves: []string{"1558"}})
 			}
-			switch section {
-			case "fleets":
-				fleets := []game.FleetGroup{}
-				if stage >= 1 {
-					fleets = append(fleets, game.FleetGroup{ID: "a-cv-enterprise", FleetID: "TF16", Faction: "A", Coord: "1660", LegalMoves: []string{"1558"}})
-				}
-				return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{"revision": rev, "items": fleets})}
-			case "entry":
-				entry := Entry{Available: stage == 0, Deploying: stage == 1, Locked: stage == 2}
-				return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{"revision": rev, "value": entry})}
-			default:
-				return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{"revision": rev, "value": nil})}
-			}
+			return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{
+				"revision": rev,
+				"room_id":  "r-midway",
+				"turn":     turn,
+				"phase":    game.PhaseBattle,
+				"you":      map[string]any{"faction": "A", "ready": false},
+				"outcome":  outcome,
+				"fleets":   fleets,
+				"entry":    Entry{Available: stage == 0, Deploying: stage == 1, Locked: stage == 2},
+			})}
 		default:
 			return rpcResponse{OK: true, Result: mustRaw(t, map[string]any{})}
 		}
@@ -220,10 +179,10 @@ func TestRunnerMidwayEntryWaitsForDeployingSnapshotAndDoesNotDoubleReady(t *test
 	strategy := &stubEntryStrategy{}
 	stateDir := t.TempDir()
 	runner := &Runner{
-		config:   Config{StateDir: stateDir, Faction: "A", Strategy: strategy},
-		client:   client,
-		memory:   &Memory{},
-		logger:   log.New(io.Discard, "", 0),
+		config: Config{StateDir: stateDir, Faction: "A", Strategy: strategy},
+		client: client,
+		memory: &Memory{},
+		logger: log.New(io.Discard, "", 0),
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

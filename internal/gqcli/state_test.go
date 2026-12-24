@@ -143,6 +143,48 @@ func TestNormalizedStateAndWaitReturnsOnlyChanges(t *testing.T) {
 	}
 }
 
+func TestBotSnapshotPreservesRawDecisionFields(t *testing.T) {
+	client := newStateTestClient(t)
+	initial := json.RawMessage(`{
+		"room_id":"room-a","status":"running","turn":7,"phase":"battle","join_token":"SECRET",
+		"scenario":{"id":"_symmetric"},"you":{"faction":"B"},"players":[],
+		"objectives":[],"outcome":null,"map":{"id":"map","rows":30,"cols":40,"cells":[{"coord":"0101","terrain":"island"}]},
+		"fleets":[{"id":"b-cv","fleet_id":"B-CV1","faction":"B","members":[{"id":"b-cv","card":{"gunnery":8}}]}],
+		"aviation":{"carriers":[{"unit_id":"b-cv","aircraft":[{"id":"plane-1","status":"ready"}]}],"tasks":[]},
+		"airfields":[{"id":"base-1","faction":"B"}],"ground_aircraft":[],"ground_air":[],"ground_tasks":[],
+		"submarines":[],"shore_supplies":{"B|0101":3},"enemy_shore_supplies":{"0102":4},
+		"base_supplies":{"0101":5},"enemy_base_supplies":{"0102":6},"scores":{"B":2},
+		"clock":{"time":"05:20","service_open":true},"deploy_zone":{"anchor":"0101"},
+		"entry":{"available":true},"enemy_air":[],"radio_used":[],"wind":{"wind":"SE","cells":"0"},
+		"events":[{"id":1,"text":"不应复制到Bot决策快照"}]
+	}`)
+	if err := client.replaceSnapshot(initial, true); err != nil {
+		t.Fatal(err)
+	}
+	result, err := client.call(context.Background(), Request{Method: "gq_bot_snapshot"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := result.(map[string]any)
+	for _, key := range []string{
+		"room_id", "status", "turn", "phase", "scenario", "you", "players", "objectives", "outcome",
+		"map", "fleets", "aviation", "airfields", "ground_aircraft", "ground_air", "ground_tasks",
+		"submarines", "shore_supplies", "enemy_shore_supplies", "base_supplies", "enemy_base_supplies",
+		"scores", "clock", "deploy_zone", "entry", "enemy_air", "radio_used", "wind",
+	} {
+		if _, ok := root[key]; !ok {
+			t.Errorf("Bot快照缺少字段 %s", key)
+		}
+	}
+	encoded, _ := json.Marshal(root)
+	if containsString(string(encoded), "SECRET") || containsString(string(encoded), "不应复制") {
+		t.Fatalf("Bot快照携带了凭证或无关事件：%s", encoded)
+	}
+	if !containsString(string(root["fleets"].(json.RawMessage)), "gunnery") || !containsString(string(root["aviation"].(json.RawMessage)), "plane-1") {
+		t.Fatalf("Bot快照没有保留完整舰队或航空数据：%s", encoded)
+	}
+}
+
 func TestAirstrikeWaitReturnsOneAggregateInsteadOfAircraftDetails(t *testing.T) {
 	client := newStateTestClient(t)
 	base := `{"turn":41,"phase":"battle","you":{"faction":"A","ready":true},"fleets":[],"aviation":{"carriers":[],"tasks":[]},"ground_tasks":[],"events":[]}`

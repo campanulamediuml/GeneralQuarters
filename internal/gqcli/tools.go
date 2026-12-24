@@ -86,6 +86,8 @@ func (c *Client) call(ctx context.Context, request Request) (any, error) {
 			return nil, err
 		}
 		return c.airplanes(ctx, params)
+	case "gq_bot_snapshot":
+		return c.botSnapshot()
 	default:
 		return nil, &ToolError{Message: "未知工具：" + request.Method, Kind: "protocol"}
 	}
