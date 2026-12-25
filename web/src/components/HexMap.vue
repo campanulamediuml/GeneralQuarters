@@ -102,6 +102,9 @@ let dragFrame = 0
 let pendingPoint = { x: 0, y: 0 }
 let longPressTimer: ReturnType<typeof setTimeout> | undefined
 let longPressTriggered = false
+// 长按已经打开了舰队面板：有的浏览器松手后还会补一次点击，那一下不算数，
+// 否则在堆叠的格子里它会弹出清单，把长按刚打开的面板顶掉。
+let longPressClickPending = false
 
 // 地形格子列表。两处以前都很贵：
 // 1) 每个格子都用 cells.find() 线性扫一遍样板表（52×64 × 438 ≈ 146 万次比较）；
@@ -529,6 +532,8 @@ function beginMapPinch() {
 
 function startMapPointer(event: PointerEvent) {
   if (event.pointerType === 'mouse') return
+  // 新的一次按压重新算：上一次长按没有跟着点击的话，这个标记不能留到下一次。
+  longPressClickPending = false
   touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   if (touchPointers.size === 1) {
     window.addEventListener('pointermove', moveMapPointer)
@@ -640,6 +645,12 @@ function endMapPan() {
 
 // 拖动结束后浏览器还会补一个 click；不吞掉的话松手就会顺手选中一格。
 function onMapClickCapture(event: MouseEvent) {
+  if (longPressClickPending) {
+    longPressClickPending = false
+    event.preventDefault()
+    event.stopPropagation()
+    return
+  }
   if (performance.now() - mapPanLastMovedAt > 250) return
   event.preventDefault()
   event.stopPropagation()
@@ -784,7 +795,8 @@ function airfieldClick(airfield: { id: string; coord: string; faction: string })
   // 选打击目标/自动航行时，点任何机场（自己的也算）都只是"点这个 hex"。
   // 以前这条判断写在敌方分支里，于是转场选目的地时点自己的机场会被当成"打开这个机场"：
   // 面板直接跳到目标机场，转场目的永远设不上——转场目的地本来就只能是己方机场。
-  if (props.strikeTargeting || props.navTargeting) {
+  // 格里不止它一样东西时（舰队停在机场里、编队从头顶起飞），和别的牌子一样先出清单。
+  if (props.strikeTargeting || props.navTargeting || openableCountAt(airfield.coord) > 1) {
     emit('selectHex', airfield.coord)
     return
   }
@@ -1029,8 +1041,16 @@ function clickHex(coord: string) {
 // 选目标 / 选航行目的地时，地图上任何牌子的点击都只算"点这一格"：
 // 以前点编队牌、飞机编队牌会先打开详情面板，玩家以为"改目标没成功"，
 // 实际上是面板把地图挡住了，目标根本没提交。
+// 这一格里能点开的东西有几样：舰队、机场、飞行中的编队，和“这一格有什么”的清单列的是同一批。
+function openableCountAt(coord: string) {
+  return fleetsAt(coord).length + airfieldsAt(coord).length + flightTasksAt(coord).length + groundFlightAt(coord).length
+}
+
+// 格里堆着不止一样东西时也一样：手机上牌子和 CAP 徽标把格子盖得严严实实，露出来的空白比指尖还小，
+// 清单根本点不出来。所以不管点到哪张牌，都先出“这一格有什么”，再从清单里挑。
+// 只有一支舰队（或只有一个机场、一支编队）的格子照旧点牌直达；触屏长按舰队牌也照旧直达舰队面板。
 function markerClick(coord: string, action: () => void) {
-  if (props.strikeTargeting || props.navTargeting) {
+  if (props.strikeTargeting || props.navTargeting || openableCountAt(coord) > 1) {
     emit('selectHex', coord || '')
     return
   }
@@ -1074,6 +1094,7 @@ function startDrag(unit: FleetGroup, event: PointerEvent) {
   if (event.pointerType !== 'mouse') {
     longPressTimer = setTimeout(() => {
       longPressTriggered = true
+      longPressClickPending = true
       emit('manageHex', unit.coord)
       cancelDrag()
     }, 550)
