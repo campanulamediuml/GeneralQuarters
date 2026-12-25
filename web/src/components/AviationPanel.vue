@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import type { AirTask, AirUnit, AviationView, CarrierAirStatus, GroundAirStatus, Player, ReconHeading, StrikeTarget, Unit } from '../types'
-import { airfieldTypeHint, airfieldTypeLabel, coastalGunHint, formatCoastalGuns } from '../airfields'
+import { airfieldTypeHint, airfieldTypeLabel } from '../airfields'
 import { airTaskTargetLabel } from '../strikeTargets'
 import { airTaskSpeedLabel } from '../airFormation'
 import AircraftCounter from './AircraftCounter.vue'
@@ -316,6 +316,13 @@ type AirPointerDrag = {
   startY: number
   x: number
   y: number
+  // 手指按在算子上的位置（算子中心相对手指的偏移，屏幕像素）。影子按这个偏移跟着手指走，
+  // 拖动过程中手指始终压在算子的同一处，而不是一开始就跳成以手指为中心。
+  grabOffsetX: number
+  grabOffsetY: number
+  // 原算子在屏幕上的总缩放（整页的 zoom 乘上面板里套在算子外面的 zoom）。影子挂在 body 下，
+  // 这些缩放都不再自动作用在它身上，要自己补上，影子里的算子才和原算子一样大。
+  zoom: number
   active: boolean
 }
 type AirDropLocation = { key: string; target: string; taskID?: string }
@@ -323,9 +330,22 @@ type AirDropLocation = { key: string; target: string; taskID?: string }
 const airPointerDrag = ref<AirPointerDrag>()
 let suppressAirClickUntil = 0
 
+// 从 element 往上到 body，把每一层自己设的 zoom 乘起来（zoom 不继承，但效果会一层层累乘到后代）。
+function effectiveZoom(element: Element | null): number {
+  let scale = 1
+  for (let node = element; node && node !== document.body; node = node.parentElement) {
+    const zoom = Number.parseFloat(getComputedStyle(node).zoom)
+    if (Number.isFinite(zoom) && zoom > 0) scale *= zoom
+  }
+  return scale
+}
+
 function startPointerDrag(aircraft: AirUnit, event: PointerEvent, stackIDs: string[] = [aircraft.id], exactGroup = false) {
   if (event.pointerType === 'mouse' || !event.isPrimary || event.button !== 0 || props.busy || props.locked) return
   cancelPointerDrag()
+  // 按下事件绑在算子组件上，事件的当前目标就是算子本身；取它自己，或者里面离得最近的那个。
+  const source = event.currentTarget instanceof Element ? event.currentTarget.closest('.air-counter') : null
+  const bounds = source?.getBoundingClientRect()
   airPointerDrag.value = {
     pointerId: event.pointerId,
     aircraft,
@@ -336,6 +356,9 @@ function startPointerDrag(aircraft: AirUnit, event: PointerEvent, stackIDs: stri
     startY: event.clientY,
     x: event.clientX,
     y: event.clientY,
+    grabOffsetX: bounds ? bounds.left + bounds.width / 2 - event.clientX : 0,
+    grabOffsetY: bounds ? bounds.top + bounds.height / 2 - event.clientY : 0,
+    zoom: effectiveZoom(source),
     active: false,
   }
   window.addEventListener('pointermove', continuePointerDrag, { passive: false })
@@ -1022,14 +1045,7 @@ function operationName(carrier: CarrierAirStatus) {
         </div>
         <div class="carrier-current-info">
           <header><span class="unit-type-badge">{{ isAirfield(selectedCarrier) ? (isSeaplaneBase(selectedCarrier) ? '水机' : '机场') : selectedCarrier.type }}</span><h2>{{ selectedCarrier.name }}</h2></header>
-          <div v-if="airfield" class="airfield-spec">
-            <span>生命值 <b>{{ airfield.strength }} / {{ airfield.max_strength }}</b></span>
-            <span v-if="!isSeaplaneBase(selectedCarrier)" title="可用跑道 = ceil(生命值 / 5)，不超过总跑道数">可用跑道 <b>{{ airfield.runways }} / {{ airfield.max_runways }}</b></span>
-            <span v-else>水上起降位 <b>{{ airfield.runways }}</b></span>
-            <span>重型防空 <b>{{ airfield.heavy_aa }}</b> · 轻型防空 <b>{{ airfield.light_aa }}</b></span>
-            <span :title="coastalGunHint(airfield.coastal, airfield.coastal_caliber, airfield.coastal_fortified)">岸炮 <b :class="{ 'coastal-fortified': airfield.coastal > 0 && airfield.coastal_fortified }">{{ formatCoastalGuns(airfield.coastal, airfield.coastal_caliber) }}</b></span>
-            <span>雷达 <b>{{ airfield.radar ? '有' : '无' }}</b></span>
-          </div>
+          <!-- 岸基模式这里不列机场的数值（生命值、跑道、防空、岸炮、雷达）：和船卡一样只留类型、名称、停机位和作业状态，数字含义写进操作手册。 -->
           <div class="hangar-meter"><span>停机位</span><strong>{{ hangarText(selectedCarrier) }}</strong></div>
           <div class="carrier-operation"><span :class="`operation-${selectedCarrier.operation || 'idle'}`">{{ operationName(selectedCarrier) }}</span><small v-if="!airfield">{{ isSeaplaneBase(selectedCarrier) ? `水上起降位 ${selectedCarrier.deck_length}` : isAirfield(selectedCarrier) ? `可用跑道 ${selectedCarrier.deck_length}` : `起飞 ${selectedCarrier.launch_used} / ${selectedCarrier.deck_length}` }}</small></div>
           <p v-if="selectedCarrier.blocked_reason" class="carrier-blocked">⚠ {{ selectedCarrier.blocked_reason }}</p>
@@ -1108,9 +1124,16 @@ function operationName(carrier: CarrierAirStatus) {
       </section>
     </div>
 
-    <div v-if="airPointerDrag?.active" class="air-touch-drag-preview" :style="{ left: airPointerDrag.x + 'px', top: airPointerDrag.y + 'px' }" aria-hidden="true">
-      <AircraftCounter :aircraft="airPointerDrag.aircraft" :stack-count="airPointerDrag.ids.length" :player-faction="playerFaction" :cycle-clickable="false" />
-    </div>
+    <!-- 触摸拖拽的影子挂在 body 下，外层直接按屏幕坐标跟手。对局页在手机上是整体缩放的（.command-layout 的 zoom），
+         影子留在面板里的话，手指的屏幕坐标会被再乘一次缩放，影子就跑到手指左上方去了。
+         缩放放在里面单独一层：zoom 设在外层上的话，外层自己的 left / top 也会被缩小。 -->
+    <Teleport to="body">
+      <div v-if="airPointerDrag?.active" class="air-touch-drag-preview" :style="{ left: airPointerDrag.x + airPointerDrag.grabOffsetX + 'px', top: airPointerDrag.y + airPointerDrag.grabOffsetY + 'px' }" aria-hidden="true">
+        <div :style="{ zoom: String(airPointerDrag.zoom) }">
+          <AircraftCounter :aircraft="airPointerDrag.aircraft" :stack-count="airPointerDrag.ids.length" :player-faction="playerFaction" :cycle-clickable="false" />
+        </div>
+      </div>
+    </Teleport>
 
   </section>
 </template>

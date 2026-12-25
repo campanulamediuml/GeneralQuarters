@@ -11,8 +11,10 @@ export type MarkdownBlock =
   | { type: 'table'; headers: string[]; rows: string[][] }
   | { type: 'quote'; text: string }
   | { type: 'code'; text: string }
+  | { type: 'image'; alt: string; src: string }
 
 const inlinePattern = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g
+const imagePattern = /^!\[([^\]]*)\]\(([^)\s]+)\)$/
 
 export function inlineTokens(text: string): InlineToken[] {
   const tokens: InlineToken[] = []
@@ -41,6 +43,12 @@ function tableCells(line: string) {
 
 function isTableDivider(line: string) {
   return /^\s*\|?\s*:?-{3,}/.test(line) && tableCells(line).every((cell) => /^:?-{3,}:?$/.test(cell))
+}
+
+// 单独成行的 ![说明](路径) 是一张图。只认站内绝对路径（/ 开头），外链不当图片用。
+function imageSource(line: string) {
+  const image = imagePattern.exec(line.trim())
+  return image && /^\/(?!\/)/.test(image[2]) ? { alt: image[1], src: image[2] } : null
 }
 
 export function parseMarkdown(source: string): MarkdownBlock[] {
@@ -88,6 +96,13 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
       continue
     }
 
+    const image = imageSource(line)
+    if (image) {
+      blocks.push({ type: 'image', ...image })
+      index += 1
+      continue
+    }
+
     if (/^\s*[-*]\s+/.test(line) || /^\s*\d+\.\s+/.test(line)) {
       const ordered = /^\s*\d+\.\s+/.test(line)
       const items: string[] = []
@@ -117,6 +132,7 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
     while (
       index < lines.length && lines[index].trim() &&
       !/^(#{1,4})\s+|^```|^>\s?|^\s*[-*]\s+|^\s*\d+\.\s+/.test(lines[index]) &&
+      !imageSource(lines[index]) &&
       !(lines[index].includes('|') && index + 1 < lines.length && isTableDivider(lines[index + 1]))
     ) {
       paragraph.push(lines[index].trim())
@@ -131,5 +147,6 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
 export function blockSearchText(block: MarkdownBlock) {
   if (block.type === 'list') return block.items.join(' ')
   if (block.type === 'table') return [...block.headers, ...block.rows.flat()].join(' ')
+  if (block.type === 'image') return block.alt
   return block.text
 }

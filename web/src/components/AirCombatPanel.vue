@@ -290,30 +290,34 @@ function bomberLane(index: number) {
 </template>
 
 <style scoped>
-.air-combat-view{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;padding:28px 38px;overflow:hidden;background:#09171c;color:#dce7e3}
-.combat-header{display:flex;align-items:flex-start;justify-content:space-between;flex:none;border-bottom:1px solid #30474f;padding-bottom:16px}
-.combat-header h1{margin:6px 0 0;font-size:28px;letter-spacing:2px}
-.combat-phase{padding:5px 10px;border:1px solid #8b774d;color:var(--gold);font-size:10px}
+.air-combat-view{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;padding:12px 26px;overflow:hidden;background:#09171c;color:#dce7e3}
+.combat-header{display:flex;align-items:flex-start;justify-content:space-between;flex:none;border-bottom:1px solid #30474f;padding-bottom:8px}
+.combat-header .section-kicker{font-size:8px;letter-spacing:1.6px}
+.combat-header h1{margin:3px 0 0;font-size:18px;line-height:1.2;letter-spacing:1px}
+.combat-phase{padding:3px 8px;border:1px solid #8b774d;color:var(--gold);font-size:9px}
 .combat-phase[data-phase="clash"]{border-color:#c06a55;color:#f0a08a;animation:phase-pulse 1s ease-in-out infinite}
 .combat-phase[data-phase="losses"],.combat-phase[data-phase="resolved"]{border-color:#7ea18c;color:#a8dcc0}
-.combat-stage{position:relative;flex:1;min-height:340px;overflow:hidden}
+/* 舞台占头部和下方内容之外的剩余高度，不设下限：面板整体不滚动，战报再长也只是舞台让位，
+   下面的"返回大地图"按钮不会被挤出面板裁掉。 */
+.combat-stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
 .combat-stage:before{content:'';position:absolute;inset:0;background-image:linear-gradient(#27414a33 1px,transparent 1px),linear-gradient(90deg,#27414a33 1px,transparent 1px);background-size:48px 48px}
-.combat-side{position:absolute;top:18px;z-index:3;display:flex;flex-direction:column;gap:4px}
+.combat-side{position:absolute;top:6px;z-index:3;display:flex;flex-direction:column;gap:3px}
 .strike .combat-side.attacker{max-width:25%}
 .combat-side.attacker{left:0}
 .combat-side.defender{right:0;text-align:right}
-.combat-side span{color:#7f9da3;font-size:10px;letter-spacing:1px}
-.combat-side strong{color:#d8e5e1;font-size:15px}
-.combat-side small{color:#718e94;font-size:10px}
+.combat-side span{color:#7f9da3;font-size:9px;letter-spacing:1px}
+.combat-side strong{color:#d8e5e1;font-size:12px}
+.combat-side small{color:#718e94;font-size:9px}
 .combat-lane{position:absolute;left:14%;right:14%;top:44%;height:1px;background:linear-gradient(90deg,transparent,#3d5f66 25%,#3d5f66 75%,transparent)}
 .combat-lane i{position:absolute;top:-4px;width:1px;height:9px;background:#3d5f66}
 
-/* 空对空对冲 */
-.combat-formation{position:absolute;top:50%;z-index:2;display:flex;flex-direction:column;gap:10px;transition:transform 1s cubic-bezier(.2,.8,.3,1),filter .4s}
+/* 空对空对冲。最多 4 行、超过 4 架排到第二列：战报页的舞台只有 250–320px 高，
+   单列排 8 架会把下面几架挤出舞台；水平上让开顶部的编队信息。 */
+.combat-formation{position:absolute;top:50%;z-index:2;display:grid;grid-template-rows:repeat(4,auto);grid-auto-flow:column;grid-auto-columns:64px;justify-content:start;gap:10px 14px;transition:transform 1s cubic-bezier(.2,.8,.3,1),filter .4s}
 .combat-formation .plane{display:grid;place-items:center}
 .combat-formation svg{width:64px;height:46px;fill:#83bed0;filter:drop-shadow(0 0 10px #65bad055)}
-.formation-left{left:6%;transform:translateY(-50%)}
-.formation-right{right:6%;transform:translateY(-50%)}
+.formation-left{left:16%;transform:translateY(-50%)}
+.formation-right{right:16%;transform:translateY(-50%)}
 .combat-formation img{width:64px;height:46px;object-fit:contain;filter:drop-shadow(0 0 10px #65bad055)}
 .formation-left img{transform:rotate(90deg)}
 .formation-right img{transform:rotate(-90deg)}
@@ -327,7 +331,7 @@ function bomberLane(index: number) {
 .losses .plane.down,.resolved .plane.down{animation:plane-down 1.1s ease-in forwards}
 
 /* 空对舰 / 空对地：飞机在上，目标在下方，俯冲对准分配到的船 */
-.strike-air{position:absolute;left:4%;right:4%;top:96px;bottom:42%;z-index:2}
+.strike-air{position:absolute;left:4%;right:4%;top:72px;bottom:42%;z-index:2}
 .strike-count{color:#c9b98a}
 .dive-plane{position:absolute;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;margin-left:-34px;transition:transform 1.1s cubic-bezier(.3,.7,.3,1)}
 .dive-plane svg{width:58px;height:42px;fill:#9ed6e8;filter:drop-shadow(0 0 10px #65bad066);transform:rotate(180deg)}
@@ -369,28 +373,30 @@ function bomberLane(index: number) {
 .combat-scan{position:absolute;left:50%;top:50%;width:220px;height:220px;transform:translate(-50%,-50%);border:1px solid #d7bb7b33;border-radius:50%;animation:scan-pulse 2.4s ease-out infinite}
 .clash .combat-scan{border-color:#f0a08a66}
 
-.combat-loss-pops{position:absolute;left:0;right:0;top:96px;z-index:4;display:flex;justify-content:center;gap:14px;pointer-events:none}
+.combat-loss-pops{position:absolute;left:0;right:0;top:72px;z-index:4;display:flex;justify-content:center;gap:10px;pointer-events:none}
 .strike .combat-loss-pops{top:auto;bottom:8px}
-.combat-loss-pops .loss{padding:6px 12px;border:1px solid #a8615a;background:#2c1a1acc;color:#f2b0a2;font:600 13px 'Rajdhani',var(--font-sans),sans-serif;letter-spacing:1px;animation:loss-pop .5s cubic-bezier(.2,1.4,.4,1) both}
+.combat-loss-pops .loss{padding:4px 10px;border:1px solid #a8615a;background:#2c1a1acc;color:#f2b0a2;font:600 12px 'Rajdhani',var(--font-sans),sans-serif;letter-spacing:1px;animation:loss-pop .5s cubic-bezier(.2,1.4,.4,1) both}
 .combat-loss-pops .aa-loss{border-color:#9a8a4f;background:#2c2818cc;color:#e6d394}
 .combat-loss-pops .strike-loss{border-color:#8a5a4a;background:#2c1d18cc;color:#f0bfa0}
 .combat-loss-pops .defender-loss{border-color:#5a7fa1;background:#18222ccc;color:#a8c8e6;animation-delay:.12s}
-.combat-waiting{display:flex;align-items:center;gap:14px;padding:14px 18px;border:1px solid #30474f;color:#c9d8d4}
-.combat-waiting>div{display:flex;flex-direction:column;gap:4px}
-.combat-waiting small{color:#7d989c;font-size:10px}
-.combat-loader{width:18px;height:18px;flex:none;border:2px solid #3d5f66;border-top-color:#d7bb7b;border-radius:50%;animation:spin 1s linear infinite}
-.combat-result{display:flex;flex-direction:column;gap:10px}
-.combat-result h2{margin:0;font-size:22px;color:#e4cf91}
-.combat-result p{margin:0;color:#a9bcba;font-size:12px}
-.combat-result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.combat-result-grid>div{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid #30474f;background:#0f2228}
+.combat-waiting{display:flex;align-items:center;gap:10px;margin-top:6px;padding:7px 12px;border:1px solid #30474f;color:#c9d8d4}
+.combat-waiting>div{display:flex;flex-direction:column;gap:3px}
+.combat-waiting strong{font-size:11px}
+.combat-waiting small{color:#7d989c;font-size:9px}
+.combat-loader{width:16px;height:16px;flex:none;border:2px solid #3d5f66;border-top-color:#d7bb7b;border-radius:50%;animation:spin 1s linear infinite}
+.combat-result{display:flex;flex:none;flex-direction:column;gap:6px;margin-top:6px}
+.combat-result .section-kicker{font-size:8px;letter-spacing:1.6px}
+.combat-result h2{margin:0;font-size:15px;line-height:1.3;color:#e4cf91}
+.combat-result p{margin:0;color:#a9bcba;font-size:10px;line-height:1.5}
+.combat-result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:6px}
+.combat-result-grid>div{display:flex;flex-direction:column;gap:2px;padding:4px 8px;border:1px solid #30474f;background:#0f2228}
 .runway-loss .runway-stripes{display:flex;gap:3px;margin-top:4px}
 .runway-loss .runway-stripes i{display:block;width:18px;height:4px;background:#d7bb7b}
 .runway-loss .runway-stripes i.lost{background:#8a5b4f;position:relative}
 .runway-loss .runway-stripes i.lost:after{content:'';position:absolute;left:0;right:0;top:1px;height:1px;background:#2a1612;transform:rotate(-12deg)}
-.combat-result-grid span{color:#7d989c;font-size:10px}
-.combat-result-grid strong{color:#e6dcc4;font:600 24px 'Rajdhani',sans-serif}
-.combat-result .apply-button{align-self:flex-start;margin-top:6px}
+.combat-result-grid span{color:#7d989c;font-size:8px}
+.combat-result-grid strong{color:#e6dcc4;font:600 18px/1.2 'Rajdhani',var(--font-sans),sans-serif}
+.combat-result .apply-button{align-self:flex-start;margin-top:2px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes scan-pulse{0%{opacity:.8;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}}
 @keyframes contact-flash{0%{filter:brightness(3);opacity:1}100%{filter:brightness(1);opacity:.2}}

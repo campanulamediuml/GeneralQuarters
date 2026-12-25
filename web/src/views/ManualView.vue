@@ -222,6 +222,10 @@ onUnmounted(() => {
                 <tbody><tr v-for="(row, rowIndex) in block.rows" :key="rowIndex"><td v-for="(cell, cellIndex) in row" :key="cellIndex"><MarkdownText :text="cell" /></td></tr></tbody>
               </table>
             </div>
+            <!-- 单独成行的 ![说明](/站内路径)。图是仓库里的截图，和文字一起发布。 -->
+            <figure v-else-if="block.type === 'image'" class="manual-figure">
+              <img :src="block.src" :alt="block.alt" loading="lazy" />
+            </figure>
           </template>
         </div>
         <div v-else class="manual-empty">
@@ -290,6 +294,11 @@ onUnmounted(() => {
 .manual-table-wrap td{padding:9px 12px;border-top:1px solid #263e45;color:#9fb4b3}
 .manual-table-wrap tr:nth-child(even) td{background:#12262c66}
 .manual-table-wrap td strong{color:#d9c995}
+.manual-content .manual-figure{margin:16px 0 14px;padding:14px 18px;border:1px solid #314a52;background:radial-gradient(circle at 50% 0%,#17323be6,#0a191f);text-align:center}
+.manual-figure img{display:block;max-width:100%;height:auto;max-height:176px;margin:0 auto}
+/* 紧挨着的两张图并排（机场卡和水上飞机基地卡要对照着看），手机一屏放得下图和表。 */
+.manual-content .manual-figure:has(+.manual-figure),.manual-content .manual-figure+.manual-figure{display:inline-block;width:calc(50% - 7px);vertical-align:top}
+.manual-content .manual-figure+.manual-figure{margin-left:14px}
 .manual-empty{padding:100px 30px;text-align:center;color:#819c9f}
 .manual-empty strong{display:block;color:#d9e3df;font-size:18px}
 .manual-empty p{font-size:12px}

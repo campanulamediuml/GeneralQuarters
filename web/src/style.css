@@ -136,7 +136,7 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
 
 .task-drag-dock>.dock-attack-join{border-color:#a88c4d;background:#39362a;color:#f0d58d;font-size:9px}
 
-.aviation-command-deck{max-width:1800px;padding:14px 18px 16px}.aviation-command-deck .aviation-title{height:46px;margin-bottom:10px;border-bottom:1px solid #29434b}.aviation-command-deck .aviation-title h1{margin:3px 0 8px;font-size:23px;letter-spacing:1px}.aviation-title-status{display:flex;align-items:center;gap:12px;color:#91a8aa;font-size:10px}.aviation-title-status strong{padding:4px 8px;border:1px solid #4b676f;color:var(--gold);font-size:9px;font-weight:500}.aviation-command-deck>.air-selection-hint{margin-bottom:8px}.mission-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:minmax(120px,1fr) minmax(120px,1fr) 150px auto 150px 132px;grid-template-areas:"recon1 cap strike1" "recon2 landing strike2" "asw deck escort" "asw elevator escort" "ship hangar controls" "roster roster roster";gap:8px;height:calc(100vh - 250px);min-height:830px;margin:0}.mission-recon-1{grid-area:recon1}.mission-recon-2{grid-area:recon2}.mission-strike-1{grid-area:strike1}.mission-strike-2{grid-area:strike2}.mission-cap{grid-area:cap}.mission-asw{grid-area:asw}.mission-escort{grid-area:escort}.mission-deck{grid-area:deck}.mission-ship{grid-area:ship}.mission-hangar{grid-area:hangar}.mission-controls{grid-area:controls}.mission-roster{grid-area:roster}.mission-grid .air-task-lane{display:flex;flex-direction:column;min-height:0;overflow:hidden;border-color:#3c5962;background:linear-gradient(135deg,#173039e8,#0e2229e8);box-shadow:inset 0 0 35px #29464d22}.mission-grid .air-task-lane>header{flex:none;min-height:27px;padding:6px 9px;background:#10252b88}.mission-grid .air-task-lane>header span{font-size:11px;letter-spacing:.5px}.mission-grid .air-task-lane>header small{font-size:8px}.mission-grid .air-task-lane>p{margin:auto;padding:18px 8px;font-size:9px}.mission-grid .air-task-list{flex:1;min-height:0;gap:4px;padding:4px 6px;overflow:auto}.mission-grid .air-task{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px 8px;min-height:0;padding:6px 29px 6px 8px;border:0;background:#1b353d66}.mission-grid .air-task.prioritized{background:#4a452d88}.mission-grid .air-task-copy{min-width:0;gap:3px}.mission-grid .air-task-copy strong{overflow:hidden;font-size:10px;text-overflow:ellipsis;white-space:nowrap}.mission-grid .air-task-copy small{font-size:8px;line-height:1.35}.mission-grid .air-task-copy .air-task-phase{padding:1px 4px;font-size:8px}.mission-grid .air-task-counters{grid-column:1/-1;flex:none;gap:6px;padding-top:4px;overflow-x:auto;overflow-y:hidden}.mission-grid .air-task-counters>div{flex:0 0 84px}.mission-grid .air-task-counters>div>small{min-height:16px;margin-top:2px;font-size:7px;line-height:1.25}.mission-grid .air-task-counters>div>button{min-height:17px;margin-top:2px;padding:2px;font-size:7px}.mission-grid .task-priority{position:absolute;right:5px;bottom:4px;margin:0;font-size:7px}.mission-grid .task-flag{top:3px;right:3px;bottom:auto;width:23px;height:24px;border:1px solid #536168;background:#37464a;color:#9aa9a8;font-size:16px;line-height:1}.mission-grid .task-flag.active{border-color:var(--gold);background:var(--gold);color:#263136}.recon-task-dial{grid-column:2;grid-row:1;display:flex!important;flex-direction:row!important;align-items:center;gap:4px;min-width:68px}.recon-task-dial svg{width:42px;height:42px}.recon-task-dial path{fill:#b69a5477;stroke:#dfc577;stroke-width:1}.recon-task-dial circle{fill:none;stroke:#5c7478;stroke-width:1}.recon-task-dial circle:last-child{fill:#d7bb7b;stroke:none}.recon-task-dial>div{display:flex;flex-direction:column;gap:2px}.recon-task-dial b{color:var(--gold);font:600 12px 'Rajdhani',sans-serif}.recon-task-dial small{font-size:7px;white-space:nowrap}.mission-grid .air-storage-zone{display:flex;flex-direction:column;min-height:0;margin:0;overflow:hidden;border-color:#3c5962;background:#0e2229}.mission-grid .air-storage-zone>header{flex:none;min-height:27px;padding:4px 8px}.mission-grid .air-storage-zone>header h3{margin:2px 0 0 6px;font-size:11px}.mission-grid .air-storage-zone>header .section-kicker{font-size:7px;letter-spacing:1.3px}.mission-grid .air-storage-zone>header>strong{font-size:15px}.mission-grid .air-counter-grid{display:flex;flex:1;gap:6px;min-height:0;padding:5px;overflow:auto}.mission-grid .air-counter-item{flex:0 0 84px}.mission-grid .air-counter-item>.air-no-action{min-height:16px;margin-top:2px;padding:3px 2px;font-size:7px}.mission-grid .empty-air-zone{flex:1;min-height:85px}.mission-grid .empty-hangar{align-self:center;margin:auto}.mission-grid .return-hangar-button{flex:0 0 100px;width:100px;min-height:85px}.mission-grid .elevator-grid{display:flex;flex:none;gap:4px;padding:4px;overflow-x:auto;border-top:1px solid #2c444c}.mission-grid .elevator-card{flex:1 0 88px;min-height:28px;padding:3px 5px}.mission-grid .elevator-card>header{gap:4px}.mission-grid .elevator-card>header strong{font-size:8px;font-weight:500}.mission-grid .elevator-card>header span{padding:1px 3px;font-size:7px;white-space:nowrap}.mission-grid .elevator-card>p{display:inline;margin:3px 0 0;font-size:8px}.mission-grid .elevator-card>small{display:none}.mission-grid .elevator-aircraft-list{display:inline-flex;margin-left:4px}.mission-grid .elevator-aircraft-list span{padding:1px 2px;font-size:6px}.mission-ship{display:flex;align-items:center;gap:10px;min-width:0;padding:5px 9px;overflow:hidden;background:linear-gradient(110deg,#142b33,#0d2026)}.mission-ship>.ship-counter,.mission-ship>.airfield-badge{flex:0 0 112px;width:112px}.mission-ship>.airfield-counter{flex:0 0 126px;width:126px}.airfield-spec{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:4px;color:#8fa8a8;font-size:9px}.airfield-spec b{color:#d8c58d;font-weight:600}
+.aviation-command-deck{max-width:1800px;padding:14px 18px 16px}.aviation-command-deck .aviation-title{height:46px;margin-bottom:10px;border-bottom:1px solid #29434b}.aviation-command-deck .aviation-title h1{margin:3px 0 8px;font-size:23px;letter-spacing:1px}.aviation-title-status{display:flex;align-items:center;gap:12px;color:#91a8aa;font-size:10px}.aviation-title-status strong{padding:4px 8px;border:1px solid #4b676f;color:var(--gold);font-size:9px;font-weight:500}.aviation-command-deck>.air-selection-hint{margin-bottom:8px}.mission-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:minmax(120px,1fr) minmax(120px,1fr) 150px auto 150px 132px;grid-template-areas:"recon1 cap strike1" "recon2 landing strike2" "asw deck escort" "asw elevator escort" "ship hangar controls" "roster roster roster";gap:8px;height:calc(100vh - 250px);min-height:830px;margin:0}.mission-recon-1{grid-area:recon1}.mission-recon-2{grid-area:recon2}.mission-strike-1{grid-area:strike1}.mission-strike-2{grid-area:strike2}.mission-cap{grid-area:cap}.mission-asw{grid-area:asw}.mission-escort{grid-area:escort}.mission-deck{grid-area:deck}.mission-ship{grid-area:ship}.mission-hangar{grid-area:hangar}.mission-controls{grid-area:controls}.mission-roster{grid-area:roster}.mission-grid .air-task-lane{display:flex;flex-direction:column;min-height:0;overflow:hidden;border-color:#3c5962;background:linear-gradient(135deg,#173039e8,#0e2229e8);box-shadow:inset 0 0 35px #29464d22}.mission-grid .air-task-lane>header{flex:none;min-height:27px;padding:6px 9px;background:#10252b88}.mission-grid .air-task-lane>header span{font-size:11px;letter-spacing:.5px}.mission-grid .air-task-lane>header small{font-size:8px}.mission-grid .air-task-lane>p{margin:auto;padding:18px 8px;font-size:9px}.mission-grid .air-task-list{flex:1;min-height:0;gap:4px;padding:4px 6px;overflow:auto}.mission-grid .air-task{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px 8px;min-height:0;padding:6px 29px 6px 8px;border:0;background:#1b353d66}.mission-grid .air-task.prioritized{background:#4a452d88}.mission-grid .air-task-copy{min-width:0;gap:3px}.mission-grid .air-task-copy strong{overflow:hidden;font-size:10px;text-overflow:ellipsis;white-space:nowrap}.mission-grid .air-task-copy small{font-size:8px;line-height:1.35}.mission-grid .air-task-copy .air-task-phase{padding:1px 4px;font-size:8px}.mission-grid .air-task-counters{grid-column:1/-1;flex:none;gap:6px;padding-top:4px;overflow-x:auto;overflow-y:hidden}.mission-grid .air-task-counters>div{flex:0 0 84px}.mission-grid .air-task-counters>div>small{min-height:16px;margin-top:2px;font-size:7px;line-height:1.25}.mission-grid .air-task-counters>div>button{min-height:17px;margin-top:2px;padding:2px;font-size:7px}.mission-grid .task-priority{position:absolute;right:5px;bottom:4px;margin:0;font-size:7px}.mission-grid .task-flag{top:3px;right:3px;bottom:auto;width:23px;height:24px;border:1px solid #536168;background:#37464a;color:#9aa9a8;font-size:16px;line-height:1}.mission-grid .task-flag.active{border-color:var(--gold);background:var(--gold);color:#263136}.recon-task-dial{grid-column:2;grid-row:1;display:flex!important;flex-direction:row!important;align-items:center;gap:4px;min-width:68px}.recon-task-dial svg{width:42px;height:42px}.recon-task-dial path{fill:#b69a5477;stroke:#dfc577;stroke-width:1}.recon-task-dial circle{fill:none;stroke:#5c7478;stroke-width:1}.recon-task-dial circle:last-child{fill:#d7bb7b;stroke:none}.recon-task-dial>div{display:flex;flex-direction:column;gap:2px}.recon-task-dial b{color:var(--gold);font:600 12px 'Rajdhani',sans-serif}.recon-task-dial small{font-size:7px;white-space:nowrap}.mission-grid .air-storage-zone{display:flex;flex-direction:column;min-height:0;margin:0;overflow:hidden;border-color:#3c5962;background:#0e2229}.mission-grid .air-storage-zone>header{flex:none;min-height:27px;padding:4px 8px}.mission-grid .air-storage-zone>header h3{margin:2px 0 0 6px;font-size:11px}.mission-grid .air-storage-zone>header .section-kicker{font-size:7px;letter-spacing:1.3px}.mission-grid .air-storage-zone>header>strong{font-size:15px}.mission-grid .air-counter-grid{display:flex;flex:1;gap:6px;min-height:0;padding:5px;overflow:auto}.mission-grid .air-counter-item{flex:0 0 84px}.mission-grid .air-counter-item>.air-no-action{min-height:16px;margin-top:2px;padding:3px 2px;font-size:7px}.mission-grid .empty-air-zone{flex:1;min-height:85px}.mission-grid .empty-hangar{align-self:center;margin:auto}.mission-grid .return-hangar-button{flex:0 0 100px;width:100px;min-height:85px}.mission-grid .elevator-grid{display:flex;flex:none;gap:4px;padding:4px;overflow-x:auto;border-top:1px solid #2c444c}.mission-grid .elevator-card{flex:1 0 88px;min-height:28px;padding:3px 5px}.mission-grid .elevator-card>header{gap:4px}.mission-grid .elevator-card>header strong{font-size:8px;font-weight:500}.mission-grid .elevator-card>header span{padding:1px 3px;font-size:7px;white-space:nowrap}.mission-grid .elevator-card>p{display:inline;margin:3px 0 0;font-size:8px}.mission-grid .elevator-card>small{display:none}.mission-grid .elevator-aircraft-list{display:inline-flex;margin-left:4px}.mission-grid .elevator-aircraft-list span{padding:1px 2px;font-size:6px}.mission-ship{display:flex;align-items:center;gap:10px;min-width:0;padding:5px 9px;overflow:hidden;background:linear-gradient(110deg,#142b33,#0d2026)}.mission-ship>.ship-counter,.mission-ship>.airfield-badge{flex:0 0 112px;width:112px}.mission-ship>.airfield-counter{flex:0 0 126px;width:126px}
 .roster-airfield{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:80px;width:100%;border:1px solid #cbbf7e;background:linear-gradient(145deg,#d9d2a3,#a9a071);color:#2b2a1c}
 .roster-airfield b{font:600 12px var(--font-sans),sans-serif}
 .roster-airfield small{font-size:9px;opacity:.7}
@@ -440,18 +440,20 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
 .map-flight-task:hover>rect{stroke:var(--gold)}
 .map-flight-task.selected>rect{stroke:var(--gold);stroke-width:2;filter:drop-shadow(0 0 5px #d7bb7b)}
 .map-ground-task:hover>rect,.map-ground-task.selected>rect{stroke:#f7e7a8;stroke-width:2}
-.map-air-workbench{position:absolute;top:10px;left:12px;z-index:8;width:min(400px,calc(100% - 24px));border:1px solid #536d75;background:linear-gradient(115deg,#172a30f5,#233a40f5);box-shadow:0 14px 40px #0009;color:#c9d8d5}
-.map-air-workbench>header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:1px solid #385058}
-.map-air-workbench h2{margin:3px 0 2px;font-size:15px}
-.map-air-workbench header small{display:block;color:#8ba4a6;font-size:10px}
-.map-air-workbench .fleet-workbench-actions button{padding:3px 9px;font-size:18px}
-.air-task-detail{padding:10px 12px}
-.air-task-detail dl{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin:0 0 9px;font-size:11px}
+/* 卡片不越过左下角的"战局 / 房间"条（top 10 + 条高 34、条距底 12 + 间距 8）：内容再多也只在卡内滚动，标题栏不动。 */
+.map-air-workbench{position:absolute;top:10px;left:12px;z-index:8;display:flex;flex-direction:column;width:min(400px,calc(100% - 24px));max-height:calc(100% - 64px);border:1px solid #536d75;background:linear-gradient(115deg,#172a30f5,#233a40f5);box-shadow:0 14px 40px #0009;color:#c9d8d5}
+.map-air-workbench>header{display:flex;flex:none;align-items:flex-start;justify-content:space-between;gap:10px;padding:6px 10px;border-bottom:1px solid #385058}
+.map-air-workbench h2{margin:2px 0 1px;font-size:12px}
+.map-air-workbench header small{display:block;color:#8ba4a6;font-size:8px}
+.map-air-workbench .fleet-workbench-actions button{padding:1px 7px;font-size:14px}
+.air-task-detail{flex:1 1 auto;min-height:0;padding:8px 10px;overflow-y:auto;overscroll-behavior:contain}
+.air-task-detail::-webkit-scrollbar-thumb{background:#73939b}
+.air-task-detail dl{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;margin:0 0 6px;font-size:9px;line-height:1.4}
 .air-task-detail dl>div{display:contents}
-.air-task-detail dt{color:#7e9799;font-size:10px}
-.air-task-detail dd{margin:0;color:#d3e0dc}
-.air-task-radio-note{margin:0 0 9px;color:#89a3a5;font-size:10px}
-.air-task-night-warning{margin:0 0 9px;padding:5px 7px;border:1px solid #a4553f;background:#2a1512;color:#f0a58c;font-size:10px;cursor:pointer;text-align:left}.air-task-night-warning:hover{border-color:#d98b6d;color:#ffd2bf}
+.air-task-detail dt{color:#7e9799;font-size:8px}
+.air-task-detail dd{margin:0;color:#d3e0dc;overflow-wrap:anywhere}
+.air-task-radio-note{margin:0 0 6px;color:#89a3a5;font-size:8px;line-height:1.4}
+.air-task-night-warning{margin:0 0 6px;padding:3px 6px;border:1px solid #a4553f;background:#2a1512;color:#f0a58c;font-size:8px;line-height:1.4;cursor:pointer;text-align:left}.air-task-night-warning:hover{border-color:#d98b6d;color:#ffd2bf}
 .strike-eta-modal{width:min(420px,100%)}
 .strike-eta-rows{margin:18px 0 14px;display:flex;flex-direction:column;gap:8px}
 .strike-eta-rows>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid #2a4148;background:#0b1b20}
@@ -459,17 +461,18 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
 .strike-eta-rows dd{margin:0;font:600 17px/1 'Rajdhani',sans-serif;color:#e5ddc8;letter-spacing:1.5px}
 .strike-eta-night{margin:0 0 16px;padding:8px 10px;border:1px solid #a4553f;background:#2a1512;color:#f0a58c;font-size:11px;line-height:1.7}
 .strike-eta-note{margin:0 0 16px;padding:8px 10px;border:1px solid #2a4148;background:#0b1b20;color:#8ba4a6;font-size:11px;line-height:1.7}
-.air-task-detail footer{display:flex;flex-wrap:wrap;gap:6px}
-.air-task-detail footer button{flex:1;min-width:88px;padding:6px 8px;border:1px solid #557078;background:#142a31;color:#b7ccca;font-size:10px}
+.air-task-detail footer{display:flex;flex-wrap:wrap;gap:5px}
+.air-task-detail footer button{flex:1;min-width:0;padding:4px 6px;border:1px solid #557078;background:#142a31;color:#b7ccca;font-size:9px}
 .air-task-detail footer button:hover:not(:disabled){border-color:var(--gold);color:var(--gold)}
 .air-task-detail footer button:disabled{opacity:.5;cursor:not-allowed}
 /* 编队详情里的飞机卡：一张卡 = 一个"机型 + 状态 + 剩余航程"分组，
    下面是型号 × 数量与各自航程。以前编队只写一个合计航程，几批升空的油量差别看不见。 */
-.air-task-model-grid{display:flex;flex-wrap:wrap;gap:10px 8px;margin:0 0 10px}
-.air-task-model{width:112px;min-width:0}
-.air-task-model .air-counter{width:100%;height:auto;margin:0;cursor:default}
+.air-task-model-grid{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+/* 算子卡和航空界面里一样大（84px 的 2/3）：以前在这张卡里被拉到 112px 宽，比别处大一倍。 */
+.air-task-model{width:56px;min-width:0}
+.air-task-model .air-counter{width:84px;height:85px;margin:0;zoom:.6667;cursor:default}
 .air-task-model.returning .air-counter{border-color:#b8784e}
-.air-task-loadout{margin-top:3px;color:#9fb6b0;font-size:9px;line-height:1.3;text-align:center;white-space:nowrap}
+.air-task-loadout{overflow:hidden;margin-top:2px;color:#9fb6b0;font-size:8px;line-height:1.3;text-align:center;text-overflow:ellipsis;white-space:nowrap}
 .lane-departed-hint{display:block;margin-top:8px;color:#83a2a4;font-size:9px}
 
 /* 缩放到头时按钮置灰：cursor 用 default 而不是全局 disabled 的 wait，端点不是"正在等" */
@@ -834,7 +837,7 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .mission-roster .counter-payload,.aviation-mode .mission-ship .counter-payload{font-size:14px}
 .aviation-mode .mission-ship{gap:6px;padding:2px 6px}
 .aviation-mode .mission-ship>.ship-counter{flex-basis:126px}
-.aviation-mode .mission-ship .ship-counter figcaption{padding-top:3px;font-size:10px}
+.aviation-mode .mission-ship .ship-counter figcaption{padding-top:3px;font-size:16px;line-height:18px}
 .aviation-mode .mission-ship .carrier-current-info .hangar-meter{margin-top:4px}
 .aviation-mode .mission-ship .carrier-current-info .carrier-operation{margin-top:4px;padding-top:4px}
 .task-drag-dock{left:76px;right:8px;top:8px;grid-template-columns:repeat(4,minmax(90px,1fr));max-height:calc(100dvh - 16px);overflow:auto}
@@ -869,10 +872,11 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .hangar-selection-count{font-size:7px}
 .hangar-selection-count b{font-size:10px}
 .hangar-selection-tools button{font-size:7px}
-.mission-roster .ship-counter figcaption{font-size:10px}
+/* 舰名字号由下面 .command-layout .ship-counter figcaption 统一给；这里只把行高锁成和舰队面板一样，三处兵牌一样高。 */
+.mission-roster .ship-counter figcaption{line-height:18px}
 
 .mission-grid .air-counter-item,.mission-grid .air-task-counters>div,.mission-grid .fleet-landing-list>div{zoom:.6667}
-.mission-roster .ship-counter,.aviation-mode .mission-ship>.ship-counter{zoom:.5}
+.mission-roster .ship-counter,.aviation-mode .mission-ship>.ship-counter{zoom:.46}
 .mission-roster .airfield-counter,.aviation-mode .mission-ship>.airfield-counter{zoom:.6667}
 .mission-roster .airfield-counter{margin:auto;pointer-events:none}
 .aviation-mode .mission-ship>.airfield-counter{flex-basis:84px}
@@ -881,8 +885,6 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .mission-ship .hangar-meter strong{font-size:12px}
 .mission-ship .carrier-current-info>header{flex-wrap:wrap;gap:4px}
 .mission-ship .carrier-current-info>header h2{flex-basis:100%;font-size:10px;line-height:1.2}
-.mission-ship .airfield-spec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px;margin-top:3px;font-size:7px;line-height:1.25}
-.mission-ship .airfield-spec span{min-width:0;white-space:nowrap}
 .aviation-mode .mission-elevator .elevator-card{min-width:0;flex:1 1 0}
 
 .game-header.map-game-header{height:42px;min-height:42px;padding:0 8px;gap:8px;flex:none}
@@ -915,7 +917,9 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .fullscreen-settings-button{padding:9px 14px}
 .fullscreen-error{color:#e6a08c}
 
-.command-layout .ship-counter{flex-shrink:0;width:126px;zoom:.5}
+/* 兵牌整体缩到 46%（原来 50%），舰名用 16px：缩完约 7.4px，比原来的 5px 大了将近一半。
+   舰队面板的行高 --fleet-card-row 是按这两个数算的（见下面"舰队面板"那段注释），一起改。 */
+.command-layout .ship-counter{flex-shrink:0;width:126px;zoom:.46}
 .command-layout .counter-face{height:105px}
 .command-layout .counter-top{height:25px;padding:2px 5px}
 .command-layout .counter-top>strong{font-size:20px}
@@ -928,7 +932,7 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .command-layout .counter-payload{min-width:19px;padding:1px 3px;font-size:14px}
 .command-layout .counter-bottom{height:25px;padding:1px 5px;font-size:14px}
 .command-layout .counter-bottom strong{font-size:14px}
-.command-layout .ship-counter figcaption{padding:3px 2px 0;font-size:10px}
+.command-layout .ship-counter figcaption{padding:3px 2px 0;font-size:16px}
 .command-layout .manager-counter-grid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:5px;padding:8px}
 
 /* —— 舰队面板：头部固定，兵牌区最高两行 ——
@@ -936,18 +940,28 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
    标题和操作按钮也会跟着滚出视野。现在面板自己不滚，头部 flex:none 钉住，滚动交给下面的内容区。
    两行的高度不是拍脑袋的数，是按兵牌的最终尺寸算的——面板里兵牌的尺寸由上面
    .command-layout .counter-face / .ship-counter 那组规则决定（不是面板自己那条）：
-   卡面 105 + 舰名行（上边距 3 + 行高 14）= 122，乘 zoom .5 得 61，加上下各 3px 的留白 = 67 一行。
+   卡面 105 + 舰名行（上边距 3 + 行高 18）= 126，乘 zoom .46 得 58，加上下各 3px 的留白 = 64 一行。
    按钮高度在这里钉死，不让它跟着内容走：按钮那条 2px 的透明边框在整体缩放下会被取整成 1px 厚
    （实测 zoom .82 时一行只有 65.4px），厚度还随缩放比变，两行的高度就对不上了。
    改那边的尺寸时这里要一起改。max-height 里多出的 3px 是行间距、8px 是内容区上下内边距。
    舰名行高也在这里锁死：安卓和桌面的字体行高不同，不锁的话恰好两行时也会差出一两像素、白冒出一条滚动条。 */
-:is(.map-fleet-workbench,.enemy-fleet-workbench){--fleet-card-row:67px;display:flex;flex-direction:column;overflow:hidden}
+:is(.map-fleet-workbench,.enemy-fleet-workbench){--fleet-card-row:64px;display:flex;flex-direction:column;overflow:hidden}
 :is(.map-fleet-workbench,.enemy-fleet-workbench)>header{flex:none}
-:is(.map-fleet-workbench,.enemy-fleet-workbench) .ship-counter figcaption{line-height:14px}
+:is(.map-fleet-workbench,.enemy-fleet-workbench) .ship-counter figcaption{line-height:18px}
 :is(.map-fleet-workbench,.enemy-fleet-workbench) .fleet-counter-button{display:flex;align-items:center;justify-content:center;height:var(--fleet-card-row)}
 :is(.map-fleet-workbench,.enemy-fleet-workbench) :is(.fleet-counter-grid,.enemy-damage-list){flex:0 1 auto;min-height:0;overflow-y:auto;max-height:calc(var(--fleet-card-row) * 2 + 3px + 8px)}
 /* 全局滚动条 thumb 是 #345057，落在面板的深色底上几乎看不见；这里提亮，让人看得出兵牌没显示完。 */
 :is(.map-fleet-workbench,.enemy-fleet-workbench) :is(.fleet-counter-grid,.enemy-damage-list)::-webkit-scrollbar-thumb{background:#73939b}
+
+/* —— 舰队面板的“查看损伤”：一行排 2–3 艘船 ——
+   以前一艘船占一整行（船名、生命值条、数值、损伤标签从左到右排），45 艘的大编队要滚很久。
+   现在一艘船是一张窄卡：上面一行是船名和生命数值，下面依次是生命值条和损伤标签。
+   最窄 300px：面板 1000px 左右时排 3 张，再窄就 2 张。 */
+:is(.map-fleet-workbench,.enemy-fleet-workbench) .enemy-damage-list{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+:is(.map-fleet-workbench,.enemy-fleet-workbench) .enemy-damage-row{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:5px 8px}
+:is(.map-fleet-workbench,.enemy-fleet-workbench) .enemy-damage-row>:is(.enemy-damage-name,.enemy-damage-value){grid-row:1}
+:is(.map-fleet-workbench,.enemy-fleet-workbench) .enemy-damage-value{grid-column:2}
+:is(.map-fleet-workbench,.enemy-fleet-workbench) .enemy-damage-row>:is(.enemy-damage-hp,.enemy-damage-badges){grid-column:1/-1}
 
 /* —— 航空面板存储区的标题栏：飞行甲板 / 升降机两栏和任务卡同一个样子 ——
    以前这两栏是另一种标题：金色的英文小标（FLIGHT DECK / ELEVATOR）+ 加粗的大标题 + 母舰名 + 金色大数字，
