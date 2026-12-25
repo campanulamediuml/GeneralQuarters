@@ -93,6 +93,8 @@ watch(zoom, (value) => {
   }
 })
 const mapElement = ref<SVGSVGElement>()
+// 海图外面那层，拖动时的尺寸和位移都写在它上（原因见“拖动期间不重排”）。
+const gestureElement = ref<HTMLElement>()
 const ghostElement = ref<SVGGElement>()
 const draggedUnit = ref<FleetGroup>()
 const dragging = ref(false)
@@ -488,22 +490,24 @@ function adjustZoom(direction: number) {
 
 // —— 拖动期间不重排 ——
 // viewBox 一变，浏览器就把整张海图里的节点全部标记重排（失效原因记的是 “SVG changed”），其中格子坐标文字最贵：
-// 马里亚纳 5340 格，一次约 150ms（8 倍 CPU 节流下），手指每动一下都要来一遍，拖起来只有几帧。
-// 所以单指拖动期间不去动 viewBox：把海图元素撑到容器的 3 倍、viewBox 一次换成同样 3 倍大的“手势窗口”，
-// 手指移动只用 CSS transform 挪这个元素（合成层自己处理，主线程不重排）；松手时才把窗口正中真正看到的那一块写回相机。
+// 马里亚纳 5340 格，一次 40–150ms（看设备），手指每动一下都要来一遍，拖起来只有几帧。
+// 所以单指拖动期间不去动 viewBox：把海图外面那层 .map-gesture 撑到容器的 3 倍、viewBox 一次换成同样 3 倍大的“手势窗口”，
+// 手指移动只用 CSS transform 挪这一层（合成层自己处理，主线程不重排）；松手时才把窗口正中真正看到的那一块写回相机。
 // 拖到窗口边上时把窗口挪到当前位置再接着拖，中间重排一次。
-// 手指位移直接写进海图元素的 transform，不走响应式：每个 pointermove 都让这个组件重渲染一遍
-// （马里亚纳 5000 多格）本身就要十几毫秒，而变的只是海图根元素的一个样式。
+// 位移必须写在外层这层普通 HTML 元素上，不能写在 <svg> 自己身上：安卓 WebView（实测 143）里改 SVG 根元素的 transform
+// 照样会把整张海图重排一遍（48ms 一次，和改 viewBox 一样贵），桌面 Chromium 上却不会——第一版就写在了 <svg> 上，电脑上流畅、手机上没变。
+// 手指位移直接写进这层的 transform，不走响应式：每个 pointermove 都让这个组件重渲染一遍
+// （马里亚纳 5000 多格）本身就要十几毫秒，而变的只是一个样式。
 let gestureShift: ScreenPoint = { x: 0, y: 0 }
 
 function setGestureShift(x: number, y: number, pxRatio = 1) {
   gestureShift = { x, y }
   // 手指位移是屏幕像素，transform 的 px 却是缩放前的布局像素（整页有 zoom 时比屏幕像素长），先取整到设备像素（文字不发虚）再换算。
   const dpr = window.devicePixelRatio || 1
-  mapElement.value?.style.setProperty('transform', `translate(${Math.round(x * dpr) / dpr / pxRatio}px, ${Math.round(y * dpr) / dpr / pxRatio}px)`)
+  gestureElement.value?.style.setProperty('transform', `translate(${Math.round(x * dpr) / dpr / pxRatio}px, ${Math.round(y * dpr) / dpr / pxRatio}px)`)
 }
 
-// 手势期间海图元素的样式：撑到容器的 3 倍并居中，位置只用 transform 表达（transform 由 setGestureShift 直接写）。
+// 手势期间外层这层的样式：撑到容器的 3 倍并居中，位置只用 transform 表达（transform 由 setGestureShift 直接写）。
 const gestureStyle = computed<CSSProperties | undefined>(() => {
   if (!gestureWindow.value) return undefined
   return {
@@ -742,7 +746,7 @@ function commitGestureWindow(state: MapPanState) {
   }
   gestureWindow.value = null
   // 样式绑定的属性由响应式那侧收回去，transform 是自己写的，自己清。
-  mapElement.value?.style.removeProperty('transform')
+  gestureElement.value?.style.removeProperty('transform')
   gestureShift = { x: 0, y: 0 }
 }
 
@@ -1353,9 +1357,11 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
     <button class="map-zoom-value" aria-label="地图缩放复位" @click="applyZoom(1)">{{ Math.round(zoom * 100) }}%</button>
     <button aria-label="放大地图" :disabled="zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]" @click="adjustZoom(1)">+</button>
   </div>
-  <!-- 摄像机层：+ / − 只改 viewBox，拖动地图改 viewBox 原点；滚轮不再改变缩放。 -->
+  <!-- 摄像机层：+ / − 只改 viewBox，滚轮不再改变缩放。
+       拖动地图时不动 viewBox，改为挪外面这层 .map-gesture（见脚本里“拖动期间不重排”那段）：位移不能写在 <svg> 自己身上。 -->
   <div class="map-scroll">
-  <svg ref="mapElement" class="hex-map" :class="{ panning: mousePanning, night: props.night }" :style="gestureStyle" :viewBox="viewBox" :data-zoom="zoom.toFixed(1)" role="img" aria-label="沙盒海图" @pointerdown.capture="startMapPointer" @pointerdown="startMapPan" @click.capture="onMapClickCapture">
+  <div ref="gestureElement" class="map-gesture" :style="gestureStyle">
+  <svg ref="mapElement" class="hex-map" :class="{ panning: mousePanning, night: props.night }" :viewBox="viewBox" :data-zoom="zoom.toFixed(1)" role="img" aria-label="沙盒海图" @pointerdown.capture="startMapPointer" @pointerdown="startMapPan" @click.capture="onMapClickCapture">
   <defs>
     <!-- 天气图案符号：云朵 / 水滴 / 闪电。按 hex 半径 17 的坐标系画，使用时整体缩放。 -->
     <symbol id="wx-cloud" overflow="visible">
@@ -1678,6 +1684,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
       />
     </g>
   </svg>
+  </div>
   </div>
 </template>
 

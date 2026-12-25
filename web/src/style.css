@@ -398,11 +398,13 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
 .coastal-fortified{color:#fb923c!important}
 
 /* —— 地图摄像机层 —— 缩放条钉在 .map-canvas 这一层，地图本身由 SVG viewBox 平移/缩放。
-   这样滚轮不会缩放，也不会撑出滚动条；拖动空白海图就能挪视角。 */
+   这样滚轮不会缩放，也不会撑出滚动条；拖动空白海图就能挪视角。
+   .map-gesture 是海图外面的一层，平时和 .map-scroll 一样大；拖动海图时它被撑到 3 倍并用 transform 挪（位移不能写在 SVG 自己身上）。 */
 .map-canvas,.map-command-layout .map-canvas{display:block;overflow:hidden}
 .map-canvas>.map-scroll{position:absolute;inset:0;display:block;overflow:hidden;overscroll-behavior:none}
-.map-canvas>.map-scroll>.hex-map{display:block;width:100%;height:100%;min-width:0;max-height:none;margin:0;padding:0;cursor:grab;touch-action:none}
-.map-canvas>.map-scroll>.hex-map.panning{cursor:grabbing}
+.map-canvas>.map-scroll>.map-gesture{position:absolute;inset:0;display:block}
+.map-canvas>.map-scroll>.map-gesture>.hex-map{display:block;width:100%;height:100%;min-width:0;max-height:none;margin:0;padding:0;cursor:grab;touch-action:none}
+.map-canvas>.map-scroll>.map-gesture>.hex-map.panning{cursor:grabbing}
 
 /* —— 敌军接触标记按阵营着色 ——
    以前 contact-1/2/3 一律是粉红，于是"敌方是美军"时地图上也画成粉的，
