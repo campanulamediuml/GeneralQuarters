@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import type { CSSProperties } from 'vue'
 import type { AirTask, DistanceReference, EnemyAirContact, GameMap, Order, ReconSector, Submarine, SubmarineBattle, Unit, Wreckage } from '../types'
 import { contactCapitalsLabel, contactSizeLabel, fleetOrder, fleetTypeLabel, type FleetGroup } from '../fleet'
 import { aircraftPictureURL, shipMaskURL } from '../silhouette-masks'
@@ -150,7 +151,12 @@ function viewForZoom(level: number): Camera {
 // 地图用 viewBox 当摄像机：缩放只改视野大小，拖动只改视野原点。
 // 这样不再靠改 SVG 的 width 撑出滚动条，观战页和游戏页的手感可以对齐。
 const camera = ref<Camera>(viewForZoom(zoom.value))
-const viewBox = computed(() => `${camera.value.x} ${camera.value.y} ${camera.value.w} ${camera.value.h}`)
+// 单指拖动期间 viewBox 换成“手势窗口”（见下面“拖动期间不重排”那段），平时就是相机。
+const gestureWindow = ref<Camera | null>(null)
+const viewBox = computed(() => {
+  const view = gestureWindow.value || camera.value
+  return `${view.x} ${view.y} ${view.w} ${view.h}`
+})
 const selectedMoves = computed(() => new Set(props.selectedUnit?.legal_moves || []))
 // 已发现的敌方飞行编队按当前坐标分组。
 function enemyAirAt(coord: string) {
@@ -480,8 +486,57 @@ function adjustZoom(direction: number) {
   applyZoom(next)
 }
 
-const mapPanning = ref(false)
-let mapPanState: { startX: number; startY: number; cameraX: number; cameraY: number; scaleX: number; scaleY: number; moved: boolean } | null = null
+// —— 拖动期间不重排 ——
+// viewBox 一变，浏览器就把整张海图里的节点全部标记重排（失效原因记的是 “SVG changed”），其中格子坐标文字最贵：
+// 马里亚纳 5340 格，一次约 150ms（8 倍 CPU 节流下），手指每动一下都要来一遍，拖起来只有几帧。
+// 所以单指拖动期间不去动 viewBox：把海图元素撑到容器的 3 倍、viewBox 一次换成同样 3 倍大的“手势窗口”，
+// 手指移动只用 CSS transform 挪这个元素（合成层自己处理，主线程不重排）；松手时才把窗口正中真正看到的那一块写回相机。
+// 拖到窗口边上时把窗口挪到当前位置再接着拖，中间重排一次。
+// 手指位移直接写进海图元素的 transform，不走响应式：每个 pointermove 都让这个组件重渲染一遍
+// （马里亚纳 5000 多格）本身就要十几毫秒，而变的只是海图根元素的一个样式。
+let gestureShift: ScreenPoint = { x: 0, y: 0 }
+
+function setGestureShift(x: number, y: number, pxRatio = 1) {
+  gestureShift = { x, y }
+  // 手指位移是屏幕像素，transform 的 px 却是缩放前的布局像素（整页有 zoom 时比屏幕像素长），先取整到设备像素（文字不发虚）再换算。
+  const dpr = window.devicePixelRatio || 1
+  mapElement.value?.style.setProperty('transform', `translate(${Math.round(x * dpr) / dpr / pxRatio}px, ${Math.round(y * dpr) / dpr / pxRatio}px)`)
+}
+
+// 手势期间海图元素的样式：撑到容器的 3 倍并居中，位置只用 transform 表达（transform 由 setGestureShift 直接写）。
+const gestureStyle = computed<CSSProperties | undefined>(() => {
+  if (!gestureWindow.value) return undefined
+  return {
+    position: 'absolute',
+    left: '-100%',
+    top: '-100%',
+    width: '300%',
+    height: '300%',
+    willChange: 'transform',
+  }
+})
+
+// 鼠标拖动时才把光标换成 grabbing。光标是可继承属性，这个类一变，整棵海图的样式都要重算
+// （马里亚纳两万多个元素，按下、松手各两三百毫秒）；触屏没有光标，不加。
+const mousePanning = ref(false)
+type MapPanState = {
+  startX: number
+  startY: number
+  // 这一轮起点上视野的左上角（SVG 坐标）和视野大小
+  cameraX: number
+  cameraY: number
+  viewW: number
+  viewH: number
+  scaleX: number
+  scaleY: number
+  // 屏幕像素 ÷ 布局像素（整页的 zoom）
+  pxRatio: number
+  // 位移超过它就到了窗口边上：把窗口挪到当前位置再接着拖
+  limitX: number
+  limitY: number
+  moved: boolean
+}
+let mapPanState: MapPanState | null = null
 let mapPanLastMovedAt = 0
 
 type ScreenPoint = { x: number; y: number }
@@ -605,19 +660,40 @@ function startMapPan(event: PointerEvent) {
   const svg = mapElement.value
   const ctm = svg?.getScreenCTM()
   if (!svg || !ctm || !ctm.a || !ctm.d) return
+  const view = camera.value
   mapPanState = {
     startX: event.clientX,
     startY: event.clientY,
-    cameraX: camera.value.x,
-    cameraY: camera.value.y,
+    cameraX: view.x,
+    cameraY: view.y,
+    viewW: view.w,
+    viewH: view.h,
     scaleX: ctm.a,
     scaleY: ctm.d,
+    pxRatio: svg.getCTM()?.a ? ctm.a / svg.getCTM()!.a : 1,
+    // 海图元素是容器的 3 倍、正中那一块是容器：往一边最多拖一个容器宽度，再远容器就露出元素外面了。换算成屏幕像素（clientWidth 是缩放前的布局值，不能用），留一成余量。
+    limitX: svg.getBoundingClientRect().width * 0.9,
+    limitY: svg.getBoundingClientRect().height * 0.9,
     moved: false,
   }
-  mapPanning.value = true
+  mousePanning.value = event.pointerType === 'mouse'
   window.addEventListener('pointermove', moveMapPan)
   window.addEventListener('pointerup', endMapPan, { once: true })
   window.addEventListener('pointercancel', endMapPan, { once: true })
+}
+
+function openGestureWindow(state: MapPanState) {
+  // 地图整个都在视野里时拖不动，也就不用开窗口（省掉开头、结尾各一次重排）。
+  const map = fullView.value
+  if (state.viewW >= map.w && state.viewH >= map.h) return
+  gestureWindow.value = { x: state.cameraX - state.viewW, y: state.cameraY - state.viewH, w: state.viewW * 3, h: state.viewH * 3 }
+  setGestureShift(0, 0)
+}
+
+// 手指位移换算成海图的位移：视野比地图还大时居中不动，否则停在地图边上（和 clampCamera 同一套边界）。
+function panShiftWithin(delta: number, origin: number, viewSize: number, mapMin: number, mapSize: number, scale: number) {
+  if (viewSize >= mapSize) return 0
+  return Math.min(Math.max(delta, -(mapMin + mapSize - viewSize - origin) * scale), (origin - mapMin) * scale)
 }
 
 function moveMapPan(event: PointerEvent) {
@@ -626,18 +702,59 @@ function moveMapPan(event: PointerEvent) {
   const dx = event.clientX - state.startX
   const dy = event.clientY - state.startY
   if (!state.moved && Math.hypot(dx, dy) < 4) return
-  if (!state.moved) event.preventDefault()
-  state.moved = true
-  camera.value.x = state.cameraX - dx / state.scaleX
-  camera.value.y = state.cameraY - dy / state.scaleY
-  clampCamera()
+  if (!state.moved) {
+    event.preventDefault()
+    state.moved = true
+    openGestureWindow(state)
+  }
+  // 地图整个都在视野里时没开窗口，也就不用跟手。
+  if (!gestureWindow.value) return
+  const map = fullView.value
+  setGestureShift(
+    panShiftWithin(dx, state.cameraX, state.viewW, map.x, map.w, state.scaleX),
+    panShiftWithin(dy, state.cameraY, state.viewH, map.y, map.h, state.scaleY),
+    state.pxRatio,
+  )
+  if (Math.abs(gestureShift.x) > state.limitX || Math.abs(gestureShift.y) > state.limitY) recenterGestureWindow(state, event)
+}
+
+// 拖到了窗口边上：现在看到的这一块成为新窗口的正中，位移从头算，画面不动。
+function recenterGestureWindow(state: MapPanState, event: PointerEvent) {
+  state.cameraX -= gestureShift.x / state.scaleX
+  state.cameraY -= gestureShift.y / state.scaleY
+  state.startX = event.clientX
+  state.startY = event.clientY
+  gestureWindow.value = { x: state.cameraX - state.viewW, y: state.cameraY - state.viewH, w: state.viewW * 3, h: state.viewH * 3 }
+  setGestureShift(0, 0)
+}
+
+// 海图元素被手指挪动了多少，窗口正中看到的就偏出去多少：这一块写回相机，海图元素恢复原样。两处在同一次渲染里完成，画面不动。
+function commitGestureWindow(state: MapPanState) {
+  const win = gestureWindow.value
+  if (win) {
+    camera.value = {
+      x: win.x + win.w / 3 - gestureShift.x / state.scaleX,
+      y: win.y + win.h / 3 - gestureShift.y / state.scaleY,
+      w: win.w / 3,
+      h: win.h / 3,
+    }
+    clampCamera()
+  }
+  gestureWindow.value = null
+  // 样式绑定的属性由响应式那侧收回去，transform 是自己写的，自己清。
+  mapElement.value?.style.removeProperty('transform')
+  gestureShift = { x: 0, y: 0 }
 }
 
 function endMapPan() {
-  if (!mapPanState) return
-  if (mapPanState.moved) mapPanLastMovedAt = performance.now()
+  const state = mapPanState
+  if (!state) return
+  if (state.moved) {
+    mapPanLastMovedAt = performance.now()
+    commitGestureWindow(state)
+  }
   mapPanState = null
-  mapPanning.value = false
+  mousePanning.value = false
   window.removeEventListener('pointermove', moveMapPan)
   window.removeEventListener('pointerup', endMapPan)
   window.removeEventListener('pointercancel', endMapPan)
@@ -1238,7 +1355,7 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
   </div>
   <!-- 摄像机层：+ / − 只改 viewBox，拖动地图改 viewBox 原点；滚轮不再改变缩放。 -->
   <div class="map-scroll">
-  <svg ref="mapElement" class="hex-map" :class="{ panning: mapPanning, night: props.night }" :viewBox="viewBox" :data-zoom="zoom.toFixed(1)" role="img" aria-label="沙盒海图" @pointerdown.capture="startMapPointer" @pointerdown="startMapPan" @click.capture="onMapClickCapture">
+  <svg ref="mapElement" class="hex-map" :class="{ panning: mousePanning, night: props.night }" :style="gestureStyle" :viewBox="viewBox" :data-zoom="zoom.toFixed(1)" role="img" aria-label="沙盒海图" @pointerdown.capture="startMapPointer" @pointerdown="startMapPan" @click.capture="onMapClickCapture">
   <defs>
     <!-- 天气图案符号：云朵 / 水滴 / 闪电。按 hex 半径 17 的坐标系画，使用时整体缩放。 -->
     <symbol id="wx-cloud" overflow="visible">
