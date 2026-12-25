@@ -969,7 +969,8 @@ function operationName(carrier: CarrierAirStatus) {
       </section>
 
       <section v-if="selectedCarrier" class="air-storage-zone flight-deck-zone mission-deck" :class="{ 'drop-active': dragOver === 'deck' }" data-deck-zone :data-carrier-id="selectedCarrier.unit_id" @dragover.prevent="dragOver = 'deck'" @dragleave="dragOver = ''" @drop.prevent="liftToDeck">
-        <header><div><span class="section-kicker">{{ isSeaplaneBase(selectedCarrier) ? 'SEAPLANE BASE' : isAirfield(selectedCarrier) ? 'RUNWAY' : 'FLIGHT DECK' }}</span><h3>{{ isSeaplaneBase(selectedCarrier) ? '水上起降 / 待回收' : isAirfield(selectedCarrier) ? '跑道 / 待回收' : '飞行甲板 / 待回收' }} · {{ selectedCarrier.name }}</h3></div><strong>{{ deckUsageText(selectedCarrier) }}</strong></header>
+        <!-- 标题栏和任务卡（"转场""空中侦察"）是同一种：左边栏名、右边数量，都是灰色小字，不带英文小标和母舰名。 -->
+        <header><span>{{ isSeaplaneBase(selectedCarrier) ? '水上起降' : isAirfield(selectedCarrier) ? '跑道' : '飞行甲板' }}</span><small>{{ deckUsageText(selectedCarrier) }}</small></header>
         <div class="air-counter-grid">
           <div v-for="stack in aircraftStacks('deck')" :key="stack.aircraft.id" class="air-counter-item" :data-aircraft-id="stack.aircraft.id" :data-status="stack.aircraft.status" :data-stack-count="stack.ids.length">
             <AircraftCounter :aircraft="stack.aircraft" :stack-count="stack.ids.length" :player-faction="playerFaction" :class="{ selected: stack.ids.some((id) => selectedIDs.includes(id)), selectable: stack.aircraft.status !== 'recovery' }" :draggable="stack.aircraft.status !== 'recovery'" @click="stack.aircraft.status !== 'recovery' && selectCounter(stack.aircraft, stack.ids)" @toggle-cycle="toggleCycle(stack.aircraft, stack.ids)" @pointerdown="stack.aircraft.status !== 'recovery' && startPointerDrag(stack.aircraft, $event, stack.ids)" @dragstart="stack.aircraft.status !== 'recovery' && startDrag(stack.aircraft, $event, stack.ids)" @dragend="endDrag" />
@@ -996,7 +997,7 @@ function operationName(carrier: CarrierAirStatus) {
       <!-- 升降机单独一栏：飞机在提升/下降时既不挂在甲板上也不在机库里，
            玩家要能一眼看出"这部升降机在往上还是往下、上面是谁"。 -->
       <section v-if="selectedCarrier && elevatorRowVisible" class="air-storage-zone elevator-zone mission-elevator" :data-carrier-id="selectedCarrier.unit_id">
-        <header><div><span class="section-kicker">ELEVATOR</span><h3>升降机 · {{ selectedCarrier.name }}</h3></div><strong>{{ aircraftAt('elevator').length }}</strong></header>
+        <header><span>升降机</span><small>{{ aircraftAt('elevator').length }}</small></header>
         <div class="elevator-grid">
           <article v-for="(elevator, index) in selectedCarrier.elevators || []" :key="elevator.id" class="elevator-card" :class="'elevator-' + elevator.status" :data-elevator-id="elevator.id" :data-status="elevator.status">
             <header><strong>{{ elevatorLabel(elevator.id, index) }}</strong><span :class="'elevator-status-' + elevator.status">{{ elevatorStatusLabel(elevator.status) }}</span></header>
@@ -1092,15 +1093,16 @@ function operationName(carrier: CarrierAirStatus) {
         <div class="recon-options">
           <fieldset :disabled="!!reconTask"><legend>扇面角度</legend><div class="segmented-control"><button :class="{ active: reconWidth === 60 }" @click="reconWidth = 60">60°<small>标准发现率</small></button><button :class="{ active: reconWidth === 120 }" @click="reconWidth = 120">120°<small>发现率减半</small></button></div></fieldset>
           <div class="recon-radius"><span>侦察距离</span><strong>{{ reconTask?.recon_radius || reconAircraft.recon_radius_limit }} hex</strong></div>
-        </div>
-        <div class="recon-preview">
-          <svg viewBox="0 0 200 200" role="img" aria-label="侦察方向预览" :data-heading="reconHeading" :data-width="reconWidth">
-            <g :transform="`rotate(${headingRotation[reconHeading]} 100 100)`"><path class="recon-preview-sector" :d="reconWidth === 60 ? 'M100 100 L169.28 60 A80 80 0 0 1 169.28 140 Z' : 'M100 100 L140 30.72 A80 80 0 0 1 140 169.28 Z'" /></g>
-            <g class="recon-compass-lines"><circle cx="100" cy="100" r="80" /><line x1="100" y1="100" x2="180" y2="100" /><line x1="100" y1="100" x2="140" y2="169.28" /><line x1="100" y1="100" x2="60" y2="169.28" /><line x1="100" y1="100" x2="20" y2="100" /><line x1="100" y1="100" x2="60" y2="30.72" /><line x1="100" y1="100" x2="140" y2="30.72" /></g>
-            <g class="recon-compass-labels"><text x="184" y="104">E</text><text x="143" y="164">SE</text><text x="47" y="164">SW</text><text x="7" y="104">W</text><text x="46" y="43">NW</text><text x="139" y="43">NE</text></g>
-            <circle class="recon-compass-center" cx="100" cy="100" r="4" />
-          </svg>
-          <div><b>{{ reconHeading }} · {{ reconWidth }}°</b></div>
+          <!-- 方位盘：和左边两格并排的带框预览，当前选择写在标题里。 -->
+          <div class="recon-preview">
+            <span class="recon-preview-title">方位预览<b>{{ reconHeading }} · {{ reconWidth }}°</b></span>
+            <svg viewBox="0 0 200 200" role="img" aria-label="侦察方向预览" :data-heading="reconHeading" :data-width="reconWidth">
+              <g :transform="`rotate(${headingRotation[reconHeading]} 100 100)`"><path class="recon-preview-sector" :d="reconWidth === 60 ? 'M100 100 L169.28 60 A80 80 0 0 1 169.28 140 Z' : 'M100 100 L140 30.72 A80 80 0 0 1 140 169.28 Z'" /></g>
+              <g class="recon-compass-lines"><circle cx="100" cy="100" r="80" /><line x1="100" y1="100" x2="180" y2="100" /><line x1="100" y1="100" x2="140" y2="169.28" /><line x1="100" y1="100" x2="60" y2="169.28" /><line x1="100" y1="100" x2="20" y2="100" /><line x1="100" y1="100" x2="60" y2="30.72" /><line x1="100" y1="100" x2="140" y2="30.72" /></g>
+              <g class="recon-compass-labels"><text x="184" y="104">E</text><text x="143" y="164">SE</text><text x="47" y="164">SW</text><text x="7" y="104">W</text><text x="46" y="43">NW</text><text x="139" y="43">NE</text></g>
+              <circle class="recon-compass-center" cx="100" cy="100" r="4" />
+            </svg>
+          </div>
         </div>
         <footer><button class="reset-button" @click="reconAircraftIDs = []; reconTaskID = ''">取消</button><button class="apply-button" :disabled="busy" @click="launchRecon">{{ ['deck', 'ready'].includes(reconAircraft.status) ? '起飞执行扇面侦察' : '加入侦察任务' }}</button></footer>
       </section>
