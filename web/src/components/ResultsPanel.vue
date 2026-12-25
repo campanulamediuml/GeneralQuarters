@@ -7,7 +7,11 @@ import { shipHitRecordLabels } from '../shipDamage'
 const props = defineProps<{ state: GameView }>()
 
 // 沉船下方的被命中标注：鱼雷 / 炸弹 / 炮弹（带口径明细），和游戏内舰卡同一套文案。
-const hitLabels = (ship: { torpedo_hits?: number; bomb_hits?: number; shell_hits?: number; shell_hits_by_caliber?: Record<string, number> }) => shipHitRecordLabels(ship)
+// 这里一项一个小标签，炮弹的口径明细也拆开（“炮弹×12”“16″×8”“5″×14”各占一项）：
+// 一行只放得下四艘船，格子很窄，连成一句话折行会剩下孤零零的“· 5″×30）”。
+// 舰卡那套文案里炮弹是“炮弹×12（16″×8 · 5″×14）”，左括号这里当成又一项的分隔。
+const hitLabels = (ship: { torpedo_hits?: number; bomb_hits?: number; shell_hits?: number; shell_hits_by_caliber?: Record<string, number> }) =>
+  shipHitRecordLabels(ship).flatMap((item) => item.replace(/[（）]/g, (mark) => (mark === '（' ? ' · ' : '')).split(' · '))
 
 const sides = computed(() => {
   const own = props.state.you.faction
@@ -106,7 +110,7 @@ const verdictTitle = computed(() => {
                 :mask-name="!side.own && !verdict"
               />
               <span class="lost-turn">T{{ ship.turn }} · 沉没</span>
-              <span v-if="hitLabels(ship).length" class="lost-hits">{{ hitLabels(ship).join(' · ') }}</span>
+              <span v-if="hitLabels(ship).length" class="lost-hits"><span v-for="item in hitLabels(ship)" :key="item" class="lost-hit">{{ item }}</span></span>
             </div>
           </div>
         </section>

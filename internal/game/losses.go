@@ -277,6 +277,7 @@ func settleAircraftLosses(state *State) {
 // VisibleLosses 返回按阵营分组的损失台账：
 // 己方损失完整公开；对局中的敌方 AircraftTotal 是玩家视角的击落报告数，
 // 终局结算时才公开敌方真实损机并与对局中的报告数并列对照。
+// 敌方的舰名同理：对局中换成舰种，终局后才公开。
 func VisibleLosses(state State, faction string) map[string]LossLedger {
 	out := map[string]LossLedger{}
 	finished := state.Outcome != nil
@@ -352,7 +353,9 @@ func VisibleLosses(state State, faction string) map[string]LossLedger {
 			}
 			return copied.Aircraft[i].Count > copied.Aircraft[j].Count
 		})
-		if side != faction {
+		// 敌方的舰名属于身份迷雾：对局中沉船、瘫痪航母都只给舰种，免得从台账倒推敌人的编成。
+		// 终局结算页要对出"对方损失的是哪几艘"，对局一结束就公开真实舰名。
+		if side != faction && !finished {
 			for index := range copied.Ships {
 				copied.Ships[index].Name = copied.Ships[index].Type
 			}
