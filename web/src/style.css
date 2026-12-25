@@ -383,8 +383,7 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
    这样滚轮不会缩放，也不会撑出滚动条；拖动空白海图就能挪视角。 */
 .map-canvas,.map-command-layout .map-canvas{display:block;overflow:hidden}
 .map-canvas>.map-scroll{position:absolute;inset:0;display:block;overflow:hidden;overscroll-behavior:none}
-.map-canvas>.map-scroll>.hex-base-map{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
-.map-canvas>.map-scroll>.hex-map{position:relative;z-index:1;display:block;width:100%;height:100%;min-width:0;max-height:none;margin:0;padding:0;cursor:grab;touch-action:none}
+.map-canvas>.map-scroll>.hex-map{display:block;width:100%;height:100%;min-width:0;max-height:none;margin:0;padding:0;cursor:grab;touch-action:none}
 .map-canvas>.map-scroll>.hex-map.panning{cursor:grabbing}
 
 /* —— 敌军接触标记按阵营着色 ——
@@ -730,8 +729,6 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
 .hex-map.night .hex-cell.drop-hover .hex-fill{fill:#32775b;stroke:#b0efc6}
 .hex-map.night .coord-label{fill:#dce7e3}
 .hex-map.night .terrain-label{fill:#91a398}
-.map-scroll.base-canvas-ready .hex-map .hex-cell:not(.legal):not(.drop-hover):not(:hover) .hex-fill{fill:transparent;stroke:none;transition:none}
-.map-scroll.base-canvas-ready .hex-map .coord-label,.map-scroll.base-canvas-ready .hex-map .terrain-label,.map-scroll.base-canvas-ready .hex-map .reef-edges{display:none}
 
 :root{--command-ui-scale:1}
 body:has(.command-layout),body:has(.watch-page){overflow:hidden}
