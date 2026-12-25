@@ -422,9 +422,6 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 			if o.ArmoredCarrier != nil {
 				card.ArmoredCarrier = *o.ArmoredCarrier
 			}
-			if o.HangarAdvantage != nil {
-				card.HangarAdvantage = *o.HangarAdvantage
-			}
 			if o.FuelCapacity != nil {
 				card.FuelCapacity = *o.FuelCapacity
 			}

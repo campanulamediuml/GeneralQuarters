@@ -291,7 +291,7 @@ func TestHangarDCTByCarrierType(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			state := &State{Doctrines: map[string]string{"A": test.doctrine}}
-			carrier := &Unit{Faction: "A", Type: test.shipType, Card: ShipCard{ArmoredCarrier: test.armored, HangarAdvantage: 3}}
+			carrier := &Unit{Faction: "A", Type: test.shipType, Card: ShipCard{ArmoredCarrier: test.armored}}
 			if got := hangarDCTTier(state, carrier); got != test.want {
 				t.Fatalf("机库 DCT=%s，期望 %s", got, test.want)
 			}
@@ -299,25 +299,29 @@ func TestHangarDCTByCarrierType(t *testing.T) {
 	}
 }
 
-// 老存档里 hangar_advantage 是布尔值：true 按 2 骰、false 按劣势兼容。
-func TestHangarAdvantageLegacyBoolDecode(t *testing.T) {
-	cases := []struct {
-		input string
-		want  HangarAdvantageLevel
+// 旧船卡和旧存档里还留着 hangar_advantage（数字，更早的是布尔）。这个字段已经删掉、不参与结算：
+// 解码时直接忽略，进行中的对局照常恢复，机库爆炸的骰法也不看它。
+func TestLegacyHangarAdvantageFieldIsIgnored(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		card     string
+		doctrine string
+		want     DiceTier
 	}{
-		{"{\"hangar_advantage\": true}", 2},
-		{"{\"hangar_advantage\": false}", 0},
-		{"{\"hangar_advantage\": 3}", 3},
-		{"{}", 0},
-	}
-	for _, item := range cases {
-		var card ShipCard
-		if err := json.Unmarshal([]byte(item.input), &card); err != nil {
-			t.Fatalf("%s 解码失败：%v", item.input, err)
-		}
-		if card.HangarAdvantage != item.want {
-			t.Fatalf("%s 解出 %d，期望 %d", item.input, card.HangarAdvantage, item.want)
-		}
+		{name: "数字写法", card: `{"hangar_advantage": 3}`, doctrine: DoctrineJapan, want: DiceTierNormal},
+		{name: "布尔写法", card: `{"hangar_advantage": true}`, doctrine: DoctrineJapan, want: DiceTierNormal},
+		{name: "装甲航母的劣势来自装甲", card: `{"armored_carrier": true, "hangar_advantage": 0}`, doctrine: DoctrineJapan, want: DiceTier2Disadvantage},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var card ShipCard
+			if err := json.Unmarshal([]byte(test.card), &card); err != nil {
+				t.Fatalf("旧船卡解码失败：%v", err)
+			}
+			carrier := &Unit{Faction: "A", Type: "CV", Card: card}
+			if got := hangarDCTTier(&State{Doctrines: map[string]string{"A": test.doctrine}}, carrier); got != test.want {
+				t.Fatalf("机库 DCT=%s，期望 %s", got, test.want)
+			}
+		})
 	}
 }
 

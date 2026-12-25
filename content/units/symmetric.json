@@ -30,7 +30,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -70,7 +69,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -110,7 +108,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -150,7 +147,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -190,7 +186,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -232,7 +227,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -274,7 +268,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -310,7 +303,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -346,7 +338,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -382,7 +373,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -422,7 +412,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -462,7 +451,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -502,7 +490,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -542,7 +529,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -582,7 +568,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -622,7 +607,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -664,7 +648,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -706,7 +689,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -742,7 +724,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -778,7 +759,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -814,7 +794,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -856,7 +835,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -898,7 +876,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -939,7 +916,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -980,7 +956,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1016,7 +991,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1052,7 +1026,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1088,7 +1061,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1124,7 +1096,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1166,7 +1137,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1208,7 +1178,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1250,7 +1219,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1293,7 +1261,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1336,7 +1303,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1372,7 +1338,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1408,7 +1373,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1444,7 +1408,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -1480,7 +1443,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 3,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1519,7 +1481,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 3,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1558,7 +1519,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 3,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1597,7 +1557,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1636,7 +1595,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1674,7 +1632,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1713,7 +1670,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1752,7 +1708,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1794,7 +1749,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1836,7 +1790,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1878,7 +1831,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1920,7 +1872,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1956,7 +1907,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -1992,7 +1942,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2028,7 +1977,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2064,7 +2012,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2100,7 +2047,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2136,7 +2082,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 3,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2178,7 +2123,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 3,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2217,7 +2161,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 3,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2256,7 +2199,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2295,7 +2237,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2333,7 +2274,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2372,7 +2312,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2411,7 +2350,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2450,7 +2388,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2492,7 +2429,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2534,7 +2470,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2576,7 +2511,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2612,7 +2546,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2648,7 +2581,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2684,7 +2616,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2720,7 +2651,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2756,7 +2686,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2792,7 +2721,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2834,7 +2762,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2876,7 +2803,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2918,7 +2844,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -2960,7 +2885,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -3002,7 +2926,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -3044,7 +2967,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -3080,7 +3002,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -3116,7 +3037,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -3152,7 +3072,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -3188,7 +3107,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -3224,7 +3142,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -3260,7 +3177,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -3296,7 +3212,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -3332,7 +3247,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3368,7 +3282,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3404,7 +3317,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3440,7 +3352,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3476,7 +3387,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3512,7 +3422,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3548,7 +3457,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3586,7 +3494,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3624,7 +3531,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3662,7 +3568,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3700,7 +3605,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3738,7 +3642,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3776,7 +3679,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3812,7 +3714,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3848,7 +3749,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3884,7 +3784,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3920,7 +3819,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3956,7 +3854,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -3992,7 +3889,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4030,7 +3926,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4068,7 +3963,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4106,7 +4000,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4144,7 +4037,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4182,7 +4074,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4220,7 +4111,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -4256,7 +4146,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -4292,7 +4181,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -4328,7 +4216,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -4364,7 +4251,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -4400,7 +4286,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -4436,7 +4321,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4474,7 +4358,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4512,7 +4395,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4550,7 +4432,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4588,7 +4469,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4626,7 +4506,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4664,7 +4543,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -4700,7 +4578,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -4736,7 +4613,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -4772,7 +4648,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -4808,7 +4683,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -4844,7 +4718,6 @@
     "depth_charges": 6,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": true,
     "move_cycle": [
@@ -4880,7 +4753,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4918,7 +4790,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4956,7 +4827,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -4994,7 +4864,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5032,7 +4901,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5070,7 +4938,6 @@
     "depth_charges": 0,
     "cargo": 10,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5108,7 +4975,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5144,7 +5010,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5180,7 +5045,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5216,7 +5080,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5252,7 +5115,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5288,7 +5150,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5324,7 +5185,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5360,7 +5220,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5396,7 +5255,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5439,7 +5297,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5482,7 +5339,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5525,7 +5381,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5568,7 +5423,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5611,7 +5465,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5647,7 +5500,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5683,7 +5535,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5719,7 +5570,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5755,7 +5605,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5791,7 +5640,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5827,7 +5675,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5863,7 +5710,6 @@
     "depth_charges": 4,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5899,7 +5745,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5940,7 +5785,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -5981,7 +5825,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -6022,7 +5865,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -6063,7 +5905,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -6106,7 +5947,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -6149,7 +5989,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -6191,7 +6030,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -6233,7 +6071,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -6275,7 +6112,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -6317,7 +6153,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [
@@ -6359,7 +6194,6 @@
     "depth_charges": 0,
     "cargo": 0,
     "armored_carrier": false,
-    "hangar_advantage": 0,
     "historical_loss": "",
     "fire_control_radar": false,
     "move_cycle": [

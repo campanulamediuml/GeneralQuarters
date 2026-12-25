@@ -1,35 +1,10 @@
 package game
 
 import (
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 )
-
-// HangarAdvantageLevel 仅用于兼容旧船卡和存档；机库爆炸 DCT 现在按阵营、舰种和装甲属性决定。
-type HangarAdvantageLevel int
-
-func (l *HangarAdvantageLevel) UnmarshalJSON(data []byte) error {
-	switch string(data) {
-	case "true":
-		*l = 2
-		return nil
-	case "false", "null":
-		*l = 0
-		return nil
-	}
-	var level int
-	if err := json.Unmarshal(data, &level); err != nil {
-		return err
-	}
-	*l = HangarAdvantageLevel(level)
-	return nil
-}
-
-func (l HangarAdvantageLevel) MarshalJSON() ([]byte, error) {
-	return json.Marshal(int(l))
-}
 
 type MapCell struct {
 	Coord   string `json:"coord"`
@@ -132,20 +107,19 @@ type DeployBox struct {
 
 // DeploymentOverrides 是单舰属性覆盖。全部用指针，nil 表示"沿用单位库"。
 type DeploymentOverrides struct {
-	Strength        *int                  `json:"strength"`
-	DeckLength      *int                  `json:"deck_length"`
-	HangarCapacity  *int                  `json:"hangar_capacity"`
-	ElevatorCount   *int                  `json:"elevator_count"`
-	HeavyAA         *float64              `json:"heavy_aa"`
-	LightAA         *float64              `json:"light_aa"`
-	MainGunCount    *int                  `json:"main_gun_count"`
-	MainGunCaliber  *int                  `json:"main_gun_caliber"`
-	DamageControl   *int                  `json:"damage_control"`
-	SpeedClass      *string               `json:"speed_class"`
-	Gunnery         *int                  `json:"gunnery"`
-	ArmoredCarrier  *bool                 `json:"armored_carrier"`
-	HangarAdvantage *HangarAdvantageLevel `json:"hangar_advantage"`
-	FuelCapacity    *int                  `json:"fuel_capacity"`
+	Strength       *int     `json:"strength"`
+	DeckLength     *int     `json:"deck_length"`
+	HangarCapacity *int     `json:"hangar_capacity"`
+	ElevatorCount  *int     `json:"elevator_count"`
+	HeavyAA        *float64 `json:"heavy_aa"`
+	LightAA        *float64 `json:"light_aa"`
+	MainGunCount   *int     `json:"main_gun_count"`
+	MainGunCaliber *int     `json:"main_gun_caliber"`
+	DamageControl  *int     `json:"damage_control"`
+	SpeedClass     *string  `json:"speed_class"`
+	Gunnery        *int     `json:"gunnery"`
+	ArmoredCarrier *bool    `json:"armored_carrier"`
+	FuelCapacity   *int     `json:"fuel_capacity"`
 }
 
 type AirDeployment struct {
@@ -328,11 +302,9 @@ type ShipCard struct {
 	// FuelCapacity 是舰船自身燃料上限；0 / 未配置表示本场战役不限燃料。
 	FuelCapacity int `json:"fuel_capacity,omitempty"`
 	// OilCapacity 是油轮可转运给其他舰船的燃油库存上限，与自身燃料和运输货物分开。
-	OilCapacity    int  `json:"oil_capacity,omitempty"`
-	ArmoredCarrier bool `json:"armored_carrier"`
-	// HangarAdvantage 仅为旧船卡和存档保留；不再影响机库爆炸判定。
-	HangarAdvantage HangarAdvantageLevel `json:"hangar_advantage"`
-	HistoricalLoss  string               `json:"historical_loss"`
+	OilCapacity    int    `json:"oil_capacity,omitempty"`
+	ArmoredCarrier bool   `json:"armored_carrier"`
+	HistoricalLoss string `json:"historical_loss"`
 	// Supply 是这条船的弹药供给：例如护航航母（CVE）不提供鱼雷，
 	// 停在它上面的鱼雷机就只能挂炸弹/侦察。
 	Supply Supply `json:"supply"`
