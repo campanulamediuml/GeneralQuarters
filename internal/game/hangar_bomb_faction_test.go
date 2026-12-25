@@ -48,6 +48,8 @@ func factionHangarHit(card ShipCard, faction string, doctrines map[string]string
 	return before - carrier.Card.Aircraft, 12 - carrier.Strength, EnsureDamage(carrier).Fire == "burning"
 }
 
+// TestFactionHangarBombDifference 同样损管 4、同样挂弹被穿透：美军 CV 的 2 骰优势应比日军 CV 的普通单骰
+// 出更少二次爆炸（日军航母不按阵营加劣势，差别只来自骰法档位）；装甲航母靠 5% 的穿透率少毁机。
 func TestFactionHangarBombDifference(t *testing.T) {
 	doctrines := map[string]string{"A": DoctrineUS, "B": DoctrineJapan}
 	const runs = 10000
@@ -81,7 +83,7 @@ func TestFactionHangarBombDifference(t *testing.T) {
 		us.aircraft, us.strength, us.burning, jp.aircraft, jp.strength, jp.burning)
 	t.Logf("日军装甲 CV 毁机 %.2f；普通 CV 毁机 %.2f", armored.aircraft, plain.aircraft)
 	if jp.strength <= us.strength || jp.burning <= us.burning {
-		t.Fatalf("日军两骰劣势应比美军 CV 两骰优势造成更多二次爆炸：日军 %+v，美军 %+v", jp, us)
+		t.Fatalf("美军 CV 的两骰优势应比日军 CV 的普通单骰造成更少二次爆炸：日军 %+v，美军 %+v", jp, us)
 	}
 	if armored.aircraft >= plain.aircraft*0.5 {
 		t.Fatalf("装甲航母 5%% 穿透率应显著低于普通航母 25%%：%.2f vs %.2f", armored.aircraft, plain.aircraft)

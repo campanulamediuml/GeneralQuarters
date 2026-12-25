@@ -270,7 +270,9 @@ func TestArmedHangarTriggersSmallFireAndExplosionDCT(t *testing.T) {
 	t.Fatal("100 个种子中没有出现机库穿透")
 }
 
-func TestHangarDCTByFactionAndCarrierType(t *testing.T) {
+// TestHangarDCTByCarrierType 机库爆炸 DCT：美军舰队航母 2 骰优势，装甲航母 2 骰劣势（两次必须全过），
+// 其余（含日军航母）都是普通单骰——各舰的差别来自损管值，不按阵营加劣势。
+func TestHangarDCTByCarrierType(t *testing.T) {
 	for _, test := range []struct {
 		name     string
 		doctrine string
@@ -281,9 +283,10 @@ func TestHangarDCTByFactionAndCarrierType(t *testing.T) {
 		{name: "美军舰队航母", doctrine: DoctrineUS, shipType: "CV", want: DiceTier2Advantage},
 		{name: "美军轻航母", doctrine: DoctrineUS, shipType: "CVL", want: DiceTierNormal},
 		{name: "美军护航航母", doctrine: DoctrineUS, shipType: "CVE", want: DiceTierNormal},
-		{name: "日军舰队航母", doctrine: DoctrineJapan, shipType: "CV", want: DiceTier2Disadvantage},
-		{name: "日军轻航母", doctrine: DoctrineJapan, shipType: "CVL", want: DiceTier2Disadvantage},
-		{name: "装甲航母覆盖阵营", doctrine: DoctrineUS, shipType: "CV", armored: true, want: DiceTier3Disadvantage},
+		{name: "日军舰队航母不加劣势", doctrine: DoctrineJapan, shipType: "CV", want: DiceTierNormal},
+		{name: "日军轻航母不加劣势", doctrine: DoctrineJapan, shipType: "CVL", want: DiceTierNormal},
+		{name: "日军装甲航母两次必须全过", doctrine: DoctrineJapan, shipType: "CV", armored: true, want: DiceTier2Disadvantage},
+		{name: "美军装甲航母也是劣势，盖过舰种优势", doctrine: DoctrineUS, shipType: "CV", armored: true, want: DiceTier2Disadvantage},
 		{name: "其他阵营", shipType: "CV", want: DiceTierNormal},
 	} {
 		t.Run(test.name, func(t *testing.T) {

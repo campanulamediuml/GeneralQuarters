@@ -522,13 +522,14 @@ func destroyAircraftGroup(state *State, carrier *Unit, group []*AirUnit, count i
 // hangarExplosionTable 是弹药穿入挂有实弹的机库后，二次爆炸 DCT 失败时使用的小表。
 var hangarExplosionTable = []string{"avgas_explosion", "ammo_explosion", "small_fire"}
 
+// hangarDCTTier 是机库爆炸 DCT 的骰法：美军舰队航母投 2 次通过 1 次即可（2 骰优势），
+// 装甲航母投 2 次必须全部通过（2 骰劣势，覆盖舰种规则），其余都只投 1 次。
+// 每次都是 d10 对损管值；日军航母不按阵营加劣势，各舰的差别只来自损管值。
 func hangarDCTTier(state *State, unit *Unit) DiceTier {
 	if unit.Card.ArmoredCarrier {
-		return DiceTier3Disadvantage
+		return DiceTier2Disadvantage
 	}
 	switch doctrineOf(*state, unit.Faction) {
-	case DoctrineJapan:
-		return DiceTier2Disadvantage
 	case DoctrineUS, "usa":
 		if upperType(unit.Type) == "CV" {
 			return DiceTier2Advantage
