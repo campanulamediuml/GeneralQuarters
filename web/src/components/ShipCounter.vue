@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Unit } from '../types'
 import ShipSilhouette from './ShipSilhouette.vue'
 import { counterDamageClass, damageTitles, shipDamageMarkers } from '../shipDamage'
@@ -8,6 +8,47 @@ import { label } from '../display'
 
 const props = withDefaults(defineProps<{ unit: Unit; side?: 'front' | 'back'; maskName?: boolean }>(), { side: 'front', maskName: false })
 const displayName = computed(() => props.maskName ? props.unit.type : props.unit.name)
+
+// 舰名一律一行、统一字号（样式表给的，是 --ship-name-fit 的回退值），放不下才给这一张缩小字号。
+// 不折行：折成两行的话这张卡会比旁边的卡高、名字挤到栏底，航空界面的母舰栏里
+// “印第安纳波利斯”挨着一排两三个字的舰名，最明显。缩到 12px 还放不下的（现有剧本里没有）才用省略号。
+const shipNameMinSize = 12
+const caption = ref<HTMLElement | null>(null)
+const fittedSize = ref(0)
+
+async function fitShipName() {
+  fittedSize.value = 0
+  await nextTick()
+  const el = caption.value
+  if (!el) return
+  const style = getComputedStyle(el)
+  // 不溢出时 scrollWidth 恒等于 clientWidth，量不出文字宽度：先看是不是真的溢出。
+  if (el.scrollWidth <= el.clientWidth) return
+  const paddingLeft = parseFloat(style.paddingLeft) || 0
+  // 不折行又溢出时，scrollWidth 就是“左内边距 + 文字宽”。这几个都是未缩放的布局值，可以直接比。
+  const textWidth = el.scrollWidth - paddingLeft
+  const available = el.clientWidth - paddingLeft - (parseFloat(style.paddingRight) || 0)
+  const base = parseFloat(style.fontSize) || 0
+  // 向下取到半像素、再留半像素：scrollWidth 把亚像素向上取整，不留余量的话刚好卡在边界上的还会溢出一点。
+  let size = Math.max(shipNameMinSize, Math.floor((base * available / textWidth) * 2) / 2 - 0.5)
+  fittedSize.value = size
+  await nextTick()
+  // 取整和字体度量的误差：还溢出就再小半像素，直到放下或者缩到下限。
+  // 这里同样只能用“是否溢出”判断：一旦放下，scrollWidth 就恒等于 clientWidth，量不出文字宽了。
+  while (size > shipNameMinSize && el.scrollWidth > el.clientWidth) {
+    size = Math.max(shipNameMinSize, size - 0.5)
+    fittedSize.value = size
+    await nextTick()
+  }
+}
+
+onMounted(() => {
+  fitShipName()
+  // 网页字体是分片异步加载的，换字体后文字宽度会变：加载完成再量一次。
+  document.fonts?.addEventListener('loadingdone', fitShipName)
+})
+onBeforeUnmount(() => document.fonts?.removeEventListener('loadingdone', fitShipName))
+watch(displayName, fitShipName)
 const markers = computed(() => shipDamageMarkers(props.unit))
 const damageClasses = computed(() => counterDamageClass(props.unit))
 const damageTitle = computed(() => damageTitles(props.unit).join(' / '))
@@ -126,6 +167,6 @@ const maskedStrengthText = computed(() => {
         <span v-else></span>
       </footer>
     </div>
-    <figcaption>{{ displayName }}</figcaption>
+    <figcaption ref="caption" :style="fittedSize ? { '--ship-name-fit': `${fittedSize}px` } : undefined">{{ displayName }}</figcaption>
   </figure>
 </template>

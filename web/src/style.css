@@ -561,7 +561,6 @@ path.hex-wind{pointer-events:none;fill:none;stroke:#7fa6b0;stroke-width:1.3;stro
 :is(.map-fleet-workbench,.enemy-fleet-workbench) .counter-payload{min-width:14px;padding:0 2px;font-size:10px}
 :is(.map-fleet-workbench,.enemy-fleet-workbench) .counter-bottom{height:17px;padding:0 4px;font-size:11px}
 :is(.map-fleet-workbench,.enemy-fleet-workbench) .counter-bottom strong{font-size:12px}
-:is(.map-fleet-workbench,.enemy-fleet-workbench) .ship-counter figcaption{padding-top:2px;font-size:14px}
 /* 收起兵牌：只留标题+按钮那一行，地图立刻整块可用 */
 :is(.map-fleet-workbench,.enemy-fleet-workbench).cards-collapsed .fleet-counter-grid{display:none}
 .fleet-toggle-cards{display:inline-flex;align-items:center;gap:4px}
@@ -920,10 +919,13 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .fullscreen-settings-button{padding:9px 14px}
 .fullscreen-error{color:#e6a08c}
 
-/* 兵牌整体缩到 46%（原来 50%），舰名 22px、最多两行：缩完约 10px。
-   放不下的舰名折到第二行，不用省略号截。全部剧本的 706 个舰名长短差得远（“翔鹤”两个字，
-   “运输队护航驱逐舰01”十一个字符）：单行时 16px 就有 50 个放不下、22px 有 150 个，
-   编号被截掉就分不出是哪艘；两行能放下最长的名字。
+/* 兵牌整体缩到 46%（原来 50%），舰名统一 16px、一律一行，缩完约 7.4px。
+   所有船牌用同一个字号，同一排里才对得齐。折行更不行：那张卡会比旁边的卡高、名字挤到栏底
+   （航空界面的母舰栏里“印第安纳波利斯”挨着一排两三个字的舰名，最明显）。
+   16px 下最长的常见舰名“印第安纳波利斯”占 112px，行内可用 122px。
+   各剧本 706 个舰名里还有 50 个放不下（“火力支援护航舰01”“运输队护航驱逐舰01”这类带编号的，
+   外加“克拉伦斯·K·布朗森”）：ShipCounter 量出文字宽度后只给它们按比例缩小字号，写成 --ship-name-fit，
+   下面 figcaption 的 font-size 以它为准，保证编号不被截掉。
    行高锁死：安卓和桌面的字体行高不同，不锁的话卡片高度会差出一两像素。
    舰队面板的行高 --fleet-card-row 是按这些数算的（见下面“舰队面板”那段注释），一起改。 */
 .command-layout .ship-counter{flex-shrink:0;width:126px;zoom:.46}
@@ -939,9 +941,8 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .command-layout .counter-payload{min-width:19px;padding:1px 3px;font-size:14px}
 .command-layout .counter-bottom{height:25px;padding:1px 5px;font-size:14px}
 .command-layout .counter-bottom strong{font-size:14px}
-/*   折行用默认断行规则加 overflow-wrap，不用 break-all：数字串不拆开，
-   “火力支援护航舰13”是“火力支援护 / 航舰13”，编号 13 完整留在第二行。 */
-.command-layout .ship-counter figcaption{padding:3px 2px 0;font-size:22px;line-height:24px;white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+/* 不折行、溢出用省略号，沿用 .ship-counter figcaption 的基础规则；字号取组件量出来的 --ship-name-fit，没量的用统一的 16px。 */
+.command-layout .ship-counter figcaption{padding:3px 2px 0;font-size:var(--ship-name-fit,16px);line-height:18px}
 .command-layout .manager-counter-grid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:5px;padding:8px}
 
 /* —— 舰队面板：头部固定，兵牌区最高两行 ——
@@ -949,14 +950,12 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
    标题和操作按钮也会跟着滚出视野。现在面板自己不滚，头部 flex:none 钉住，滚动交给下面的内容区。
    两行的高度不是拍脑袋的数，是按兵牌的最终尺寸算的——面板里兵牌的尺寸由上面
    .command-layout .counter-face / .ship-counter 那组规则决定（不是面板自己那条）：
-   卡面 105 + 舰名区（上边距 3 + 两行 48）= 156，乘 zoom .46 得 72，加上下各 3px 的留白 = 78 一行。
+   卡面 105 + 舰名行（上边距 3 + 行高 18）= 126，乘 zoom .46 得 58，加上下各 3px 的留白 = 64 一行。
    按钮高度在这里钉死，不让它跟着内容走：按钮那条 2px 的透明边框在整体缩放下会被取整成 1px 厚
    （实测 zoom .82 时一行只有 65.4px），厚度还随缩放比变，两行的高度就对不上了。
-   改那边的尺寸时这里要一起改。max-height 里多出的 3px 是行间距、8px 是内容区上下内边距。
-   舰名区在这里统一按两行留足：一行里的舰名有长有短，高度跟着文字走的话卡面就对不齐。 */
-:is(.map-fleet-workbench,.enemy-fleet-workbench){--fleet-card-row:78px;display:flex;flex-direction:column;overflow:hidden}
+   改那边的尺寸时这里要一起改。max-height 里多出的 3px 是行间距、8px 是内容区上下内边距。 */
+:is(.map-fleet-workbench,.enemy-fleet-workbench){--fleet-card-row:64px;display:flex;flex-direction:column;overflow:hidden}
 :is(.map-fleet-workbench,.enemy-fleet-workbench)>header{flex:none}
-:is(.map-fleet-workbench,.enemy-fleet-workbench) .ship-counter figcaption{height:48px}
 :is(.map-fleet-workbench,.enemy-fleet-workbench) .fleet-counter-button{display:flex;align-items:center;justify-content:center;height:var(--fleet-card-row)}
 :is(.map-fleet-workbench,.enemy-fleet-workbench) :is(.fleet-counter-grid,.enemy-damage-list){flex:0 1 auto;min-height:0;overflow-y:auto;max-height:calc(var(--fleet-card-row) * 2 + 3px + 8px)}
 /* 全局滚动条 thumb 是 #345057，落在面板的深色底上几乎看不见；这里提亮，让人看得出兵牌没显示完。 */
