@@ -458,15 +458,25 @@ const distanceRings = computed<DistanceRing[]>(() => {
   })
 })
 
-function clampCamera() {
+// 把视野限制在地图里：某一维比地图还大就居中，否则停在地图边上。
+function clampCameraValue(view: Camera): Camera {
   const map = fullView.value
-  const view = camera.value
-  view.x = view.w >= map.w
-    ? map.x + (map.w - view.w) / 2
-    : Math.min(map.x + map.w - view.w, Math.max(map.x, view.x))
-  view.y = view.h >= map.h
-    ? map.y + (map.h - view.h) / 2
-    : Math.min(map.y + map.h - view.h, Math.max(map.y, view.y))
+  return {
+    x: view.w >= map.w
+      ? map.x + (map.w - view.w) / 2
+      : Math.min(map.x + map.w - view.w, Math.max(map.x, view.x)),
+    y: view.h >= map.h
+      ? map.y + (map.h - view.h) / 2
+      : Math.min(map.y + map.h - view.h, Math.max(map.y, view.y)),
+    w: view.w,
+    h: view.h,
+  }
+}
+
+function clampCamera() {
+  const clamped = clampCameraValue(camera.value)
+  camera.value.x = clamped.x
+  camera.value.y = clamped.y
 }
 
 function applyZoom(level: number) {
@@ -555,38 +565,106 @@ type PinchState = {
   anchorRatioY: number
   scaleX: number
   scaleY: number
+  // 外层这层（= 容器）的宽高和“屏幕像素 ÷ 布局像素”，写 transform 时换算用
+  width: number
+  height: number
+  pxRatio: number
+  // 最近一次算出来的缩放结果，松手时写回相机
+  level: number
+  result: Camera
 }
 const touchPointers = new Map<number, ScreenPoint>()
 let pinchState: PinchState | null = null
+// 一次手势里缩放比跨出这个范围就换一次基准（写回相机、重新开窗口，中间重排一次）：
+// 换基准前窗口得一直盖得住容器——窗口是视野的 3 倍，缩到 0.5 倍时还剩 1.5 倍容器；放大大约 2 倍时合成层已经很大、文字开始发虚。
+const PINCH_RESET_MIN = 0.5
+const PINCH_RESET_MAX = 2
+let pinchResetQueued = false
 
 function pinchPoints() {
   return [...touchPointers.values()].slice(0, 2)
 }
 
+// 双指缩放期间同样不动 viewBox（原因见“拖动期间不重排”）：打开手势窗口，两指中点对应的那个地图点跟着中点走、
+// 两指间的距离按比例变成缩放，都只用外层这层的 transform（translate + scale，原点是元素正中，也就是容器正中）表达；
+// 松手时才把结果写回相机。结果怎么算和原来一样（见 pinchCameraAt）。
 function beginMapPinch() {
-  const svg = mapElement.value
-  const ctm = svg?.getScreenCTM()
+  // 容器是手势层的父元素（.map-scroll），它始终是容器的大小和位置；海图的父元素是手势层本身，换基准时已经被撑到 3 倍了。
+  const scroll = gestureElement.value?.parentElement
+  const box = scroll?.getBoundingClientRect()
   const [first, second] = pinchPoints()
-  if (!svg || !ctm || !first || !second || !ctm.a || !ctm.d) return
+  if (!scroll || !scroll.clientWidth || !box || !first || !second) return
   const startMidX = (first.x + second.x) / 2
   const startMidY = (first.y + second.y) / 2
-  const point = svg.createSVGPoint()
-  point.x = startMidX
-  point.y = startMidY
-  const anchor = point.matrixTransform(ctm.inverse())
   const startCamera = { ...camera.value }
+  const level = zoom.value
+  // 窗口打开之后 1 个地图单位有多少屏幕像素、多少布局像素，按“容器 ÷ 视野”直接算，不去读页面：
+  // 中途换基准时新窗口还没渲染，而且每根手指的移动事件是分开到的，页面此刻显示的未必就是现在这个相机。
+  const unit = Math.min(box.width / startCamera.w, box.height / startCamera.h)
+  // 两指中点此刻对应哪个地图点：按相机几何算（相机正中在容器正中），和写回的相机是同一套数。
+  const anchor = {
+    x: startCamera.x + startCamera.w / 2 + (startMidX - (box.left + box.width / 2)) / unit,
+    y: startCamera.y + startCamera.h / 2 + (startMidY - (box.top + box.height / 2)) / unit,
+  }
   pinchState = {
     startDistance: Math.max(1, Math.hypot(second.x - first.x, second.y - first.y)),
-    startZoom: zoom.value,
+    startZoom: level,
     startMidX,
     startMidY,
     startCamera,
     anchor,
     anchorRatioX: (anchor.x - startCamera.x) / startCamera.w,
     anchorRatioY: (anchor.y - startCamera.y) / startCamera.h,
-    scaleX: ctm.a,
-    scaleY: ctm.d,
+    scaleX: unit,
+    scaleY: unit,
+    width: box.width,
+    height: box.height,
+    pxRatio: box.width / scroll.clientWidth,
+    level,
+    result: startCamera,
   }
+  gestureWindow.value = { x: startCamera.x - startCamera.w, y: startCamera.y - startCamera.h, w: startCamera.w * 3, h: startCamera.h * 3 }
+  gestureElement.value?.style.removeProperty('transform')
+}
+
+// 两指中点 anchor 跟着中点走、缩放到 level 之后的相机（已限制在地图里）。和改成手势之前逐字相同。
+function pinchCameraAt(state: PinchState, midX: number, midY: number, level: number) {
+  const map = fullView.value
+  const w = map.w / level
+  const h = map.h / level
+  const scaleRatio = level / state.startZoom
+  return clampCameraValue({
+    x: state.anchor.x - state.anchorRatioX * w - (midX - state.startMidX) / (state.scaleX * scaleRatio),
+    y: state.anchor.y - state.anchorRatioY * h - (midY - state.startMidY) / (state.scaleY * scaleRatio),
+    w,
+    h,
+  })
+}
+
+// 把缩放结果换算成外层这层的 transform。以起点视野的正中为中心看：新的视野正中偏离它多少（换成屏幕像素）、再乘上缩放比，
+// 就是这一层要往反方向挪多少；scale 围绕元素正中。挪得太远容器会露出这层外面，所以夹在 (3 × 缩放比 − 1) 个半容器里。
+function applyPinchTransform(state: PinchState) {
+  const ratio = state.level / state.startZoom
+  const centerX = state.startCamera.x + state.startCamera.w / 2
+  const centerY = state.startCamera.y + state.startCamera.h / 2
+  const rangeX = Math.max(0, (3 * ratio - 1) / 2) * state.width
+  const rangeY = Math.max(0, (3 * ratio - 1) / 2) * state.height
+  const tx = Math.min(rangeX, Math.max(-rangeX, -ratio * state.scaleX * (state.result.x + state.result.w / 2 - centerX)))
+  const ty = Math.min(rangeY, Math.max(-rangeY, -ratio * state.scaleY * (state.result.y + state.result.h / 2 - centerY)))
+  const dpr = window.devicePixelRatio || 1
+  const px = (value: number) => Math.round(value * dpr) / dpr / state.pxRatio
+  gestureElement.value?.style.setProperty('transform', `translate(${px(tx)}px, ${px(ty)}px) scale(${ratio})`)
+}
+
+// 松手：缩放结果写回相机，外层这层恢复原样。
+function commitMapPinch() {
+  const state = pinchState
+  if (!state) return
+  pinchState = null
+  camera.value = { ...state.result }
+  zoom.value = state.level
+  gestureWindow.value = null
+  gestureElement.value?.style.removeProperty('transform')
 }
 
 function startMapPointer(event: PointerEvent) {
@@ -619,27 +697,30 @@ function moveMapPointer(event: PointerEvent) {
   if (!state || !first || !second) return
   const distance = Math.hypot(second.x - first.x, second.y - first.y)
   const level = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, state.startZoom * distance / state.startDistance))
-  const map = fullView.value
-  const w = map.w / level
-  const h = map.h / level
-  const midX = (first.x + second.x) / 2
-  const midY = (first.y + second.y) / 2
-  const scaleRatio = level / state.startZoom
-  camera.value = {
-    x: state.anchor.x - state.anchorRatioX * w - (midX - state.startMidX) / (state.scaleX * scaleRatio),
-    y: state.anchor.y - state.anchorRatioY * h - (midY - state.startMidY) / (state.scaleY * scaleRatio),
-    w,
-    h,
+  state.level = level
+  state.result = pinchCameraAt(state, (first.x + second.x) / 2, (first.y + second.y) / 2, level)
+  const ratio = level / state.startZoom
+  // 缩放比跨出了窗口盖得住的范围：把手上的结果写回相机，再以现在的两指位置重新开窗口接着缩。
+  // 两根手指的移动事件是一根一根到的，处理其中一根时另一根还没更新（微任务也会在这两根之间就跑掉）；
+  // 换基准要等这一轮事件都到齐，所以推到下一帧渲染之前做。
+  if ((ratio < PINCH_RESET_MIN || ratio > PINCH_RESET_MAX) && !pinchResetQueued) {
+    pinchResetQueued = true
+    requestAnimationFrame(() => {
+      pinchResetQueued = false
+      if (!pinchState) return
+      commitMapPinch()
+      beginMapPinch()
+      if (pinchState) applyPinchTransform(pinchState)
+    })
   }
-  clampCamera()
-  zoom.value = level
+  applyPinchTransform(state)
 }
 
 function endMapPointer(event: PointerEvent) {
   if (!touchPointers.delete(event.pointerId)) return
   if (pinchState) {
     mapPanLastMovedAt = performance.now()
-    pinchState = null
+    commitMapPinch()
     if (touchPointers.size >= 2) beginMapPinch()
   }
   if (touchPointers.size) return
@@ -650,7 +731,7 @@ function endMapPointer(event: PointerEvent) {
 
 function resetMapPointers() {
   touchPointers.clear()
-  pinchState = null
+  commitMapPinch()
   window.removeEventListener('pointermove', moveMapPointer)
   window.removeEventListener('pointerup', endMapPointer)
   window.removeEventListener('pointercancel', endMapPointer)
