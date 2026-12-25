@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { AirTask, DistanceReference, EnemyAirContact, GameMap, Order, ReconSector, Submarine, SubmarineBattle, Unit, Wreckage } from '../types'
 import { contactCapitalsLabel, contactSizeLabel, fleetOrder, fleetTypeLabel, type FleetGroup } from '../fleet'
 import { aircraftPictureURL, shipMaskURL } from '../silhouette-masks'
@@ -92,6 +92,8 @@ watch(zoom, (value) => {
   }
 })
 const mapElement = ref<SVGSVGElement>()
+const baseMapElement = ref<HTMLCanvasElement>()
+const baseCanvasReady = ref(false)
 const ghostElement = ref<SVGGElement>()
 const draggedUnit = ref<FleetGroup>()
 const dragging = ref(false)
@@ -577,6 +579,7 @@ function endMapPointer(event: PointerEvent) {
     mapPanLastMovedAt = performance.now()
     pinchState = null
     if (touchPointers.size >= 2) beginMapPinch()
+    else scheduleBaseDraw()
   }
   if (touchPointers.size) return
   window.removeEventListener('pointermove', moveMapPointer)
@@ -1170,10 +1173,183 @@ function cancelDrag() {
   dropHover.value = ''
 }
 
+type BaseTile = { canvas: HTMLCanvasElement; used: number }
+const BASE_TILE_SIZE = 256
+const BASE_TILE_PADDING = 2
+const BASE_TILE_LIMIT = 64
+const baseTiles = new Map<string, BaseTile>()
+let baseTileGeneration = 0
+let baseTileUse = 0
+let baseFrame = 0
+let baseDrawCount = 0
+let baseTileBuildCount = 0
+let baseResizeObserver: ResizeObserver | undefined
+
+function traceHex(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.beginPath()
+  for (let index = 0; index < 6; index++) {
+    const angle = Math.PI / 180 * (60 * index - 30)
+    const px = x + size * Math.cos(angle)
+    const py = y + size * Math.sin(angle)
+    if (index === 0) ctx.moveTo(px, py)
+    else ctx.lineTo(px, py)
+  }
+  ctx.closePath()
+}
+
+function buildBaseTile(tileX: number, tileY: number, worldSize: number, renderScale: number, dpr: number): BaseTile {
+  const canvas = document.createElement('canvas')
+  const cssSize = BASE_TILE_SIZE + BASE_TILE_PADDING * 2
+  canvas.width = Math.round(cssSize * dpr)
+  canvas.height = Math.round(cssSize * dpr)
+  const ctx = canvas.getContext('2d')!
+  const padding = BASE_TILE_PADDING / renderScale
+  const left = tileX * worldSize - padding
+  const top = tileY * worldSize - padding
+  const right = left + worldSize + padding * 2
+  const bottom = top + worldSize + padding * 2
+  const factor = renderScale * dpr
+  ctx.setTransform(factor, 0, 0, factor, -left * factor, -top * factor)
+  const colors = props.night
+    ? { water: '#0c2029', waterLine: '#2b4854', island: '#28372f', islandLine: '#4f6150', shoal: '#112f35', shoalLine: '#3d626d' }
+    : { water: '#102830', waterLine: '#34505a', island: '#34463e', islandLine: '#6b8066', shoal: '#173c42', shoalLine: '#4b7775' }
+  for (const hex of hexes.value) {
+    if (hex.x + size * 2 < left || hex.x - size * 2 > right || hex.y + size < top || hex.y - size > bottom) continue
+    traceHex(ctx, hex.x, hex.y)
+    ctx.fillStyle = hex.terrain === 'island' ? colors.island : hex.terrain === 'shoal' ? colors.shoal : colors.water
+    ctx.strokeStyle = hex.terrain === 'island' ? colors.islandLine : hex.terrain === 'shoal' ? colors.shoalLine : colors.waterLine
+    ctx.lineWidth = 1
+    ctx.setLineDash(hex.terrain === 'shoal' ? [3, 2] : [])
+    ctx.fill()
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.fillStyle = '#dce7e3'
+    ctx.font = '9px Rajdhani, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillText(hex.coord, hex.x, hex.y - 30)
+    if (hex.name && !airfieldsAt(hex.coord).length) {
+      ctx.fillStyle = '#91a398'
+      ctx.font = '8px -apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif'
+      ctx.fillText(hex.name, hex.x, hex.y + 18)
+    }
+  }
+  ctx.strokeStyle = '#c65b4f'
+  ctx.lineWidth = 3.5
+  ctx.lineCap = 'round'
+  for (const edge of reefLines.value) {
+    if (Math.max(edge.x1, edge.x2) + 4 < left || Math.min(edge.x1, edge.x2) - 4 > right || Math.max(edge.y1, edge.y2) + 4 < top || Math.min(edge.y1, edge.y2) - 4 > bottom) continue
+    ctx.beginPath()
+    ctx.moveTo(edge.x1, edge.y1)
+    ctx.lineTo(edge.x2, edge.y2)
+    ctx.stroke()
+  }
+  baseTileBuildCount += 1
+  return { canvas, used: ++baseTileUse }
+}
+
+function drawBaseMap() {
+  baseFrame = 0
+  const canvas = baseMapElement.value
+  const svg = mapElement.value
+  const matrix = svg?.getScreenCTM()
+  if (!canvas || !svg || !matrix) return
+  const rect = canvas.getBoundingClientRect()
+  const width = rect.width
+  const height = rect.height
+  if (width <= 0 || height <= 0 || matrix.a <= 0 || matrix.d <= 0) return
+  const dpr = 2
+  const pixelWidth = Math.round(width * dpr)
+  const pixelHeight = Math.round(height * dpr)
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth
+    canvas.height = pixelHeight
+  }
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.imageSmoothingQuality = 'high'
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, width, height)
+  ctx.save()
+  const actualScale = matrix.a
+  const renderScale = pinchState ? Math.max(0.125, Math.round(actualScale * 4) / 4) : actualScale
+  const worldSize = BASE_TILE_SIZE / renderScale
+  const padding = BASE_TILE_PADDING / renderScale
+  const view = camera.value
+  const minX = Math.floor(view.x / worldSize)
+  const maxX = Math.floor((view.x + view.w) / worldSize)
+  const minY = Math.floor(view.y / worldSize)
+  const maxY = Math.floor((view.y + view.h) / worldSize)
+  const offsetX = matrix.e - rect.left
+  const offsetY = matrix.f - rect.top
+  ctx.beginPath()
+  ctx.rect(offsetX + view.x * matrix.a, offsetY + view.y * matrix.d, view.w * matrix.a, view.h * matrix.d)
+  ctx.clip()
+  let visibleTiles = 0
+  for (let tileY = minY; tileY <= maxY; tileY++) {
+    for (let tileX = minX; tileX <= maxX; tileX++) {
+      const key = `${baseTileGeneration}:${renderScale}:${dpr}:${tileX}:${tileY}`
+      let tile = baseTiles.get(key)
+      if (!tile) {
+        tile = buildBaseTile(tileX, tileY, worldSize, renderScale, dpr)
+        baseTiles.set(key, tile)
+      }
+      tile.used = ++baseTileUse
+      const left = tileX * worldSize - padding
+      const top = tileY * worldSize - padding
+      const drawWidth = (worldSize + padding * 2) * matrix.a
+      const drawHeight = (worldSize + padding * 2) * matrix.d
+      ctx.drawImage(tile.canvas, offsetX + left * matrix.a, offsetY + top * matrix.d, drawWidth, drawHeight)
+      visibleTiles += 1
+    }
+  }
+  ctx.restore()
+  if (baseTiles.size > BASE_TILE_LIMIT) {
+    const stale = [...baseTiles.entries()].sort((a, b) => a[1].used - b[1].used)
+    for (const [key] of stale.slice(0, baseTiles.size - BASE_TILE_LIMIT)) baseTiles.delete(key)
+  }
+  baseDrawCount += 1
+  canvas.dataset.visibleTiles = String(visibleTiles)
+  canvas.dataset.cachedTiles = String(baseTiles.size)
+  canvas.dataset.drawCount = String(baseDrawCount)
+  canvas.dataset.tileBuildCount = String(baseTileBuildCount)
+  baseCanvasReady.value = true
+}
+
+function scheduleBaseDraw() {
+  if (baseFrame || !baseMapElement.value) return
+  baseFrame = requestAnimationFrame(drawBaseMap)
+}
+
+watch(() => [camera.value.x, camera.value.y, camera.value.w, camera.value.h], scheduleBaseDraw, { flush: 'post' })
+watch([hexes, reefLines, airfieldCoords, () => props.night], () => {
+  baseTileGeneration += 1
+  baseTiles.clear()
+  scheduleBaseDraw()
+}, { flush: 'post' })
+
+onMounted(() => {
+  const parent = baseMapElement.value?.parentElement
+  if (parent) {
+    baseResizeObserver = new ResizeObserver(scheduleBaseDraw)
+    baseResizeObserver.observe(parent)
+  }
+  nextTick(scheduleBaseDraw)
+  void document.fonts?.ready.then(() => {
+    if (!baseMapElement.value) return
+    baseTileGeneration += 1
+    baseTiles.clear()
+    scheduleBaseDraw()
+  })
+})
+
 onUnmounted(() => {
   cancelDrag()
   endMapPan()
   resetMapPointers()
+  if (baseFrame) cancelAnimationFrame(baseFrame)
+  baseResizeObserver?.disconnect()
+  baseTiles.clear()
 })
 
 function mapFleetLabel(unit: FleetGroup) {
@@ -1216,7 +1392,8 @@ function contactSizeName(size?: 'small' | 'medium' | 'large' | string) {
     <button aria-label="放大地图" :disabled="zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]" @click="adjustZoom(1)">+</button>
   </div>
   <!-- 摄像机层：+ / − 只改 viewBox，拖动地图改 viewBox 原点；滚轮不再改变缩放。 -->
-  <div class="map-scroll">
+  <div class="map-scroll" :class="{ 'base-canvas-ready': baseCanvasReady }">
+  <canvas ref="baseMapElement" class="hex-base-map" aria-hidden="true"></canvas>
   <svg ref="mapElement" class="hex-map" :class="{ panning: mapPanning, night: props.night }" :viewBox="viewBox" :data-zoom="zoom.toFixed(1)" role="img" aria-label="沙盒海图" @pointerdown.capture="startMapPointer" @pointerdown="startMapPan" @click.capture="onMapClickCapture">
   <defs>
     <!-- 天气图案符号：云朵 / 水滴 / 闪电。按 hex 半径 17 的坐标系画，使用时整体缩放。 -->
