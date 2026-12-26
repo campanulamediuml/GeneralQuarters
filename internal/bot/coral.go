@@ -57,6 +57,10 @@ func (s *HeuristicStrategy) transportDestination(snapshot *Snapshot, memory *Mem
 
 func (s *HeuristicStrategy) coralTransportDestination(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, objective string) string {
 	if !s.coralTransportShouldHold(snapshot, memory, fleet, objective) {
+		// 已经出发、走到港外时机场还没被压住：原地等下一个压制窗口，不进港也不回头。
+		if s.coralJapanTransportWaitsOffshore(snapshot, memory, fleet, objective) {
+			return fleet.Coord
+		}
 		return objective
 	}
 	_, cargo := coralJapanTransportShips(fleet)

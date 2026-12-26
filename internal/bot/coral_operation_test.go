@@ -103,6 +103,121 @@ func TestCoralJapanReserveCommitsOnlyAfterFirstWaveNeedsRelief(t *testing.T) {
 	}
 }
 
+// 出发前仍然要求机场已被压制、时间还够；出发后机场强度在 0 附近抖动、时间预算在临界处翻转都不再让运输队
+// 回头，只在港外等下一个压制窗口，真正的威胁照旧回避。
+func TestCoralJapanTransportKeepsSailingOnceUnderway(t *testing.T) {
+	strategy := coralJapanStrategy(t)
+	// 一支 4 艘运输船的运输队（不超过第一波的规模，不会触发拆分），停在 coord，原来的航行目的地是 destination。
+	newCase := func(coord, destination string) (*Snapshot, *Memory) {
+		snapshot := coralJapanSnapshot()
+		snapshot.Turn = 150
+		members := []game.Unit{}
+		for i := 0; i < 4; i++ {
+			members = append(members, game.Unit{ID: fmt.Sprintf("6ds-trs-%d", i), Type: "TRS", FleetID: "6DS", Faction: "B", Coord: coord, Card: game.ShipCard{Cargo: 6}})
+		}
+		snapshot.Fleets = []game.FleetGroup{{ID: members[0].ID, FleetID: "6DS", Faction: "B", Coord: coord, Destination: destination, Members: members, MoveKnots: 12, MoveCycle: []int{6, 6, 6, 7}}}
+		snapshot.Airfields = []game.Airfield{{ID: "af-a-moresby", Faction: "A", Coord: "1611", Type: game.AirfieldLarge, Runways: 3, Strength: 4}}
+		addCoralEscortCover(snapshot, coord)
+		return snapshot, &Memory{Contacts: map[string]ContactMemory{}, Movements: map[string]MovementIntent{}}
+	}
+	// 已经出发的同一支运输队。
+	sailing := func(coord, destination string) (*Snapshot, *Memory) {
+		snapshot, memory := newCase(coord, destination)
+		memory.CoralJapan = &CoralJapanState{LandingUnderway: true}
+		return snapshot, memory
+	}
+	sailOrder := func(snapshot *Snapshot, memory *Memory) (string, bool) {
+		for _, order := range ordersOfType(strategy.planMovement(snapshot, memory), "SET_AUTO_NAV") {
+			if order.UnitID == "6ds-trs-0" {
+				return order.Coord, true
+			}
+		}
+		return "", false
+	}
+	destinationTo := func(snapshot *Snapshot, memory *Memory) string {
+		return strategy.coralTransportDestination(snapshot, memory, snapshot.Fleets[0], coralMoresbyCoord)
+	}
+
+	if game.Distance("1710", "1611") > 1 || game.Distance("1912", "1611") <= 1 {
+		t.Fatalf("夹具坐标不对：1710 应是莫尔兹比的邻格，1912 应在半路（%d / %d）", game.Distance("1710", "1611"), game.Distance("1912", "1611"))
+	}
+
+	// 还没出发：机场没被压制就只在待机点等。
+	snapshot, memory := newCase("1616", "")
+	if got := destinationTo(snapshot, memory); got == coralMoresbyCoord {
+		t.Fatalf("没出发且机场未压制时不得去莫尔兹比，实际目的格 %s", got)
+	}
+
+	// 已经出发、走到半路：机场强度回到 0 以上也不回头。
+	snapshot, memory = sailing("1912", coralMoresbyCoord)
+	if got := destinationTo(snapshot, memory); got != coralMoresbyCoord {
+		t.Fatalf("出发后机场暂时没被压住，半路的运输队应继续前往莫尔兹比，实际目的格 %s", got)
+	}
+
+	// 已经出发、走到港外：不进港也不回头，并且要把去莫尔兹比的自动航行取消掉，否则它照着旧命令就进港了。
+	snapshot, memory = sailing("1710", coralMoresbyCoord)
+	if got := destinationTo(snapshot, memory); got != "1710" {
+		t.Fatalf("港外未压制时应在原地等，实际目的格 %s", got)
+	}
+	if coord, found := sailOrder(snapshot, memory); !found || coord != "" {
+		t.Fatalf("港外等待时应下发不带坐标的自动航行命令取消旧航行，实际 %q / %v", coord, found)
+	}
+	snapshot, memory = sailing("1710", "")
+	if coord, found := sailOrder(snapshot, memory); found {
+		t.Fatalf("已经停住的运输队不应再下航行命令，实际 %q", coord)
+	}
+
+	// 港外等到压制窗口就进港。
+	snapshot, memory = sailing("1710", "")
+	snapshot.Airfields[0].Strength = -2
+	if coord, found := sailOrder(snapshot, memory); !found || coord != coralMoresbyCoord {
+		t.Fatalf("港外等到机场被压制后应进港，实际 %q / %v", coord, found)
+	}
+
+	// 美军航母压到运输队跟前时照旧回避。
+	snapshot, memory = sailing("1710", "")
+	snapshot.Airfields[0].Strength = -2
+	addCarrierContact(snapshot, "TF11", "1716")
+	if !strategy.coralJapanLandingCarrierThreat(snapshot, memory, snapshot.Fleets[0]) {
+		t.Fatal("夹具不对：1716 的美军航母应算作运输队的威胁")
+	}
+	if got := destinationTo(snapshot, memory); got == coralMoresbyCoord {
+		t.Fatal("出发后美军航母压到运输队跟前时不得进港")
+	}
+
+	// 时间预算到了临界处不再一格一翻；终局保全回合之后恢复原判定。
+	snapshot, memory = sailing("1616", "")
+	snapshot.Turn = 290
+	if coralJapanLandingTimeAllows(snapshot, snapshot.Fleets[0], coralSupplyGoal) {
+		t.Fatal("夹具不对：第 290 回合从待机点出发应当已经来不及")
+	}
+	if got := destinationTo(snapshot, memory); got != coralMoresbyCoord {
+		t.Fatalf("出发后时间预算吃紧也应继续，实际目的格 %s", got)
+	}
+	snapshot.Turn = 310
+	if got := destinationTo(snapshot, memory); got == coralMoresbyCoord {
+		t.Fatal("终局保全回合之后不得再往莫尔兹比闯")
+	}
+
+	// 出发这件事要记下来：运输队的目的地是莫尔兹比时记上，港外等待期间保持，投送够了才清掉。
+	snapshot, memory = newCase("1912", coralMoresbyCoord)
+	strategy.updateCoralJapanOperation(snapshot, memory)
+	if !memory.CoralJapan.LandingUnderway || memory.CoralJapan.Phase != "land" {
+		t.Fatalf("运输队出发后应记为已出发，实际 %+v", memory.CoralJapan)
+	}
+	snapshot, memory = newCase("1710", "")
+	memory.CoralJapan = &CoralJapanState{LandingUnderway: true}
+	strategy.updateCoralJapanOperation(snapshot, memory)
+	if !memory.CoralJapan.LandingUnderway || memory.CoralJapan.Phase != "land" {
+		t.Fatalf("港外等待期间应仍算已出发，实际 %+v", memory.CoralJapan)
+	}
+	snapshot.ShoreSupplies = map[string]int{coralMoresbyCoord: coralSupplyBuffer}
+	strategy.updateCoralJapanOperation(snapshot, memory)
+	if memory.CoralJapan.LandingUnderway {
+		t.Fatalf("投送够了之后应清掉已出发，实际 %+v", memory.CoralJapan)
+	}
+}
+
 func TestCoralJapanGroundStrikeKeepsAttackingUntilCoastalGunsAreGone(t *testing.T) {
 	strategy := coralJapanStrategy(t)
 	snapshot := coralJapanSnapshot()
@@ -228,10 +343,7 @@ func TestCoralJapanFirstWaveDeliversAfterPreparation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 固定种子只为了让这条整局流程可复现。这套登陆流程并不是每个种子都走得完（十二个种子里约有一个
-	// 会一直待机），取 12 是因为它在九七舰攻、九九舰爆基础航程 15、16、17 下都能投送满 20 点；原来的 42
-	// 在航程 17 下，日军航母的撤离阵位会偏一格，之后 300 回合都没等到登陆窗口。
-	state, err := game.NewState(scenario, gameMap, catalog, 12)
+	state, err := game.NewState(scenario, gameMap, catalog, 42)
 	if err != nil {
 		t.Fatal(err)
 	}

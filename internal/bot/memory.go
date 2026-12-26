@@ -101,6 +101,9 @@ type CoralJapanState struct {
 	LastOwnSupplies    int    `json:"last_own_supplies,omitempty"`
 	LastSupplyDropTurn int    `json:"last_supply_drop_turn,omitempty"`
 	LandingCommitted   bool   `json:"landing_committed,omitempty"`
+	// LandingUnderway 表示运输队已经出发去莫尔兹比。此后机场强度暂时回到 0 以上、时间预算的估算在临界处
+	// 翻转，都不再让它回头；投送够了、货不够了或者运输队打光了才清掉。
+	LandingUnderway bool `json:"landing_underway,omitempty"`
 }
 
 type MarianasHistoricalJapanState struct {

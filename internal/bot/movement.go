@@ -56,6 +56,10 @@ func (s *HeuristicStrategy) planMovement(snapshot *Snapshot, memory *Memory) []g
 			destination := s.transportDestination(snapshot, memory, fleet)
 			if destination != "" && fleet.Coord != destination && fleet.Destination != destination {
 				orders = append(orders, game.Order{Type: "SET_AUTO_NAV", UnitID: fleet.ID, Coord: destination, Engagement: engagement})
+			} else if destination == fleet.Coord && fleet.Destination != "" && s.coralJapanTransportWaitsOffshore(snapshot, memory, fleet, coralMoresbyCoord) {
+				// 珊瑚海日军：运输队在港外等压制窗口。目的地就是原地，上面的条件不会下命令，
+				// 可去莫尔兹比的自动航行还在生效，所以发一条不带坐标的命令把它停住。
+				orders = append(orders, game.Order{Type: "SET_AUTO_NAV", UnitID: fleet.ID, Engagement: engagement})
 			}
 			continue
 		}

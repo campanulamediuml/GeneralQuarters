@@ -257,12 +257,14 @@ func coralJapanLandingTimeAllows(snapshot *Snapshot, fleet game.FleetGroup, targ
 	return snapshot.Turn+needed <= coralScenarioMaxTurns
 }
 
-func (s *HeuristicStrategy) coralJapanLandingReady(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup) bool {
+// coralJapanLandingSafe 是出发前和途中都要满足的条件：货够、掌握莫尔兹比情报、岸炮清零、滩头没有敌方 CAP、
+// 没有航母 / 水面 / 空中威胁、运输队有掩护。机场是否被压制和时间预算只决定能不能出发，见 coralJapanLandingReady。
+func (s *HeuristicStrategy) coralJapanLandingSafe(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup) bool {
 	if coralJapanRemainingCargo(snapshot) < coralSupplyGoal {
 		return false
 	}
 	airfield, ok := coralJapanMoresby(snapshot)
-	if !ok || airfield.Coastal > 0 || !coralJapanMoresbySuppressed(snapshot) || coralJapanMoresbyCAPThreat(snapshot) {
+	if !ok || airfield.Coastal > 0 || coralJapanMoresbyCAPThreat(snapshot) {
 		return false
 	}
 	if s.coralJapanLandingCarrierThreat(snapshot, memory, fleet) {
@@ -276,13 +278,25 @@ func (s *HeuristicStrategy) coralJapanLandingReady(snapshot *Snapshot, memory *M
 	if _, threatened := coralJapanLandingSurfaceThreat(snapshot, memory, fleet); threatened {
 		return false
 	}
-	if !s.coralJapanTransportCoverReady(snapshot, fleet) {
-		return false
-	}
-	if coralJapanLandingTimeAllows(snapshot, fleet, coralSupplyBuffer) {
-		return true
-	}
-	return coralJapanLandingTimeAllows(snapshot, fleet, coralSupplyGoal)
+	return s.coralJapanTransportCoverReady(snapshot, fleet)
+}
+
+// coralJapanLandingReady 判断运输队能不能出发去莫尔兹比：航道安全、机场已被压制，并且时间还够投送。
+func (s *HeuristicStrategy) coralJapanLandingReady(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup) bool {
+	return s.coralJapanLandingSafe(snapshot, memory, fleet) && coralJapanMoresbySuppressed(snapshot) &&
+		(coralJapanLandingTimeAllows(snapshot, fleet, coralSupplyBuffer) || coralJapanLandingTimeAllows(snapshot, fleet, coralSupplyGoal))
+}
+
+func coralJapanLandingUnderway(memory *Memory) bool {
+	return memory != nil && memory.CoralJapan != nil && memory.CoralJapan.LandingUnderway
+}
+
+// coralJapanTransportWaitsOffshore：已经出发的运输队走到了港外，可机场还没被压住。这时既不进港也不回头，
+// 原地等下一个压制窗口。光把目的地定成原地不够——planMovement 只在目的地变了的时候才下命令，
+// 去莫尔兹比的自动航行还在生效，所以那边还要照这个判断把航行取消掉。
+func (s *HeuristicStrategy) coralJapanTransportWaitsOffshore(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup, objective string) bool {
+	return objective == coralMoresbyCoord && fleet.Coord != objective && game.Distance(fleet.Coord, objective) <= 1 &&
+		!coralJapanMoresbySuppressed(snapshot) && !s.coralTransportShouldHold(snapshot, memory, fleet, objective)
 }
 
 func (s *HeuristicStrategy) coralJapanReserveShouldCommit(snapshot *Snapshot, memory *Memory, fleet game.FleetGroup) bool {
@@ -312,6 +326,12 @@ func (s *HeuristicStrategy) coralTransportShouldHold(snapshot *Snapshot, memory 
 	if s.assignment(fleet.FleetID).Role == "transport_reserve" {
 		return !s.coralJapanReserveShouldCommit(snapshot, memory, fleet)
 	}
+	// 已经出发的运输队不再每回合重问“现在能不能登陆”。机场强度在 0 附近抖动是常态（空袭压下去、
+	// 工程兵修回来），时间预算的估算到了临界处也会一格一翻；每回合都按它掉头，运输队就会在半路和
+	// 待机点之间来回折返直到终局。出发后只对真正的威胁反应，走到港外等下一个压制窗口。
+	if snapshot.Turn < coralEndgamePreserveTurn && coralJapanLandingUnderway(memory) && s.coralJapanLandingSafe(snapshot, memory, fleet) {
+		return false
+	}
 	return !s.coralJapanLandingReady(snapshot, memory, fleet)
 }
 
@@ -335,12 +355,15 @@ func (s *HeuristicStrategy) updateCoralJapanOperation(snapshot *Snapshot, memory
 	} else {
 		state.SuppressedSince = 0
 	}
-	state.LandingCommitted = false
+	state.LandingCommitted = state.LandingUnderway
 	for _, fleet := range coralJapanTransportFleets(snapshot) {
 		if fleet.Coord == coralMoresbyCoord || fleet.Destination == coralMoresbyCoord {
-			state.LandingCommitted = true
+			state.LandingCommitted, state.LandingUnderway = true, true
 			break
 		}
+	}
+	if state.LandingUnderway && (supplies >= coralSupplyBuffer || coralJapanRemainingCargo(snapshot) < coralSupplyGoal || len(coralJapanTransportFleets(snapshot)) == 0) {
+		state.LandingUnderway = false
 	}
 	switch {
 	case supplies > 0 && coralJapanBeachCrisis(snapshot, memory):
