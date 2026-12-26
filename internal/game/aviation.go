@@ -781,9 +781,6 @@ func launchBlockReason(state State, carrier *Unit) string {
 	if carrier == nil || carrier.Deck == nil || carrier.Deck.Length <= 0 {
 		return "没有可用飞行甲板"
 	}
-	if carrier.Deck.OverparkLocked {
-		return "逆风超停飞机尚未降回机库，暂停起降"
-	}
 	if carrier.Withdrawing || FleetWithdrawing(state, FleetKey(carrier)) {
 		return "正在强制撤离，无法起飞"
 	}
@@ -859,8 +856,9 @@ func validateLaunchCapacity(state State, aircraftList []*AirUnit) error {
 		used := 0
 		for _, aircraft := range state.Aircraft {
 			// 只统计"本回合已经放飞"的算子：甲板长度限制的是单回合起飞架次，
-			// 已经在空中的编队不占本回合的起飞位。
-			if aircraft.CarrierID == carrierID && aircraft.Launched {
+			// 已经在空中的编队不占本回合的起飞位。Launched 兼着显示标记、会留到下一次结算开头，
+			// 上一回合结算时放飞的编队也带着它；占容量的只有下命令时当场放飞的。
+			if aircraft.CarrierID == carrierID && aircraft.LaunchedOnOrder {
 				used++
 			}
 		}
@@ -1605,6 +1603,10 @@ func ApplyAirOrder(state *State, order Order) []EngineEvent {
 					return append(taskEvents, EngineEvent{Type: "air_task_assigned", Audience: carrier.Faction, Text: fmt.Sprintf("%d个甲板算子加入%s任务，下一回合放飞", len(aircraftList), aircraftList[0].TaskKind)})
 				}
 				events := append(taskEvents, launchAirTask(state, aircraftList)...)
+				// 当场放飞占母舰本回合的起飞容量：同一回合里再下起飞命令时要算进去。
+				for _, aircraft := range aircraftList {
+					aircraft.LaunchedOnOrder = true
+				}
 				if aircraftList[0].TaskKind == "attack" {
 					events = append(events, updateAttackFormation(state, aircraftList[0].TaskID)...)
 				}
@@ -2268,6 +2270,7 @@ func advanceCarrierPrepAndFlights(state *State) ([]EngineEvent, []string) {
 		// Launched 的语义是"本回合刚从甲板放飞"（taskPhase 用它区分 launching / active），
 		// 所以每回合要重置；判断"现在是否在空中"请用 airborne(status)，不要用这个字段。
 		aircraft.Launched = false
+		aircraft.LaunchedOnOrder = false
 		// 回合开始时已经在甲板上的算子度过了独立待命阶段；本次 completeElevatorCycles
 		// 新提升的算子会重新标为 DeckArrived，因而不会在同一回合被放飞。
 		if aircraft.Status == "deck" || aircraft.Status == "ready" {
@@ -2342,7 +2345,6 @@ func advanceCarrierRecoveryAndLaunch(state *State, pendingLandings []string) []E
 		}
 	}
 	closeFinishedTasks(state)
-	updateOverparkLocks(state)
 	// 回收后的算子会一直挂着 TaskID（分组需要），但 TaskKind 已经被 clearAirTask 清空；
 	// 分组关闭只认 TaskKind，于是这些算子在 ValidateAirOrder 里被当成"已经属于其他任务"，
 	// 而 RETURN_TO_HANGAR 又不接受 hangar 状态——飞机降落之后就永久不能再出击了。
@@ -2688,8 +2690,6 @@ func landingBlockReasonWithEmergency(state State, carrier *Unit, emergency bool)
 		return "舰上起火，暂停起降作业"
 	case shipDisabled(carrier):
 		return "失去动力，无法进行航空作业"
-	case carrier.Deck.OverparkLocked:
-		return "逆风超停飞机尚未降回机库，暂停起降"
 	case carrier.Deck.Operation == "launch" && !emergency:
 		return "本回合正在放飞，甲板不能同时回收"
 	case carrier.Deck.LoweringCompleted:
@@ -3313,7 +3313,9 @@ func VisibleAviation(state State, faction string) AviationView {
 			if aircraft.CarrierID != unit.ID {
 				continue
 			}
-			if aircraft.Launched {
+			// 界面上的“起飞 X / 作业长度”数的是本回合已占用的起飞容量：只算下命令时当场放飞的，
+			// 上一回合结算时放飞的带着显示标记进了新回合，但不再占这一回合的容量。
+			if aircraft.LaunchedOnOrder {
 				carrier.LaunchUsed++
 			}
 			switch {

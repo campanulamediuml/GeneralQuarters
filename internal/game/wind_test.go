@@ -48,8 +48,8 @@ func TestWindKeepsPrintedDeckCapacity(t *testing.T) {
 	}
 }
 
-// 修正后的甲板长度最低为 0（规则书 824 行）。
-func TestDeckLengthClampedToZero(t *testing.T) {
+// 修正后的甲板长度最低为 0，最高不超过真实甲板（规则书 5.4）。
+func TestDeckLengthClampedToZeroAndDeckLength(t *testing.T) {
 	state := sandboxState(t)
 	state.WindField = nil
 	state.Wind = "NE"
@@ -63,8 +63,9 @@ func TestDeckLengthClampedToZero(t *testing.T) {
 	}
 	carrier.Heading = "NE" // 顶风 +1
 	RefreshDeckLengths(&state)
-	if carrier.Deck.Length != 2 {
-		t.Fatalf("顶风甲板长度错误：%d（1+1=2）", carrier.Deck.Length)
+	// 逆风的 +1 只用来抵消停船扣减，不会让作业长度超过真实甲板。
+	if carrier.Deck.Length != 1 {
+		t.Fatalf("顶风也不会超过真实甲板：%d（应为 1）", carrier.Deck.Length)
 	}
 }
 
@@ -85,6 +86,7 @@ func TestWindAffectsLaunchCapacity(t *testing.T) {
 	}
 }
 
+// 逆风在航时修正后的作业长度等于真实甲板：三艘航母各自摆满 8 架已整备待命，一回合全部放飞。
 func TestHeadwindLaunchCapacityAcrossThreeCarriers(t *testing.T) {
 	state := sandboxState(t)
 	state.WindField = nil
@@ -104,58 +106,27 @@ func TestHeadwindLaunchCapacityAcrossThreeCarriers(t *testing.T) {
 		carrier.Deck.BaseLength = 8
 		carrier.Card.DeckCapacity = 8
 		carrier.Deck.Operation = ""
-		for index := 0; index < 9; index++ {
+		for index := 0; index < 8; index++ {
 			id := fmt.Sprintf("%s-strike-%d", carrierID, index+1)
-			state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Model: "SBD", Kind: "dive_bomber", Status: "service", TaskID: "strike-27", TaskKind: "attack", TargetCoord: "0202"}, CarrierID: carrierID, ServiceTurns: 1}
+			state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Faction: "A", Model: "SBD", Kind: "dive_bomber", Status: "deck", TaskID: "strike-27", TaskKind: "attack", TargetCoord: "0202", Loadout: "bomb", MaxRange: 20, RemainingRange: 20}, CarrierID: carrierID, ServiceTurns: 1, Armed: true}
 		}
 	}
 	RefreshDeckLengths(&state)
 	for _, carrierID := range carrierIDs {
-		if got := state.Units[carrierID].Deck.Length; got != 9 {
-			t.Fatalf("%s逆风甲板应为 9，实际 %d", carrierID, got)
+		carrier := state.Units[carrierID]
+		// 逆风的 +1 被真实甲板封顶：作业长度和停机上限都是 8，不会再多出 1 个超停位。
+		if carrier.Deck.Length != 8 {
+			t.Fatalf("%s逆风在航作业长度应等于真实甲板 8，实际 %d", carrierID, carrier.Deck.Length)
+		}
+		if got := deckParkingLimit(state, carrier); got != 8 {
+			t.Fatalf("%s逆风在航停机上限应等于真实甲板 8，实际 %d", carrierID, got)
 		}
 	}
 
 	AdvanceAviation(&state)
-	// 测试：9 个算子已提上甲板，验证逆风起飞容量允许一次性全部放飞。
-	for _, carrierID := range carrierIDs {
-		carrier := state.Units[carrierID]
-		if got := deckParkingLimit(state, carrier); got != 9 {
-			t.Fatalf("%s逆风在航应允许 9 个算子超停，实际 %d", carrierID, got)
-		}
-	}
-	for _, carrierID := range carrierIDs {
-		for _, aircraft := range state.Aircraft {
-			if aircraft.CarrierID == carrierID {
-				aircraft.Status = "deck"
-				aircraft.DeckArrived = false
-				aircraft.ServiceTurns = 1
-				aircraft.Loadout = "bomb"
-				aircraft.Armed = true
-			}
-		}
-	}
-	for _, carrierID := range carrierIDs {
-		carrier := state.Units[carrierID]
-		if len(carrier.Deck.Elevators) != 3 {
-			t.Fatalf("%s测试前提应为三部升降机，实际 %d", carrierID, len(carrier.Deck.Elevators))
-		}
-		for index := range carrier.Deck.Elevators {
-			if carrier.Deck.Elevators[index] == nil {
-				t.Fatalf("%s升降机%d不应为空", carrierID, index+1)
-			}
-		}
-	}
-	// 逆风超停后下回合自动优先降回机库：验证 OverparkLocked 自动清理解锁。
-	// 超停算子已安排升降机下降，验证下一回合甲板不再超出真实停机位。
-	AdvanceAviation(&state)
-	for _, carrierID := range carrierIDs {
-		carrier := state.Units[carrierID]
-		if carrier.Deck.OverparkLocked {
-			t.Fatalf("%s超停锁定应自动安排降回机库并解锁", carrierID)
-		}
-		if got := deckUsed(state, carrierID); got > 8 {
-			t.Fatalf("%s超停应自动降回真实甲板长度以内，实际 %d", carrierID, got)
+	for id, aircraft := range state.Aircraft {
+		if !airborne(aircraft) {
+			t.Fatalf("%s逆风在航应一回合放飞甲板上全部 8 架，实际 %s", id, aircraft.Status)
 		}
 	}
 }

@@ -35,14 +35,15 @@ func windUnderwayState(relation string, underway bool) (State, *Unit) {
 	return state, carrier
 }
 
-func TestWindPointsUnderwayParaBoostsDeckLength(t *testing.T) {
+func TestWindPointsUnderwayParaCapsAtRealDeckLength(t *testing.T) {
 	state, carrier := windUnderwayState("para", true)
 	RefreshDeckLengths(&state)
-	if got := carrier.Deck.Length; got != 9 {
-		t.Fatalf("在航逆风作业长度应为 9，实际 %d", got)
+	// 修正后的作业长度不超过真实甲板：逆风的 +1 在航时被甲板长度封顶，不会再多出停机位。
+	if got := carrier.Deck.Length; got != 8 {
+		t.Fatalf("在航逆风作业长度应等于真实甲板 8，实际 %d", got)
 	}
-	if got := deckParkingLimit(state, carrier); got != 9 {
-		t.Fatalf("在航逆风真实停机上限应为 9（超停1），实际 %d", got)
+	if got := deckParkingLimit(state, carrier); got != 8 {
+		t.Fatalf("在航逆风停机上限应等于真实甲板 8，实际 %d", got)
 	}
 }
 
@@ -130,32 +131,35 @@ func TestWindPointsGrantedOnMove(t *testing.T) {
 	}
 }
 
-func TestOverparkAutoLowersNextTurn(t *testing.T) {
-	state, carrier := windUnderwayState("para", true)
-	RefreshDeckLengths(&state)
-	// 甲板上停 9 架（超停 1）。
-	for i := 0; i < 9; i++ {
-		id := "p" + string(rune('0'+i))
-		state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Status: "deck", TaskKind: "cap", TaskID: "cap-1"}, CarrierID: carrier.ID}
-	}
-	updateOverparkLocks(&state)
-	// 超停后应自动安排下降，甲板停机数回落到 8 或以下（升降机容量限制内）。
-	if got := deckUsed(state, carrier.ID); got > 8 {
-		t.Fatalf("超停后应自动降回真实长度以内，实际 %d", got)
-	}
-	if carrier.Deck.OverparkLocked {
-		t.Fatal("超停自动降回后不应再锁定")
-	}
-}
-
-func TestStoppedOrthoReserveOneSlot(t *testing.T) {
+func TestStoppedOrthoReservesNoRealSlot(t *testing.T) {
 	state, carrier := windUnderwayState("ortho", false)
 	RefreshDeckLengths(&state)
 	if got := carrier.Deck.Length; got != 7 {
 		t.Fatalf("停船侧逆风作业长度应为 7，实际 %d", got)
 	}
-	if got := deckReserveFor(state, carrier); got != 1 {
-		t.Fatalf("停船侧逆风应预留 1 真实空位，实际 %d", got)
+	// 侧逆风的作业长度不超过真实甲板，跑道位已经计入作业长度，不再额外占真实停机位。
+	if got := deckReserveFor(state, carrier); got != 0 {
+		t.Fatalf("侧逆风不应额外预留真实空位，实际 %d", got)
+	}
+}
+
+func TestUnderwayParaFullDeckCannotLandOrLift(t *testing.T) {
+	state, carrier := windUnderwayState("para", true)
+	RefreshDeckLengths(&state)
+	for i := 0; i < 7; i++ {
+		id := "p" + string(rune('0'+i))
+		state.Aircraft[id] = &AirUnit{AircraftState: AircraftState{ID: id, Status: "deck"}, CarrierID: carrier.ID}
+	}
+	// 逆风在航作业长度等于真实甲板：停了 7 架还能再降落或提升最后 1 架。
+	if got := deckLandingSpace(state, carrier); got != 1 {
+		t.Fatalf("逆风在航停了 7 架时应还能再降 1 架，实际 %d", got)
+	}
+	if got := deckLiftSpace(state, carrier); got != 1 {
+		t.Fatalf("逆风在航停了 7 架时应还能再提升 1 架，实际 %d", got)
+	}
+	state.Aircraft["p7"] = &AirUnit{AircraftState: AircraftState{ID: "p7", Status: "recovery"}, CarrierID: carrier.ID}
+	if deckLandingSpace(state, carrier) != 0 || deckLiftSpace(state, carrier) != 0 {
+		t.Fatal("逆风在航甲板停满 8 架后不能再降落或提升")
 	}
 }
 

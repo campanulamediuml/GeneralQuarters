@@ -266,8 +266,8 @@ func deckCycleViable(state State, aircraft *AirUnit, serviceIn int) bool {
 }
 
 // scheduleDeckCycle 决定这艘航母甲板上等热加油的循环算子谁留下、谁让位。
-// 甲板位同时也是打击编队的提升位和返航着舰位：停着的循环算子不超过半个甲板，
-// 多出来的照常下降回机库。来不及再飞一轮或母舰不能作业的也在这里撤回。
+// 停着的循环算子可以占满整张甲板，多出来的照常下降回机库；甲板位同时也是打击编队的提升位
+// 和返航着舰位，留多少给它们由玩家自己取舍。来不及再飞一轮或母舰不能作业的也在这里撤回。
 func scheduleDeckCycle(state State, carrier *Unit) {
 	candidates := []*AirUnit{}
 	for _, id := range sortedAirUnitIDs(state) {
@@ -285,12 +285,12 @@ func scheduleDeckCycle(state State, carrier *Unit) {
 		}
 		candidates = append(candidates, aircraft)
 	}
-	// 半个甲板按真实停机区算：停船扣减和风向压缩的是每回合作业量，不是停机位。
+	// 上限按真实停机区算：停船扣减和风向压缩的是每回合作业量，不是停机位。
 	parking := carrier.Deck.BaseLength
 	if parking <= 0 {
 		parking = carrier.Deck.Length
 	}
-	yield := len(candidates) - parking/2
+	yield := len(candidates) - parking
 	for index := 0; index < yield; index++ {
 		aircraft := candidates[index]
 		aircraft.DeckCycle = false

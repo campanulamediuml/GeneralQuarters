@@ -185,17 +185,16 @@ func TestDeckCyclePlaneStopsWhenCycleIsTurnedOff(t *testing.T) {
 	}
 }
 
-// 甲板上等热加油的循环算子不超过半个甲板，多出来的照常下降回机库。
-func TestDeckCycleParksAtMostHalfTheDeck(t *testing.T) {
+// 甲板上等热加油的循环算子可以停满整张甲板，只有超出的才下降回机库。
+func TestDeckCycleParksUpToTheWholeDeck(t *testing.T) {
 	state := sandboxState(t)
 	carrier := state.Units["a2-cv-01"]
 	state.Aircraft = map[string]*AirUnit{}
-	for index := 0; index < carrier.Deck.Length; index++ {
+	for index := 0; index < carrier.Deck.BaseLength; index++ {
 		cap := deckCycleCAP("us-cap-"+string(rune('a'+index)), "A", "F4F", carrier)
 		state.Aircraft[cap.ID] = cap
 	}
 	stepAviation(&state, nil, 2)
-	limit := carrier.Deck.Length / 2
 	parked, lowered := 0, 0
 	for _, cap := range state.Aircraft {
 		if cap.DeckCycle {
@@ -207,11 +206,11 @@ func TestDeckCycleParksAtMostHalfTheDeck(t *testing.T) {
 			lowered++
 		}
 	}
-	if parked != limit {
-		t.Fatalf("甲板长度 %d 应只留 %d 个循环算子，实际留下 %d 个", carrier.Deck.Length, limit, parked)
+	if parked != carrier.Deck.BaseLength {
+		t.Fatalf("甲板长度 %d 应留 %d 个循环算子，实际留下 %d 个", carrier.Deck.BaseLength, carrier.Deck.BaseLength, parked)
 	}
-	if parked+lowered != len(state.Aircraft) {
-		t.Fatalf("其余算子应下降回机库：留下 %d、下降 %d、共 %d", parked, lowered, len(state.Aircraft))
+	if lowered != 0 {
+		t.Fatalf("没有超出甲板的循环算子不应被赶回机库，实际下降 %d 个", lowered)
 	}
 }
 

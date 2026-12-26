@@ -566,10 +566,8 @@ type FlightDeck struct {
 	Length    int                 `json:"length"`
 	Operation string              `json:"operation"`
 	Elevators []*AircraftElevator `json:"elevators"`
-	// BaseLength 是真实甲板长度（标准整备停机区）；Length 是经风向与在航状态修正后的本回合等效作业长度（dummy）。
+	// BaseLength 是真实甲板长度（整备停机区）；Length 是经风向与在航状态修正后的本回合作业长度，不超过 BaseLength。
 	BaseLength int `json:"base_length"`
-	// OverparkLocked 表示上回合遗留的逆风超停（deckUsed > BaseLength）尚未降回机库，解锁前禁止起降。
-	OverparkLocked bool `json:"overpark_locked,omitempty"`
 	// LoweringCompleted 只在本回合结算内使用：下降完成后，下一批飞机从下一回合开始着舰。
 	LoweringCompleted bool `json:"-"`
 	// LandedThisTurn 只在本回合结算内使用：记录本回合已经着舰的算子数。
@@ -737,6 +735,10 @@ type AirUnit struct {
 	// LoadoutLabel 是当前挂载的中文名：同样由服务端给，前端不再维护 id→名字的映射表。
 	LoadoutLabel string `json:"loadout_label,omitempty"`
 	Launched     bool   `json:"launched"`
+	// LaunchedOnOrder 表示算子是在操作阶段下命令时当场从甲板放飞的，占母舰本回合的起飞容量，
+	// 到下一次结算开头清零。Launched 兼着“上一回合刚放飞”的显示标记（结算时放飞的编队
+	// 要在下一回合显示起飞中），不能拿它来算容量。
+	LaunchedOnOrder bool `json:"launched_on_order"`
 	// DeckArrived 表示算子刚完成提升或甲板整备；本次结算只待命，下一回合才能放飞。
 	DeckArrived bool `json:"deck_arrived"`
 	// LandingWait 表示算子刚抵达舰队上空；下一次返航推进才分配母舰、判着舰风险并实际降落。

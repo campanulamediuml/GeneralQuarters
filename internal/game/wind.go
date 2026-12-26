@@ -12,12 +12,14 @@ import (
 // 舰艏与风的夹角分四档：para 逆风、ortho 侧逆风（60°）、meta 侧顺风（120°）、same 顺风（180°）。
 //
 // 甲板长度分两层：
-//   BaseLength（真实长度）：标准整备停机区。停满后不能继续提升或降落，但已有算子仍可起飞；逆风可临时超停 1 个算子。
-//   Length（等效作业长度）：本回合可起飞/降落数与升降机可提升的空间上限。
+//   BaseLength（真实长度）：整备停机区，也是修正后作业长度的上限。停满后不能继续提升或降落，但已有算子仍可起飞。
+//   Length（修正后的作业长度）：本回合可起飞/降落数与升降机可提升的空间上限。
 //
 // 每次移动后获得等于移动冷却回合数的在航操作点数（WindPoints）。作业长度分两部分叠加：
 //   风向修正只看舰艏与来风的关系，在航停船都一样：para +1，ortho 不变，meta -1，same -2；
 //   停船扣减只看航速：持有操作点数时不扣；归零后第 1 回合 -1，之后每回合 -2，移动后重置。
+// 修正后的长度最低为 0，最高不超过真实甲板：逆风的 +1 只在停船时抵消一部分扣减，
+// 在航时整张甲板可用，不会再多出停机位。
 // meta 占 1 个真实空位，same 占 2 个真实空位。调整朝向不重置停船扣减。
 
 func windHeadingAngle(heading string) (float64, bool) {
@@ -118,13 +120,14 @@ func deckLengthFor(state State, unit *Unit) int {
 	if !carrierUnderway(state, unit) {
 		length -= stoppedDeckPenalty(unit.StopTurns)
 	}
-	if length < 0 {
-		return 0
-	}
-	return length
+	// 修正后的作业长度不超过真实甲板：逆风的 +1 只用来抵消停船扣减，在航时就是整张甲板。
+	return min(max(length, 0), max(base, 0))
 }
 
-// deckReserveFor 返回当前风向关系下，为起降跑道预留的真实甲板空位；在航与停船相同。
+// deckReserveFor 返回当前风向关系下，为起降跑道额外预留的真实甲板空位；在航与停船相同。
+// meta 占 1 个真实空位，same 占 2 个真实空位。作业长度不超过真实甲板之后，顺风、侧顺风的
+// 作业长度本身就不超过“真实长度 − 预留位”，降落和提升的容量已经由作业长度卡住；这道检查
+// 留着对应规则书 5.4 的表格。
 func deckReserveFor(state State, unit *Unit) int {
 	if unit == nil || !IsCarrier(unit) || unit.Deck == nil {
 		return 0
@@ -134,13 +137,19 @@ func deckReserveFor(state State, unit *Unit) int {
 		return 0
 	}
 	direction, hasWind := state.WindDirectionAt(unit.Coord)
-	if !hasWind || windRelation(direction, unit.Heading) != "same" {
+	if !hasWind {
+		return 0
+	}
+	switch windRelation(direction, unit.Heading) {
+	case "same":
+		return 2
+	case "meta":
 		return 1
 	}
-	return 2
+	return 0
 }
 
-// deckParkingLimit 返回允许停放在甲板上的最大算子数：真实长度，逆风在航可超停 1。
+// deckParkingLimit 返回允许停放在甲板上的最大算子数，就是真实长度。
 func deckParkingLimit(state State, unit *Unit) int {
 	if unit == nil || unit.Deck == nil {
 		return 0
@@ -148,16 +157,6 @@ func deckParkingLimit(state State, unit *Unit) int {
 	limit := unit.Deck.BaseLength
 	if limit <= 0 {
 		limit = unit.Deck.Length
-	}
-	if state.Wind == "" && state.WindField == nil {
-		return limit
-	}
-	if !IsCarrier(unit) {
-		return limit
-	}
-	direction, hasWind := state.WindDirectionAt(unit.Coord)
-	if hasWind && carrierUnderway(state, unit) && windRelation(direction, unit.Heading) == "para" {
-		limit++
 	}
 	return limit
 }
@@ -168,20 +167,11 @@ func deckLaunchSpace(state State, carrier *Unit) int {
 	if carrier == nil || carrier.Deck == nil {
 		return 0
 	}
-	if carrier.Deck.OverparkLocked {
-		return 0
-	}
-	if !IsCarrier(carrier) {
-		return max(0, carrier.Deck.Length)
-	}
 	return max(0, carrier.Deck.Length)
 }
 
 func deckLandingSpace(state State, carrier *Unit) int {
 	if carrier == nil || carrier.Deck == nil {
-		return 0
-	}
-	if carrier.Deck.OverparkLocked {
 		return 0
 	}
 	reserve := deckReserveFor(state, carrier)
@@ -196,7 +186,7 @@ func deckLandingSpace(state State, carrier *Unit) int {
 }
 
 func deckLiftSpace(state State, carrier *Unit) int {
-	if carrier == nil || carrier.Deck == nil || carrier.Deck.OverparkLocked {
+	if carrier == nil || carrier.Deck == nil {
 		return 0
 	}
 	used := deckUsed(state, carrier.ID)
@@ -251,7 +241,6 @@ func SetFleetHeading(state *State, fleetID, heading string) []EngineEvent {
 		return nil
 	}
 	RefreshDeckLengths(state)
-	updateOverparkLocks(state)
 	faction := ""
 	fleetCoord := ""
 	stopTurns := 0
@@ -435,6 +424,8 @@ func VisibleWind(state State, faction string) WindView {
 				stopPenalty = stoppedDeckPenalty(stopTurns)
 				deckModifier -= stopPenalty
 			}
+			// 修正后的作业长度不超过真实甲板，下给界面的合计修正同样封顶在 0。
+			deckModifier = min(deckModifier, 0)
 		} else if hasWind {
 			relation = windRelation(direction, heading)
 		}
@@ -466,60 +457,6 @@ type FleetWind struct {
 	Underway     bool   `json:"underway"`
 	// StopPenalty 是停船扣减（在航 0，停船第 1 回合 1，之后 2），已计入 DeckModifier。
 	StopPenalty int `json:"stop_penalty"`
-}
-
-func updateOverparkLocks(state *State) {
-	for _, unit := range state.Units {
-		if unit == nil || unit.Deck == nil || !IsCarrier(unit) {
-			continue
-		}
-		overparked := deckUsed(*state, unit.ID) > unit.Deck.BaseLength
-		unit.Deck.OverparkLocked = overparked
-		if overparked {
-			// 超停算子立即用空闲升降机下降（规则书 5.4）：下回合未降完前锁定起降。
-			for _, elevator := range unit.Deck.Elevators {
-				if elevator == nil || elevator.Status != "idle" || deckUsed(*state, unit.ID) <= unit.Deck.BaseLength {
-					continue
-				}
-				elevator.Status = "lowering"
-				elevator.TaskID = ""
-				elevator.AircraftIDs = []string{}
-				// 按算子 ID 排序再挑：超停时降哪几架必须确定，否则同一存档两次结算
-				// 选中的飞机不同，整局从这里开始分叉。
-				for _, id := range sortedAirUnitIDs(*state) {
-					aircraft := state.Aircraft[id]
-					if aircraft == nil || aircraft.CarrierID != unit.ID || airborne(aircraft) || aircraft.Status == "elevator" {
-						continue
-					}
-					if aircraft.Status != "deck" && aircraft.Status != "ready" && !(aircraft.Status == "service" && aircraft.DeckService) {
-						continue
-					}
-					aircraft.Status = "elevator"
-					aircraft.DeckService = false
-					aircraft.ServiceTurns = 0
-					aircraft.LiftRequested = false
-					aircraft.ElevatorID = elevator.ID
-					disarmTaskCycle(aircraft)
-					clearAirTask(aircraft)
-					elevator.AircraftIDs = append(elevator.AircraftIDs, aircraft.ID)
-					if len(elevator.AircraftIDs) >= elevator.Capacity || deckUsed(*state, unit.ID) <= unit.Deck.BaseLength {
-						break
-					}
-				}
-				if len(elevator.AircraftIDs) == 0 {
-					elevator.Status = "idle"
-				}
-			}
-			unit.Deck.OverparkLocked = deckUsed(*state, unit.ID) > unit.Deck.BaseLength
-		}
-	}
-}
-
-func updateOverparkLockAfterLower(state *State, carrier *Unit) {
-	if carrier == nil || carrier.Deck == nil {
-		return
-	}
-	carrier.Deck.OverparkLocked = deckUsed(*state, carrier.ID) > carrier.Deck.BaseLength
 }
 
 func PlannedWindPreview(state State, orders []Order) State {

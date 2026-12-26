@@ -24,8 +24,14 @@ func TestCarrierDeckPenaltyPrefersIntoWindAndUnderway(t *testing.T) {
 	if stay := carrierDeckPenalty(snapshot, windDeckCarrierFleet("2550", "W", 2), "2550"); stay != 16 {
 		t.Fatalf("顺风但在航应只有风向惩罚 2*8=16：%d", stay)
 	}
+	// 逆风在航的作业长度已被甲板长度封顶，这里仍按 +1 计入：这是有意留给逆风朝向的奖励，
+	// Bot 靠它主动抢逆风朝向；拿掉会连带改变航母走位。
 	if intoWind := carrierDeckPenalty(snapshot, windDeckCarrierFleet("2550", "E", 2), "2550"); intoWind != -8 {
 		t.Fatalf("逆风在航应有 -8 奖励：%d", intoWind)
+	}
+	// 逆风停船：+1 抵消一部分停船扣减，只剩 1 点损失。
+	if stay := carrierDeckPenalty(snapshot, windDeckCarrierFleet("2550", "E", 0), "2550"); stay != 8 {
+		t.Fatalf("逆风停船应只剩 (2-1)*8=8 的惩罚：%d", stay)
 	}
 
 	// 目的地评分：战术分相同时，应选朝东（逆风）的相邻格，而不是原地顺风死停。

@@ -12,8 +12,10 @@ func windAt(snapshot *Snapshot, coord string) string {
 	return game.WindDirectionInView(*snapshot.Wind, snapshot.Map.Rows, snapshot.Map.Cols, coord)
 }
 
-// carrierDeckPenalty 估算舰队本回合停在 coord 后航母的等效作业长度，相对真实甲板长度的差值换算成评分：
-// 逆风有奖励，顺风和停船扣减有惩罚。停在原地时按剩余操作点估算下一回合的停船扣减。
+// carrierDeckPenalty 估算舰队本回合停在 coord 后航母相对真实甲板长度的作业损失，换算成评分：
+// 顺风和停船扣减有惩罚。逆风的 +1 在航时其实已被甲板长度封顶（规则书 5.4），这里仍按 +1 计入，
+// 等于给逆风朝向留一份奖励——接下来一旦停船，逆风能抵消一部分扣减；Bot 靠它才会主动去抢逆风朝向，
+// 拿掉会连带改变航母走位。停在原地时按剩余操作点估算下一回合的停船扣减。
 func carrierDeckPenalty(snapshot *Snapshot, fleet game.FleetGroup, coord string) int {
 	if snapshot.Wind == nil {
 		return 0
