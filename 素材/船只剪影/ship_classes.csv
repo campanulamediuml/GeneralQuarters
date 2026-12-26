@@ -60,7 +60,8 @@ JAP_DD1_ship.png,日本,驱逐舰,秋月级、朝潮级、阳炎级、岛风、�
 JAP_DE1_ship.png,日本,驱逐舰（通用旧型）,吹雪级、初春级、神风级、松级、峰风级、睦月级、白露级,代码确认；虽编号为DE但用于这些驱逐舰
 GBR_DD1_ship.png,英国／荷兰,驱逐舰,A级、D级、F级、Gerard Callenburgh级、H级、I级、L级、N级、P级、部族级,代码确认；共用剪影
 GBR_DE1_ship.png,英国／荷兰,护航驱逐舰,Hunt II级、S级、Valkyrie级,代码确认；共用剪影
-USA_DD1_ship.png,美国,驱逐舰,Bagley、Benham、Bristol、Caldwell、Clemson、Farragut、Fletcher、Gleaves、Gridley、Mahan、Porter、Sims、Lapwing,代码确认；通用剪影
+USA_DD1_ship.png,美国,驱逐舰,Bagley、Benham、Bristol、Caldwell、Clemson、Farragut、Fletcher、Gleaves、Gridley、Mahan、Porter、Lapwing,代码确认；通用剪影（西姆斯级 2026-12-26 起改用 uss-DD3-sims.png）
+uss-DD3-sims.png,美国,驱逐舰,Sims（西姆斯级）,2026-12-26 新增；本级剪影，取代原先借用的 USA_DD1_ship.png
 USA_DD2_ship.png,美国,驱逐舰,Butler级与Wickes级,代码确认；共用剪影
 JAP_SS1_ship.png,日本,潜艇,丙型（C型）、巡潜型、甲型（A型）、乙型（B型）,代码确认；共用剪影
 JAP_SS1b_ship.png,日本,潜艇,海大型（Kaidai）与海大6型,代码确认；共用剪影

@@ -72,7 +72,7 @@ func TestMarianasHistoricalUSTF52FireSupportMatchup(t *testing.T) {
 			if event.Type != "shore_bombardment" || event.Audience != "A" {
 				continue
 			}
-			for _, name := range []string{"第52特混舰队", "第58.7战列舰大队"} {
+			for _, name := range []string{"TF52", "TG58.7"} {
 				if strings.Contains(event.Text, name) {
 					bombards[name]++
 				}
@@ -98,14 +98,14 @@ func TestMarianasHistoricalUSTF52FireSupportMatchup(t *testing.T) {
 	finalSupplies := snapshotFromEngineState(state, "A").ShoreSupplies
 	scores := game.VictoryPoints(state)
 	t.Logf("历史马里亚纳 seed=%d turn=%d outcome=%+v VP(A=%.1f,B=%.1f) TF52进驻回合=%d 驻滩回合数=%d TF52岸轰=%d TF58.7岸轰=%d 首次投送=%v 最终投送=%v 拒绝=%d",
-		seed, state.Turn, state.Outcome, scores["A"], scores["B"], tf52FirstBeach, tf52OnBeachTurns, bombards["第52特混舰队"], bombards["第58.7战列舰大队"], firstSupply, finalSupplies, rejected)
+		seed, state.Turn, state.Outcome, scores["A"], scores["B"], tf52FirstBeach, tf52OnBeachTurns, bombards["TF52"], bombards["TG58.7"], firstSupply, finalSupplies, rejected)
 	if rejected > 0 {
 		t.Fatalf("整局存在被拒绝命令：%d", rejected)
 	}
-	if bombards["第52特混舰队"] == 0 {
+	if bombards["TF52"] == 0 {
 		t.Fatal("TF52 整局没有进行过一次火力压制岸轰")
 	}
-	if bombards["第58.7战列舰大队"] == 0 {
+	if bombards["TG58.7"] == 0 {
 		t.Fatal("TF58.7 整局没有参加过一次火力压制岸轰")
 	}
 }

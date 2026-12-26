@@ -9,7 +9,7 @@ func TestEntryDeploymentFlow(t *testing.T) {
 		EntryNotice: true,
 		DeployZones: []DeployZone{{Faction: "A", Anchor: "0505", Radius: 2}, {Faction: "B", Anchor: "2020", Radius: 2}},
 		Deployments: []Deployment{
-			{ID: "a-cv", Faction: "A", Unit: "cv", FleetID: "TF16", FleetName: "第16特混舰队", Reserve: true},
+			{ID: "a-cv", Faction: "A", Unit: "cv", FleetID: "TF16", FleetName: "TF16", Reserve: true},
 			{ID: "b-dd", Faction: "B", Unit: "dd", FleetID: "JP", FleetName: "日军"},
 		},
 		AirDeployments: []AirDeployment{{ID: "a-f1", Unit: "fighter", Carrier: "a-cv"}},

@@ -239,6 +239,17 @@ func TestMidwayScenarioLayout(t *testing.T) {
 		"b-cv-soryu":      {"fighter": 5, "dive_bomber": 4, "torpedo_bomber": 4, "recon": 1},
 		"b-zuiho":         {"fighter": 3, "torpedo_bomber": 3},
 	}
+	// 机库容量：飞龙、苍龙是 16 个算子，开局只搭载 14；其余各舰开局满载，机库容量等于载机数。
+	hangars := map[string]int{
+		"a-cv-enterprise": 20,
+		"a-cv-hornet":     20,
+		"a-cv-yorktown":   19,
+		"b-cv-akagi":      15,
+		"b-cv-kaga":       19,
+		"b-cv-hiryu":      16,
+		"b-cv-soryu":      16,
+		"b-zuiho":         6,
+	}
 	airGroups := map[string]map[string]int{}
 	allAircraft := map[string]*AirUnit{}
 	for id, aircraft := range state.Aircraft {
@@ -261,8 +272,8 @@ func TestMidwayScenarioLayout(t *testing.T) {
 		for _, count := range expected {
 			total += count
 		}
-		if capacity := allUnits[carrierID].Card.HangarCapacity; capacity != total {
-			t.Errorf("%s机库容量%d，实际载机%d", carrierID, capacity, total)
+		if capacity := allUnits[carrierID].Card.HangarCapacity; capacity != hangars[carrierID] || total > capacity {
+			t.Errorf("%s机库容量%d，期望%d，实际载机%d", carrierID, capacity, hangars[carrierID], total)
 		}
 	}
 	expectedCarrierSkills := map[string]map[string]string{

@@ -45,7 +45,8 @@
 | JAP_CL2_ship.png | 阿贺野级与大淀级（矢矧、能代、阿贺野、大淀） |
 | JAP_DD1_ship.png | 日军通用新式驱逐舰 |
 | JAP_DE1_ship.png | 日军通用旧式驱逐舰（白露级等具名舰） |
-| USA_* | 美军舰级，见 `ship_classes.csv` |
+| USA_* | 美军舰级，见 `ship_classes.csv`（多数舰级共用 `USA_DD1_ship.png` 等通用剪影） |
+| uss-DD3-sims.png | 西姆斯级驱逐舰（2026-12-26 新增的本级剪影，此前借用 `USA_DD1_ship.png`） |
 | CMN_MS1-3_ship.png | 通用运输船（双方 TRS） |
 
 ## 旧版别名文件（只为老存档保留）

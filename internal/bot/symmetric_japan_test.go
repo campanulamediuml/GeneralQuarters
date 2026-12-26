@@ -55,7 +55,7 @@ func TestSymmetricJapanDeploymentKeepsCarrierScreensAndSurfaceOrder(t *testing.T
 		}
 	}
 	fleets := snapshotFromEngineState(state, "B").OwnFleets()
-	for fleetID, expected := range map[string]int{"B-CV1": 17, "B-CV2": 17, "B-SF": 14, "B-TORP": 8, "B-TORP2": 8, "B-TORP3": 6} {
+	for fleetID, expected := range map[string]int{"B-CV1": 18, "B-CV2": 18, "B-SF": 14, "B-TORP": 8, "B-TORP2": 8, "B-TORP3": 6} {
 		found := false
 		for _, group := range fleets {
 			if group.FleetID == fleetID {

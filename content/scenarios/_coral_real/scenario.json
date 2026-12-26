@@ -297,7 +297,7 @@
    "faction": "A",
    "name": "约克城",
    "fleet_id": "TF17",
-   "fleet_name": "第17特混舰队",
+   "fleet_name": "TF17",
    "ship": "yorktown"
   },
   {
@@ -305,7 +305,7 @@
    "faction": "A",
    "name": "阿斯托里亚",
    "fleet_id": "TF17",
-   "fleet_name": "第17特混舰队",
+   "fleet_name": "TF17",
    "hangar_capacity": 1,
    "ship": "astoria"
   },
@@ -314,7 +314,7 @@
    "faction": "A",
    "name": "切斯特",
    "fleet_id": "TF17",
-   "fleet_name": "第17特混舰队",
+   "fleet_name": "TF17",
    "hangar_capacity": 1,
    "ship": "chester"
   },
@@ -323,7 +323,7 @@
    "faction": "A",
    "name": "莫里斯",
    "fleet_id": "TF17",
-   "fleet_name": "第17特混舰队",
+   "fleet_name": "TF17",
    "ship": "morris"
   },
   {
@@ -331,7 +331,7 @@
    "faction": "A",
    "name": "拉塞尔",
    "fleet_id": "TF17",
-   "fleet_name": "第17特混舰队",
+   "fleet_name": "TF17",
    "ship": "russell"
   },
   {
@@ -339,7 +339,7 @@
    "faction": "A",
    "name": "法拉格特",
    "fleet_id": "TF17",
-   "fleet_name": "第17特混舰队",
+   "fleet_name": "TF17",
    "ship": "farragut"
   },
   {
@@ -347,7 +347,7 @@
    "faction": "A",
    "name": "瓦尔克",
    "fleet_id": "TF17",
-   "fleet_name": "第17特混舰队",
+   "fleet_name": "TF17",
    "ship": "walke"
   },
   {
@@ -355,7 +355,7 @@
    "faction": "A",
    "name": "杜威",
    "fleet_id": "TF17",
-   "fleet_name": "第17特混舰队",
+   "fleet_name": "TF17",
    "ship": "dewey"
   },
   {
@@ -363,7 +363,7 @@
    "faction": "A",
    "name": "列克星敦",
    "fleet_id": "TF11",
-   "fleet_name": "第11特混舰队",
+   "fleet_name": "TF11",
    "ship": "lexington"
   },
   {
@@ -371,7 +371,7 @@
    "faction": "A",
    "name": "明尼阿波利斯",
    "fleet_id": "TF11",
-   "fleet_name": "第11特混舰队",
+   "fleet_name": "TF11",
    "hangar_capacity": 1,
    "ship": "minneapolis"
   },
@@ -380,7 +380,7 @@
    "faction": "A",
    "name": "新奥尔良",
    "fleet_id": "TF11",
-   "fleet_name": "第11特混舰队",
+   "fleet_name": "TF11",
    "hangar_capacity": 1,
    "ship": "new_orleans"
   },
@@ -389,7 +389,7 @@
    "faction": "A",
    "name": "波特兰",
    "fleet_id": "TF11",
-   "fleet_name": "第11特混舰队",
+   "fleet_name": "TF11",
    "hangar_capacity": 1,
    "ship": "portland"
   },
@@ -398,7 +398,7 @@
    "faction": "A",
    "name": "菲尔普斯",
    "fleet_id": "TF11",
-   "fleet_name": "第11特混舰队",
+   "fleet_name": "TF11",
    "ship": "phelps"
   },
   {
@@ -406,7 +406,7 @@
    "faction": "A",
    "name": "艾尔文",
    "fleet_id": "TF11",
-   "fleet_name": "第11特混舰队",
+   "fleet_name": "TF11",
    "ship": "elwyn"
   },
   {
@@ -414,7 +414,7 @@
    "faction": "A",
    "name": "莫纳汉",
    "fleet_id": "TF11",
-   "fleet_name": "第11特混舰队",
+   "fleet_name": "TF11",
    "ship": "monaghan"
   },
   {
@@ -422,7 +422,7 @@
    "faction": "A",
    "name": "哈曼",
    "fleet_id": "TF11",
-   "fleet_name": "第11特混舰队",
+   "fleet_name": "TF11",
    "ship": "hammann"
   },
   {
@@ -430,7 +430,7 @@
    "faction": "A",
    "name": "安德森",
    "fleet_id": "TF11",
-   "fleet_name": "第11特混舰队",
+   "fleet_name": "TF11",
    "ship": "anderson"
   },
   {
@@ -438,7 +438,7 @@
    "faction": "A",
    "name": "芝加哥",
    "fleet_id": "TF44",
-   "fleet_name": "第44特混舰队",
+   "fleet_name": "TF44",
    "hangar_capacity": 1,
    "ship": "chicago"
   },
@@ -447,7 +447,7 @@
    "faction": "A",
    "name": "澳大利亚",
    "fleet_id": "TF44",
-   "fleet_name": "第44特混舰队",
+   "fleet_name": "TF44",
    "hangar_capacity": 1,
    "ship": "australia"
   },
@@ -456,7 +456,7 @@
    "faction": "A",
    "name": "霍巴特",
    "fleet_id": "TF44",
-   "fleet_name": "第44特混舰队",
+   "fleet_name": "TF44",
    "ship": "hobart"
   },
   {
@@ -464,7 +464,7 @@
    "faction": "A",
    "name": "帕金斯",
    "fleet_id": "TF44",
-   "fleet_name": "第44特混舰队",
+   "fleet_name": "TF44",
    "ship": "perkins"
   },
   {
@@ -472,7 +472,7 @@
    "faction": "A",
    "name": "惠普尔",
    "fleet_id": "TF44",
-   "fleet_name": "第44特混舰队",
+   "fleet_name": "TF44",
    "ship": "whipple"
   }
  ],

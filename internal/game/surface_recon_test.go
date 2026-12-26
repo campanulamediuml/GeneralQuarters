@@ -43,7 +43,7 @@ func surfaceReconState(dist string, seed uint64) State {
 		Map:      MapDefinition{Rows: 3, Cols: 3, Cells: []MapCell{}},
 		Contacts: map[string]map[string]*FleetContact{},
 		Units: map[string]*Unit{
-			"a1": {ID: "a1", FleetID: "A1", FleetName: "第17特混舰队", Name: "法拉格特", Type: "DD", Faction: "A", Coord: "0101", Strength: 3, MaxStrength: 3},
+			"a1": {ID: "a1", FleetID: "A1", FleetName: "TF17", Name: "法拉格特", Type: "DD", Faction: "A", Coord: "0101", Strength: 3, MaxStrength: 3},
 			"b1": {ID: "b1", FleetID: "B1", FleetName: "珊瑚海机动部队", Name: "白露", Type: "DD", Faction: "B", Coord: dist, Strength: 3, MaxStrength: 3},
 		},
 	}

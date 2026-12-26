@@ -23,7 +23,7 @@
   "launch_start": "05:30",
   "recover_by": "19:40"
  },
- "description": "架空历史：1944 年 6 月，美军第 58 特混舰队进入马里亚纳海域，日军以联合舰队主力组织反击。\n\n美军投入第 58.1、58.2、58.3 特混大队、第 52 特混舰队、4 个护航航母群和 3 个登陆运输队。日军投入甲、乙、丙、丁四支航母任务群及栗田第一游击部队；乙部队使用旧式飞机和精锐机组。本剧本对陆奥的存续、信浓的建成与参战时间，以及部分舰船和航空队配置作了架空调整。\n\n- 美军目标：在塞班（2763）、天宁（2863）、关岛（3162）各投送 40 点物资。\n- 三个地点各有 40 VP，初始由日军持有；某地达到 40 点时日军失去 40 VP、美军获得 40 VP，跌回 40 以下时立即还给日军。\n- 第 360 回合按双方 VP 比值结算；一方全军覆没时立即判另一方胜利。\n- 美军必须完成全部三个登陆目标才可获得战略胜利，缺少任意一个时最高为战术胜利。\n\n美军部署于塞班、天宁、关岛以东约 300 海里处（3074，与三岛等距）；日军通用部署区位于西南、帕劳以北，各支舰队会在该区域的合法海格中随机出生，并可在部署阶段自由调整。地图包含马里亚纳、菲律宾、特鲁克和硫磺岛，圣贝纳迪诺与苏里高海峡可通行。\n\n全图共 290 艘舰船，舰队上限 45 艘。美军每支舰队均编有 12 艘驱逐舰。美军有 28 艘、日军有 24 艘可部署潜艇，双方另有 3 艘随机巡逻潜艇。详细编成、基地、机组熟练度和战果表见《剧本/马里亚纳.md》。",
+ "description": "架空历史：1944 年 6 月，美军第 58 特混舰队进入马里亚纳海域，日军以联合舰队主力组织反击。\n\n美军投入 TG58.1、TG58.2、TG58.3 三支航母编队、TF52、4 个护航航母群和 3 个登陆运输队。日军投入甲、乙、丙、丁四支航母任务群及栗田第一游击部队；乙部队使用旧式飞机和精锐机组。本剧本对陆奥的存续、信浓的建成与参战时间，以及部分舰船和航空队配置作了架空调整。\n\n- 美军目标：在塞班（2763）、天宁（2863）、关岛（3162）各投送 40 点物资。\n- 三个地点各有 40 VP，初始由日军持有；某地达到 40 点时日军失去 40 VP、美军获得 40 VP，跌回 40 以下时立即还给日军。\n- 第 360 回合按双方 VP 比值结算；一方全军覆没时立即判另一方胜利。\n- 美军必须完成全部三个登陆目标才可获得战略胜利，缺少任意一个时最高为战术胜利。\n\n美军部署于塞班、天宁、关岛以东约 300 海里处（3074，与三岛等距）；日军通用部署区位于西南、帕劳以北，各支舰队会在该区域的合法海格中随机出生，并可在部署阶段自由调整。地图包含马里亚纳、菲律宾、特鲁克和硫磺岛，圣贝纳迪诺与苏里高海峡可通行。\n\n全图共 290 艘舰船，舰队上限 45 艘。美军每支舰队均编有 12 艘驱逐舰。美军有 28 艘、日军有 24 艘可部署潜艇，双方另有 3 艘随机巡逻潜艇。详细编成、基地、机组熟练度和战果表见《剧本/马里亚纳.md》。",
  "deploy_zones": [
   {
    "faction": "A",
@@ -42,7 +42,7 @@
    "faction": "A",
    "name": "埃塞克斯",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-cv-01"
   },
   {
@@ -50,7 +50,7 @@
    "faction": "A",
    "name": "邦克山",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-cv-02"
   },
   {
@@ -58,7 +58,7 @@
    "faction": "A",
    "name": "大黄蜂",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-cv-03"
   },
   {
@@ -66,7 +66,7 @@
    "faction": "A",
    "name": "约克城",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-cv-04"
   },
   {
@@ -74,7 +74,7 @@
    "faction": "A",
    "name": "巴尔的摩",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-ca-01"
   },
   {
@@ -82,7 +82,7 @@
    "faction": "A",
    "name": "威奇塔",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-ca-02"
   },
   {
@@ -90,7 +90,7 @@
    "faction": "A",
    "name": "克利夫兰",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-cl-01"
   },
   {
@@ -98,7 +98,7 @@
    "faction": "A",
    "name": "蒙彼利埃",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-cl-02"
   },
   {
@@ -106,7 +106,7 @@
    "faction": "A",
    "name": "丹佛",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-cl-03"
   },
   {
@@ -114,7 +114,7 @@
    "faction": "A",
    "name": "弗莱彻号01",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-dd-01"
   },
   {
@@ -122,7 +122,7 @@
    "faction": "A",
    "name": "弗莱彻号02",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-dd-02"
   },
   {
@@ -130,7 +130,7 @@
    "faction": "A",
    "name": "弗莱彻号03",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-dd-03"
   },
   {
@@ -138,7 +138,7 @@
    "faction": "A",
    "name": "弗莱彻号04",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-dd-04"
   },
   {
@@ -146,7 +146,7 @@
    "faction": "A",
    "name": "弗莱彻号05",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-dd-05"
   },
   {
@@ -154,7 +154,7 @@
    "faction": "A",
    "name": "弗莱彻号06",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-dd-06"
   },
   {
@@ -162,7 +162,7 @@
    "faction": "A",
    "name": "弗莱彻号07",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-dd-07"
   },
   {
@@ -170,7 +170,7 @@
    "faction": "A",
    "name": "弗莱彻号08",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-dd-08"
   },
   {
@@ -178,7 +178,7 @@
    "faction": "A",
    "name": "黄蜂",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-cv-05"
   },
   {
@@ -186,7 +186,7 @@
    "faction": "A",
    "name": "富兰克林",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-cv-06"
   },
   {
@@ -194,7 +194,7 @@
    "faction": "A",
    "name": "企业",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-cv-07"
   },
   {
@@ -202,7 +202,7 @@
    "faction": "A",
    "name": "汉考克",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-cv-08"
   },
   {
@@ -210,7 +210,7 @@
    "faction": "A",
    "name": "旧金山",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-ca-03"
   },
   {
@@ -218,7 +218,7 @@
    "faction": "A",
    "name": "昆西",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-ca-04"
   },
   {
@@ -226,7 +226,7 @@
    "faction": "A",
    "name": "圣菲",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-cl-04"
   },
   {
@@ -234,7 +234,7 @@
    "faction": "A",
    "name": "伯明翰",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-cl-05"
   },
   {
@@ -242,7 +242,7 @@
    "faction": "A",
    "name": "莫比尔",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-cl-06"
   },
   {
@@ -250,7 +250,7 @@
    "faction": "A",
    "name": "弗莱彻号09",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-dd-09"
   },
   {
@@ -258,7 +258,7 @@
    "faction": "A",
    "name": "弗莱彻号10",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-dd-10"
   },
   {
@@ -266,7 +266,7 @@
    "faction": "A",
    "name": "弗莱彻号11",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-dd-11"
   },
   {
@@ -274,7 +274,7 @@
    "faction": "A",
    "name": "弗莱彻号12",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-dd-12"
   },
   {
@@ -282,7 +282,7 @@
    "faction": "A",
    "name": "弗莱彻号13",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-dd-13"
   },
   {
@@ -290,7 +290,7 @@
    "faction": "A",
    "name": "弗莱彻号14",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-dd-14"
   },
   {
@@ -298,7 +298,7 @@
    "faction": "A",
    "name": "弗莱彻号15",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-dd-15"
   },
   {
@@ -306,7 +306,7 @@
    "faction": "A",
    "name": "弗莱彻号16",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-dd-16"
   },
   {
@@ -626,7 +626,7 @@
    "faction": "A",
    "name": "田纳西",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-bb-05"
   },
   {
@@ -634,7 +634,7 @@
    "faction": "A",
    "name": "加利福尼亚",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-bb-06"
   },
   {
@@ -642,7 +642,7 @@
    "faction": "A",
    "name": "马里兰",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-bb-07"
   },
   {
@@ -650,7 +650,7 @@
    "faction": "A",
    "name": "科罗拉多",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-bb-08"
   },
   {
@@ -658,7 +658,7 @@
    "faction": "A",
    "name": "新墨西哥",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-bb-09"
   },
   {
@@ -666,7 +666,7 @@
    "faction": "A",
    "name": "爱达荷",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-bb-10"
   },
   {
@@ -674,7 +674,7 @@
    "faction": "A",
    "name": "密西西比",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-bb-11"
   },
   {
@@ -682,7 +682,7 @@
    "faction": "A",
    "name": "宾夕法尼亚",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-bb-12"
   },
   {
@@ -818,7 +818,7 @@
    "faction": "A",
    "name": "弗莱彻号17",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-dd-17"
   },
   {
@@ -826,7 +826,7 @@
    "faction": "A",
    "name": "弗莱彻号18",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-dd-18"
   },
   {
@@ -834,7 +834,7 @@
    "faction": "A",
    "name": "弗莱彻号19",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-dd-19"
   },
   {
@@ -842,7 +842,7 @@
    "faction": "A",
    "name": "弗莱彻号20",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-dd-20"
   },
   {
@@ -850,7 +850,7 @@
    "faction": "A",
    "name": "弗莱彻号21",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-dd-21"
   },
   {
@@ -858,7 +858,7 @@
    "faction": "A",
    "name": "弗莱彻号22",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-dd-22"
   },
   {
@@ -866,7 +866,7 @@
    "faction": "A",
    "name": "弗莱彻号23",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-dd-23"
   },
   {
@@ -874,7 +874,7 @@
    "faction": "A",
    "name": "弗莱彻号24",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-dd-24"
   },
   {
@@ -882,7 +882,7 @@
    "faction": "A",
    "name": "弗莱彻号25",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-dd-25"
   },
   {
@@ -890,7 +890,7 @@
    "faction": "A",
    "name": "弗莱彻号26",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-dd-26"
   },
   {
@@ -898,7 +898,7 @@
    "faction": "A",
    "name": "弗莱彻号27",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-dd-27"
   },
   {
@@ -906,7 +906,7 @@
    "faction": "A",
    "name": "弗莱彻号28",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-dd-28"
   },
   {
@@ -914,7 +914,7 @@
    "faction": "A",
    "name": "独立",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-cvl-01"
   },
   {
@@ -922,7 +922,7 @@
    "faction": "A",
    "name": "普林斯顿",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-cvl-02"
   },
   {
@@ -930,7 +930,7 @@
    "faction": "A",
    "name": "贝劳伍德",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-cvl-03"
   },
   {
@@ -938,7 +938,7 @@
    "faction": "A",
    "name": "考彭斯",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-cvl-04"
   },
   {
@@ -946,7 +946,7 @@
    "faction": "A",
    "name": "弗莱彻号29",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-dd-29"
   },
   {
@@ -954,7 +954,7 @@
    "faction": "A",
    "name": "弗莱彻号30",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-dd-30"
   },
   {
@@ -962,7 +962,7 @@
    "faction": "A",
    "name": "弗莱彻号31",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-dd-31"
   },
   {
@@ -970,7 +970,7 @@
    "faction": "A",
    "name": "弗莱彻号32",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-dd-32"
   },
   {
@@ -978,7 +978,7 @@
    "faction": "A",
    "name": "北卡罗来纳",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-bb-01"
   },
   {
@@ -986,7 +986,7 @@
    "faction": "A",
    "name": "华盛顿",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-bb-02"
   },
   {
@@ -994,7 +994,7 @@
    "faction": "A",
    "name": "南达科他",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-bb-03"
   },
   {
@@ -1002,7 +1002,7 @@
    "faction": "A",
    "name": "印第安纳",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-bb-04"
   },
   {
@@ -1010,7 +1010,7 @@
    "faction": "A",
    "name": "新泽西",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-bb-13"
   },
   {
@@ -1018,7 +1018,7 @@
    "faction": "A",
    "name": "依阿华",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-bb-14"
   },
   {
@@ -1026,7 +1026,7 @@
    "faction": "A",
    "name": "马萨诸塞",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-bb-15"
   },
   {
@@ -1034,7 +1034,7 @@
    "faction": "A",
    "name": "阿拉巴马",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-bb-16"
   },
   {
@@ -1042,7 +1042,7 @@
    "faction": "A",
    "name": "弗莱彻号33",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-dd-33"
   },
   {
@@ -1050,7 +1050,7 @@
    "faction": "A",
    "name": "弗莱彻号34",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-dd-34"
   },
   {
@@ -1058,7 +1058,7 @@
    "faction": "A",
    "name": "弗莱彻号35",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-dd-35"
   },
   {
@@ -1066,7 +1066,7 @@
    "faction": "A",
    "name": "弗莱彻号36",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-dd-36"
   },
   {
@@ -1074,7 +1074,7 @@
    "faction": "A",
    "name": "弗莱彻号37",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-dd-37"
   },
   {
@@ -1082,7 +1082,7 @@
    "faction": "A",
    "name": "弗莱彻号38",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-dd-38"
   },
   {
@@ -1090,7 +1090,7 @@
    "faction": "A",
    "name": "弗莱彻号39",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-dd-39"
   },
   {
@@ -1098,7 +1098,7 @@
    "faction": "A",
    "name": "弗莱彻号40",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-dd-40"
   },
   {
@@ -1234,7 +1234,7 @@
    "faction": "A",
    "name": "堪培拉",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-ca-05"
   },
   {
@@ -1242,7 +1242,7 @@
    "faction": "A",
    "name": "波士顿",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-ca-06"
   },
   {
@@ -1250,7 +1250,7 @@
    "faction": "A",
    "name": "文森斯",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-cl-07"
   },
   {
@@ -1258,7 +1258,7 @@
    "faction": "A",
    "name": "阿斯托里亚",
    "fleet_id": "TF58.1",
-   "fleet_name": "第58.1特混大队",
+   "fleet_name": "TG58.1",
    "ship": "us-cl-08"
   },
   {
@@ -1266,7 +1266,7 @@
    "faction": "A",
    "name": "芝加哥",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-ca-07"
   },
   {
@@ -1274,7 +1274,7 @@
    "faction": "A",
    "name": "休斯顿",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-ca-08"
   },
   {
@@ -1282,7 +1282,7 @@
    "faction": "A",
    "name": "哥伦比亚",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-cl-09"
   },
   {
@@ -1290,7 +1290,7 @@
    "faction": "A",
    "name": "迈阿密",
    "fleet_id": "TF58.2",
-   "fleet_name": "第58.2特混大队",
+   "fleet_name": "TG58.2",
    "ship": "us-cl-10"
   },
   {
@@ -2154,7 +2154,7 @@
    "faction": "A",
    "name": "蒙特雷",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-cvl-05"
   },
   {
@@ -2162,7 +2162,7 @@
    "faction": "A",
    "name": "兰利",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-cvl-06"
   },
   {
@@ -2170,7 +2170,7 @@
    "faction": "A",
    "name": "弗莱彻号93",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-dd-32"
   },
   {
@@ -2178,7 +2178,7 @@
    "faction": "A",
    "name": "弗莱彻号94",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-dd-32"
   },
   {
@@ -2186,7 +2186,7 @@
    "faction": "A",
    "name": "弗莱彻号95",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-dd-32"
   },
   {
@@ -2194,7 +2194,7 @@
    "faction": "A",
    "name": "弗莱彻号96",
    "fleet_id": "TF58.3",
-   "fleet_name": "第58.3特混大队（轻航母）",
+   "fleet_name": "TG58.3",
    "ship": "us-dd-32"
   },
   {
@@ -2202,7 +2202,7 @@
    "faction": "A",
    "name": "弗莱彻号97",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-dd-40"
   },
   {
@@ -2210,7 +2210,7 @@
    "faction": "A",
    "name": "弗莱彻号98",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-dd-40"
   },
   {
@@ -2218,7 +2218,7 @@
    "faction": "A",
    "name": "弗莱彻号99",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-dd-40"
   },
   {
@@ -2226,7 +2226,7 @@
    "faction": "A",
    "name": "弗莱彻号100",
    "fleet_id": "TF52",
-   "fleet_name": "第52特混舰队（火力支援）",
+   "fleet_name": "TF52",
    "ship": "us-dd-40"
   },
   {
