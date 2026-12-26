@@ -21,7 +21,7 @@ func TestJoinReconGroupInheritsParams(t *testing.T) {
 	if member.Heading != leader.Heading || member.SectorWidth != leader.SectorWidth || member.TaskID != leader.TaskID {
 		t.Fatalf("加入的算子应继承原组航向/扇面：%+v vs %+v", member, leader)
 	}
-	// 半径不继承：它是各机型自己的最大搜索半径（九七舰攻和九九舰爆基础航程不同）。
+	// 半径不继承：它是各机型自己的最大搜索半径，由该机型的基础航程和挂载算出。
 	if member.ReconRadius != ReconRadiusLimit(*member) {
 		t.Fatalf("半径应等于该机型上限 %d，实际 %d", ReconRadiusLimit(*member), member.ReconRadius)
 	}

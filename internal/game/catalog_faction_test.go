@@ -47,10 +47,10 @@ func TestFactionSpecificAircraft(t *testing.T) {
 		{"a2-cv-01-dive_bomber-x1", "SBD 无畏", 14, LoadoutNone, 14, 7},
 		{"a2-cv-01-torpedo_bomber-x1", "TBD 蹂躏者", 9, LoadoutNone, 9, 4},
 		{"air-a-11", "SOC 海鸥", 9, LoadoutNone, 9, 4},
-		// 日军：零战 29、D3A 15、B5N 15、E13A 14
+		// 日军：零战 29、D3A 17、B5N 17、E13A 14
 		{"b-cv-01-fighter-x1", "A6M2 零战", 29, LoadoutNone, 29, 14},
-		{"b-cv-01-dive_bomber-x1", "D3A1 九九舰爆", 15, LoadoutNone, 15, 7},
-		{"b-cv-01-torpedo_bomber-x1", "B5N2 九七舰攻", 15, LoadoutNone, 15, 7},
+		{"b-cv-01-dive_bomber-x1", "D3A1 九九舰爆", 17, LoadoutNone, 17, 8},
+		{"b-cv-01-torpedo_bomber-x1", "B5N2 九七舰攻", 17, LoadoutNone, 17, 8},
 		{"air-b-11", "E13A 零式水侦", 14, LoadoutNone, 14, 7},
 	}
 	for _, test := range cases {
