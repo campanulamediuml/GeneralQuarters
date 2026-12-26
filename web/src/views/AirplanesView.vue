@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api'
+import AppSelect from '../components/AppSelect.vue'
 import type { AirplaneCatalogEntry, AirplaneLoadoutStats } from '../types'
 
 type AirplaneRow = { airplane: AirplaneCatalogEntry; loadout: AirplaneLoadoutStats }
@@ -19,6 +20,14 @@ const kinds = computed(() => {
   for (const airplane of airplanes.value) labels.set(airplane.kind, airplane.kind_label)
   return [...labels].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'zh-CN'))
 })
+// 筛选用统一的 AppSelect（原生 select 展开后的菜单由系统画，样式管不到），首项都是“全部”。
+const factionOptions = computed(() => [
+  { value: '', label: '全部阵营' },
+  { value: 'A', label: '美军' },
+  { value: 'B', label: '日军' },
+])
+const kindOptions = computed(() => [{ value: '', label: '全部机种' }, ...kinds.value])
+const scenarioOptions = computed(() => [{ value: '', label: '全部剧本' }, ...scenarios.value.map((id) => ({ value: id, label: id }))])
 const rows = computed<AirplaneRow[]>(() => {
   const needle = query.value.trim().toLocaleLowerCase()
   return airplanes.value.flatMap((airplane) => {
@@ -84,9 +93,9 @@ onUnmounted(() => {
     <section class="airplane-panel">
       <div class="airplane-filters">
         <label class="search-field"><span>搜索机型</span><input v-model="query" type="search" placeholder="型号、名称或定义 ID…" /></label>
-        <label><span>阵营</span><select v-model="faction"><option value="">全部阵营</option><option value="A">美军</option><option value="B">日军</option></select></label>
-        <label><span>机种</span><select v-model="kind"><option value="">全部机种</option><option v-for="item in kinds" :key="item.value" :value="item.value">{{ item.label }}</option></select></label>
-        <label><span>剧本来源</span><select v-model="scenario"><option value="">全部剧本</option><option v-for="id in scenarios" :key="id" :value="id">{{ id }}</option></select></label>
+        <div class="filter-field"><label class="filter-label" for="airplane-faction">阵营</label><AppSelect id="airplane-faction" v-model="faction" :options="factionOptions" /></div>
+        <div class="filter-field"><label class="filter-label" for="airplane-kind">机种</label><AppSelect id="airplane-kind" v-model="kind" :options="kindOptions" /></div>
+        <div class="filter-field"><label class="filter-label" for="airplane-scenario">剧本来源</label><AppSelect id="airplane-scenario" v-model="scenario" :options="scenarioOptions" /></div>
       </div>
 
       <div class="airplane-notes">
@@ -141,9 +150,10 @@ onUnmounted(() => {
 .airplane-total{display:flex;align-items:baseline;gap:10px;padding:0 8px 6px;color:#769398;font-size:11px;white-space:nowrap}.airplane-total strong{color:var(--gold);font:600 38px 'Rajdhani',sans-serif}
 .airplane-panel{max-width:1500px;margin:0 auto;border:1px solid #314a52;background:#0e1e24;box-shadow:0 24px 70px #0003}
 .airplane-filters{display:grid;grid-template-columns:minmax(230px,2fr) repeat(3,minmax(150px,1fr));gap:14px;padding:20px 24px;border-bottom:1px solid #2b434b;background:#10242a}
-.airplane-filters label>span{display:block;margin-bottom:7px;color:#8fa7a9;font-size:10px;letter-spacing:1px}
-.airplane-filters input,.airplane-filters select{width:100%;height:38px;padding:0 11px;border:1px solid #39555d;border-radius:0;outline:0;background:#09191e;color:#dce7e3;font:12px var(--font-sans)}
-.airplane-filters input:focus,.airplane-filters select:focus{border-color:var(--gold)}
+.airplane-filters label>span,.airplane-filters .filter-label{display:block;margin-bottom:7px;color:#8fa7a9;font-size:10px;letter-spacing:1px}
+.airplane-filters .filter-label{cursor:pointer}
+.airplane-filters input,.airplane-filters :deep(.app-select-trigger){width:100%;height:38px;padding:0 11px;border:1px solid #39555d;border-radius:0;outline:0;background:#09191e;color:#dce7e3;font:12px var(--font-sans)}
+.airplane-filters input:focus{border-color:var(--gold)}
 .airplane-notes{display:flex;flex-wrap:wrap;gap:10px 24px;padding:13px 24px;border-bottom:1px solid #263e45;color:#819b9e;font-size:11px;line-height:1.6}.airplane-notes b{color:#c9d8d3;font-weight:500}
 .airplane-result-count{padding:12px 24px 0;color:#6f8d92;font-size:10px;letter-spacing:.5px}
 .airplane-table-wrap{overflow-x:auto;padding:12px 24px 24px}
