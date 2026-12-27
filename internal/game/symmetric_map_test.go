@@ -121,8 +121,8 @@ func TestSymmetricScenarioLayout(t *testing.T) {
 		trs     int
 		coord   string
 	}{
-		"B-CV1":   {faction: "B", name: "机动部队（甲）", cv: 6, bb: 2, ca: 4, dd: 6},
-		"B-CV2":   {faction: "B", name: "机动部队（乙）", cv: 6, bb: 2, ca: 4, dd: 6},
+		"B-CV1":   {faction: "B", name: "机动部队（甲）", cv: 4, cvl: 2, bb: 2, ca: 4, dd: 6},
+		"B-CV2":   {faction: "B", name: "机动部队（乙）", cv: 4, cvl: 2, bb: 2, ca: 4, dd: 6},
 		"B-SF":    {faction: "B", name: "水面炮击舰队", bb: 4, ca: 4, dd: 6},
 		"B-TORP":  {faction: "B", name: "第一水雷战队", ca: 4, dd: 4},
 		"B-TORP2": {faction: "B", name: "第二水雷战队", ca: 4, dd: 4},
@@ -357,19 +357,20 @@ func TestSymmetricAirGroups(t *testing.T) {
 		skill string
 		air   map[string]int
 	}
+	// 日军甲部队老兵、乙部队普通：每支 2 艘翔鹤级、2 艘云龙级、2 艘千岁级轻型航母。
 	carriers := map[string]group{
 		"sym-b-cv-01": {"翔鹤", "veteran", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 6, "b6n": 6}},
 		"sym-b-cv-02": {"瑞鹤", "veteran", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 6, "b6n": 6}},
-		"sym-b-cv-03": {"天鹤", "veteran", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 6, "b6n": 6}},
-		"sym-b-cv-04": {"海鹤", "veteran", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 6, "b6n": 6}},
 		"sym-b-cv-05": {"大鹤", "regular", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 6, "b6n": 6}},
 		"sym-b-cv-06": {"青鹤", "regular", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 6, "b6n": 6}},
-		"sym-b-cv-07": {"飞鹤", "regular", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 6, "b6n": 6}},
-		"sym-b-cv-08": {"云鹤", "regular", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 6, "b6n": 6}},
-		"sym-b-cv-09": {"云龙", "veteran", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 5, "b6n": 5}},
-		"sym-b-cv-11": {"天城", "veteran", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 5, "b6n": 5}},
-		"sym-b-cv-10": {"葛城", "regular", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 5, "b6n": 5}},
-		"sym-b-cv-12": {"阿苏", "regular", map[string]int{"a6m2": 3, "a6m5": 3, "d4y": 5, "b6n": 5}},
+		"sym-b-cv-09": {"云龙", "veteran", map[string]int{"a6m5": 2, "d4y": 6, "b6n": 8}},
+		"sym-b-cv-11": {"天城", "veteran", map[string]int{"a6m5": 2, "d4y": 6, "b6n": 8}},
+		"sym-b-cv-10": {"葛城", "regular", map[string]int{"a6m5": 2, "d4y": 6, "b6n": 8}},
+		"sym-b-cv-12": {"阿苏", "regular", map[string]int{"a6m5": 2, "d4y": 6, "b6n": 8}},
+		"sym-b-cv-13": {"千岁", "veteran", map[string]int{"a6m2": 2, "b6n": 5}},
+		"sym-b-cv-14": {"千代田", "veteran", map[string]int{"a6m2": 2, "b6n": 5}},
+		"sym-b-cv-15": {"瑞凤", "regular", map[string]int{"a6m2": 2, "b6n": 5}},
+		"sym-b-cv-16": {"祥凤", "regular", map[string]int{"a6m2": 2, "b6n": 5}},
 		"sym-a-cv-01": {"约克城", "veteran", map[string]int{"f6f": 11, "sbd5": 9, "tbf": 4}},
 		"sym-a-cv-05": {"企业", "veteran", map[string]int{"f6f": 11, "sbd5": 9, "tbf": 4}},
 		"sym-a-cv-06": {"大黄蜂", "veteran", map[string]int{"f6f": 11, "sbd5": 9, "tbf": 4}},
@@ -395,14 +396,14 @@ func TestSymmetricAirGroups(t *testing.T) {
 			t.Errorf("舰载水侦机型不符：%s", aircraft.Model)
 		}
 	}
-	if len(state.Aircraft) != 430 {
-		t.Fatalf("舰载机与舰载水侦总数为 %d（运输船队不带飞机），期望 430", len(state.Aircraft))
+	if len(state.Aircraft) != 386 {
+		t.Fatalf("舰载机与舰载水侦总数为 %d（运输船队不带飞机），期望 386", len(state.Aircraft))
 	}
 	if scouts["A"] != 22 || scouts["B"] != 56 {
 		t.Errorf("舰载水侦应为美军 22、日军 56，实际 %v", scouts)
 	}
 	names := map[string]int{}
-	for _, name := range strings.Fields("翔鹤 瑞鹤 天鹤 海鹤 大鹤 青鹤 飞鹤 云鹤 云龙 天城 葛城 阿苏 金刚 榛名 雾岛 比叡 大和 武藏 长门 陆奥 妙高 那智 足柄 羽黑 高雄 爱宕 摩耶 鸟海 古鹰 青叶 利根 筑摩 加古 衣笠 伊吹 笠置 最上 三隈 铃谷 熊野 能代 矢矧 岸波 冲波 长波 浜波 朝云 矶风 浦风 秋月 初月 若月 凉月 霜月 照月 朝霜 清霜 谷风 浜风 风云 岚 野分 时雨 舞风 春雨 凉风 岛风 白露 满潮 荒潮 朝潮 大潮 阳炎 不知火 早潮 初风 黑潮 亲潮 夏潮 雪风 天津风 时津风 矶波 浦波 崎户丸 大福丸 山浦丸 山月丸 日枝丸 玉津丸 山雾丸 金龙丸 高阳丸 爱国丸 佐仓丸 神州丸 约克城 企业 大黄蜂 埃塞克斯 邦克山 无畏 衣阿华 北卡罗来纳 威斯康星 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 昆西 文森斯 圣胡安 布鲁克林 费城 菲尼克斯 火奴鲁鲁 圣路易斯 克利夫兰 萨凡纳 纳什维尔 休斯敦 迈阿密 海伦娜 贝尔 博伊德 布拉德福德 安东尼 康尼 霍普韦尔 布朗 伯恩斯 沙雷特 希格斯比 瓦兹沃思 史蒂文 尼古拉斯 谢瓦利埃 斯特朗 斯坦贝尔 康纳 霍尔 哈利根 哈拉登 弗莱彻 拉德纳 詹金斯 拉福莱特 查尔斯·奥斯本 康沃斯 奥班农 索夫利 沃勒 泰勒 斯宾塞 塞尔弗里奇 伦纳德伍德 巴尼特 海伍德 迪克曼 费兰 富勒 麦考利 内维尔 多延 比德尔 哈里斯 泽林") {
+	for _, name := range strings.Fields("翔鹤 瑞鹤 大鹤 青鹤 云龙 天城 葛城 阿苏 千岁 千代田 瑞凤 祥凤 金刚 榛名 雾岛 比叡 大和 武藏 长门 陆奥 妙高 那智 足柄 羽黑 高雄 爱宕 摩耶 鸟海 古鹰 青叶 利根 筑摩 加古 衣笠 伊吹 笠置 最上 三隈 铃谷 熊野 能代 矢矧 岸波 冲波 长波 浜波 朝云 矶风 浦风 秋月 初月 若月 凉月 霜月 照月 朝霜 清霜 谷风 浜风 风云 岚 野分 时雨 舞风 春雨 凉风 岛风 白露 满潮 荒潮 朝潮 大潮 阳炎 不知火 早潮 初风 黑潮 亲潮 夏潮 雪风 天津风 时津风 矶波 浦波 崎户丸 大福丸 山浦丸 山月丸 日枝丸 玉津丸 山雾丸 金龙丸 高阳丸 爱国丸 佐仓丸 神州丸 约克城 企业 大黄蜂 埃塞克斯 邦克山 无畏 衣阿华 北卡罗来纳 威斯康星 华盛顿 巴尔的摩 波士顿 堪培拉 印第安纳波利斯 昆西 文森斯 圣胡安 布鲁克林 费城 菲尼克斯 火奴鲁鲁 圣路易斯 克利夫兰 萨凡纳 纳什维尔 休斯敦 迈阿密 海伦娜 贝尔 博伊德 布拉德福德 安东尼 康尼 霍普韦尔 布朗 伯恩斯 沙雷特 希格斯比 瓦兹沃思 史蒂文 尼古拉斯 谢瓦利埃 斯特朗 斯坦贝尔 康纳 霍尔 哈利根 哈拉登 弗莱彻 拉德纳 詹金斯 拉福莱特 查尔斯·奥斯本 康沃斯 奥班农 索夫利 沃勒 泰勒 斯宾塞 塞尔弗里奇 伦纳德伍德 巴尼特 海伍德 迪克曼 费兰 富勒 麦考利 内维尔 多延 比德尔 哈里斯 泽林") {
 		names[name]++
 	}
 	seenNames := map[string]int{}
@@ -423,7 +424,7 @@ func TestSymmetricAirGroups(t *testing.T) {
 	for ship, want := range map[string]struct {
 		shipType string
 		elev     int
-	}{"翔鹤": {"CV", 3}, "天鹤": {"CV", 3}, "云鹤": {"CV", 3}, "云龙": {"CV", 2}, "阿苏": {"CV", 2}, "企业": {"CV", 3}, "无畏": {"CV", 3}, "长门": {"BB", 0}, "衣阿华": {"BB", 0}, "北卡罗来纳": {"BB", 0}, "威斯康星": {"BB", 0}, "华盛顿": {"BB", 0}, "金刚": {"BC", 0}, "比叡": {"BC", 0}, "大和": {"BB", 0}, "高雄": {"CA", 0}, "圣胡安": {"CL", 0}, "贝尔": {"DD", 0}} {
+	}{"翔鹤": {"CV", 3}, "大鹤": {"CV", 3}, "云龙": {"CV", 2}, "阿苏": {"CV", 2}, "千岁": {"CVL", 2}, "祥凤": {"CVL", 2}, "企业": {"CV", 3}, "无畏": {"CV", 3}, "长门": {"BB", 0}, "衣阿华": {"BB", 0}, "北卡罗来纳": {"BB", 0}, "威斯康星": {"BB", 0}, "华盛顿": {"BB", 0}, "金刚": {"BC", 0}, "比叡": {"BC", 0}, "大和": {"BB", 0}, "高雄": {"CA", 0}, "圣胡安": {"CL", 0}, "贝尔": {"DD", 0}} {
 		unit := unitByName(state, ship)
 		if unit == nil || unit.Type != want.shipType {
 			t.Errorf("缺少 %s 或舰种应为 %s", ship, want.shipType)
@@ -468,7 +469,8 @@ func TestSymmetricAntiAircraft1943(t *testing.T) {
 		light float64
 	}
 	classes := map[string]aaValues{
-		"B|翔鹤级": {16, 13.5}, "B|云龙级": {5, 6}, "B|金刚级": {8, 6.5}, "B|大和级": {12, 9}, "B|长门级": {8, 5.5},
+		"B|翔鹤级": {16, 13.5}, "B|云龙级": {5, 6}, "B|千岁级": {4, 10}, "B|瑞凤级": {4, 10},
+		"B|金刚级": {8, 6.5}, "B|大和级": {12, 9}, "B|长门级": {8, 5.5},
 		"B|朝潮级": {3, 1.5}, "B|阳炎级": {3, 1.5}, "B|夕云级": {3, 1.5}, "B|白露级": {2.5, 1.5},
 		"B|秋月级": {8, 1}, "B|阿贺野级": {2, 1.5}, "B|高雄级": {8, 6.5}, "B|妙高级": {8, 6},
 		"B|最上级": {8, 5}, "B|利根级": {8, 5}, "B|伊吹级": {8, 3}, "B|古鹰级": {2, 2}, "B|青叶级": {2, 2},
