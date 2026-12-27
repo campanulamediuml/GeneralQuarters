@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { adoptPushedView, api, attachRoomSocket, handleRoomSocketMessage, onPushedState } from '../api'
 import { rememberRoomToken } from '../roomTokens'
@@ -458,6 +458,35 @@ const scoreBoard = computed(() => {
 function formatVP(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
 }
+
+// 侧栏比分：侧栏只有 64 像素宽，比分一带小数（“93 : 43.5”）或上了三位数就放不下，伸出侧栏的部分会被裁掉。
+// 手机上这一行用的还是系统字体，各家宽度不一样，所以不能只靠调小字号：放不下时按文字宽度缩小，
+// 做法同兵牌舰名（ShipCounter.vue 的 fitShipName）。
+const vpScoreMinSize = 9
+const vpScore = ref<HTMLElement | null>(null)
+const vpScoreSize = ref(0)
+const vpScoreText = computed(() => `${formatVP(scoreBoard.value.mine)} : ${formatVP(scoreBoard.value.enemy)}`)
+
+async function fitVPScore() {
+  vpScoreSize.value = 0
+  await nextTick()
+  const el = vpScore.value
+  if (!el) return
+  // 不溢出时 scrollWidth 恒等于 clientWidth，量不出文字宽度：先看是不是真的溢出。
+  if (el.scrollWidth <= el.clientWidth) return
+  const base = parseFloat(getComputedStyle(el).fontSize) || 0
+  // 这一行左对齐、只向右溢出，scrollWidth 就是文字宽。这几个都是未缩放的布局值，可以直接比。
+  let size = Math.max(vpScoreMinSize, Math.floor((base * el.clientWidth / el.scrollWidth) * 2) / 2 - 0.5)
+  vpScoreSize.value = size
+  await nextTick()
+  // 取整和字体度量的误差：还溢出就再小半像素，直到放下或者缩到下限。
+  while (size > vpScoreMinSize && el.scrollWidth > el.clientWidth) {
+    size = Math.max(vpScoreMinSize, size - 0.5)
+    vpScoreSize.value = size
+    await nextTick()
+  }
+}
+watch([vpScoreText, hasScoreObjective], fitVPScore, { flush: 'post' })
 
 // 侧栏那个 VP 数字单独摆着像天降的：玩家击沉了什么自己清楚，但"这 1 分到底哪来的"
 // 只能靠猜。明细弹窗把同一笔账摊开——击沉哪一艘、瘫了哪一艘、掉了多少架、投送有没有完成。
@@ -1412,12 +1441,16 @@ onMounted(() => {
   fullscreenSupported.value = Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen)
   syncFullscreenState()
   document.addEventListener('fullscreenchange', syncFullscreenState)
+  fitVPScore()
+  // 换字体后文字宽度会变：加载完成再量一次。
+  document.fonts?.addEventListener('loadingdone', fitVPScore)
   connectSocket()
   window.addEventListener('keydown', onErrorKeydown)
 })
 
 onUnmounted(() => {
   document.removeEventListener('fullscreenchange', syncFullscreenState)
+  document.fonts?.removeEventListener('loadingdone', fitVPScore)
   window.removeEventListener('keydown', onErrorKeydown)
   onPushedState(undefined)
   if (reconnectTimer) clearTimeout(reconnectTimer)
@@ -1457,7 +1490,7 @@ const aircraftScoreRule = computed(() => {
         <small>{{ clockWindowLabel }}</small>
       </div>
       <div v-if="hasScoreObjective" class="rail-vp">
-        <span>{{ state?.scores_final ? '最终 VP' : 'VP' }}</span><strong>{{ formatVP(scoreBoard.mine) }} : {{ formatVP(scoreBoard.enemy) }}</strong><small>我方 : 敌方 · {{ state?.scores_final ? '已结算' : '汇报与核实汇总 · 投送实时' }}</small>
+        <span>{{ state?.scores_final ? '最终 VP' : 'VP' }}</span><strong ref="vpScore" :style="vpScoreSize ? { fontSize: `${vpScoreSize}px` } : undefined">{{ vpScoreText }}</strong><small>我方 : 敌方 · {{ state?.scores_final ? '已结算' : '汇报与核实汇总 · 投送实时' }}</small>
         <button class="rail-vp-detail" title="看看这些分是怎么来的" @click="scoreDetailOpen = true">得分明细</button>
       </div>
       <div v-else class="rail-vp"><span>当前 VP</span><strong>0 : 0</strong><small>本剧本不计分</small></div>

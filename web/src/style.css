@@ -776,7 +776,9 @@ body:has(.command-layout) #app,body:has(.watch-page) #app{display:flex;align-ite
 .rail-entry{flex:none;margin:4px;padding:7px 3px}
 .rail-vp{flex:none;padding:8px 4px;gap:3px}
 .rail-vp small{display:none}
-.rail-vp strong{font-size:13px}
+/* 比分：侧栏只有 64 像素，带小数或三位数的比分会伸出侧栏被裁掉。元素宽跟着文字走、放不下时只向右溢出，
+   GameView.vue 的 fitVPScore 据此量出文字宽后缩小字号。 */
+.rail-vp strong{font-size:12px;align-self:center;width:max-content;max-width:100%;text-align:left}
 .rail-vp-detail{margin-top:2px;padding:3px 0;font-size:8px}
 .rail-next{flex:none;min-height:44px;margin:6px 5px 8px;font-size:9px}
 .game-header{height:48px;padding:0 12px;gap:16px}
