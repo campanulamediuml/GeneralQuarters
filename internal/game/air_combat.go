@@ -855,6 +855,7 @@ func selectStrikeShip(state *State, attacker *AirUnit, ships []Unit) *Unit {
 	return nil
 }
 
+// strikeHitChance 是对舰投弹的基础命中率：规则书 11.5 修正表的加减和机型系数，不含熟练度。
 func strikeHitChance(state State, attacker *AirUnit, target *Unit, mixed, capRemaining bool) float64 {
 	chance := 25.0
 	if !capRemaining {
@@ -891,25 +892,41 @@ func strikeHitChance(state State, attacker *AirUnit, target *Unit, mixed, capRem
 		chance -= 5
 	}
 	// 水平轰炸对舰惩罚：普通中型轰炸机（B-25）×0.75，鱼雷机挂炸弹 ×0.8；
-	// 高空机（战略轰炸机、B-26 挂炸弹）÷2 且至少 5%。
+	// 高空机（战略轰炸机、B-26 挂炸弹）÷2。
 	switch {
 	case isHighAltitudeBomber(attacker):
 		chance /= 2
-		if chance < 5 {
-			chance = 5
-		}
 	case torpedoBomberBombAttack(attacker):
 		chance *= torpedoBomberBombShipPenalty
 	case isLevelBomber(attacker) && !isTorpedoAttack(attacker):
 		chance *= levelBomberShipPenalty
 	}
-	if chance < 0 {
-		return 0
+	// 削减和加成做完后夹到 5%–75%；熟练度那一层在 strikeAttackChance 里再夹一次。
+	return clampStrikeHitChance(chance)
+}
+
+// 对舰投弹的命中率界限：鱼雷、炸弹的所有削减和加成（含熟练度的临场发挥）做完之后，
+// 单次命中率最低 5%、最高 75%（规则书 11.5）。只管对舰投弹，空战和对地攻击不套用。
+const (
+	strikeHitChanceFloor   = 5.0
+	strikeHitChanceCeiling = 75.0
+)
+
+func clampStrikeHitChance(chance float64) float64 {
+	if chance < strikeHitChanceFloor {
+		return strikeHitChanceFloor
 	}
-	if chance > 100 {
-		return 100
+	if chance > strikeHitChanceCeiling {
+		return strikeHitChanceCeiling
 	}
 	return chance
+}
+
+// strikeAttackChance 是对舰投弹每一次判定实际用的命中率：基础命中率先判 50% 临场发挥，
+// 触发后按熟练度乘成（新手 ×0.8、老兵 ×1.25、王牌 ×1.5），最后同样夹到 5%–75%。
+func strikeAttackChance(state *State, attacker *AirUnit, base float64) (float64, bool) {
+	chance, triggered := rollPilotAttackChance(state, attacker.Skill, base)
+	return clampStrikeHitChance(chance), triggered
 }
 
 // levelBomberShipPenalty 是普通中型轰炸机（B-25）做水平轰炸攻击舰船时的命中率系数。
@@ -1188,7 +1205,7 @@ func resolveBombingOn(state *State, attacker *AirUnit, target *Unit, mixed, capR
 		}
 	}
 	for ; antiShip > 0; antiShip-- {
-		attackChance, triggered := rollPilotAttackChance(state, attacker.Skill, chance)
+		attackChance, triggered := strikeAttackChance(state, attacker, chance)
 		pilotTriggered = pilotTriggered || triggered
 		hit, rolls := rollDiceTier(state, attackChance, tier)
 		rollLog.Attempts = append(rollLog.Attempts, StrikeRollAttempt{Attack: len(rollLog.Attempts) + 1, Rolls: rolls, Hit: hit})

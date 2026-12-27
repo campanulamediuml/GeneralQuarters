@@ -347,23 +347,23 @@ func TestRadarDamageTableSplitsFireControlAndSurfaceRadar(t *testing.T) {
 	}
 }
 
-// 9.4 战斗机每次开火按阵营固定概率判弹药耗尽；9.5/9.6 投弹概率边界 0–100%（仅高空 5% 保底）；1.3/6.2 鱼雷沉没中止后续 DCT。
+// 9.4 战斗机每次开火按阵营固定概率判弹药耗尽；9.5/9.6 对舰投弹概率边界 5%–75%；1.3/6.2 鱼雷沉没中止后续 DCT。
 func TestAmmoRatioHitBoundsAndTorpedoSinkStop(t *testing.T) {
 	state := State{Doctrines: map[string]string{"A": "us"}}
 	if got := ammunitionDepletionChance(state, "A"); got != 10 {
 		t.Fatalf("美军每次开火弹药耗尽率应为 10%%，实际 %.0f%%", got)
 	}
 
-	// 普通轰炸机在极高轻防空+恶劣条件下降至 0%（不再被硬保底 5%）。
+	// 极高轻防空 + 恶劣条件：普通轰炸机和战略轰炸机都降到对舰投弹的下限 5%。
 	state = State{Map: MapDefinition{Rows: 4, Cols: 4, Cells: []MapCell{{Coord: "0202", Terrain: "sea", Weather: "rain"}}}}
 	bomber := &AirUnit{AircraftState: AircraftState{Kind: "dive_bomber", Loadout: LoadoutBomb, Damaged: true}, Confusion: true}
 	dd := &Unit{Type: "DD", Coord: "0202", Card: ShipCard{SpeedClass: "fast", LightAA: 49}}
-	if got := strikeHitChance(state, bomber, dd, false, true); got != 0 {
-		t.Fatalf("普通轰炸机对舰命中率不应被 5%% 硬保底，期望 0%%，实际 %.1f%%", got)
+	if got := strikeHitChance(state, bomber, dd, false, true); got != 5 {
+		t.Fatalf("普通轰炸机对舰命中率应降到下限 5%%，实际 %.1f%%", got)
 	}
 	highAlt := &AirUnit{AircraftState: AircraftState{Kind: "strategic_bomber", HighAltitudeBomber: true, Loadout: LoadoutBomb, Damaged: true}, Confusion: true}
 	if got := strikeHitChance(state, highAlt, dd, false, true); got != 5 {
-		t.Fatalf("战略/高空轰炸机应保留 5%% 保底，实际 %.1f%%", got)
+		t.Fatalf("战略/高空轰炸机对舰命中率应为下限 5%%，实际 %.1f%%", got)
 	}
 
 	// 1.3/6.2 鱼雷命中：目标血量 2 且已倾斜，扣 1 血剩 1，第一次 DCT 失败重复倾斜扣 1 血击沉，必须立即中止不再追加第二次进水。
