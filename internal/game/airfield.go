@@ -3441,7 +3441,7 @@ func groundAirUnit(state State, aircraft *AirfieldAirUnit) AirUnit {
 	return AirUnit{AircraftState: AircraftState{ID: aircraft.ID, DefinitionID: aircraft.DefinitionID, Faction: aircraft.Faction, Model: aircraft.Model, Kind: aircraft.Kind,
 		Skill: aircraft.Skill, Picture: aircraft.Picture, PictureMode: aircraft.PictureMode,
 		Status: aircraft.Status, Strength: aircraft.Strength, MaxRange: aircraft.MaxRange, RemainingRange: aircraft.Range(), Fuel: fuel,
-		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround, BombCapable: aircraft.BombCapable,
+		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiShipTorpedo: aircraft.AntiShipTorpedo, AntiGround: aircraft.AntiGround, BombCapable: aircraft.BombCapable,
 		// 陆基机型标记必须带出去：前端靠它区分"航母舰载机"和"机场起降的陆基机"，
 		// 漏掉这面旗子，陆攻的航程块会被画成舰载机的蓝底样式，看着像从航母上起飞的。
 		AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber, Biplane: aircraft.Biplane, SingleSeat: aircraft.SingleSeat,

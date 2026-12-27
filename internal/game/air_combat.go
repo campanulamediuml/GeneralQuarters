@@ -1159,7 +1159,7 @@ func resolveBombingOn(state *State, attacker *AirUnit, target *Unit, mixed, capR
 		return nil
 	}
 	events := []EngineEvent{}
-	baseAttack := EffectiveAntiShip(attacker.Kind, attacker.Loadout, attacker.AntiShip)
+	baseAttack := EffectiveAntiShipFor(attacker.Kind, attacker.Loadout, attacker.AntiShip, attacker.AntiShipTorpedo)
 	antiShip := baseAttack
 	if antiShip <= 0 {
 		return nil

@@ -24,6 +24,7 @@ type AircraftState struct {
 	RemainingRange     int     `json:"remaining_range"`
 	AirCombat          int     `json:"air_combat"`
 	AntiShip           int     `json:"anti_ship"`
+	AntiShipTorpedo    int     `json:"anti_ship_torpedo,omitempty"` // 挂鱼雷专用的对舰值；0 表示机型没单独设置（该字段出现之前的老存档也是 0），挂鱼雷仍用 AntiShip
 	AntiGround         int     `json:"anti_ground"`
 	BombCapable        bool    `json:"bomb_capable"`
 	AirfieldOnly       bool    `json:"airfield_only"`

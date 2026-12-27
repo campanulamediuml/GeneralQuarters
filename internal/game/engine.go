@@ -468,7 +468,7 @@ func NewState(scenario ScenarioDefinition, gameMap MapDefinition, catalog UnitCa
 		state.Aircraft[deployment.ID] = &AirUnit{AircraftState: AircraftState{ID: deployment.ID, DefinitionID: definition.ID, Faction: carrier.Faction,
 			Model: definition.Model, Kind: definition.Kind, Skill: skill, Picture: definition.Picture, PictureMode: definition.PictureMode, Status: "hangar", Strength: definition.Strength,
 			BaseRange: definition.Range, Loadout: initialLoadout,
-			MaxRange: fuel.Available(), Fuel: fuel, RemainingRange: fuel.Available(), AirCombat: definition.AirCombat, AntiShip: definition.AntiShip, AntiGround: definition.AntiGround, BombCapable: definition.BombCapable, Seaplane: definition.Seaplane, AirfieldOnly: definition.AirfieldOnly, TorpedoCapable: definition.TorpedoCapable, HighAltitudeBomber: definition.HighAltitudeBomber, Biplane: definition.Biplane, SingleSeat: definition.SingleSeat, CruiseKts: resolveCruiseKts(definition.CruiseKts, definition.Seaplane, definition.Biplane)}, CarrierID: carrier.ID,
+			MaxRange: fuel.Available(), Fuel: fuel, RemainingRange: fuel.Available(), AirCombat: definition.AirCombat, AntiShip: definition.AntiShip, AntiShipTorpedo: definition.AntiShipTorpedo, AntiGround: definition.AntiGround, BombCapable: definition.BombCapable, Seaplane: definition.Seaplane, AirfieldOnly: definition.AirfieldOnly, TorpedoCapable: definition.TorpedoCapable, HighAltitudeBomber: definition.HighAltitudeBomber, Biplane: definition.Biplane, SingleSeat: definition.SingleSeat, CruiseKts: resolveCruiseKts(definition.CruiseKts, definition.Seaplane, definition.Biplane)}, CarrierID: carrier.ID,
 			Name: definition.Name,
 		}
 		carrier.Card.Aircraft++
@@ -585,7 +585,7 @@ func deployAirfields(state *State, scenario ScenarioDefinition, airDefinitions a
 				Model: aircraftDef.Model, Kind: aircraftDef.Kind, Skill: groundSkill, Picture: aircraftDef.Picture, PictureMode: aircraftDef.PictureMode, Status: "hangar", Strength: aircraftDef.Strength,
 				BaseRange: aircraftDef.Range, Loadout: initialGroundLoadout,
 				MaxRange: fuel.Available(), RemainingRange: fuel.Available(),
-				AirCombat: aircraftDef.AirCombat, AntiShip: aircraftDef.AntiShip, AntiGround: aircraftDef.AntiGround, BombCapable: aircraftDef.BombCapable,
+				AirCombat: aircraftDef.AirCombat, AntiShip: aircraftDef.AntiShip, AntiShipTorpedo: aircraftDef.AntiShipTorpedo, AntiGround: aircraftDef.AntiGround, BombCapable: aircraftDef.BombCapable,
 				AirfieldOnly: aircraftDef.AirfieldOnly, Seaplane: aircraftDef.Seaplane, TorpedoCapable: aircraftDef.TorpedoCapable, HighAltitudeBomber: aircraftDef.HighAltitudeBomber, Biplane: aircraftDef.Biplane, SingleSeat: aircraftDef.SingleSeat, CruiseKts: resolveCruiseKts(aircraftDef.CruiseKts, aircraftDef.Seaplane, aircraftDef.Biplane),
 				// 侦察半径按"不含备用油"的航程折半：备用油只够回家，不能用来搜索（规则书 69 行）。
 				ReconRadiusLimit: max(1, fuel.Available()/2)}, AirfieldID: airfield.ID,

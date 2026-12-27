@@ -3138,7 +3138,7 @@ func landAtAirfield(state *State, aircraft *AirUnit, airfield *Airfield) []Engin
 		// 换一次挂载就会把航程算飞掉。
 		BaseRange: aircraft.BaseRange, Loadout: aircraft.Loadout,
 		MaxRange: aircraft.MaxRange, RemainingRange: aircraft.MaxRange,
-		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiGround: aircraft.AntiGround, BombCapable: aircraft.BombCapable,
+		AirCombat: aircraft.AirCombat, AntiShip: aircraft.AntiShip, AntiShipTorpedo: aircraft.AntiShipTorpedo, AntiGround: aircraft.AntiGround, BombCapable: aircraft.BombCapable,
 		Seaplane: aircraft.Seaplane, AirfieldOnly: aircraft.AirfieldOnly, TorpedoCapable: aircraft.TorpedoCapable, HighAltitudeBomber: aircraft.HighAltitudeBomber, Biplane: aircraft.Biplane, SingleSeat: aircraft.SingleSeat, CruiseKts: aircraft.CruiseKts, SpeedAcc: aircraft.SpeedAcc, SpeedTurn: aircraft.SpeedTurn, SpeedSteps: aircraft.SpeedSteps,
 		Coord: airfield.Coord, Damaged: aircraft.Damaged || damaged, Maintenance: aircraft.Maintenance, ReconRadiusLimit: max(1, aircraft.MaxRange/2)}, AirfieldID: airfield.ID,
 	}

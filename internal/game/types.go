@@ -331,7 +331,11 @@ type AircraftDefinition struct {
 	Range       int    `json:"range"`
 	AirCombat   int    `json:"air_combat"`
 	AntiShip    int    `json:"anti_ship"`
-	AntiGround  int    `json:"anti_ground"`
+	// AntiShipTorpedo 是挂鱼雷攻击舰船时专用的对舰值；为 0 表示没单独设置，挂鱼雷仍用 AntiShip。
+	// 挂炸弹一律用 AntiShip（规则书：挂普通炸弹后使用表列对舰基础值），重型炸弹在它上面 +1。
+	// 鱼雷没有“重型”一说：带不带副油箱都是这个值，所以它可以比 AntiShip 高。
+	AntiShipTorpedo int `json:"anti_ship_torpedo,omitempty"`
+	AntiGround      int `json:"anti_ground"`
 	// BombCapable 是剧本配置的炸弹挂架能力，与基础攻击值和补给点弹药限制相互独立。
 	BombCapable bool `json:"bomb_capable"`
 	Seaplane    bool `json:"seaplane"`

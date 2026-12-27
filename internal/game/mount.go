@@ -504,6 +504,15 @@ func EffectiveAntiShip(kind string, loadout Loadout, antiShip int) int {
 	}
 }
 
+// EffectiveAntiShipFor 在 EffectiveAntiShip 之上支持机型单独设置“挂鱼雷时的对舰值”
+// （antiShipTorpedo，为 0 表示没设置）。只有挂鱼雷时才用它；挂炸弹一律用 antiShip。
+func EffectiveAntiShipFor(kind string, loadout Loadout, antiShip, antiShipTorpedo int) int {
+	if loadout.Weapon() == WeaponTorpedo && antiShipTorpedo > 0 {
+		return antiShipTorpedo
+	}
+	return EffectiveAntiShip(kind, loadout, antiShip)
+}
+
 // EffectiveAntiGround 返回当前挂载实际能用于对地攻击的值。
 // 只有炸弹能攻击地面目标；侦察、对空、反潜、转场、鱼雷和空载均为 0。
 func EffectiveAntiGround(kind string, loadout Loadout, antiGround int) int {
@@ -515,10 +524,10 @@ func EffectiveAntiGround(kind string, loadout Loadout, antiGround int) int {
 
 // withLoadoutAttack 返回"折过挂载加成"的算子副本，只给玩家视图用。
 //
-// state 里始终保存基础攻击值；视图与结算都通过 EffectiveAntiShip/EffectiveAntiGround
+// state 里始终保存基础攻击值；视图与结算都通过 EffectiveAntiShipFor/EffectiveAntiGround
 // 按机种和当前挂载折算，避免把临时挂载加成写进存档后重复累计。
 func withLoadoutAttack(unit AirUnit) AirUnit {
-	unit.AntiShip = EffectiveAntiShip(unit.Kind, unit.Loadout, unit.AntiShip)
+	unit.AntiShip = EffectiveAntiShipFor(unit.Kind, unit.Loadout, unit.AntiShip, unit.AntiShipTorpedo)
 	unit.AntiGround = EffectiveAntiGround(unit.Kind, unit.Loadout, unit.AntiGround)
 	return unit
 }
@@ -526,7 +535,7 @@ func withLoadoutAttack(unit AirUnit) AirUnit {
 // withLoadoutAttackGround 是同一个加成在机场算子上的版本：机场那套投影
 // 直接下发 AirfieldAirUnit 本体，不经过 AirUnit。
 func withLoadoutAttackGround(unit AirfieldAirUnit) AirfieldAirUnit {
-	unit.AntiShip = EffectiveAntiShip(unit.Kind, unit.Loadout, unit.AntiShip)
+	unit.AntiShip = EffectiveAntiShipFor(unit.Kind, unit.Loadout, unit.AntiShip, unit.AntiShipTorpedo)
 	unit.AntiGround = EffectiveAntiGround(unit.Kind, unit.Loadout, unit.AntiGround)
 	return unit
 }

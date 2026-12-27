@@ -90,7 +90,7 @@ func LoadAircraftCatalog(contentDir string) ([]AircraftCatalogEntry, error) {
 				stats = append(stats, AircraftLoadoutStats{
 					ID: loadout, Label: loadout.Label(), Range: SortieBaseRange(definition.Range, loadout),
 					AirCombat:  definition.AirCombat,
-					AntiShip:   EffectiveAntiShip(definition.Kind, loadout, definition.AntiShip),
+					AntiShip:   EffectiveAntiShipFor(definition.Kind, loadout, definition.AntiShip, definition.AntiShipTorpedo),
 					AntiGround: EffectiveAntiGround(definition.Kind, loadout, definition.AntiGround),
 				})
 			}

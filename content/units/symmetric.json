@@ -6433,6 +6433,7 @@
    "range": 23,
    "air_combat": 0,
    "anti_ship": 3,
+   "anti_ship_torpedo": 4,
    "anti_ground": 2,
    "bomb_capable": true,
    "torpedo_capable": true,
