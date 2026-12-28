@@ -79,8 +79,8 @@ func TestSymmetricOrderOfBattleIncludesCarrierAirGroupsAndSkills(t *testing.T) {
 			fleet = &order["B"].Fleets[index]
 		}
 	}
-	if fleet == nil || fleet.Name != "机动部队（甲）" || fleet.ShipTypes["CV"] != 4 || fleet.ShipTypes["CVL"] != 2 || fleet.ShipTypes["BC"] != 2 || fleet.ShipTypes["DD"] != 6 {
-		t.Fatalf("机动部队（甲）编成不正确：%+v", fleet)
+	if fleet == nil || fleet.Name != "TG1" || fleet.ShipTypes["CV"] != 4 || fleet.ShipTypes["CVL"] != 1 || fleet.ShipTypes["CA"] != 2 || fleet.ShipTypes["DD"] != 6 {
+		t.Fatalf("TG1 编成不正确：%+v", fleet)
 	}
 	var shokaku *ScenarioShipComposition
 	for index := range fleet.Ships {

@@ -22,7 +22,7 @@
   "launch_start": "05:30",
   "recover_by": "19:40"
  },
- "description": "1943 年架空美日航母决战。40×40 中央对称海域，日军出生在左上（部署区 1111，半径 5），美军出生在右下（部署区 3030，半径 5）；舰队开局在本阵营部署区的合法海格中随机落点，部署阶段可在区内调整。全图以开阔海面为主，另有 6 座岛屿、16 组暗礁边线和 16 个浅滩格，全部按地图中心成对镜像，并避开基地和开局部署区。开局按通用规则铺设 0–3 层云，云层每 3 回合移动一次。没有陆基航空兵和潜艇；地图中央的 2021 中央北岛、2120 中央南岛是两个相邻的投送点，各有 10 门 8 寸岸炮；运输船只能向己方滩头投送，不能向对方滩头投送。\n\n日军分六支战斗编队：机动部队（甲）为翔鹤、瑞鹤 2 艘翔鹤级航母、云龙、天城 2 艘云龙级航母和千岁、千代田 2 艘千岁级轻型航母（老手机组），配金刚、榛名、古鹰、青叶、利根、筑摩和 6 艘驱逐舰；机动部队（乙）为大鹤、青鹤 2 艘翔鹤级航母、葛城、阿苏 2 艘云龙级航母和瑞凤、祥凤 2 艘瑞凤级轻型航母（普通机组），配雾岛、比叡、加古、衣笠、伊吹、笠置和 6 艘驱逐舰；水面炮击舰队为大和、武藏、长门、陆奥、妙高、那智、足柄、羽黑和 6 艘驱逐舰；第一水雷战队为高雄、爱宕、摩耶、鸟海和 4 艘驱逐舰，第二水雷战队为最上、三隈、铃谷、熊野和 4 艘驱逐舰；水雷战队丙为能代、矢矧和 4 艘驱逐舰。每艘翔鹤级搭载 A6M5 零战 52 型 3、A6M2 零战 21 型 3、D4Y 彗星 6、B6N 天山 6，共 18 个算子；每艘云龙级搭载 A6M5 零战 52 型 2、D4Y 彗星 6、B6N 天山 8，共 16 个算子；每艘千岁级／瑞凤级搭载 A6M2 零战 21 型 2、B6N 天山 5，共 7 个算子。大鹤、青鹤使用架空舰名，伊吹、笠置、阿苏采用历史未成舰名。\n\n美军分两支战斗编队：TG1 为约克城、企业、大黄蜂 3 艘约克城级航母，配衣阿华、北卡罗来纳、3 艘重巡、6 艘轻巡和 10 艘驱逐舰；TG2 为埃塞克斯、邦克山、无畏 3 艘埃塞克斯级航母，配威斯康星、华盛顿、3 艘重巡、6 艘轻巡和 10 艘驱逐舰。每艘航母搭载 F6F 地狱猫 11、俯冲轰炸机 9、TBF 复仇者 4，共 24 个算子；约克城级使用 SBD-5 和老手机组，埃塞克斯级使用 SB2C 和普通机组。\n\n双方在各自半边各有三座中心对称的水上飞机基地：美军 3636、3727、2737 各 3 架 PBY；日军 0505、0414、1404 各 3 架 H6K。日军拥有超远程航空兵、8 艘战列舰／战列巡洋舰，以及夜间优势巨大的氧气鱼雷水雷战队；美军拥有更先进的飞机、覆盖全部作战舰的雷达与强大防空，但主要舰载机基础航程只有 14–15 hex。作战舰艇防空兵牌按 1943 年 12 月典型武备标定：专用大口径高平炮每门 1 点、旧式或受限大口径炮每门 0.5 点，40／37mm 每门 0.5 点、25／20mm 每门 0.25 点，不套用 1944–1945 年终期配置。\n\n双方各有两支运输船队，每队 6 艘驱逐舰护航 6 艘运输船，每艘运输船装 10 点物资：外海运输船队固定出生在己方地图角落（日军 0101、美军 4040），前卫运输船队固定出生在接近中场处（日军 1616、美军 2525）。运输船队在己方投送点停靠满 3 回合后，每 3 回合每艘卸 1 点；基地现存每 1 点物资折算 1 VP，被空袭摧毁即回落。卸空的船队强制撤离。第 361 回合（五天）按双方 VP 比值结算，一方全军覆没时立即判另一方胜利。",
+ "description": "1943 年架空美日航母决战。40×40 中央对称海域，日军出生在左上（部署区 1111，半径 5），美军出生在右下（部署区 3030，半径 5）；舰队开局在本阵营部署区的合法海格中随机落点，部署阶段可在区内调整。全图以开阔海面为主，另有 6 座岛屿、16 组暗礁边线和 16 个浅滩格，全部按地图中心成对镜像，并避开基地和开局部署区。开局按通用规则铺设 0–3 层云，云层每 3 回合移动一次。没有陆基航空兵和潜艇；地图中央的 2021 中央北岛、2120 中央南岛是两个相邻的投送点，各有 10 门 8 寸岸炮；运输船只能向己方滩头投送，不能向对方滩头投送。\n\n日军分五支战斗编队：TG1 为翔鹤、瑞鹤 2 艘翔鹤级航母、云龙、天城 2 艘云龙级航母和千岁级轻型航母千岁（老手机组），配利根、筑摩和 6 艘驱逐舰；TG2 为大鹤、青鹤 2 艘翔鹤级航母、葛城、阿苏 2 艘云龙级航母和千岁级轻型航母千代田（普通机组），配伊吹、笠置和 6 艘秋月级防空驱逐舰；水面战列舰队为大和、武藏、长门、陆奥 4 艘战列舰，金刚、榛名、雾岛、比叡 4 艘战列巡洋舰，配妙高、那智和 2 艘驱逐舰；水雷战队 A 为高雄、爱宕、摩耶、鸟海和 4 艘驱逐舰，水雷战队 B 为最上、三隈、铃谷、熊野和 4 艘驱逐舰。每艘翔鹤级搭载 A6M5 零战 52 型 3、A6M2 零战 21 型 3、D4Y 彗星 6、B6N 天山 6，共 18 个算子；每艘云龙级搭载 A6M5 零战 52 型 2、D4Y 彗星 6、B6N 天山 8，共 16 个算子；每艘千岁级搭载 A6M2 零战 21 型 2、B6N 天山 5，共 7 个算子。大鹤、青鹤使用架空舰名，伊吹、笠置、阿苏采用历史未成舰名。\n\n美军分三支战斗编队：TG58.1 为约克城、企业、大黄蜂 3 艘约克城级航母，配 2 艘巴尔的摩级重巡、4 艘布鲁克林级轻巡和 6 艘驱逐舰；TG58.2 为埃塞克斯、无畏、富兰克林 3 艘埃塞克斯级航母，配 2 艘巴尔的摩级重巡、2 艘布鲁克林级轻巡、2 艘克利夫兰级轻巡和 6 艘驱逐舰；TG58.7 为衣阿华、新泽西 2 艘依阿华级战列舰和北卡罗来纳、华盛顿 2 艘北卡罗来纳级战列舰，配 2 艘波特兰级重巡、4 艘克利夫兰级轻巡和 6 艘驱逐舰。每艘航母搭载 F6F 地狱猫 11、俯冲轰炸机 9、TBF 复仇者 4，共 24 个算子；约克城级使用 SBD-5 和老手机组，埃塞克斯级使用 SB2C 和普通机组。\n\n双方在各自半边各有三座中心对称的水上飞机基地：美军 3636、3727、2737 各 3 架 PBY；日军 0505、0414、1404 各 3 架 H6K。日军拥有超远程航空兵、8 艘战列舰／战列巡洋舰，以及夜间优势巨大的氧气鱼雷水雷战队；美军拥有更先进的飞机、覆盖全部作战舰的雷达与强大防空，但主要舰载机基础航程只有 14–15 hex。作战舰艇防空兵牌按 1943 年 12 月典型武备标定：专用大口径高平炮每门 1 点、旧式或受限大口径炮每门 0.5 点，40／37mm 每门 0.5 点、25／20mm 每门 0.25 点，不套用 1944–1945 年终期配置。\n\n双方各有两支运输船队，每队 6 艘驱逐舰护航 6 艘运输船，每艘运输船装 10 点物资：外海运输船队固定出生在己方地图角落（日军 0101、美军 4040），前卫运输船队固定出生在接近中场处（日军 1616、美军 2525）。运输船队在己方投送点停靠满 3 回合后，每 3 回合每艘卸 1 点；基地现存每 1 点物资折算 1 VP，被空袭摧毁即回落。卸空的船队强制撤离。第 361 回合（五天）按双方 VP 比值结算，一方全军覆没时立即判另一方胜利。",
  "objectives": [
   {
    "id": "jp-central-supply",
@@ -65,7 +65,7 @@
    "name": "翔鹤",
    "unit": "sym-b-cv-01",
    "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
+   "fleet_name": "TG1"
   },
   {
    "id": "sym-b-cv-02",
@@ -73,7 +73,7 @@
    "name": "瑞鹤",
    "unit": "sym-b-cv-02",
    "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
+   "fleet_name": "TG1"
   },
   {
    "id": "sym-b-cv-09",
@@ -81,7 +81,7 @@
    "name": "云龙",
    "unit": "sym-b-cv-09",
    "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
+   "fleet_name": "TG1"
   },
   {
    "id": "sym-b-cv-11",
@@ -89,7 +89,7 @@
    "name": "天城",
    "unit": "sym-b-cv-11",
    "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
+   "fleet_name": "TG1"
   },
   {
    "id": "sym-b-cv-13",
@@ -97,95 +97,7 @@
    "name": "千岁",
    "unit": "sym-b-cv-13",
    "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
-  },
-  {
-   "id": "sym-b-cv-14",
-   "faction": "B",
-   "name": "千代田",
-   "unit": "sym-b-cv-14",
-   "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
-  },
-  {
-   "id": "sym-b-bb-03",
-   "faction": "B",
-   "name": "金刚",
-   "unit": "sym-b-bb-03",
-   "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
-  },
-  {
-   "id": "sym-b-bb-04",
-   "faction": "B",
-   "name": "榛名",
-   "unit": "sym-b-bb-04",
-   "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
-  },
-  {
-   "id": "sym-b-dd-01",
-   "faction": "B",
-   "name": "朝云",
-   "unit": "sym-b-dd-01",
-   "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
-  },
-  {
-   "id": "sym-b-dd-02",
-   "faction": "B",
-   "name": "矶风",
-   "unit": "sym-b-dd-02",
-   "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
-  },
-  {
-   "id": "sym-b-dd-03",
-   "faction": "B",
-   "name": "浦风",
-   "unit": "sym-b-dd-03",
-   "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
-  },
-  {
-   "id": "sym-b-dd-29",
-   "faction": "B",
-   "name": "谷风",
-   "unit": "sym-b-dd-29",
-   "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
-  },
-  {
-   "id": "sym-b-dd-30",
-   "faction": "B",
-   "name": "浜风",
-   "unit": "sym-b-dd-30",
-   "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
-  },
-  {
-   "id": "sym-b-dd-31",
-   "faction": "B",
-   "name": "风云",
-   "unit": "sym-b-dd-31",
-   "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
-  },
-  {
-   "id": "sym-b-ca-12",
-   "faction": "B",
-   "name": "古鹰",
-   "unit": "sym-b-ca-12",
-   "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
-  },
-  {
-   "id": "sym-b-ca-13",
-   "faction": "B",
-   "name": "青叶",
-   "unit": "sym-b-ca-13",
-   "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
+   "fleet_name": "TG1"
   },
   {
    "id": "sym-b-ca-14",
@@ -193,7 +105,7 @@
    "name": "利根",
    "unit": "sym-b-ca-14",
    "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
+   "fleet_name": "TG1"
   },
   {
    "id": "sym-b-ca-15",
@@ -201,7 +113,55 @@
    "name": "筑摩",
    "unit": "sym-b-ca-15",
    "fleet_id": "B-CV1",
-   "fleet_name": "机动部队（甲）"
+   "fleet_name": "TG1"
+  },
+  {
+   "id": "sym-b-dd-01",
+   "faction": "B",
+   "name": "朝云",
+   "unit": "sym-b-dd-01",
+   "fleet_id": "B-CV1",
+   "fleet_name": "TG1"
+  },
+  {
+   "id": "sym-b-dd-02",
+   "faction": "B",
+   "name": "矶风",
+   "unit": "sym-b-dd-02",
+   "fleet_id": "B-CV1",
+   "fleet_name": "TG1"
+  },
+  {
+   "id": "sym-b-dd-03",
+   "faction": "B",
+   "name": "浦风",
+   "unit": "sym-b-dd-03",
+   "fleet_id": "B-CV1",
+   "fleet_name": "TG1"
+  },
+  {
+   "id": "sym-b-dd-29",
+   "faction": "B",
+   "name": "谷风",
+   "unit": "sym-b-dd-29",
+   "fleet_id": "B-CV1",
+   "fleet_name": "TG1"
+  },
+  {
+   "id": "sym-b-dd-30",
+   "faction": "B",
+   "name": "浜风",
+   "unit": "sym-b-dd-30",
+   "fleet_id": "B-CV1",
+   "fleet_name": "TG1"
+  },
+  {
+   "id": "sym-b-dd-31",
+   "faction": "B",
+   "name": "风云",
+   "unit": "sym-b-dd-31",
+   "fleet_id": "B-CV1",
+   "fleet_name": "TG1"
   },
   {
    "id": "sym-b-cv-05",
@@ -209,7 +169,7 @@
    "name": "大鹤",
    "unit": "sym-b-cv-05",
    "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
+   "fleet_name": "TG2"
   },
   {
    "id": "sym-b-cv-06",
@@ -217,7 +177,7 @@
    "name": "青鹤",
    "unit": "sym-b-cv-06",
    "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
+   "fleet_name": "TG2"
   },
   {
    "id": "sym-b-cv-10",
@@ -225,7 +185,7 @@
    "name": "葛城",
    "unit": "sym-b-cv-10",
    "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
+   "fleet_name": "TG2"
   },
   {
    "id": "sym-b-cv-12",
@@ -233,103 +193,15 @@
    "name": "阿苏",
    "unit": "sym-b-cv-12",
    "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
+   "fleet_name": "TG2"
   },
   {
-   "id": "sym-b-cv-15",
+   "id": "sym-b-cv-14",
    "faction": "B",
-   "name": "瑞凤",
-   "unit": "sym-b-cv-15",
+   "name": "千代田",
+   "unit": "sym-b-cv-14",
    "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
-  },
-  {
-   "id": "sym-b-cv-16",
-   "faction": "B",
-   "name": "祥凤",
-   "unit": "sym-b-cv-16",
-   "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
-  },
-  {
-   "id": "sym-b-bb-05",
-   "faction": "B",
-   "name": "雾岛",
-   "unit": "sym-b-bb-05",
-   "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
-  },
-  {
-   "id": "sym-b-bb-06",
-   "faction": "B",
-   "name": "比叡",
-   "unit": "sym-b-bb-06",
-   "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
-  },
-  {
-   "id": "sym-b-dd-04",
-   "faction": "B",
-   "name": "秋月",
-   "unit": "sym-b-dd-04",
-   "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
-  },
-  {
-   "id": "sym-b-dd-05",
-   "faction": "B",
-   "name": "初月",
-   "unit": "sym-b-dd-05",
-   "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
-  },
-  {
-   "id": "sym-b-dd-06",
-   "faction": "B",
-   "name": "若月",
-   "unit": "sym-b-dd-06",
-   "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
-  },
-  {
-   "id": "sym-b-dd-32",
-   "faction": "B",
-   "name": "凉月",
-   "unit": "sym-b-dd-32",
-   "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
-  },
-  {
-   "id": "sym-b-dd-33",
-   "faction": "B",
-   "name": "霜月",
-   "unit": "sym-b-dd-33",
-   "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
-  },
-  {
-   "id": "sym-b-dd-34",
-   "faction": "B",
-   "name": "照月",
-   "unit": "sym-b-dd-34",
-   "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
-  },
-  {
-   "id": "sym-b-ca-16",
-   "faction": "B",
-   "name": "加古",
-   "unit": "sym-b-ca-16",
-   "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
-  },
-  {
-   "id": "sym-b-ca-17",
-   "faction": "B",
-   "name": "衣笠",
-   "unit": "sym-b-ca-17",
-   "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
+   "fleet_name": "TG2"
   },
   {
    "id": "sym-b-ca-18",
@@ -337,7 +209,7 @@
    "name": "伊吹",
    "unit": "sym-b-ca-18",
    "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
+   "fleet_name": "TG2"
   },
   {
    "id": "sym-b-ca-19",
@@ -345,7 +217,55 @@
    "name": "笠置",
    "unit": "sym-b-ca-19",
    "fleet_id": "B-CV2",
-   "fleet_name": "机动部队（乙）"
+   "fleet_name": "TG2"
+  },
+  {
+   "id": "sym-b-dd-04",
+   "faction": "B",
+   "name": "秋月",
+   "unit": "sym-b-dd-04",
+   "fleet_id": "B-CV2",
+   "fleet_name": "TG2"
+  },
+  {
+   "id": "sym-b-dd-05",
+   "faction": "B",
+   "name": "初月",
+   "unit": "sym-b-dd-05",
+   "fleet_id": "B-CV2",
+   "fleet_name": "TG2"
+  },
+  {
+   "id": "sym-b-dd-06",
+   "faction": "B",
+   "name": "若月",
+   "unit": "sym-b-dd-06",
+   "fleet_id": "B-CV2",
+   "fleet_name": "TG2"
+  },
+  {
+   "id": "sym-b-dd-32",
+   "faction": "B",
+   "name": "凉月",
+   "unit": "sym-b-dd-32",
+   "fleet_id": "B-CV2",
+   "fleet_name": "TG2"
+  },
+  {
+   "id": "sym-b-dd-33",
+   "faction": "B",
+   "name": "霜月",
+   "unit": "sym-b-dd-33",
+   "fleet_id": "B-CV2",
+   "fleet_name": "TG2"
+  },
+  {
+   "id": "sym-b-dd-34",
+   "faction": "B",
+   "name": "照月",
+   "unit": "sym-b-dd-34",
+   "fleet_id": "B-CV2",
+   "fleet_name": "TG2"
   },
   {
    "id": "sym-b-bb-01",
@@ -353,7 +273,7 @@
    "name": "大和",
    "unit": "sym-b-bb-01",
    "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
+   "fleet_name": "水面战列舰队"
   },
   {
    "id": "sym-b-bb-02",
@@ -361,7 +281,7 @@
    "name": "武藏",
    "unit": "sym-b-bb-02",
    "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
+   "fleet_name": "水面战列舰队"
   },
   {
    "id": "sym-b-bb-07",
@@ -369,7 +289,7 @@
    "name": "长门",
    "unit": "sym-b-bb-07",
    "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
+   "fleet_name": "水面战列舰队"
   },
   {
    "id": "sym-b-bb-08",
@@ -377,39 +297,39 @@
    "name": "陆奥",
    "unit": "sym-b-bb-08",
    "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
+   "fleet_name": "水面战列舰队"
   },
   {
-   "id": "sym-b-dd-15",
+   "id": "sym-b-bb-03",
    "faction": "B",
-   "name": "岚",
-   "unit": "sym-b-dd-15",
+   "name": "金刚",
+   "unit": "sym-b-bb-03",
    "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
+   "fleet_name": "水面战列舰队"
   },
   {
-   "id": "sym-b-dd-16",
+   "id": "sym-b-bb-04",
    "faction": "B",
-   "name": "野分",
-   "unit": "sym-b-dd-16",
+   "name": "榛名",
+   "unit": "sym-b-bb-04",
    "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
+   "fleet_name": "水面战列舰队"
   },
   {
-   "id": "sym-b-dd-17",
+   "id": "sym-b-bb-05",
    "faction": "B",
-   "name": "时雨",
-   "unit": "sym-b-dd-17",
+   "name": "雾岛",
+   "unit": "sym-b-bb-05",
    "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
+   "fleet_name": "水面战列舰队"
   },
   {
-   "id": "sym-b-dd-18",
+   "id": "sym-b-bb-06",
    "faction": "B",
-   "name": "舞风",
-   "unit": "sym-b-dd-18",
+   "name": "比叡",
+   "unit": "sym-b-bb-06",
    "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
+   "fleet_name": "水面战列舰队"
   },
   {
    "id": "sym-b-ca-08",
@@ -417,7 +337,7 @@
    "name": "妙高",
    "unit": "sym-b-ca-08",
    "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
+   "fleet_name": "水面战列舰队"
   },
   {
    "id": "sym-b-ca-09",
@@ -425,39 +345,23 @@
    "name": "那智",
    "unit": "sym-b-ca-09",
    "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
+   "fleet_name": "水面战列舰队"
   },
   {
-   "id": "sym-b-ca-10",
+   "id": "sym-b-dd-15",
    "faction": "B",
-   "name": "羽黑",
-   "unit": "sym-b-ca-10",
+   "name": "岚",
+   "unit": "sym-b-dd-15",
    "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
+   "fleet_name": "水面战列舰队"
   },
   {
-   "id": "sym-b-ca-11",
+   "id": "sym-b-dd-16",
    "faction": "B",
-   "name": "足柄",
-   "unit": "sym-b-ca-11",
+   "name": "野分",
+   "unit": "sym-b-dd-16",
    "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
-  },
-  {
-   "id": "sym-b-dd-35",
-   "faction": "B",
-   "name": "朝霜",
-   "unit": "sym-b-dd-35",
-   "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
-  },
-  {
-   "id": "sym-b-dd-36",
-   "faction": "B",
-   "name": "清霜",
-   "unit": "sym-b-dd-36",
-   "fleet_id": "B-SF",
-   "fleet_name": "水面炮击舰队"
+   "fleet_name": "水面战列舰队"
   },
   {
    "id": "sym-b-ca-01",
@@ -465,7 +369,7 @@
    "name": "高雄",
    "unit": "sym-b-ca-01",
    "fleet_id": "B-TORP",
-   "fleet_name": "第一水雷战队"
+   "fleet_name": "水雷战队A"
   },
   {
    "id": "sym-b-ca-02",
@@ -473,7 +377,7 @@
    "name": "爱宕",
    "unit": "sym-b-ca-02",
    "fleet_id": "B-TORP",
-   "fleet_name": "第一水雷战队"
+   "fleet_name": "水雷战队A"
   },
   {
    "id": "sym-b-ca-06",
@@ -481,7 +385,7 @@
    "name": "鸟海",
    "unit": "sym-b-ca-06",
    "fleet_id": "B-TORP",
-   "fleet_name": "第一水雷战队"
+   "fleet_name": "水雷战队A"
   },
   {
    "id": "sym-b-ca-07",
@@ -489,7 +393,7 @@
    "name": "摩耶",
    "unit": "sym-b-ca-07",
    "fleet_id": "B-TORP",
-   "fleet_name": "第一水雷战队"
+   "fleet_name": "水雷战队A"
   },
   {
    "id": "sym-b-dd-19",
@@ -497,7 +401,7 @@
    "name": "春雨",
    "unit": "sym-b-dd-19",
    "fleet_id": "B-TORP",
-   "fleet_name": "第一水雷战队"
+   "fleet_name": "水雷战队A"
   },
   {
    "id": "sym-b-dd-20",
@@ -505,7 +409,7 @@
    "name": "凉风",
    "unit": "sym-b-dd-20",
    "fleet_id": "B-TORP",
-   "fleet_name": "第一水雷战队"
+   "fleet_name": "水雷战队A"
   },
   {
    "id": "sym-b-dd-21",
@@ -513,7 +417,7 @@
    "name": "岛风",
    "unit": "sym-b-dd-21",
    "fleet_id": "B-TORP",
-   "fleet_name": "第一水雷战队"
+   "fleet_name": "水雷战队A"
   },
   {
    "id": "sym-b-dd-22",
@@ -521,7 +425,7 @@
    "name": "白露",
    "unit": "sym-b-dd-22",
    "fleet_id": "B-TORP",
-   "fleet_name": "第一水雷战队"
+   "fleet_name": "水雷战队A"
   },
   {
    "id": "sym-b-ca-20",
@@ -529,7 +433,7 @@
    "name": "最上",
    "unit": "sym-b-ca-20",
    "fleet_id": "B-TORP2",
-   "fleet_name": "第二水雷战队"
+   "fleet_name": "水雷战队B"
   },
   {
    "id": "sym-b-ca-21",
@@ -537,7 +441,7 @@
    "name": "三隈",
    "unit": "sym-b-ca-21",
    "fleet_id": "B-TORP2",
-   "fleet_name": "第二水雷战队"
+   "fleet_name": "水雷战队B"
   },
   {
    "id": "sym-b-ca-22",
@@ -545,7 +449,7 @@
    "name": "铃谷",
    "unit": "sym-b-ca-22",
    "fleet_id": "B-TORP2",
-   "fleet_name": "第二水雷战队"
+   "fleet_name": "水雷战队B"
   },
   {
    "id": "sym-b-ca-23",
@@ -553,7 +457,7 @@
    "name": "熊野",
    "unit": "sym-b-ca-23",
    "fleet_id": "B-TORP2",
-   "fleet_name": "第二水雷战队"
+   "fleet_name": "水雷战队B"
   },
   {
    "id": "sym-b-dd-37",
@@ -561,7 +465,7 @@
    "name": "满潮",
    "unit": "sym-b-dd-37",
    "fleet_id": "B-TORP2",
-   "fleet_name": "第二水雷战队"
+   "fleet_name": "水雷战队B"
   },
   {
    "id": "sym-b-dd-38",
@@ -569,7 +473,7 @@
    "name": "荒潮",
    "unit": "sym-b-dd-38",
    "fleet_id": "B-TORP2",
-   "fleet_name": "第二水雷战队"
+   "fleet_name": "水雷战队B"
   },
   {
    "id": "sym-b-dd-39",
@@ -577,7 +481,7 @@
    "name": "朝潮",
    "unit": "sym-b-dd-39",
    "fleet_id": "B-TORP2",
-   "fleet_name": "第二水雷战队"
+   "fleet_name": "水雷战队B"
   },
   {
    "id": "sym-b-dd-40",
@@ -585,55 +489,7 @@
    "name": "大潮",
    "unit": "sym-b-dd-40",
    "fleet_id": "B-TORP2",
-   "fleet_name": "第二水雷战队"
-  },
-  {
-   "id": "sym-b-cl-01",
-   "faction": "B",
-   "name": "能代",
-   "unit": "sym-b-cl-01",
-   "fleet_id": "B-TORP3",
-   "fleet_name": "水雷战队丙"
-  },
-  {
-   "id": "sym-b-cl-02",
-   "faction": "B",
-   "name": "矢矧",
-   "unit": "sym-b-cl-02",
-   "fleet_id": "B-TORP3",
-   "fleet_name": "水雷战队丙"
-  },
-  {
-   "id": "sym-b-dd-41",
-   "faction": "B",
-   "name": "岸波",
-   "unit": "sym-b-dd-41",
-   "fleet_id": "B-TORP3",
-   "fleet_name": "水雷战队丙"
-  },
-  {
-   "id": "sym-b-dd-42",
-   "faction": "B",
-   "name": "冲波",
-   "unit": "sym-b-dd-42",
-   "fleet_id": "B-TORP3",
-   "fleet_name": "水雷战队丙"
-  },
-  {
-   "id": "sym-b-dd-43",
-   "faction": "B",
-   "name": "长波",
-   "unit": "sym-b-dd-43",
-   "fleet_id": "B-TORP3",
-   "fleet_name": "水雷战队丙"
-  },
-  {
-   "id": "sym-b-dd-44",
-   "faction": "B",
-   "name": "浜波",
-   "unit": "sym-b-dd-44",
-   "fleet_id": "B-TORP3",
-   "fleet_name": "水雷战队丙"
+   "fleet_name": "水雷战队B"
   },
   {
    "id": "sym-a-cv-01",
@@ -641,7 +497,7 @@
    "name": "约克城",
    "unit": "sym-a-cv-01",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-cv-05",
@@ -649,7 +505,7 @@
    "name": "企业",
    "unit": "sym-a-cv-05",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-cv-06",
@@ -657,23 +513,7 @@
    "name": "大黄蜂",
    "unit": "sym-a-cv-06",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
-  },
-  {
-   "id": "sym-a-bb-01",
-   "faction": "A",
-   "name": "衣阿华",
-   "unit": "sym-a-bb-01",
-   "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
-  },
-  {
-   "id": "sym-a-bb-03",
-   "faction": "A",
-   "name": "北卡罗来纳",
-   "unit": "sym-a-bb-03",
-   "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-ca-01",
@@ -681,7 +521,7 @@
    "name": "巴尔的摩",
    "unit": "sym-a-ca-01",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-ca-02",
@@ -689,23 +529,7 @@
    "name": "波士顿",
    "unit": "sym-a-ca-02",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
-  },
-  {
-   "id": "sym-a-ca-03",
-   "faction": "A",
-   "name": "堪培拉",
-   "unit": "sym-a-ca-03",
-   "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
-  },
-  {
-   "id": "sym-a-cl-01",
-   "faction": "A",
-   "name": "圣胡安",
-   "unit": "sym-a-cl-01",
-   "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-cl-05",
@@ -713,7 +537,7 @@
    "name": "布鲁克林",
    "unit": "sym-a-cl-05",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-cl-06",
@@ -721,7 +545,23 @@
    "name": "费城",
    "unit": "sym-a-cl-06",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
+  },
+  {
+   "id": "sym-a-cl-03",
+   "faction": "A",
+   "name": "菲尼克斯",
+   "unit": "sym-a-cl-03",
+   "fleet_id": "A-CV1",
+   "fleet_name": "TG58.1"
+  },
+  {
+   "id": "sym-a-cl-04",
+   "faction": "A",
+   "name": "火奴鲁鲁",
+   "unit": "sym-a-cl-04",
+   "fleet_id": "A-CV1",
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-dd-01",
@@ -729,7 +569,7 @@
    "name": "贝尔",
    "unit": "sym-a-dd-01",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-dd-02",
@@ -737,7 +577,7 @@
    "name": "博伊德",
    "unit": "sym-a-dd-02",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-dd-03",
@@ -745,7 +585,7 @@
    "name": "布拉德福德",
    "unit": "sym-a-dd-03",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-dd-15",
@@ -753,7 +593,7 @@
    "name": "安东尼",
    "unit": "sym-a-dd-15",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-dd-16",
@@ -761,7 +601,7 @@
    "name": "康尼",
    "unit": "sym-a-dd-16",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-dd-17",
@@ -769,7 +609,7 @@
    "name": "霍普韦尔",
    "unit": "sym-a-dd-17",
    "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.1"
   },
   {
    "id": "sym-a-cv-02",
@@ -777,15 +617,7 @@
    "name": "埃塞克斯",
    "unit": "sym-a-cv-02",
    "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-cv-03",
-   "faction": "A",
-   "name": "邦克山",
-   "unit": "sym-a-cv-03",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
+   "fleet_name": "TG58.2"
   },
   {
    "id": "sym-a-cv-04",
@@ -793,175 +625,55 @@
    "name": "无畏",
    "unit": "sym-a-cv-04",
    "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
+   "fleet_name": "TG58.2"
   },
   {
-   "id": "sym-a-bb-02",
+   "id": "sym-a-cv-07",
    "faction": "A",
-   "name": "威斯康星",
-   "unit": "sym-a-bb-02",
+   "name": "富兰克林",
+   "unit": "sym-a-cv-07",
    "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
+   "fleet_name": "TG58.2"
   },
   {
-   "id": "sym-a-bb-04",
+   "id": "sym-a-ca-03",
    "faction": "A",
-   "name": "华盛顿",
-   "unit": "sym-a-bb-04",
+   "name": "堪培拉",
+   "unit": "sym-a-ca-03",
    "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
+   "fleet_name": "TG58.2"
   },
   {
-   "id": "sym-a-ca-04",
-   "faction": "A",
-   "name": "印第安纳波利斯",
-   "unit": "sym-a-ca-04",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-ca-05",
+   "id": "sym-a-ca-07",
    "faction": "A",
    "name": "昆西",
-   "unit": "sym-a-ca-05",
+   "unit": "sym-a-ca-07",
    "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-ca-06",
-   "faction": "A",
-   "name": "文森斯",
-   "unit": "sym-a-ca-06",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-cl-03",
-   "faction": "A",
-   "name": "菲尼克斯",
-   "unit": "sym-a-cl-03",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-cl-04",
-   "faction": "A",
-   "name": "火奴鲁鲁",
-   "unit": "sym-a-cl-04",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-cl-07",
-   "faction": "A",
-   "name": "圣路易斯",
-   "unit": "sym-a-cl-07",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-dd-04",
-   "faction": "A",
-   "name": "布朗",
-   "unit": "sym-a-dd-04",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-dd-05",
-   "faction": "A",
-   "name": "伯恩斯",
-   "unit": "sym-a-dd-05",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-dd-06",
-   "faction": "A",
-   "name": "沙雷特",
-   "unit": "sym-a-dd-06",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-dd-18",
-   "faction": "A",
-   "name": "希格斯比",
-   "unit": "sym-a-dd-18",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-dd-19",
-   "faction": "A",
-   "name": "瓦兹沃思",
-   "unit": "sym-a-dd-19",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-dd-20",
-   "faction": "A",
-   "name": "史蒂文",
-   "unit": "sym-a-dd-20",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-cl-02",
-   "faction": "A",
-   "name": "克利夫兰",
-   "unit": "sym-a-cl-02",
-   "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_name": "TG58.2"
   },
   {
    "id": "sym-a-cl-08",
    "faction": "A",
    "name": "萨凡纳",
    "unit": "sym-a-cl-08",
-   "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_id": "A-CV2",
+   "fleet_name": "TG58.2"
   },
   {
    "id": "sym-a-cl-09",
    "faction": "A",
    "name": "纳什维尔",
    "unit": "sym-a-cl-09",
-   "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "fleet_id": "A-CV2",
+   "fleet_name": "TG58.2"
   },
   {
-   "id": "sym-a-dd-25",
+   "id": "sym-a-cl-02",
    "faction": "A",
-   "name": "尼古拉斯",
-   "unit": "sym-a-dd-25",
-   "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
-  },
-  {
-   "id": "sym-a-dd-26",
-   "faction": "A",
-   "name": "谢瓦利埃",
-   "unit": "sym-a-dd-26",
-   "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
-  },
-  {
-   "id": "sym-a-dd-27",
-   "faction": "A",
-   "name": "斯特朗",
-   "unit": "sym-a-dd-27",
-   "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
-  },
-  {
-   "id": "sym-a-dd-28",
-   "faction": "A",
-   "name": "斯坦贝尔",
-   "unit": "sym-a-dd-28",
-   "fleet_id": "A-CV1",
-   "fleet_name": "TG1"
+   "name": "克利夫兰",
+   "unit": "sym-a-cl-02",
+   "fleet_id": "A-CV2",
+   "fleet_name": "TG58.2"
   },
   {
    "id": "sym-a-cl-10",
@@ -969,55 +681,183 @@
    "name": "休斯敦",
    "unit": "sym-a-cl-10",
    "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
+   "fleet_name": "TG58.2"
+  },
+  {
+   "id": "sym-a-dd-25",
+   "faction": "A",
+   "name": "尼古拉斯",
+   "unit": "sym-a-dd-25",
+   "fleet_id": "A-CV2",
+   "fleet_name": "TG58.2"
+  },
+  {
+   "id": "sym-a-dd-26",
+   "faction": "A",
+   "name": "谢瓦利埃",
+   "unit": "sym-a-dd-26",
+   "fleet_id": "A-CV2",
+   "fleet_name": "TG58.2"
+  },
+  {
+   "id": "sym-a-dd-27",
+   "faction": "A",
+   "name": "斯特朗",
+   "unit": "sym-a-dd-27",
+   "fleet_id": "A-CV2",
+   "fleet_name": "TG58.2"
+  },
+  {
+   "id": "sym-a-dd-28",
+   "faction": "A",
+   "name": "斯坦贝尔",
+   "unit": "sym-a-dd-28",
+   "fleet_id": "A-CV2",
+   "fleet_name": "TG58.2"
+  },
+  {
+   "id": "sym-a-dd-04",
+   "faction": "A",
+   "name": "布朗",
+   "unit": "sym-a-dd-04",
+   "fleet_id": "A-CV2",
+   "fleet_name": "TG58.2"
+  },
+  {
+   "id": "sym-a-dd-05",
+   "faction": "A",
+   "name": "伯恩斯",
+   "unit": "sym-a-dd-05",
+   "fleet_id": "A-CV2",
+   "fleet_name": "TG58.2"
+  },
+  {
+   "id": "sym-a-bb-01",
+   "faction": "A",
+   "name": "衣阿华",
+   "unit": "sym-a-bb-01",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
+  },
+  {
+   "id": "sym-a-bb-05",
+   "faction": "A",
+   "name": "新泽西",
+   "unit": "sym-a-bb-05",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
+  },
+  {
+   "id": "sym-a-bb-03",
+   "faction": "A",
+   "name": "北卡罗来纳",
+   "unit": "sym-a-bb-03",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
+  },
+  {
+   "id": "sym-a-bb-04",
+   "faction": "A",
+   "name": "华盛顿",
+   "unit": "sym-a-bb-04",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
+  },
+  {
+   "id": "sym-a-ca-04",
+   "faction": "A",
+   "name": "印第安纳波利斯",
+   "unit": "sym-a-ca-04",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
+  },
+  {
+   "id": "sym-a-ca-06",
+   "faction": "A",
+   "name": "文森斯",
+   "unit": "sym-a-ca-06",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
   },
   {
    "id": "sym-a-cl-11",
    "faction": "A",
    "name": "迈阿密",
    "unit": "sym-a-cl-11",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
   },
   {
-   "id": "sym-a-cl-12",
+   "id": "sym-a-cl-13",
    "faction": "A",
-   "name": "海伦娜",
-   "unit": "sym-a-cl-12",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
+   "name": "哥伦比亚",
+   "unit": "sym-a-cl-13",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
+  },
+  {
+   "id": "sym-a-cl-14",
+   "faction": "A",
+   "name": "蒙彼利埃",
+   "unit": "sym-a-cl-14",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
+  },
+  {
+   "id": "sym-a-cl-15",
+   "faction": "A",
+   "name": "丹佛",
+   "unit": "sym-a-cl-15",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
+  },
+  {
+   "id": "sym-a-dd-06",
+   "faction": "A",
+   "name": "沙雷特",
+   "unit": "sym-a-dd-06",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
+  },
+  {
+   "id": "sym-a-dd-18",
+   "faction": "A",
+   "name": "希格斯比",
+   "unit": "sym-a-dd-18",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
+  },
+  {
+   "id": "sym-a-dd-19",
+   "faction": "A",
+   "name": "瓦兹沃思",
+   "unit": "sym-a-dd-19",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
+  },
+  {
+   "id": "sym-a-dd-20",
+   "faction": "A",
+   "name": "史蒂文",
+   "unit": "sym-a-dd-20",
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
   },
   {
    "id": "sym-a-dd-29",
    "faction": "A",
    "name": "康纳",
    "unit": "sym-a-dd-29",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
   },
   {
    "id": "sym-a-dd-30",
    "faction": "A",
    "name": "霍尔",
    "unit": "sym-a-dd-30",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-dd-31",
-   "faction": "A",
-   "name": "哈利根",
-   "unit": "sym-a-dd-31",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
-  },
-  {
-   "id": "sym-a-dd-32",
-   "faction": "A",
-   "name": "哈拉登",
-   "unit": "sym-a-dd-32",
-   "fleet_id": "A-CV2",
-   "fleet_name": "TG2"
+   "fleet_id": "A-BB1",
+   "fleet_name": "TG58.7"
   },
   {
    "id": "sym-b-dd-07",
@@ -2387,126 +2227,42 @@
    "id": "sym-b-cv-14-a6m2-x1",
    "unit": "a6m2",
    "carrier": "sym-b-cv-14",
-   "skill": "veteran"
+   "skill": "regular"
   },
   {
    "id": "sym-b-cv-14-a6m2-x2",
    "unit": "a6m2",
    "carrier": "sym-b-cv-14",
-   "skill": "veteran"
+   "skill": "regular"
   },
   {
    "id": "sym-b-cv-14-b6n-x1",
    "unit": "b6n",
    "carrier": "sym-b-cv-14",
-   "skill": "veteran"
+   "skill": "regular"
   },
   {
    "id": "sym-b-cv-14-b6n-x2",
    "unit": "b6n",
    "carrier": "sym-b-cv-14",
-   "skill": "veteran"
+   "skill": "regular"
   },
   {
    "id": "sym-b-cv-14-b6n-x3",
    "unit": "b6n",
    "carrier": "sym-b-cv-14",
-   "skill": "veteran"
+   "skill": "regular"
   },
   {
    "id": "sym-b-cv-14-b6n-x4",
    "unit": "b6n",
    "carrier": "sym-b-cv-14",
-   "skill": "veteran"
+   "skill": "regular"
   },
   {
    "id": "sym-b-cv-14-b6n-x5",
    "unit": "b6n",
    "carrier": "sym-b-cv-14",
-   "skill": "veteran"
-  },
-  {
-   "id": "sym-b-cv-15-a6m2-x1",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-15",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-15-a6m2-x2",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-15",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-15-b6n-x1",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-15",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-15-b6n-x2",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-15",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-15-b6n-x3",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-15",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-15-b6n-x4",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-15",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-15-b6n-x5",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-15",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-16-a6m2-x1",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-16",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-16-a6m2-x2",
-   "unit": "a6m2",
-   "carrier": "sym-b-cv-16",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-16-b6n-x1",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-16",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-16-b6n-x2",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-16",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-16-b6n-x3",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-16",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-16-b6n-x4",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-16",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-cv-16-b6n-x5",
-   "unit": "b6n",
-   "carrier": "sym-b-cv-16",
    "skill": "regular"
   },
   {
@@ -2654,42 +2410,6 @@
    "skill": "regular"
   },
   {
-   "id": "sym-b-ca-10-e13a-x1",
-   "unit": "e13a",
-   "carrier": "sym-b-ca-10",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-ca-10-e13a-x2",
-   "unit": "e13a",
-   "carrier": "sym-b-ca-10",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-ca-11-e13a-x1",
-   "unit": "e13a",
-   "carrier": "sym-b-ca-11",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-ca-11-e13a-x2",
-   "unit": "e13a",
-   "carrier": "sym-b-ca-11",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-ca-12-e13a-x1",
-   "unit": "e13a",
-   "carrier": "sym-b-ca-12",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-ca-13-e13a-x1",
-   "unit": "e13a",
-   "carrier": "sym-b-ca-13",
-   "skill": "regular"
-  },
-  {
    "id": "sym-b-ca-14-e13a-x1",
    "unit": "e13a",
    "carrier": "sym-b-ca-14",
@@ -2711,18 +2431,6 @@
    "id": "sym-b-ca-15-e13a-x2",
    "unit": "e13a",
    "carrier": "sym-b-ca-15",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-ca-16-e13a-x1",
-   "unit": "e13a",
-   "carrier": "sym-b-ca-16",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-b-ca-17-e13a-x1",
-   "unit": "e13a",
-   "carrier": "sym-b-ca-17",
    "skill": "regular"
   },
   {
@@ -3284,12 +2992,6 @@
    "skill": "regular"
   },
   {
-   "id": "sym-a-cl-01-os2u-x1",
-   "unit": "os2u",
-   "carrier": "sym-a-cl-01",
-   "skill": "regular"
-  },
-  {
    "id": "sym-a-cl-05-os2u-x1",
    "unit": "os2u",
    "carrier": "sym-a-cl-05",
@@ -3446,150 +3148,6 @@
    "skill": "regular"
   },
   {
-   "id": "sym-a-cv-03-f6f-x1",
-   "unit": "f6f",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-f6f-x2",
-   "unit": "f6f",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-f6f-x3",
-   "unit": "f6f",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-f6f-x4",
-   "unit": "f6f",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-f6f-x5",
-   "unit": "f6f",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-f6f-x6",
-   "unit": "f6f",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-f6f-x7",
-   "unit": "f6f",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-f6f-x8",
-   "unit": "f6f",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-f6f-x9",
-   "unit": "f6f",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-f6f-x10",
-   "unit": "f6f",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-f6f-x11",
-   "unit": "f6f",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-sb2c-x1",
-   "unit": "sb2c",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-sb2c-x2",
-   "unit": "sb2c",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-sb2c-x3",
-   "unit": "sb2c",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-sb2c-x4",
-   "unit": "sb2c",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-sb2c-x5",
-   "unit": "sb2c",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-sb2c-x6",
-   "unit": "sb2c",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-sb2c-x7",
-   "unit": "sb2c",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-sb2c-x8",
-   "unit": "sb2c",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-sb2c-x9",
-   "unit": "sb2c",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-tbf-x1",
-   "unit": "tbf",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-tbf-x2",
-   "unit": "tbf",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-tbf-x3",
-   "unit": "tbf",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cv-03-tbf-x4",
-   "unit": "tbf",
-   "carrier": "sym-a-cv-03",
-   "skill": "regular"
-  },
-  {
    "id": "sym-a-cv-04-f6f-x1",
    "unit": "f6f",
    "carrier": "sym-a-cv-04",
@@ -3734,12 +3292,6 @@
    "skill": "regular"
   },
   {
-   "id": "sym-a-bb-02-os2u-x1",
-   "unit": "os2u",
-   "carrier": "sym-a-bb-02",
-   "skill": "regular"
-  },
-  {
    "id": "sym-a-bb-04-os2u-x1",
    "unit": "os2u",
    "carrier": "sym-a-bb-04",
@@ -3749,12 +3301,6 @@
    "id": "sym-a-ca-04-os2u-x1",
    "unit": "os2u",
    "carrier": "sym-a-ca-04",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-ca-05-os2u-x1",
-   "unit": "os2u",
-   "carrier": "sym-a-ca-05",
    "skill": "regular"
   },
   {
@@ -3773,12 +3319,6 @@
    "id": "sym-a-cl-04-os2u-x1",
    "unit": "os2u",
    "carrier": "sym-a-cl-04",
-   "skill": "regular"
-  },
-  {
-   "id": "sym-a-cl-07-os2u-x1",
-   "unit": "os2u",
-   "carrier": "sym-a-cl-07",
    "skill": "regular"
   },
   {
@@ -3812,9 +3352,177 @@
    "skill": "regular"
   },
   {
-   "id": "sym-a-cl-12-os2u-x1",
+   "id": "sym-a-cv-07-f6f-x1",
+   "unit": "f6f",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-f6f-x2",
+   "unit": "f6f",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-f6f-x3",
+   "unit": "f6f",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-f6f-x4",
+   "unit": "f6f",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-f6f-x5",
+   "unit": "f6f",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-f6f-x6",
+   "unit": "f6f",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-f6f-x7",
+   "unit": "f6f",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-f6f-x8",
+   "unit": "f6f",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-f6f-x9",
+   "unit": "f6f",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-f6f-x10",
+   "unit": "f6f",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-f6f-x11",
+   "unit": "f6f",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-sb2c-x1",
+   "unit": "sb2c",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-sb2c-x2",
+   "unit": "sb2c",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-sb2c-x3",
+   "unit": "sb2c",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-sb2c-x4",
+   "unit": "sb2c",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-sb2c-x5",
+   "unit": "sb2c",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-sb2c-x6",
+   "unit": "sb2c",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-sb2c-x7",
+   "unit": "sb2c",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-sb2c-x8",
+   "unit": "sb2c",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-sb2c-x9",
+   "unit": "sb2c",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-tbf-x1",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-tbf-x2",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-tbf-x3",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cv-07-tbf-x4",
+   "unit": "tbf",
+   "carrier": "sym-a-cv-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-bb-05-os2u-x1",
    "unit": "os2u",
-   "carrier": "sym-a-cl-12",
+   "carrier": "sym-a-bb-05",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-ca-07-os2u-x1",
+   "unit": "os2u",
+   "carrier": "sym-a-ca-07",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cl-13-os2u-x1",
+   "unit": "os2u",
+   "carrier": "sym-a-cl-13",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cl-14-os2u-x1",
+   "unit": "os2u",
+   "carrier": "sym-a-cl-14",
+   "skill": "regular"
+  },
+  {
+   "id": "sym-a-cl-15-os2u-x1",
+   "unit": "os2u",
+   "carrier": "sym-a-cl-15",
    "skill": "regular"
   }
  ],

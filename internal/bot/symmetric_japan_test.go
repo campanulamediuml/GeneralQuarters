@@ -47,7 +47,7 @@ func TestSymmetricJapanDeploymentKeepsCarrierScreensAndSurfaceOrder(t *testing.T
 	strategy := symmetricJapanStrategy(t)
 	orders := strategy.Plan(snapshotFromEngineState(state, "B"), symmetricJapanMemory())
 	if splits := ordersOfType(orders, "SPLIT_FLEET"); len(splits) != 0 {
-		t.Fatalf("新编成应保留航母编队的战巡、重巡和驱逐舰防空屏：%+v", splits)
+		t.Fatalf("新编成应保留航母编队的重巡和驱逐舰防空屏：%+v", splits)
 	}
 	for _, order := range orders {
 		if err := applyBotOrderInSim(&state, "B", order); err != nil {
@@ -55,7 +55,7 @@ func TestSymmetricJapanDeploymentKeepsCarrierScreensAndSurfaceOrder(t *testing.T
 		}
 	}
 	fleets := snapshotFromEngineState(state, "B").OwnFleets()
-	for fleetID, expected := range map[string]int{"B-CV1": 18, "B-CV2": 18, "B-SF": 14, "B-TORP": 8, "B-TORP2": 8, "B-TORP3": 6} {
+	for fleetID, expected := range map[string]int{"B-CV1": 13, "B-CV2": 13, "B-SF": 12, "B-TORP": 8, "B-TORP2": 8} {
 		found := false
 		for _, group := range fleets {
 			if group.FleetID == fleetID {

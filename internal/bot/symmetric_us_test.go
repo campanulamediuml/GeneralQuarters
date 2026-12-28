@@ -28,7 +28,7 @@ func TestSymmetricUSDeploymentKeepsNewCarrierGroups(t *testing.T) {
 		}
 	}
 	fleets := snapshotFromEngineState(state, "A").OwnFleets()
-	for fleetID, expected := range map[string]int{"A-CV1": 24, "A-CV2": 24, "A-TR1": 12, "A-TR2": 12} {
+	for fleetID, expected := range map[string]int{"A-CV1": 15, "A-CV2": 15, "A-BB1": 16, "A-TR1": 12, "A-TR2": 12} {
 		found := false
 		for _, fleet := range fleets {
 			if fleet.FleetID == fleetID {
