@@ -69,6 +69,10 @@ func (s *HeuristicStrategy) newSymmetricUSCarrierIntent(snapshot *Snapshot, flee
 }
 
 func (s *HeuristicStrategy) newSymmetricUSSurfaceIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
+	// 对方投送点上有货就去岸轰清滩，和日军对称；格子里有正在卸货的运输队就先进去打水面战。
+	if intent, ok := s.symmetricBeachClearance(snapshot, fleet, symmetricJapanObjectiveCoord); ok {
+		return intent
+	}
 	contact := bestSymmetricJapanContact(snapshot, fleet.Coord, false)
 	intent := MovementIntent{Kind: movementDayScreen, ReplanTurn: snapshot.Turn + 1, TargetFleetID: contact.id}
 	area := s.assignment(fleet.FleetID).Area

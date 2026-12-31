@@ -137,6 +137,9 @@ func (s *HeuristicStrategy) newSymmetricJapanSurfaceIntent(snapshot *Snapshot, f
 	// 贴脸的舰队优先：嘴边的目标先打，不为了远处更有价值的目标从它旁边跑开。
 	if adjacent := symmetricJapanAdjacentContact(snapshot, fleet.Coord); adjacent.id != "" {
 		contact = adjacent
+	} else if intent, ok := s.symmetricBeachClearance(snapshot, fleet, symmetricJapanEnemyObjective); ok {
+		// 嘴边没有敌舰队时，对方投送点上有货就去岸轰清滩；格子里有正在卸货的运输队就先进去打水面战。
+		return intent
 	}
 	intent := MovementIntent{Kind: movementDayScreen, ReplanTurn: snapshot.Turn + 1, TargetFleetID: contact.id}
 	if contact.id == "" {

@@ -163,3 +163,35 @@ func TestSymmetricBotsCoordinateCarrierArrival(t *testing.T) {
 		})
 	}
 }
+
+func TestSymmetricUSSurfaceGroupClearsEnemyBeach(t *testing.T) {
+	strategy := symmetricUSStrategy(t)
+	snapshot := symmetricJapanSnapshot("A")
+	fleet := symmetricSurfaceFleet("A", "A-BB1", "2424", "BB", "BB", "CA", "DD")
+	snapshot.Fleets = []game.FleetGroup{fleet}
+	// 对方投送点上有货：和日军对称，开进去岸轰清滩。
+	snapshot.EnemyBaseSupplies = map[string]int{symmetricJapanObjectiveCoord: 20}
+	memory := symmetricJapanMemory()
+	orders := strategy.planMovement(snapshot, memory)
+	if intent := memory.Movements["A-BB1"]; intent.Kind != movementShoreBombard || intent.Destination != symmetricJapanObjectiveCoord {
+		t.Fatalf("战列舰队应去对方投送点清滩：%+v", intent)
+	}
+	sent := false
+	for _, order := range orders {
+		if order.Type == "SET_AUTO_NAV" && order.UnitID == fleet.ID {
+			sent = true
+			if order.Coord != symmetricJapanObjectiveCoord || order.Engagement != "aggressive" {
+				t.Fatalf("清滩编队应开进投送点并逢敌必战：%+v", order)
+			}
+		}
+	}
+	if !sent {
+		t.Fatal("没给战列舰队下航行命令")
+	}
+	// 刚轰过（混乱没清）：不再去。
+	snapshot.Fleets[0].Confusion = 2
+	strategy.planMovement(snapshot, memory)
+	if intent := memory.Movements["A-BB1"]; intent.Kind == movementShoreBombard {
+		t.Fatalf("混乱中的编队不该再去清滩：%+v", intent)
+	}
+}

@@ -44,6 +44,7 @@ const (
 	movementNightFlank       MovementKind = "night_flank"
 	movementDawnWithdraw     MovementKind = "dawn_withdraw"
 	movementTorpedoRun       MovementKind = "torpedo_run"
+	movementShoreBombard     MovementKind = "shore_bombard"
 )
 
 func (k MovementKind) needsSurfaceCover() bool {
