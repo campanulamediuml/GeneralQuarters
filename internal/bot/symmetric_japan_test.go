@@ -1,6 +1,8 @@
 package bot
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -209,6 +211,79 @@ func TestSymmetricJapanSurfaceGroupStaysInItsAreaWithoutContact(t *testing.T) {
 				t.Fatalf("留在任务区的舰队不应再下航行命令：%+v", order)
 			}
 		}
+	}
+}
+
+// symmetricJapanCAPSnapshot 造一支两种零战都有的对称海域日军航母队。零战 21 的算子 ID 排在零战 52 前面，
+// 这正是原来 CAP 先用它的原因。
+func symmetricJapanCAPSnapshot(t *testing.T) (*HeuristicStrategy, *Snapshot) {
+	t.Helper()
+	strategy := symmetricJapanStrategy(t)
+	snapshot := symmetricJapanSnapshot("B")
+	members := make([]game.Unit, 0, 5)
+	carriers := make([]game.CarrierAirStatus, 0, 5)
+	fighter := func(carrierID, id, definition string, airCombat int) game.AirUnit {
+		return game.AirUnit{AircraftState: game.AircraftState{ID: id, DefinitionID: definition, Faction: "B", Kind: "fighter", Status: "ready", AirCombat: airCombat}, CarrierID: carrierID}
+	}
+	for index := 0; index < 5; index++ {
+		carrierID := fmt.Sprintf("cv%d", index)
+		members = append(members, game.Unit{ID: carrierID, Type: "CV", FleetID: "B-CV1", Faction: "B", Coord: "2020"})
+		carriers = append(carriers, game.CarrierAirStatus{UnitID: carrierID})
+	}
+	carriers[0].Aircraft = []game.AirUnit{
+		fighter("cv0", "cv0-a6m2-x0", "a6m2", 3), fighter("cv0", "cv0-a6m2-x1", "a6m2", 3), fighter("cv0", "cv0-a6m2-x2", "a6m2", 3),
+		fighter("cv0", "cv0-a6m5-x0", "a6m5", 4), fighter("cv0", "cv0-a6m5-x1", "a6m5", 4),
+	}
+	carriers[1].Aircraft = []game.AirUnit{
+		fighter("cv1", "cv1-a6m5-x0", "a6m5", 4), fighter("cv1", "cv1-a6m5-x1", "a6m5", 4), fighter("cv1", "cv1-a6m5-x2", "a6m5", 4),
+	}
+	snapshot.Fleets = []game.FleetGroup{{ID: "cv0", FleetID: "B-CV1", Faction: "B", Coord: "2020", Members: members}}
+	snapshot.Aviation.Carriers = carriers
+	return strategy, snapshot
+}
+
+func capLaunchedIDs(orders []game.Order) []string {
+	ids := []string{}
+	for _, order := range orders {
+		if order.Type == "LAUNCH_CAP" {
+			ids = append(ids, order.AircraftIDs...)
+		}
+	}
+	return ids
+}
+
+func TestSymmetricJapanCAPUsesZero52AndStaysThin(t *testing.T) {
+	strategy, snapshot := symmetricJapanCAPSnapshot(t)
+	used := map[string]bool{}
+	launched := capLaunchedIDs(strategy.planCAP(snapshot, used))
+	// 航母守在屏卫距离上，平时每艘只留一架：5 架分两批轮换，第一批 3 架。
+	if len(launched) != 3 {
+		t.Fatalf("平时 CAP 应每艘航母一架、分两批轮换：%v", launched)
+	}
+	for _, id := range launched {
+		if !strings.Contains(id, "a6m5") {
+			t.Fatalf("CAP 应使用空战更强的零战 52：%v", launched)
+		}
+	}
+	for _, id := range []string{"cv0-a6m2-x0", "cv0-a6m2-x1", "cv0-a6m2-x2"} {
+		if used[id] {
+			t.Fatalf("零战 21 应留给打击编队，不被 CAP 占用：%v", launched)
+		}
+	}
+	// 大机群来袭时翻倍：零战 52 全部升空，不够的后续批次才轮到零战 21。
+	snapshot.EnemyAir = json.RawMessage(`[{"coord":"2022","kind":"attack","count":6}]`)
+	used = map[string]bool{}
+	launched = capLaunchedIDs(strategy.planCAP(snapshot, used))
+	if len(launched) != 5 {
+		t.Fatalf("来袭时 CAP 应翻倍到每艘两架：%v", launched)
+	}
+	for _, id := range launched {
+		if !strings.Contains(id, "a6m5") {
+			t.Fatalf("来袭时仍应先用零战 52：%v", launched)
+		}
+	}
+	if !used["cv0-a6m2-x0"] {
+		t.Fatal("零战 52 不够时零战 21 应预留给后续 CAP 批次")
 	}
 }
 

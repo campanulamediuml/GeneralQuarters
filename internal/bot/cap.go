@@ -180,6 +180,13 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 			continue
 		}
 		keys := capKeysFor(groups, fleetID)
+		if s.symmetricJapan() {
+			// 对称海域日军的 CAP 用空战强的机型：零战 52（空战 4、航程 21）留在舰队上空，
+			// 航程长的零战 21 留给打击编队挂炸弹出击。capKeysFor 默认按机型 ID 排序，零战 21 会排在前面。
+			sort.SliceStable(keys, func(i, j int) bool {
+				return groups[keys[i]][0].AirCombat > groups[keys[j]][0].AirCombat
+			})
+		}
 		if budget > 0 {
 			for _, key := range keys {
 				if budget <= 0 {

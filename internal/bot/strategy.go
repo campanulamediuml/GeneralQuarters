@@ -261,7 +261,8 @@ func profileByName(name string) (Profile, error) {
 	case "symmetric_japan", "_symmetric_japan":
 		return Profile{
 			Name: "symmetric_japan", Campaign: "symmetric_japan",
-			ReconGroups: 12, CAPPerCarrier: 2, MinimumStrike: 8, MaximumStrike: 32,
+			// 航母白天守在屏卫距离、夜里拉开，美军打击半径够不着：CAP 只留薄薄一层（有来袭敌机时 planCAP 会加一倍）。
+			ReconGroups: 12, CAPPerCarrier: 1, MinimumStrike: 8, MaximumStrike: 32,
 			NightSafetyMargin: 6, OpposingStrikeRadius: 9, StrikeRangeMargin: 0, NightSeaplaneRecon: true,
 			SearchHeadings: map[string][]string{"B": {"SE", "E", "NE", "SW"}},
 			OperatingAreas: map[string]string{"B": "1717"},
