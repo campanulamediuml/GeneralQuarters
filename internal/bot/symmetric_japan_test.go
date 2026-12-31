@@ -73,23 +73,43 @@ func TestSymmetricJapanDeploymentKeepsCarrierScreensAndSurfaceOrder(t *testing.T
 	}
 }
 
-func TestSymmetricJapanStrikePrioritizesEnemySuppliesThenCarriers(t *testing.T) {
+func TestSymmetricJapanStrikePrioritizesConfirmedCarriersThenSupplies(t *testing.T) {
 	strategy := symmetricJapanStrategy(t)
 	snapshot := symmetricJapanSnapshot("B")
 	snapshot.Fleets = []game.FleetGroup{
 		{FleetID: "A-CV", Faction: "A", Coord: "3030", ContactLevel: 4, ContactCapitals: []string{"carrier"}},
-		{FleetID: "A-TR", Faction: "A", Coord: "2525", ContactLevel: 4, ContactCapitals: []string{"transport"}},
+		{FleetID: "A-BB", Faction: "A", Coord: "2525", ContactLevel: 4, ContactCapitals: []string{"battleship"}},
 	}
 	snapshot.Airfields = []game.Airfield{{ID: "us-central", Faction: "A", Coord: symmetricJapanEnemyObjective, Runways: 0, Strength: 1}}
 	snapshot.EnemyBaseSupplies = map[string]int{symmetricJapanEnemyObjective: 6}
+	// 确认了的航母会跑，物资随时能打：航母先打。
 	target, ok := strategy.selectStrikeTarget(snapshot)
-	if !ok || !target.supplyClearance || target.coord() != symmetricJapanEnemyObjective {
-		t.Fatalf("应优先削减美军中央物资：%+v", target)
-	}
-	snapshot.EnemyBaseSupplies = map[string]int{}
-	target, ok = strategy.selectStrikeTarget(snapshot)
 	if !ok || target.fleetID() != "A-CV" {
-		t.Fatalf("没有物资目标时应优先攻击美军航母：%+v", target)
+		t.Fatalf("确认了的美军航母应排在投送点物资之前：%+v", target)
+	}
+	// 航母没确认（只看得出是水面舰队）时，物资优先于其他水面目标。
+	snapshot.Fleets[0].ContactCapitals = nil
+	target, ok = strategy.selectStrikeTarget(snapshot)
+	if !ok || !target.supplyClearance || target.coord() != symmetricJapanEnemyObjective {
+		t.Fatalf("没有确认航母时应优先削减美军中央物资：%+v", target)
+	}
+	// 2 级接触就值得打，不等升到 3 级；战列舰队比看不出舰型的水面目标值钱。
+	snapshot.EnemyBaseSupplies = map[string]int{}
+	snapshot.Fleets[0].ContactLevel = 2
+	snapshot.Fleets[1].ContactLevel = 2
+	snapshot.Fleets[1].ContactCapitals = nil
+	target, ok = strategy.selectStrikeTarget(snapshot)
+	if !ok || target.fleetID() == "" {
+		t.Fatalf("没有物资时 2 级接触的水面目标也应成为打击目标：%+v", target)
+	}
+	if target.fleetID() != "A-BB" && target.fleetID() != "A-CV" {
+		t.Fatalf("目标应是两支 2 级接触之一，实际 %+v", target)
+	}
+	// 过了时的 2 级接触不算。
+	snapshot.Fleets[0].ContactStaleTurns = 2
+	snapshot.Fleets[1].ContactStaleTurns = 2
+	if _, ok = strategy.selectStrikeTarget(snapshot); ok {
+		t.Fatal("过时的 2 级接触不应成为打击目标")
 	}
 }
 
@@ -107,16 +127,27 @@ func TestSymmetricJapanCarrierDayStandoffAndNightWithdrawal(t *testing.T) {
 	if intent.Kind != movementManeuver {
 		t.Fatalf("白天进入双方作战距离后应保持阵位：%+v", intent)
 	}
-	if distance := game.Distance(intent.Destination, "3030"); distance < 11 || distance > 13 {
-		t.Fatalf("白天应维持约 12 hex 航程优势线，实际目的地 %s 距离 %d", intent.Destination, distance)
+	if distance := game.Distance(intent.Destination, "3030"); distance != symmetricJapanDayStandoff {
+		t.Fatalf("白天应守在 %d 格上，实际目的地 %s 距离 %d", symmetricJapanDayStandoff, intent.Destination, distance)
 	}
+	// 太近（美军攻击机够得着）就退回保持距离，不退得更远。
+	snapshot.Fleets[1].Coord = "2624"
+	if game.Distance(fleet.Coord, "2624") >= symmetricJapanDayStandoff-2 {
+		t.Fatalf("测试前提：敌航母应在 %d 格内，实际 %d", symmetricJapanDayStandoff-2, game.Distance(fleet.Coord, "2624"))
+	}
+	intent = strategy.newSymmetricJapanCarrierIntent(snapshot, fleet, MovementIntent{})
+	if intent.Kind != movementWithdraw || game.Distance(intent.Destination, "2624") != symmetricJapanDayStandoff {
+		t.Fatalf("敌航母贴上来时应退到 %d 格、而不是更远：%+v", symmetricJapanDayStandoff, intent)
+	}
+	// 夜里只比白天稍远，仍在自己的打击半径里：天亮后马上能出波，不会每天上午往回跑。
+	snapshot.Fleets[1].Coord = "3030"
 	snapshot.Clock.Night = true
 	intent = strategy.newSymmetricJapanCarrierIntent(snapshot, fleet, MovementIntent{})
 	if intent.Kind != movementNightWithdraw {
-		t.Fatalf("夜间航母群应主动拉开：%+v", intent)
+		t.Fatalf("夜间航母群应稍作拉开：%+v", intent)
 	}
-	if distance := game.Distance(intent.Destination, "3030"); distance < 16 {
-		t.Fatalf("夜间航母群应拉到美军空袭圈外，实际目的地 %s 距离 %d", intent.Destination, distance)
+	if distance := game.Distance(intent.Destination, "3030"); distance != symmetricJapanNightStandoff || distance > strategy.fleetStrikeRadius(snapshot, "B-CV1") {
+		t.Fatalf("夜间应守在 %d 格（不超过打击半径 %d），实际目的地 %s 距离 %d", symmetricJapanNightStandoff, strategy.fleetStrikeRadius(snapshot, "B-CV1"), intent.Destination, distance)
 	}
 }
 
@@ -530,5 +561,34 @@ func TestSymmetricBotsRunFullMatchWithNewOrderOfBattle(t *testing.T) {
 	}
 	if !strings.Contains(usMemory.Rationale, "CAP") && !strings.Contains(usMemory.Rationale, "雷达") && !strings.Contains(usMemory.Rationale, "物资") {
 		t.Fatalf("缺少对称海域美军策略说明：%q", usMemory.Rationale)
+	}
+}
+
+// 确认了航母就直接开始准备：手里有 4 架航程够的攻击机就出波，不再等凑够 8 架；普通目标照旧要 8 架。
+func TestSymmetricJapanConfirmedCarrierLaunchesWithFourAircraft(t *testing.T) {
+	strategy := symmetricJapanStrategy(t)
+	snapshot := symmetricJapanSnapshot("B")
+	carrier := game.Unit{ID: "cv", Type: "CV", FleetID: "B-CV1", Faction: "B", Coord: "2020"}
+	fleet := game.FleetGroup{ID: "cv", FleetID: "B-CV1", Faction: "B", Coord: "2020", Members: []game.Unit{carrier}}
+	status := game.CarrierAirStatus{UnitID: "cv", DeckLength: 10}
+	for n := 0; n < 4; n++ {
+		status.Aircraft = append(status.Aircraft, game.AirUnit{AircraftState: game.AircraftState{ID: fmt.Sprintf("cv-b6n-x%d", n), DefinitionID: "b6n", Faction: "B", Kind: "torpedo_bomber", Status: "hangar", BaseRange: 23}, CarrierID: "cv", LoadoutOptions: []game.LoadoutOption{{ID: game.LoadoutTorpedoTank}}})
+	}
+	snapshot.Fleets = []game.FleetGroup{fleet}
+	snapshot.Aviation.Carriers = []game.CarrierAirStatus{status}
+	if game.Distance("2020", "2625") > strategy.fleetStrikeRadius(snapshot, "B-CV1") {
+		t.Fatalf("测试前提：目标应在打击半径内，距离 %d、半径 %d", game.Distance("2020", "2625"), strategy.fleetStrikeRadius(snapshot, "B-CV1"))
+	}
+	candidate := carrierStrikeCandidate{fleet: fleet, aircraft: status.Aircraft, target: strikeTarget{fleet: game.FleetGroup{FleetID: "A-CV", Faction: "A", Coord: "2725", ContactLevel: 3, ContactCapitals: []string{"carrier"}}}}
+	if _, ok := strategy.prepareCarrierStrike(snapshot, candidate); !ok {
+		t.Fatal("确认了航母，手里 4 架航程够的就该直接开始准备")
+	}
+	// 只是战列舰队、或航母还没确认（2 级看不出舰型）：仍要凑够 8 架。
+	for _, capitals := range [][]string{{"battleship"}, nil} {
+		candidate.target.fleet.ContactCapitals = capitals
+		candidate.target.fleet.ContactLevel = 2
+		if _, ok := strategy.prepareCarrierStrike(snapshot, candidate); ok {
+			t.Fatalf("普通目标不足 8 架不该出波：%v", capitals)
+		}
 	}
 }

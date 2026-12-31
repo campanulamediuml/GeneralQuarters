@@ -7,9 +7,15 @@ import (
 const (
 	symmetricJapanObjectiveCoord = "2021"
 	symmetricJapanEnemyObjective = "2120"
-	symmetricJapanDayStandoff    = 12
-	symmetricJapanNightStandoff  = 18
-	symmetricJapanSurfaceDay     = 8
+	// 白天航母队和接触保持的距离：要站在自己够得着美军（天山、彗星挂弹带副油箱打 15 格）、
+	// 美军够不着自己（美军攻击机约 7 格）的位置上。以前守 12 格、夜里退到 18 格，
+	// 每天上午都要从 18 格外走回来，观战里看着就是一直在远离美军。
+	symmetricJapanDayStandoff   = 10
+	symmetricJapanNightStandoff = 12
+	// symmetricJapanConfirmedCarrierMinimum 是确认了航母（3 级以上、带航母标签）时凑一波的门槛：
+	// 战机不等人，有 4 架航程够的就先出，不再等凑够 8 架。
+	symmetricJapanConfirmedCarrierMinimum = 4
+	symmetricJapanSurfaceDay              = 8
 	// symmetricJapanSurfaceCharge 是水面编队“贴脸”的距离：目标进了这个范围就直接撞进它所在的格子开打，白天也一样。
 	symmetricJapanSurfaceCharge = 2
 	// symmetricJapanNightReturnTurns 是夜里突袭要在天亮前留出的回合数：赶不到就不冲。
@@ -47,6 +53,11 @@ func symmetricJapanContactValue(contact game.FleetGroup) int {
 		score += 10000
 	}
 	return score
+}
+
+// symmetricJapanConfirmedCarrier 判断目标是不是已经确认的航母：3 级以上情报、带航母标签。
+func symmetricJapanConfirmedCarrier(target strikeTarget) bool {
+	return target.fleet.FleetID != "" && target.fleet.ContactLevel >= 3 && fleetHasCarrierContact(target.fleet)
 }
 
 func bestSymmetricJapanContact(snapshot *Snapshot, origin string, carriersOnly bool) estimatedContact {
@@ -121,12 +132,14 @@ func (s *HeuristicStrategy) newSymmetricJapanCarrierIntent(snapshot *Snapshot, f
 	radius := s.fleetStrikeRadius(snapshot, fleet.FleetID)
 	desired := symmetricJapanDayStandoff
 	intent.Kind = movementManeuver
+	distance := game.Distance(fleet.Coord, contact.coord)
 	if nightOps(snapshot) {
-		desired = maxInt(symmetricJapanNightStandoff, radius+3)
+		// 夜里航空作业关闭、没有空袭，只比白天稍远一点；天亮后马上回到能出波的距离。
+		desired = symmetricJapanNightStandoff
 		intent.Kind = movementNightWithdraw
-	} else if game.Distance(fleet.Coord, contact.coord) > radius {
+	} else if distance > radius {
 		intent.Kind = movementApproach
-	} else if game.Distance(fleet.Coord, contact.coord) < 10 {
+	} else if distance < desired-2 {
 		intent.Kind = movementWithdraw
 	}
 	intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {

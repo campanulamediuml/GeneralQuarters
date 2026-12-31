@@ -82,7 +82,12 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 		if fleet.Coord == "" || fleet.ContactLevel < 1 || fleet.ContactStaleTurns > 4 || (fleet.ContactLevel == 1 && fleet.ContactStaleTurns > 1) {
 			continue
 		}
-		if s.usesCampaignDoctrine() && (fleet.ContactLevel < 3 || fleet.ContactStaleTurns > 1) {
+		// 对称海域日军：2 级接触（位置误差不超过 1 格）就值得打，不等升到 3 级。
+		minLevel := 3
+		if s.symmetricJapan() {
+			minLevel = 2
+		}
+		if s.usesCampaignDoctrine() && (fleet.ContactLevel < minLevel || fleet.ContactStaleTurns > 1) {
 			continue
 		}
 		score := 20 + fleet.ContactLevel*12 - fleet.ContactStaleTurns*12
@@ -108,6 +113,10 @@ func (s *HeuristicStrategy) selectStrikeTargetFiltered(snapshot *Snapshot, origi
 			score = s.santaCruzJapanFleetTargetScore(snapshot, origin, role, fleet)
 		} else if s.symmetricJapan() || s.symmetricUS() {
 			score = symmetricJapanContactValue(fleet)
+			if s.symmetricJapan() && symmetricJapanConfirmedCarrier(strikeTarget{fleet: fleet}) {
+				// 确认了的美军航母比投送点物资更急：物资随时能打，航母会跑。
+				score += 2000000
+			}
 		}
 		if fleet.ContactSize == "large" {
 			score += 15
@@ -648,6 +657,10 @@ func (s *HeuristicStrategy) prepareCarrierStrike(snapshot *Snapshot, candidate c
 	minimum := s.profile.MinimumStrike
 	if target.supplyClearance {
 		minimum = 2
+	}
+	if s.symmetricJapan() && symmetricJapanConfirmedCarrier(target) {
+		// 确认了航母就直接开始准备：手里有 4 架航程够的就先出，不等凑够 8 架。
+		minimum = symmetricJapanConfirmedCarrierMinimum
 	}
 	if s.marianasHistoricalJapanSnapshot(snapshot) && marianasJapanEmergencyTarget(snapshot, target) {
 		minimum = 1
