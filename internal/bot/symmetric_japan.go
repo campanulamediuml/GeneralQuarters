@@ -10,6 +10,10 @@ const (
 	symmetricJapanDayStandoff    = 12
 	symmetricJapanNightStandoff  = 18
 	symmetricJapanSurfaceDay     = 8
+	// symmetricJapanSurfaceCharge 是水面编队“贴脸”的距离：目标进了这个范围就直接撞进它所在的格子开打，白天也一样。
+	symmetricJapanSurfaceCharge = 2
+	// symmetricJapanNightReturnTurns 是夜里突袭要在天亮前留出的回合数：赶不到就不冲。
+	symmetricJapanNightReturnTurns = 6
 )
 
 func (s *HeuristicStrategy) symmetricJapan() bool {
@@ -59,6 +63,7 @@ func bestSymmetricJapanContact(snapshot *Snapshot, origin string, carriersOnly b
 	return best
 }
 
+// symmetricJapanDanger 估算停在 coord 会挨多少打：航母 10 格内每近一格都危险得多，别的舰队只在 3 格内。
 func symmetricJapanDanger(snapshot *Snapshot, coord string) int {
 	score := 0
 	for _, contact := range snapshot.Contacts() {
@@ -74,6 +79,24 @@ func symmetricJapanDanger(snapshot *Snapshot, coord string) int {
 		}
 	}
 	return score
+}
+
+// symmetricJapanAdjacentContact 找贴脸的新鲜接触里离 origin 最近的一支；没有就返回空。
+func symmetricJapanAdjacentContact(snapshot *Snapshot, origin string) estimatedContact {
+	best := estimatedContact{}
+	for _, contact := range snapshot.Contacts() {
+		if !symmetricJapanFreshContact(contact) {
+			continue
+		}
+		distance := game.Distance(origin, contact.Coord)
+		if distance > symmetricJapanSurfaceCharge {
+			continue
+		}
+		if best.id == "" || distance < game.Distance(origin, best.coord) || distance == game.Distance(origin, best.coord) && contact.FleetID < best.id {
+			best = estimatedContact{id: contact.FleetID, coord: contact.Coord, stale: contact.ContactStaleTurns}
+		}
+	}
+	return best
 }
 
 func (s *HeuristicStrategy) newSymmetricJapanCarrierIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
@@ -111,6 +134,10 @@ func (s *HeuristicStrategy) newSymmetricJapanCarrierIntent(snapshot *Snapshot, f
 
 func (s *HeuristicStrategy) newSymmetricJapanSurfaceIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
 	contact := bestSymmetricJapanContact(snapshot, fleet.Coord, false)
+	// 贴脸的舰队优先：嘴边的目标先打，不为了远处更有价值的目标从它旁边跑开。
+	if adjacent := symmetricJapanAdjacentContact(snapshot, fleet.Coord); adjacent.id != "" {
+		contact = adjacent
+	}
 	intent := MovementIntent{Kind: movementDayScreen, ReplanTurn: snapshot.Turn + 1, TargetFleetID: contact.id}
 	if contact.id == "" {
 		intent.Kind = movementPatrol
@@ -119,17 +146,29 @@ func (s *HeuristicStrategy) newSymmetricJapanSurfaceIntent(snapshot *Snapshot, f
 		})
 		return intent
 	}
-	desired := symmetricJapanSurfaceDay
-	if nightOps(snapshot) {
-		intent.Kind = movementTorpedoRun
-		desired = 0
-		if dawnApproaching(snapshot, 6) {
+	// 贴着目标就直接撞进它那格开打，白天、拂晓前都一样：已经在对方打击圈的最里面，退出去要一路挨打。
+	distance := game.Distance(fleet.Coord, contact.coord)
+	charge := distance <= symmetricJapanSurfaceCharge
+	intent.Kind = movementTorpedoRun
+	if nightOps(snapshot) && !charge {
+		// 夜里突袭，但只在天亮前赶得到（还要留出撤退的回合）时才冲，免得追到天亮还在对方的打击圈里。
+		if remaining, ok := turnsUntilDawn(snapshot); ok && fleetTravelTurns(fleet, distance) > remaining-symmetricJapanNightReturnTurns {
 			intent.Kind = movementDawnWithdraw
-			desired = symmetricJapanSurfaceDay
 		}
+	} else if !charge && !nightOps(snapshot) {
+		intent.Kind = movementDayScreen
+	}
+	desired := symmetricJapanSurfaceDay
+	if intent.Kind == movementTorpedoRun {
+		desired = 0
 	}
 	intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
-		return absInt(game.Distance(coord, contact.coord)-desired)*14 + symmetricJapanDanger(snapshot, coord)/2
+		threat := symmetricJapanDanger(snapshot, coord)
+		if intent.Kind == movementTorpedoRun {
+			// 突击时不算威胁分：要打的就是它；算了的话“躲航母”压过“贴近目标”，越近越往后退。
+			threat = 0
+		}
+		return absInt(game.Distance(coord, contact.coord)-desired)*14 + threat/2
 	})
 	return intent
 }

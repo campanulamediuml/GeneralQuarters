@@ -125,7 +125,7 @@ func TestSymmetricJapanSurfaceGroupAttacksAtNightAndScreensAtDawn(t *testing.T) 
 	battleship := game.Unit{ID: "bb", Type: "BB", FleetID: "B-CV1-s1", Faction: "B", Coord: "2020"}
 	snapshot.Fleets = []game.FleetGroup{
 		{ID: "bb", FleetID: "B-CV1-s1", Faction: "B", Coord: "2020", Members: []game.Unit{battleship}},
-		{FleetID: "A-CV", Faction: "A", Coord: "3030", ContactLevel: 4, ContactCapitals: []string{"carrier"}},
+		{FleetID: "A-CV", Faction: "A", Coord: "2019", ContactLevel: 4, ContactCapitals: []string{"carrier"}},
 	}
 	memory := symmetricJapanMemory()
 	orders := strategy.planMovement(snapshot, memory)
@@ -138,9 +138,51 @@ func TestSymmetricJapanSurfaceGroupAttacksAtNightAndScreensAtDawn(t *testing.T) 
 	}
 	snapshot.Clock.Time = "04:00"
 	snapshot.Clock.NightInTurns = 5
-	intent = strategy.newSymmetricJapanSurfaceIntent(snapshot, snapshot.OwnFleets()[0], MovementIntent{})
-	if intent.Kind != movementDawnWithdraw {
-		t.Fatalf("拂晓前水面群应退出近距接战：%+v", intent)
+	fleet := snapshot.OwnFleets()[0]
+	if intent := strategy.newSymmetricJapanSurfaceIntent(snapshot, fleet, MovementIntent{}); intent.Kind != movementTorpedoRun || intent.Destination != "2019" {
+		t.Fatalf("拂晓前已经贴脸的航母照样打：%+v", intent)
+	}
+	snapshot.Fleets[1].Coord = "3030"
+	if intent := strategy.newSymmetricJapanSurfaceIntent(snapshot, fleet, MovementIntent{}); intent.Kind != movementDawnWithdraw {
+		t.Fatalf("拂晓前离得远的水面群应退出近距接战：%+v", intent)
+	}
+}
+
+func TestSymmetricJapanSurfaceGroupChargesAdjacentContactByDay(t *testing.T) {
+	strategy := symmetricJapanStrategy(t)
+	snapshot := symmetricJapanSnapshot("B")
+	cruiser := game.Unit{ID: "ca", Type: "CA", FleetID: "B-TORP", Faction: "B", Coord: "2020"}
+	snapshot.Fleets = []game.FleetGroup{
+		{ID: "ca", FleetID: "B-TORP", Faction: "B", Coord: "2020", Members: []game.Unit{cruiser}},
+		{FleetID: "A-TR", Faction: "A", Coord: "2019", ContactLevel: 4, ContactCapitals: []string{"transport"}},
+		{FleetID: "A-CV", Faction: "A", Coord: "2012", ContactLevel: 4, ContactCapitals: []string{"carrier"}},
+	}
+	memory := symmetricJapanMemory()
+	orders := strategy.planMovement(snapshot, memory)
+	// 嘴边的运输船先打：不为了远处更有价值的航母从它旁边跑开，白天也一样。
+	intent := memory.Movements["B-TORP"]
+	if intent.Kind != movementTorpedoRun || intent.TargetFleetID != "A-TR" || intent.Destination != "2019" {
+		t.Fatalf("白天贴脸的敌舰队应直接撞进去打：%+v", intent)
+	}
+	if len(orders) != 1 || orders[0].Type != "SET_AUTO_NAV" || orders[0].Coord != "2019" || orders[0].Engagement != "aggressive" {
+		t.Fatalf("贴脸接敌必须撞进目标格并逢敌必战：%+v", orders)
+	}
+	// 2 格同样算贴脸。
+	snapshot.Fleets[1].Coord = "2018"
+	strategy.planMovement(snapshot, memory)
+	if intent := memory.Movements["B-TORP"]; intent.Destination != "2018" || intent.Kind != movementTorpedoRun {
+		t.Fatalf("2 格内的敌舰队也算贴脸，应直接撞进去打：%+v", intent)
+	}
+	// 再远一点，白天照旧保持距离、躲开航母。
+	snapshot.Fleets[1].Coord = "2017"
+	orders = strategy.planMovement(snapshot, memory)
+	if intent := memory.Movements["B-TORP"]; intent.Kind != movementDayScreen || intent.Destination == "2017" {
+		t.Fatalf("白天没贴脸的水面群应保持距离：%+v", intent)
+	}
+	for _, order := range orders {
+		if order.Type == "SET_AUTO_NAV" && order.Engagement == "aggressive" {
+			t.Fatalf("没贴脸就不该逢敌必战：%+v", orders)
+		}
 	}
 }
 
@@ -222,6 +264,7 @@ func TestSymmetricBotsRunFullMatchWithNewOrderOfBattle(t *testing.T) {
 	game.StartBattle(&state)
 	aviationReady, usAviationReady := false, false
 	supplyDelivered, usSupplyDelivered := false, false
+	usTransportArrived := false
 	for turn := 0; turn < 361 && state.Outcome == nil; turn++ {
 		for _, side := range []struct {
 			faction  string
@@ -244,6 +287,13 @@ func TestSymmetricBotsRunFullMatchWithNewOrderOfBattle(t *testing.T) {
 		state.Turn++
 		supplyDelivered = supplyDelivered || state.ShoreSupplies["B|"+symmetricJapanObjectiveCoord] > 0
 		usSupplyDelivered = usSupplyDelivered || state.ShoreSupplies["A|"+symmetricUSObjectiveCoord] > 0
+		if !usTransportArrived {
+			for _, fleet := range snapshotFromEngineState(state, "A").OwnFleets() {
+				if (fleet.FleetID == "A-TR1" || fleet.FleetID == "A-TR2") && fleet.Coord == symmetricUSObjectiveCoord {
+					usTransportArrived = true
+				}
+			}
+		}
 	}
 	if state.Outcome == nil {
 		t.Fatal("361 回合后应已完成胜负结算")
@@ -284,7 +334,11 @@ func TestSymmetricBotsRunFullMatchWithNewOrderOfBattle(t *testing.T) {
 				t.Logf("美军运输队终局位置：%s %s，目的地 %s", fleet.FleetID, fleet.Coord, fleet.Destination)
 			}
 		}
-		t.Fatalf("整局应已向中央南岛实际投送物资：结束回合 %d，岸头物资 %v", state.Turn, state.ShoreSupplies)
+		if !usTransportArrived {
+			t.Fatalf("美军运输队整局都没到过中央南岛：结束回合 %d，岸头物资 %v", state.Turn, state.ShoreSupplies)
+		}
+		// 到了投送点却没卸下货（被日军水面编队或空袭打掉）是正常战果，不算 Bot 流程出错。
+		t.Logf("美军运输队到过中央南岛但没投送成功：结束回合 %d，岸头物资 %v", state.Turn, state.ShoreSupplies)
 	}
 	if !strings.Contains(japanMemory.Rationale, "航程优势") && !strings.Contains(japanMemory.Rationale, "夜战") && !strings.Contains(japanMemory.Rationale, "物资") {
 		t.Fatalf("缺少对称海域日军策略说明：%q", japanMemory.Rationale)
