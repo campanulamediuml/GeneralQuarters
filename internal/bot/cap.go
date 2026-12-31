@@ -17,6 +17,16 @@ const capRelays = 2
 // capReturnMargin 是 CAP 返航回母舰上空要留的航程，站班续航按扣掉它之后算。
 const capReturnMargin = 2
 
+// 对称海域美军的 CAP 倾向：平时每艘航母 6 架，侦察确认了日军航母就加到 9 架；
+// 发现日军大机群时所有战斗机紧急升空，每艘航母随机留 1–2 架不升。
+const (
+	symmetricUSCAPAlertPerCarrier = 9
+	symmetricUSEmergencyKeepMin   = 1
+	symmetricUSEmergencyKeepMax   = 2
+	// symmetricUSAlertRadius 是“大机群靠近到几格就全军升空”的距离。
+	symmetricUSAlertRadius = 8
+)
+
 // capWatch 是一支舰队当前的 CAP 值班情况。
 type capWatch struct {
 	onStation   int
@@ -128,10 +138,19 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 	for _, fleetID := range fleetIDs {
 		watch := watches[fleetID]
 		desired := carrierCounts[fleetID] * s.profile.CAPPerCarrier
+		emergency := false
 		if (s.symmetricJapan() || s.symmetricUS()) && s.assignment(fleetID).Role == "main" {
 			coord := marianasUSFleetCoord(snapshot, fleetID)
-			if coord != "" && marianasUSIncomingAir(snapshot, coord, 8) {
-				desired = carrierCounts[fleetID] * (s.profile.CAPPerCarrier + 1)
+			// 对称海域美军：侦察确认了日军航母就加强 CAP；发现大机群靠近则全军紧急升空（见下面）。
+			if s.symmetricUS() && symmetricUSCarrierContactConfirmed(snapshot) {
+				desired = carrierCounts[fleetID] * symmetricUSCAPAlertPerCarrier
+			}
+			if coord != "" && marianasUSIncomingAir(snapshot, coord, symmetricUSAlertRadius) {
+				if s.symmetricUS() {
+					emergency = true
+				} else {
+					desired = carrierCounts[fleetID] * (s.profile.CAPPerCarrier + 1)
+				}
 			}
 		}
 		if s.marianasHistoricalUSSnapshot(snapshot) && s.assignment(fleetID).Role == "main" {
@@ -145,6 +164,22 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 		}
 		if s.santaCruzUS() && s.assignment(fleetID).Role == "ferry_carrier" {
 			desired = 0
+		}
+		if emergency {
+			// 大机群压境：不等轮换，能飞的战斗机全部升空，每艘航母随机留 1–2 架。
+			// 紧急升空的这批不开自动循环——落地就落地，回来再按平时的节奏重新排班。
+			if surge := s.symmetricUSEmergencyCAP(snapshot, groups, fleetID, used); len(surge) > 0 {
+				orders = append(orders,
+					game.Order{Type: "LAUNCH_CAP", AircraftIDs: surge},
+					game.Order{Type: "SET_AIR_CYCLE", AircraftIDs: surge, Cycle: false},
+				)
+				reserveReadyLaunches(snapshot, surge)
+				for _, id := range surge {
+					used[id] = true
+				}
+				watch.onStation += len(surge)
+			}
+			continue
 		}
 		missing := desired - watch.onStation - watch.upSoon
 		budget := 0
@@ -305,6 +340,61 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 		groundCurrent[key.owner] += len(ids)
 	}
 	return orders
+}
+
+// symmetricUSCarrierContactConfirmed 判断侦察是不是已经确认了日军航母：3 级以上情报、带航母标签、没过时。
+func symmetricUSCarrierContactConfirmed(snapshot *Snapshot) bool {
+	for _, contact := range snapshot.Contacts() {
+		if contact.Coord != "" && contact.ContactLevel >= 3 && contact.ContactStaleTurns <= 1 && fleetHasCarrierContact(contact) {
+			return true
+		}
+	}
+	return false
+}
+
+// symmetricUSEmergencyCAP 挑出这支舰队紧急升空的战斗机：所有可派出的都上，每艘航母随机留 1–2 架。
+// “随机”用回合数做种子，同一回合重复规划结果不变。
+func (s *HeuristicStrategy) symmetricUSEmergencyCAP(snapshot *Snapshot, groups map[capKey][]game.AirUnit, fleetID string, used map[string]bool) []string {
+	byCarrier := map[string][]game.AirUnit{}
+	for key, aircraft := range groups {
+		if key.owner != fleetID {
+			continue
+		}
+		for _, item := range aircraft {
+			byCarrier[item.CarrierID] = append(byCarrier[item.CarrierID], item)
+		}
+	}
+	carrierIDs := make([]string, 0, len(byCarrier))
+	for carrierID := range byCarrier {
+		carrierIDs = append(carrierIDs, carrierID)
+	}
+	sort.Strings(carrierIDs)
+	seed := snapshot.Turn
+	pick := func(n int) int {
+		seed = (seed*1103515245 + 12345) & 0x7fffffff
+		return seed % n
+	}
+	ids := []string{}
+	for _, carrierID := range carrierIDs {
+		aircraft := byCarrier[carrierID]
+		sort.Slice(aircraft, func(i, j int) bool { return aircraft[i].ID < aircraft[j].ID })
+		keep := symmetricUSEmergencyKeepMin
+		if len(aircraft) > symmetricUSEmergencyKeepMax && pick(2) == 1 {
+			keep = symmetricUSEmergencyKeepMax
+		}
+		for len(aircraft) > 0 && keep > 0 {
+			index := pick(len(aircraft))
+			// 留下的那架不开循环、也不留给打击编队——它就是这艘航母这一回合的后备。
+			used[aircraft[index].ID] = true
+			aircraft = append(aircraft[:index], aircraft[index+1:]...)
+			keep--
+		}
+		for _, item := range aircraft {
+			ids = append(ids, item.ID)
+		}
+	}
+	sort.Strings(ids)
+	return ids
 }
 
 // capKeysFor 按机型和整备状态列出这支舰队可用战斗机的分组，顺序固定，保证同一份快照给出同一批命令。

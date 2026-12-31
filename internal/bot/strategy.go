@@ -284,7 +284,8 @@ func profileByName(name string) (Profile, error) {
 	case "symmetric_us", "_symmetric_us":
 		return Profile{
 			Name: "symmetric_us", Campaign: "symmetric_us",
-			ReconGroups: 10, CAPPerCarrier: 3, MinimumStrike: 8, MaximumStrike: 24,
+			// 美军倾向 CAP：平时每艘航母 6 架（日军 1 架）；侦察确认日军航母后加到 9 架，发现大机群全军升空（见 planCAP）。
+			ReconGroups: 10, CAPPerCarrier: 6, MinimumStrike: 8, MaximumStrike: 24,
 			NightSafetyMargin: 6, OpposingStrikeRadius: 11, StrikeRangeMargin: 1, NightSeaplaneRecon: true,
 			SearchHeadings: map[string][]string{"A": {"NW", "W", "SW", "NE"}},
 			OperatingAreas: map[string]string{"A": "2424"},
