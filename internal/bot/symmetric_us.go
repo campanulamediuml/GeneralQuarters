@@ -3,9 +3,13 @@ package bot
 import "generalquarters/internal/game"
 
 const (
-	symmetricUSObjectiveCoord      = "2120"
-	symmetricUSEnemyObjective      = "2021"
-	symmetricUSNightStandoff       = 13
+	symmetricUSObjectiveCoord = "2120"
+	symmetricUSEnemyObjective = "2021"
+	symmetricUSNightStandoff  = 13
+	// symmetricUSPairing 是美军航母队和伴队（另一支航母队）每离远 1 格的代价：两支航母队贴着走，
+	// 一队上空的 CAP 才能掩护另一队（CAP 只接目标格及邻近 1 格内的空袭）。比“离敌距离正好”的每格 16 分重，
+	// 所以贴伴队优先于保持理想的 standoff 距离。
+	symmetricUSPairing             = 24
 	symmetricUSTransportCommitTurn = 240
 )
 
@@ -62,10 +66,29 @@ func (s *HeuristicStrategy) newSymmetricUSCarrierIntent(snapshot *Snapshot, flee
 		intent.Kind = movementWithdraw
 		desired = radius
 	}
+	partner := s.symmetricUSPartnerCoord(snapshot, fleet.FleetID)
 	intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
-		return absInt(game.Distance(coord, contact.coord)-desired)*16 + symmetricUSDanger(snapshot, coord)
+		score := absInt(game.Distance(coord, contact.coord)-desired)*16 + symmetricUSDanger(snapshot, coord)
+		if partner != "" {
+			// 尽量待在伴队旁边（同一格或相邻）：两队的 CAP 互相掩护，日军打哪一格都有两队的战斗机接。
+			score += game.Distance(coord, partner) * symmetricUSPairing
+		}
+		return score
 	})
 	return intent
+}
+
+// symmetricUSPartnerCoord 返回另一支还有航母的美军舰队的坐标；没有就返回空串。
+func (s *HeuristicStrategy) symmetricUSPartnerCoord(snapshot *Snapshot, fleetID string) string {
+	for _, fleet := range snapshot.OwnFleets() {
+		if fleet.FleetID == fleetID || s.assignment(fleet.FleetID).Role != "main" {
+			continue
+		}
+		if carrier, _, withdrawing := fleetRole(fleet); carrier && !withdrawing {
+			return fleet.Coord
+		}
+	}
+	return ""
 }
 
 func (s *HeuristicStrategy) newSymmetricUSSurfaceIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent) MovementIntent {

@@ -110,3 +110,33 @@ func TestSymmetricUSEmergencyCAPLaunchesEverythingButKeepsOneOrTwo(t *testing.T)
 		t.Fatalf("大机群还在远处时不应紧急升空，应按平时放 9 架，实际 %d", launched)
 	}
 }
+
+// 美军两支航母队要贴着走：另一队还在时，航母队的站位选在它旁边（同一格或相邻），
+// 这样一队上空的 CAP 能掩护另一队——CAP 只接目标格及邻近 1 格内的空袭。
+// 场景特意让伴队站在“离敌航母更远”的方向：不看伴队的话目的地会朝敌航母那边挪。
+func TestSymmetricUSCarrierStaysBesideItsPartner(t *testing.T) {
+	strategy := symmetricUSStrategy(t)
+	snapshot := symmetricJapanSnapshot("A")
+	carrier := game.Unit{ID: "cv1", Type: "CV", FleetID: "A-CV1", Faction: "A", Coord: "2522"}
+	fleet := game.FleetGroup{ID: "cv1", FleetID: "A-CV1", Faction: "A", Coord: "2522", Members: []game.Unit{carrier}}
+	snapshot.Aviation.Carriers = []game.CarrierAirStatus{{UnitID: "cv1", DeckLength: 10, Aircraft: []game.AirUnit{{AircraftState: game.AircraftState{ID: "cv1-sbd", DefinitionID: "sb2c", Kind: "dive_bomber", BaseRange: 14, AntiShip: 2}, CarrierID: "cv1"}}}}
+	// 伴队在 2722（比本队离敌航母 1622 更远两格）。
+	snapshot.Fleets = []game.FleetGroup{
+		fleet,
+		{ID: "cv2", FleetID: "A-CV2", Faction: "A", Coord: "2722", Members: []game.Unit{{ID: "cv2", Type: "CV", FleetID: "A-CV2", Faction: "A", Coord: "2722"}}},
+		{FleetID: "B-CV", Faction: "B", Coord: "1622", ContactLevel: 4, ContactCapitals: []string{"carrier"}},
+	}
+	intent := strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{})
+	if distance := game.Distance(intent.Destination, "2722"); distance > 1 {
+		t.Fatalf("另一支航母队还在时，应贴着它站位（同一格或相邻），目的地 %s 离伴队 %d 格", intent.Destination, distance)
+	}
+	// 伴队没了（航母全沉或被拆掉），不再受这条约束：目的地回到只看敌航母的位置。
+	snapshot.Fleets[1].Members = []game.Unit{{ID: "dd", Type: "DD", FleetID: "A-CV2", Faction: "A", Coord: "2722"}}
+	if strategy.symmetricUSPartnerCoord(snapshot, "A-CV1") != "" {
+		t.Fatal("另一支舰队没有航母了就不该再当伴队")
+	}
+	intent = strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{})
+	if game.Distance(intent.Destination, "1622") >= game.Distance("2722", "1622") {
+		t.Fatalf("没有伴队时站位应只看敌航母（朝它靠近到打击距离），目的地 %s", intent.Destination)
+	}
+}
