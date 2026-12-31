@@ -14,6 +14,9 @@ const (
 	symmetricJapanSurfaceCharge = 2
 	// symmetricJapanNightReturnTurns 是夜里突袭要在天亮前留出的回合数：赶不到就不冲。
 	symmetricJapanNightReturnTurns = 6
+	// symmetricJapanSurfaceAnchor 是白天掩护、拂晓撤退时“离任务区每格”的代价：跟着目标保持距离，
+	// 但以任务区为锚，不被它牵着走出己方航母的打击圈。夜里突击不受它约束。
+	symmetricJapanSurfaceAnchor = 20
 )
 
 func (s *HeuristicStrategy) symmetricJapan() bool {
@@ -165,13 +168,16 @@ func (s *HeuristicStrategy) newSymmetricJapanSurfaceIntent(snapshot *Snapshot, f
 	if intent.Kind == movementTorpedoRun {
 		desired = 0
 	}
+	area := s.assignment(fleet.FleetID).Area
 	intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
 		threat := symmetricJapanDanger(snapshot, coord)
+		anchor := game.Distance(coord, area) * symmetricJapanSurfaceAnchor
 		if intent.Kind == movementTorpedoRun {
 			// 突击时不算威胁分：要打的就是它；算了的话“躲航母”压过“贴近目标”，越近越往后退。
-			threat = 0
+			// 突击是有意离开任务区去打，也不算锚。
+			threat, anchor = 0, 0
 		}
-		return absInt(game.Distance(coord, contact.coord)-desired)*14 + threat/2
+		return absInt(game.Distance(coord, contact.coord)-desired)*14 + threat/2 + anchor
 	})
 	return intent
 }

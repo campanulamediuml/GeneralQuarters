@@ -90,8 +90,13 @@ func (s *HeuristicStrategy) newSymmetricUSSurfaceIntent(snapshot *Snapshot, flee
 	if nightOps(snapshot) {
 		desired = 2
 	}
+	// 和日军对称：跟着目标保持距离，但以任务区为锚，不被它牵着走出己方航母的打击圈。
 	intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
-		return absInt(game.Distance(coord, contact.coord)-desired)*12 + symmetricUSDanger(snapshot, coord)/2
+		anchor := 0
+		if area != "" {
+			anchor = game.Distance(coord, area) * symmetricJapanSurfaceAnchor
+		}
+		return absInt(game.Distance(coord, contact.coord)-desired)*12 + symmetricUSDanger(snapshot, coord)/2 + anchor
 	})
 	return intent
 }
