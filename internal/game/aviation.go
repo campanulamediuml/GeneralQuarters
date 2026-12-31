@@ -532,14 +532,16 @@ func ValidateAirOrder(state State, faction string, order Order) error {
 			if order.Type == "LAUNCH_RECON" && members[0].TaskKind != "recon" {
 				return fmt.Errorf("要加入的侦察组不存在")
 			}
-			if order.Type == "LAUNCH_RECON" && FleetKey(state.Units[members[0].CarrierID]) != fleetID {
-				return fmt.Errorf("只能加入同一舰队的侦察组")
+			if order.Type == "LAUNCH_RECON" {
+				if leaderFleet, ok := taskLeaderFleet(state, members); !ok || leaderFleet != fleetID {
+					return fmt.Errorf("只能加入同一舰队的侦察组")
+				}
 			}
 			if order.Type == "LAUNCH_STRIKE" {
 				if members[0].TaskKind != "attack" {
 					return fmt.Errorf("要加入的攻击编队不存在")
 				}
-				if FleetKey(state.Units[members[0].CarrierID]) != fleetID {
+				if leaderFleet, ok := taskLeaderFleet(state, members); !ok || leaderFleet != fleetID {
 					return fmt.Errorf("只能加入同一舰队的攻击编队")
 				}
 				for _, member := range members {
@@ -1263,6 +1265,19 @@ func reconGroupActive(members []*AirUnit) bool {
 		}
 	}
 	return false
+}
+
+// taskLeaderFleet 返回组里第一架飞机的母舰所属舰队。母舰已经沉了就返回 false：
+// 这时没法再往组里加飞机，但也不能解引用空指针。
+func taskLeaderFleet(state State, members []*AirUnit) (string, bool) {
+	if len(members) == 0 {
+		return "", false
+	}
+	leader := state.Units[members[0].CarrierID]
+	if leader == nil {
+		return "", false
+	}
+	return FleetKey(leader), true
 }
 
 func taskAircraft(state State, taskID string) []*AirUnit {

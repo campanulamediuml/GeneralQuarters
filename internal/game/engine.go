@@ -962,7 +962,11 @@ func fleetTerrainAllowsEntry(gameMap MapDefinition, coord string, carrierFleet, 
 	return !carrierFleet || terrain != TerrainShoal
 }
 
+// FleetKey 返回舰船所属舰队的键；母舰已经沉了（nil）时返回空串，调用方按“不是同一舰队”处理。
 func FleetKey(unit *Unit) string {
+	if unit == nil {
+		return ""
+	}
 	if unit.FleetID == "" {
 		return unit.ID
 	}
