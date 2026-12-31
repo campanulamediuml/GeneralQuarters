@@ -109,6 +109,12 @@ function eventFactionName(audience: GameEvent['audience']) {
   return audience === 'A' || audience === 'B' ? factionName(audience) : '双方'
 }
 
+// 目标的名字带上阵营和舰队名（“美军 TG58.7”）或机场名（“日军 西北岛”）：观战页上双方的东西都在，光一个名字分不清是谁的。
+function watchTargetName(target: { name?: string; fleet_id?: string; faction?: string; members?: Unit[] }) {
+  const label = target.members ? fleetLabel(target) : target.name
+  return label ? `${factionName(target.faction)} ${label}` : ''
+}
+
 function fleetLabel(fleet: { name?: string; fleet_id?: string; members?: Unit[] }) {
   const leader = fleet.members?.[0]
   return leader?.fleet_name || fleet.name || fleet.fleet_id || '舰队'
@@ -188,6 +194,27 @@ function groundStatusLabel(status: string) {
 const selectedAirTask = computed(() => tasks.value.find((task) => task.id === selectedAirTaskID.value) || groundTasks.value.find((task) => task.id === selectedAirTaskID.value))
 const selectedAirTaskTitle = computed(() => selectedAirTask.value ? airFormationTitle(selectedAirTask.value) : '')
 const selectedAirTaskGroups = computed(() => groupAirFormationAircraft(selectedAirTask.value))
+// 打击、转场编队的目标是哪一格里的哪一个：一格上可能堆着几支舰队和一个机场，只写坐标看不出打的是什么。
+// 观战是全知视角，任务飞机的 target_fleet_id 在观战视图里就是舰队的真实编成 ID（服务端专门换回来的），
+// 按它认出被盯上的那支舰队——它已经开走了也认得出；只打坐标的，就看那一格现在停着什么。
+const selectedAirTaskTarget = computed(() => {
+  const task = selectedAirTask.value
+  const coord = task?.target_coord
+  if (!task || !coord || !['attack', 'transfer'].includes(task.kind)) return null
+  const targetFleetID = task.aircraft.find((aircraft) => aircraft.target_coord === coord && aircraft.target_fleet_id)?.target_fleet_id
+    || task.aircraft.find((aircraft) => aircraft.target_fleet_id)?.target_fleet_id
+  const fleet = targetFleetID ? fleets.value.find((item) => item.fleet_id === targetFleetID) : undefined
+  const here: string[] = [
+    ...fleets.value.filter((item) => item.coord === coord).map((item) => watchTargetName(item)),
+    ...(state.value?.airfields || []).filter((item) => item.coord === coord).map((item) => watchTargetName(item)),
+  ].filter((name) => name !== (fleet ? watchTargetName(fleet) : ''))
+  return {
+    coord,
+    name: fleet ? watchTargetName(fleet) : here.join('、'),
+    moved: fleet && fleet.coord !== coord ? `已移至 ${fleet.coord}` : '',
+    others: fleet ? here.join('、') : '',
+  }
+})
 const formationTasks = computed(() => tasks.value.filter(isAirFormation))
 // 舰队详情里补一行“空中掩护”：地图上那面 CAP 牌子在整张马里亚纳缩到 100% 时只有 7px 宽，
 // 看不清字；面板里给出准确的 CAP／掩护架数。
@@ -471,7 +498,16 @@ onUnmounted(() => {
             <dl class="watch-meta">
               <div><dt>状态</dt><dd>{{ selectedAirTask.returning ? '【返航中】' : '【出击中】' }}</dd></div>
               <div><dt>位置</dt><dd>{{ selectedAirTask.current_coord || selectedAirTask.origin_coord || '—' }}</dd></div>
-              <div><dt>目标</dt><dd>{{ selectedAirTask.target_coord || '未设置' }}</dd></div>
+              <div v-if="selectedAirTaskTarget" class="watch-meta-wide watch-air-target" :title="selectedAirTaskTarget.others ? `同一格上还有：${selectedAirTaskTarget.others}` : ''">
+                <dt>目标</dt>
+                <dd>
+                  <span>{{ selectedAirTaskTarget.coord }}</span>
+                  <span v-if="selectedAirTaskTarget.name" class="watch-target-name">{{ selectedAirTaskTarget.name }}</span>
+                  <small v-if="selectedAirTaskTarget.moved" class="watch-target-moved">{{ selectedAirTaskTarget.moved }}</small>
+                  <small v-else-if="selectedAirTaskTarget.others" class="watch-target-others">同格另有 {{ selectedAirTaskTarget.others }}</small>
+                </dd>
+              </div>
+              <div v-else><dt>目标</dt><dd>{{ selectedAirTask.target_coord || '未设置' }}</dd></div>
               <div><dt>兵力</dt><dd>{{ selectedAirTask.airborne_count }} / {{ selectedAirTask.aircraft_ids.length }} 升空</dd></div>
               <div v-if="selectedAirTask.ground_kts"><dt>风</dt><dd>{{ airTaskSpeedLabel(selectedAirTask) }}</dd></div>
             </dl>
@@ -675,6 +711,10 @@ onUnmounted(() => {
 /* 有混乱时数字转橙：混乱期间不能整编、不能岸轰，命中还要吃惩罚，不能跟 0 一样灰着。 */
 .watch-meta .watch-confusion-hot { color: #f0a53a; }
 .watch-meta dd { margin: 0; font-weight: 600; }
+/* 打击目标独占一行：坐标后面跟“美军 TG58.7”这类目标名；舰队已经开走、同格还堆着别的东西时用小字带一句。 */
+.watch-meta .watch-air-target dd { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 2px 6px; min-width: 0; }
+.watch-target-name { color: #f3d9a4; }
+.watch-target-moved, .watch-target-others { font-size: 10px; font-weight: 400; opacity: .7; }
 .watch-fleet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 5px; }
 /* 兵牌原尺寸 126px 宽，观战面板里按 0.58 缩小，一屏能看完整支编队而不是翻好几页。 */
 .watch-ship :deep(.ship-counter) { zoom: .58; }

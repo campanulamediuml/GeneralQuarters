@@ -46,10 +46,14 @@ func buildSpectateView(room store.Room, players []store.Player, events []store.E
 			}
 		}
 		aviation := game.VisibleAviation(state, faction)
+		for index := range aviation.Carriers {
+			aviation.Carriers[index].Aircraft = spectatorFleetTargets(state, aviation.Carriers[index].Aircraft)
+		}
 		carriers = append(carriers, aviation.Carriers...)
 		// 观战页把双方编队画在同一张图上，任务要带阵营才能按阵营上色；玩家视图里这个字段为空。
 		for _, task := range aviation.Tasks {
 			task.Faction = faction
+			task.Aircraft = spectatorFleetTargets(state, task.Aircraft)
 			tasks = append(tasks, task)
 		}
 		for _, airfield := range game.VisibleAirfields(state, faction) {
@@ -150,10 +154,30 @@ func spectatorGroundTasks(state game.State) []game.AirTask {
 	for _, faction := range []string{"A", "B"} {
 		for _, task := range game.GroundAviationView(state, faction).Tasks {
 			task.Faction = faction
+			task.Aircraft = spectatorFleetTargets(state, task.Aircraft)
 			tasks = append(tasks, task)
 		}
 	}
 	return tasks
+}
+
+// spectatorFleetTargets 把观战视图里打击算子的 target_fleet_id 换回舰队的真实编成 ID。
+// 玩家视图里它是中性的公开接触 ID，不能靠它反推对手的编成；观战和回放本来就能看到每支舰队的
+// 真实舰名和位置，页面上的舰队列表用的也是真实编成 ID——不换回来就对不上，同一格堆着几支舰队时
+// 说不出这一波打的是哪一支。直接回查房间状态里的原始值，情报归零、接触消失之后也还对得上；
+// 只动视图里的副本，房间状态不变。
+func spectatorFleetTargets(state game.State, aircraft []game.AirUnit) []game.AirUnit {
+	for index := range aircraft {
+		if aircraft[index].TaskKind != string(game.MissionStrike) {
+			continue
+		}
+		if source := state.Aircraft[aircraft[index].ID]; source != nil {
+			aircraft[index].TargetFleetID = source.TargetFleetID
+		} else if source := state.GroundAir[aircraft[index].ID]; source != nil {
+			aircraft[index].TargetFleetID = source.TargetFleetID
+		}
+	}
+	return aircraft
 }
 
 // resolveWatchRoom 把观战链接里的 token 解析成房间 ID。

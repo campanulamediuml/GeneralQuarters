@@ -10,16 +10,18 @@ import (
 )
 
 type spectateView struct {
-	Turn       int                        `json:"turn"`
-	Units      []game.Unit                `json:"units"`
-	Fleets     []game.FleetGroup          `json:"fleets"`
-	Airfields  []game.AirfieldContact     `json:"airfields"`
-	GroundAir  []game.AirfieldAirStatus   `json:"ground_air"`
-	Aviation   game.AviationView          `json:"aviation"`
-	Events     []store.Event              `json:"events"`
-	Losses     map[string]game.LossLedger `json:"losses"`
-	Submarines []game.Submarine           `json:"submarines"`
-	Spectator  bool                       `json:"spectator"`
+	Turn      int                        `json:"turn"`
+	Units     []game.Unit                `json:"units"`
+	Fleets    []game.FleetGroup          `json:"fleets"`
+	Airfields []game.AirfieldContact     `json:"airfields"`
+	GroundAir []game.AirfieldAirStatus   `json:"ground_air"`
+	Aviation  game.AviationView          `json:"aviation"`
+	Events    []store.Event              `json:"events"`
+	Losses    map[string]game.LossLedger `json:"losses"`
+	// 观战页把双方的岸基编队和舰载编队画在一起，两个任务表都要有。
+	GroundTasks []game.AirTask   `json:"ground_tasks"`
+	Submarines  []game.Submarine `json:"submarines"`
+	Spectator   bool             `json:"spectator"`
 	// 观战页要摊开双方的每一笔战果分：这两个字段必须一起下发，明细之和还要等于总分。
 	Scores         map[string]float64          `json:"scores"`
 	ScoreBreakdown map[string][]game.ScoreLine `json:"score_breakdown"`
@@ -268,4 +270,114 @@ func TestSpectatorEventsExcludeFactionOnlyReports(t *testing.T) {
 	if len(filtered) != 2 || filtered[0].ID != 3 || filtered[1].ID != 4 {
 		t.Fatalf("观战只应保留真实与公共战报：%+v", filtered)
 	}
+}
+
+// 观战页打击编队详情卡的“目标”要说出打的是哪一支舰队：观战视图里打击算子的 target_fleet_id
+// 必须是舰队的真实编成 ID，和同一份视图里 fleets[].fleet_id 对得上；玩家视图里它照旧是中性的公开接触 ID。
+func TestSpectateViewStrikeTargetsUseRealFleetIDs(t *testing.T) {
+	scenario, gameMap, catalog, err := game.LoadScenario(testContentRoot(t), "_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := game.NewState(scenario, gameMap, catalog, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := state.Units["b-cv-01"]
+	if target == nil {
+		t.Fatal("夹具缺少日军航母 b-cv-01")
+	}
+	fleetID := game.FleetKey(target)
+	const publicID = "fleet_9f4c2a71d83b6e105ca8f720"
+	state.Phase = "battle"
+	state.Contacts = map[string]map[string]*game.FleetContact{
+		"A": {fleetID: {FleetID: fleetID, PublicID: publicID, Faction: "B", Level: 4, Coord: target.Coord, DisplayCoord: target.Coord, Count: 1, Members: []game.Unit{*target}}},
+	}
+	// A 方两个打击编队：一个瞄着那支日军航母舰队，一个只打坐标（机场）；另有一架转场机，目标是己方舰队。
+	strike := state.Aircraft["a2-cv-01-dive_bomber-x1"]
+	airfieldStrike := state.Aircraft["a2-cv-01-torpedo_bomber-x1"]
+	transfer := state.Aircraft["a2-cv-02-dive_bomber-x1"]
+	for _, aircraft := range []*game.AirUnit{strike, airfieldStrike, transfer} {
+		if aircraft == nil {
+			t.Fatal("夹具缺少 A 方舰载机")
+		}
+	}
+	strike.TaskID, strike.TaskKind, strike.TargetCoord, strike.TargetFleetID = "strike-fleet", "attack", target.Coord, fleetID
+	airfieldStrike.TaskID, airfieldStrike.TaskKind, airfieldStrike.TargetCoord = "strike-airfield", "attack", "0405"
+	transfer.TaskID, transfer.TaskKind, transfer.TargetFleetID = "transfer-1", "transfer", "own-fleet"
+	ground := ""
+	for id, aircraft := range state.GroundAir {
+		if aircraft.Faction == "A" {
+			aircraft.TaskID, aircraft.TaskKind, aircraft.TargetCoord, aircraft.TargetFleetID = "ground-strike", "attack", target.Coord, fleetID
+			ground = id
+			break
+		}
+	}
+
+	// 玩家视图：脱敏照旧。
+	private := game.VisibleAviation(state, "A")
+	if got := privateAirUnit(t, private, "strike-fleet", strike.ID).TargetFleetID; got != publicID {
+		t.Fatalf("玩家视图里打击目标应是对手视角的公开接触 ID，实际 %q", got)
+	}
+
+	room := store.Room{ID: "room-1", Status: "running", Turn: 1, State: state}
+	view := buildSpectateView(room, nil, nil)
+	encoded, err := json.Marshal(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spectator spectateView
+	if err := json.Unmarshal(encoded, &spectator); err != nil {
+		t.Fatal(err)
+	}
+	if got := taskAircraft(t, spectator.Aviation.Tasks, "strike-fleet")[strike.ID].TargetFleetID; got != fleetID {
+		t.Fatalf("观战视图里打击目标应是舰队的真实编成 ID %q，实际 %q", fleetID, got)
+	}
+	matched := false
+	for _, fleet := range spectator.Fleets {
+		if fleet.FleetID == fleetID && fleet.Faction == "B" {
+			matched = true
+		}
+	}
+	if !matched {
+		t.Fatalf("观战视图的舰队列表里应能按 %q 找到被打击的舰队", fleetID)
+	}
+	// 只打坐标的，照旧为空；转场机的目标是己方舰队，不受影响。
+	if got := taskAircraft(t, spectator.Aviation.Tasks, "strike-airfield")[airfieldStrike.ID].TargetFleetID; got != "" {
+		t.Fatalf("只打坐标的打击编队不该有目标舰队，实际 %q", got)
+	}
+	if got := taskAircraft(t, spectator.Aviation.Tasks, "transfer-1")[transfer.ID].TargetFleetID; got != "own-fleet" {
+		t.Fatalf("转场机的目标舰队不该被动，实际 %q", got)
+	}
+	// 岸基打击编队同样还原。
+	if ground != "" {
+		if got := taskAircraft(t, spectator.GroundTasks, "ground-strike")[ground].TargetFleetID; got != fleetID {
+			t.Fatalf("观战视图里岸基打击目标应是 %q，实际 %q", fleetID, got)
+		}
+	}
+	// 生成视图不能改房间状态。
+	if state.Aircraft[strike.ID].TargetFleetID != fleetID || state.Contacts["A"][fleetID].PublicID != publicID {
+		t.Fatal("生成观战视图时修改了房间状态")
+	}
+}
+
+func taskAircraft(t *testing.T, tasks []game.AirTask, taskID string) map[string]game.AirUnit {
+	t.Helper()
+	for _, task := range tasks {
+		if task.ID != taskID {
+			continue
+		}
+		result := map[string]game.AirUnit{}
+		for _, aircraft := range task.Aircraft {
+			result[aircraft.ID] = aircraft
+		}
+		return result
+	}
+	t.Fatalf("视图里缺少任务 %s（共 %d 个）", taskID, len(tasks))
+	return nil
+}
+
+func privateAirUnit(t *testing.T, view game.AviationView, taskID, aircraftID string) game.AirUnit {
+	t.Helper()
+	return taskAircraft(t, view.Tasks, taskID)[aircraftID]
 }
