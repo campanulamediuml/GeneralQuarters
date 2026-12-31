@@ -54,7 +54,7 @@ func TestSymmetricUSCarrierClosesShortRangeByDayAndWithdrawsAtNight(t *testing.T
 		fleet,
 		{FleetID: "B-CV1", Faction: "B", Coord: "1111", ContactLevel: 4, ContactCapitals: []string{"carrier"}},
 	}
-	intent := strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{})
+	intent := strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{}, nil)
 	if intent.Kind == movementNightWithdraw || intent.Destination == "" {
 		t.Fatalf("白天应进入美军短航程打击阵位：%+v", intent)
 	}
@@ -62,7 +62,7 @@ func TestSymmetricUSCarrierClosesShortRangeByDayAndWithdrawsAtNight(t *testing.T
 		t.Fatalf("白天目的地 %s 与敌航母距离 %d 不符合接敌阵位", intent.Destination, distance)
 	}
 	snapshot.Clock.Night = true
-	intent = strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{})
+	intent = strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{}, nil)
 	if intent.Kind != movementNightWithdraw {
 		t.Fatalf("夜间应规避日军水面主力：%+v", intent)
 	}

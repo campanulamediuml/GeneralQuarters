@@ -153,7 +153,9 @@ type Memory struct {
 	SymmetricRecon          map[string]SymmetricReconPlan `json:"symmetric_recon,omitempty"`
 	// SymmetricJapanSaturationWait 记对称海域日军每支航母队集结完毕后等另一支的回合数（舰队 ID → 回合数）。
 	SymmetricJapanSaturationWait map[string]int `json:"symmetric_japan_saturation_wait,omitempty"`
-	Rationale                    string         `json:"rationale,omitempty"`
+	// SymmetricUSPairingUntil 记对称海域美军两支航母队靠拢到第几回合为止（发现日军航母队或攻击编队后保持一段）。
+	SymmetricUSPairingUntil int    `json:"symmetric_us_pairing_until,omitempty"`
+	Rationale               string `json:"rationale,omitempty"`
 }
 
 func loadMemory(stateDir string) (*Memory, error) {

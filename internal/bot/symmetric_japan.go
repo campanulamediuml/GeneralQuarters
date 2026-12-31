@@ -223,9 +223,9 @@ func (s *HeuristicStrategy) symmetricJapanTransportDestination(snapshot *Snapsho
 	})
 }
 
-func (s *HeuristicStrategy) newSymmetricMovementIntent(snapshot *Snapshot, fleet game.FleetGroup, carrier bool, previous MovementIntent) MovementIntent {
+func (s *HeuristicStrategy) newSymmetricMovementIntent(snapshot *Snapshot, fleet game.FleetGroup, carrier bool, previous MovementIntent, memory *Memory) MovementIntent {
 	if s.symmetricUS() {
-		return s.newSymmetricUSMovementIntent(snapshot, fleet, carrier, previous)
+		return s.newSymmetricUSMovementIntent(snapshot, fleet, carrier, previous, memory)
 	}
 	if carrier {
 		return s.newSymmetricJapanCarrierIntent(snapshot, fleet, previous)

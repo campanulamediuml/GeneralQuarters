@@ -6,10 +6,14 @@ const (
 	symmetricUSObjectiveCoord = "2120"
 	symmetricUSEnemyObjective = "2021"
 	symmetricUSNightStandoff  = 13
-	// symmetricUSPairing 是美军航母队和伴队（另一支航母队）每离远 1 格的代价：两支航母队贴着走，
-	// 一队上空的 CAP 才能掩护另一队（CAP 只接目标格及邻近 1 格内的空袭）。比“离敌距离正好”的每格 16 分重，
-	// 所以贴伴队优先于保持理想的 standoff 距离。
-	symmetricUSPairing             = 24
+	// symmetricUSPairing 是靠拢期间美军航母队离伴队（另一支航母队）每多远 1 格的代价：两支航母队待在
+	// 同一格或相邻格，一队上空的 CAP 才能掩护另一队（CAP 只接目标格及邻近 1 格内的空袭）。
+	// 比“离敌距离正好”的每格 16 分重，所以靠拢优先于保持理想的 standoff 距离。
+	symmetricUSPairing = 24
+	// symmetricUSPairingHold 是发现威胁后靠拢保持的回合数。舰艇雷达最远 5 格才发现来袭机群，那时再靠拢
+	// 已经来不及；所以一确认日军航母队（或看到日军攻击编队）就靠拢，并保持这么久，接触一过时就散开的话
+	// 日军的下一波可能已经在路上。
+	symmetricUSPairingHold         = 48
 	symmetricUSTransportCommitTurn = 240
 )
 
@@ -37,19 +41,27 @@ func symmetricUSDanger(snapshot *Snapshot, coord string) int {
 	return score
 }
 
-func (s *HeuristicStrategy) newSymmetricUSCarrierIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent) MovementIntent {
+func (s *HeuristicStrategy) newSymmetricUSCarrierIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent, memory *Memory) MovementIntent {
 	contact := bestSymmetricJapanContact(snapshot, fleet.Coord, true)
 	if contact.id == "" {
 		contact = bestSymmetricJapanContact(snapshot, fleet.Coord, false)
 	}
 	intent := MovementIntent{Kind: movementPatrol, ReplanTurn: snapshot.Turn + 1, TargetFleetID: contact.id}
+	// 两支航母队平时各走各的；发现威胁后才靠拢到同一格或相邻格，两队的 CAP 互相掩护。
+	partner := s.symmetricUSPartnerCoord(snapshot, fleet.FleetID, memory)
+	pairing := func(coord string) int {
+		if partner == "" {
+			return 0
+		}
+		return maxInt(0, game.Distance(coord, partner)-1) * symmetricUSPairing
+	}
 	if contact.id == "" {
 		area := s.assignment(fleet.FleetID).Area
 		if area == "" {
 			area = s.patrolWaypoint(snapshot, 0)
 		}
 		intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
-			return game.Distance(coord, area)*10 + symmetricUSDanger(snapshot, coord)
+			return game.Distance(coord, area)*10 + symmetricUSDanger(snapshot, coord) + pairing(coord)
 		})
 		return intent
 	}
@@ -66,20 +78,38 @@ func (s *HeuristicStrategy) newSymmetricUSCarrierIntent(snapshot *Snapshot, flee
 		intent.Kind = movementWithdraw
 		desired = radius
 	}
-	partner := s.symmetricUSPartnerCoord(snapshot, fleet.FleetID)
 	intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
-		score := absInt(game.Distance(coord, contact.coord)-desired)*16 + symmetricUSDanger(snapshot, coord)
-		if partner != "" {
-			// 尽量待在伴队旁边（同一格或相邻）：两队的 CAP 互相掩护，日军打哪一格都有两队的战斗机接。
-			score += game.Distance(coord, partner) * symmetricUSPairing
-		}
-		return score
+		return absInt(game.Distance(coord, contact.coord)-desired)*16 + symmetricUSDanger(snapshot, coord) + pairing(coord)
 	})
 	return intent
 }
 
-// symmetricUSPartnerCoord 返回另一支还有航母的美军舰队的坐标；没有就返回空串。
-func (s *HeuristicStrategy) symmetricUSPartnerCoord(snapshot *Snapshot, fleetID string) string {
+// symmetricUSPairingThreat 判断这一回合有没有该靠拢的迹象：侦察确认了日军航母队（带航母标签、还没过时的接触），
+// 或者已经看到日军攻击编队。战列舰队之类的接触不算——那是该躲的水面威胁，不是靠拢 CAP 能解决的。
+func symmetricUSPairingThreat(snapshot *Snapshot) bool {
+	for _, contact := range snapshot.Contacts() {
+		if fleetHasCarrierContact(contact) && contact.ContactStaleTurns <= 2 {
+			return true
+		}
+	}
+	for _, contact := range coralUSEnemyAirContacts(snapshot) {
+		if contact.Kind == "attack" && !contact.Returning {
+			return true
+		}
+	}
+	return false
+}
+
+// symmetricUSPartnerCoord 在靠拢期间返回另一支还有航母的美军舰队的坐标，否则返回空串。
+// 靠拢期间从发现威胁的那一回合起持续 symmetricUSPairingHold 回合（记在 memory 里）；没有 memory 时只看这一回合。
+func (s *HeuristicStrategy) symmetricUSPartnerCoord(snapshot *Snapshot, fleetID string, memory *Memory) string {
+	if symmetricUSPairingThreat(snapshot) {
+		if memory != nil {
+			memory.SymmetricUSPairingUntil = snapshot.Turn + symmetricUSPairingHold
+		}
+	} else if memory == nil || memory.SymmetricUSPairingUntil < snapshot.Turn {
+		return ""
+	}
 	for _, fleet := range snapshot.OwnFleets() {
 		if fleet.FleetID == fleetID || s.assignment(fleet.FleetID).Role != "main" {
 			continue
@@ -124,9 +154,9 @@ func (s *HeuristicStrategy) newSymmetricUSSurfaceIntent(snapshot *Snapshot, flee
 	return intent
 }
 
-func (s *HeuristicStrategy) newSymmetricUSMovementIntent(snapshot *Snapshot, fleet game.FleetGroup, carrier bool, previous MovementIntent) MovementIntent {
+func (s *HeuristicStrategy) newSymmetricUSMovementIntent(snapshot *Snapshot, fleet game.FleetGroup, carrier bool, previous MovementIntent, memory *Memory) MovementIntent {
 	if carrier {
-		return s.newSymmetricUSCarrierIntent(snapshot, fleet, previous)
+		return s.newSymmetricUSCarrierIntent(snapshot, fleet, previous, memory)
 	}
 	return s.newSymmetricUSSurfaceIntent(snapshot, fleet, previous)
 }

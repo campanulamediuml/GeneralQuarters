@@ -111,32 +111,73 @@ func TestSymmetricUSEmergencyCAPLaunchesEverythingButKeepsOneOrTwo(t *testing.T)
 	}
 }
 
-// 美军两支航母队要贴着走：另一队还在时，航母队的站位选在它旁边（同一格或相邻），
-// 这样一队上空的 CAP 能掩护另一队——CAP 只接目标格及邻近 1 格内的空袭。
-// 场景特意让伴队站在“离敌航母更远”的方向：不看伴队的话目的地会朝敌航母那边挪。
-func TestSymmetricUSCarrierStaysBesideItsPartner(t *testing.T) {
+// 美军两支航母队平时各走各的；侦察确认了日军航母队后靠拢到同一格或相邻格（一队上空的 CAP 才能掩护
+// 另一队），并保持一段——接触一过时就散开的话，日军的下一波可能已经在路上（舰艇雷达 5 格内才发现机群）。
+func TestSymmetricUSCarrierPairsUpWhenEnemyCarriersAreFound(t *testing.T) {
 	strategy := symmetricUSStrategy(t)
 	snapshot := symmetricJapanSnapshot("A")
 	carrier := game.Unit{ID: "cv1", Type: "CV", FleetID: "A-CV1", Faction: "A", Coord: "2522"}
 	fleet := game.FleetGroup{ID: "cv1", FleetID: "A-CV1", Faction: "A", Coord: "2522", Members: []game.Unit{carrier}}
 	snapshot.Aviation.Carriers = []game.CarrierAirStatus{{UnitID: "cv1", DeckLength: 10, Aircraft: []game.AirUnit{{AircraftState: game.AircraftState{ID: "cv1-sbd", DefinitionID: "sb2c", Kind: "dive_bomber", BaseRange: 14, AntiShip: 2}, CarrierID: "cv1"}}}}
-	// 伴队在 2722（比本队离敌航母 1622 更远两格）。
-	snapshot.Fleets = []game.FleetGroup{
-		fleet,
-		{ID: "cv2", FleetID: "A-CV2", Faction: "A", Coord: "2722", Members: []game.Unit{{ID: "cv2", Type: "CV", FleetID: "A-CV2", Faction: "A", Coord: "2722"}}},
-		{FleetID: "B-CV", Faction: "B", Coord: "1622", ContactLevel: 4, ContactCapitals: []string{"carrier"}},
-	}
-	intent := strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{})
-	if distance := game.Distance(intent.Destination, "2722"); distance > 1 {
-		t.Fatalf("另一支航母队还在时，应贴着它站位（同一格或相邻），目的地 %s 离伴队 %d 格", intent.Destination, distance)
-	}
-	// 伴队没了（航母全沉或被拆掉），不再受这条约束：目的地回到只看敌航母的位置。
-	snapshot.Fleets[1].Members = []game.Unit{{ID: "dd", Type: "DD", FleetID: "A-CV2", Faction: "A", Coord: "2722"}}
-	if strategy.symmetricUSPartnerCoord(snapshot, "A-CV1") != "" {
-		t.Fatal("另一支舰队没有航母了就不该再当伴队")
-	}
-	intent = strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{})
+	// 伴队在 2722（比本队离敌航母 1622 更远两格）；敌航母起初只有 2 级接触，看不出舰型。
+	partner := game.FleetGroup{ID: "cv2", FleetID: "A-CV2", Faction: "A", Coord: "2722", Members: []game.Unit{{ID: "cv2", Type: "CV", FleetID: "A-CV2", Faction: "A", Coord: "2722"}}}
+	snapshot.Fleets = []game.FleetGroup{fleet, partner, {FleetID: "B-CV", Faction: "B", Coord: "1622", ContactLevel: 2}}
+	enemy := &snapshot.Fleets[2]
+	memory := symmetricJapanMemory()
+
+	// 还没确认日军航母：不靠拢，站位只看敌航母。
+	intent := strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{}, memory)
 	if game.Distance(intent.Destination, "1622") >= game.Distance("2722", "1622") {
-		t.Fatalf("没有伴队时站位应只看敌航母（朝它靠近到打击距离），目的地 %s", intent.Destination)
+		t.Fatalf("没发现日军航母时两支航母队各走各的，目的地 %s 应朝敌航母", intent.Destination)
+	}
+	if memory.SymmetricUSPairingUntil != 0 {
+		t.Fatalf("没有威胁不该进入靠拢期：%d", memory.SymmetricUSPairingUntil)
+	}
+
+	// 3 级接触确认了航母：靠拢到伴队旁边，从这一回合起保持 symmetricUSPairingHold 回合。
+	enemy.ContactLevel, enemy.ContactCapitals = 3, []string{"carrier"}
+	intent = strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{}, memory)
+	if distance := game.Distance(intent.Destination, "2722"); distance > 1 {
+		t.Fatalf("确认日军航母后应靠拢到伴队同一格或相邻，目的地 %s 离伴队 %d 格", intent.Destination, distance)
+	}
+	if memory.SymmetricUSPairingUntil != snapshot.Turn+symmetricUSPairingHold {
+		t.Fatalf("靠拢应保持到回合 %d，实际记到 %d", snapshot.Turn+symmetricUSPairingHold, memory.SymmetricUSPairingUntil)
+	}
+
+	// 接触消失后保持期内照样靠拢：没有舰队接触时走巡逻分支，也不回自己的任务区。
+	snapshot.Fleets = snapshot.Fleets[:2]
+	snapshot.Turn += symmetricUSPairingHold
+	intent = strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{}, memory)
+	if distance := game.Distance(intent.Destination, "2722"); distance > 1 {
+		t.Fatalf("保持期内接触消失也应继续靠拢，目的地 %s 离伴队 %d 格", intent.Destination, distance)
+	}
+	// 过了截止回合：散开，各回任务区。
+	snapshot.Turn++
+	intent = strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{}, memory)
+	if distance := game.Distance(intent.Destination, "2722"); distance <= 1 {
+		t.Fatalf("过了保持期应散开，目的地 %s 不该还贴着伴队", intent.Destination)
+	}
+
+	// 没有舰队接触，但看到了日军攻击编队：同样靠拢；已经在返航的不算。
+	snapshot.Turn = 21
+	for _, returning := range []bool{false, true} {
+		memory = symmetricJapanMemory()
+		snapshot.EnemyAir = []byte(fmt.Sprintf(`[{"coord":"2019","faction":"B","kind":"attack","count":0,"size_band":"large","returning":%t}]`, returning))
+		intent = strategy.newSymmetricUSCarrierIntent(snapshot, fleet, MovementIntent{}, memory)
+		distance := game.Distance(intent.Destination, "2722")
+		if !returning && distance > 1 {
+			t.Fatalf("看到日军攻击编队应靠拢，目的地 %s 离伴队 %d 格", intent.Destination, distance)
+		}
+		if returning && (distance <= 1 || memory.SymmetricUSPairingUntil != 0) {
+			t.Fatalf("返航中的日军攻击编队不算威胁，不该靠拢（目的地 %s，靠拢到 %d）", intent.Destination, memory.SymmetricUSPairingUntil)
+		}
+	}
+
+	// 另一支舰队没有航母了，就不该再当伴队。
+	snapshot.EnemyAir = nil
+	snapshot.Fleets[1].Members = []game.Unit{{ID: "dd", Type: "DD", FleetID: "A-CV2", Faction: "A", Coord: "2722"}}
+	snapshot.Fleets = append(snapshot.Fleets, *enemy)
+	if strategy.symmetricUSPartnerCoord(snapshot, "A-CV1", memory) != "" {
+		t.Fatal("另一支舰队没有航母了就不该再当伴队")
 	}
 }
