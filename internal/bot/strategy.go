@@ -133,7 +133,7 @@ func (s *HeuristicStrategy) Plan(snapshot *Snapshot, memory *Memory) []game.Orde
 		orders = append(orders, s.planStrikesWithMemory(snapshot, used, memory)...)
 		orders = append(orders, s.planCAP(snapshot, used)...)
 	}
-	orders = append(orders, planExistingCycles(snapshot)...)
+	orders = append(orders, s.planExistingCycles(snapshot)...)
 	return dropAirOrdersOnWithdrawingFleets(snapshot, orders)
 }
 

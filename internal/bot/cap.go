@@ -324,10 +324,12 @@ func capKeysFor(groups map[capKey][]game.AirUnit, fleetID string) []capKey {
 	return keys
 }
 
-func planExistingCycles(snapshot *Snapshot) []game.Order {
+func (s *HeuristicStrategy) planExistingCycles(snapshot *Snapshot) []game.Order {
 	orders := []game.Order{}
+	// 对称海域的搜索组靠每天重新组织、隔几回合补一架来轮换，不自动循环：否则昨天方向的组一直飞，今天抽的方向永远用不上。
+	cycleRecon := !s.symmetricJapan() && !s.symmetricUS()
 	for _, task := range snapshot.Aviation.Tasks {
-		if task.Kind != "cap" && task.Kind != "recon" {
+		if task.Kind != "cap" && (task.Kind != "recon" || !cycleRecon) {
 			continue
 		}
 		if task.Kind == "recon" && len(task.Aircraft) > 0 && task.Aircraft[0].SectorWidth > 0 && task.Aircraft[0].SectorWidth < 120 {
@@ -344,7 +346,7 @@ func planExistingCycles(snapshot *Snapshot) []game.Order {
 		}
 	}
 	for _, task := range snapshot.GroundTasks {
-		if task.Kind != "cap" && task.Kind != "recon" {
+		if task.Kind != "cap" && (task.Kind != "recon" || !cycleRecon) {
 			continue
 		}
 		if task.Kind == "recon" && len(task.Aircraft) > 0 && task.Aircraft[0].SectorWidth > 0 && task.Aircraft[0].SectorWidth < 120 {

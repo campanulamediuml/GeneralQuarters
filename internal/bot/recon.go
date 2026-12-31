@@ -41,6 +41,9 @@ func (s *HeuristicStrategy) planRecon(snapshot *Snapshot, memory *Memory, used m
 	if s.santaCruzJapan() {
 		return s.planSantaCruzJapanRecon(snapshot, memory, used)
 	}
+	if s.symmetricJapan() || s.symmetricUS() {
+		return s.planSymmetricRecon(snapshot, memory, used)
+	}
 	nightSeaplanes := (s.marianasJapan() || s.symmetricJapan() || s.symmetricUS()) && s.profile.NightSeaplaneRecon && !serviceOpen(snapshot)
 	if !serviceOpen(snapshot) && !nightSeaplanes {
 		return nil

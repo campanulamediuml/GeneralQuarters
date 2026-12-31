@@ -150,6 +150,7 @@ type Memory struct {
 	CoralJapan              *CoralJapanState              `json:"coral_japan,omitempty"`
 	MarianasHistoricalJapan *MarianasHistoricalJapanState `json:"marianas_historical_japan,omitempty"`
 	MarianasHistoricalUS    *MarianasHistoricalUSState    `json:"marianas_historical_us,omitempty"`
+	SymmetricRecon          map[string]SymmetricReconPlan `json:"symmetric_recon,omitempty"`
 	Rationale               string                        `json:"rationale,omitempty"`
 }
 
@@ -173,6 +174,9 @@ func loadMemory(stateDir string) (*Memory, error) {
 	}
 	if memory.Objectives == nil {
 		memory.Objectives = map[string]ObjectiveMemory{}
+	}
+	if memory.SymmetricRecon == nil {
+		memory.SymmetricRecon = map[string]SymmetricReconPlan{}
 	}
 	if memory.EnemyRecons == nil {
 		memory.EnemyRecons = map[string]EnemyReconSighting{}
