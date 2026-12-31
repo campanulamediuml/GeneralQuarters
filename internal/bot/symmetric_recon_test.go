@@ -65,16 +65,21 @@ func reconOrders(orders []game.Order) []game.Order {
 	return result
 }
 
-func TestSymmetricReconOpensOwnGroupPerSourceAfter0400(t *testing.T) {
+func TestSymmetricReconOpensOwnGroupPerSource(t *testing.T) {
 	strategy, snapshot := symmetricReconSnapshot(t, "symmetric_japan", 2, 2, 3)
 	memory := symmetricJapanMemory()
-	snapshot.Clock.Time = "03:59"
-	if orders := reconOrders(strategy.planRecon(snapshot, memory, map[string]bool{})); len(orders) != 0 {
-		t.Fatalf("04:00 之前不应组织搜索，实际 %+v", orders)
+	// 04:00 之前作业窗口没开：舰载水侦不弹射，岸基水侦照飞。
+	snapshot.Clock.Time, snapshot.Clock.ServiceOpen = "03:59", false
+	orders := reconOrders(strategy.planRecon(snapshot, memory, map[string]bool{}))
+	if len(orders) != 1 || !strings.HasPrefix(orders[0].AircraftIDs[0], "af-b-") {
+		t.Fatalf("04:00 之前只有岸基水侦组织搜索，实际 %+v", orders)
 	}
-	snapshot.Clock.Time = "04:00"
+	if _, planned := memory.SymmetricRecon["B-SF"]; planned {
+		t.Fatalf("舰载在作业窗口开放前不该记搜索计划：%+v", memory.SymmetricRecon)
+	}
+	snapshot.Clock.Time, snapshot.Clock.ServiceOpen = "04:00", true
 	used := map[string]bool{}
-	orders := reconOrders(strategy.planRecon(snapshot, memory, used))
+	orders = reconOrders(strategy.planRecon(snapshot, memory, used))
 	if len(orders) != 2 {
 		t.Fatalf("舰队和基地各开一个搜索组，应共 2 条命令，实际 %+v", orders)
 	}
@@ -117,6 +122,30 @@ func TestSymmetricReconOpensOwnGroupPerSourceAfter0400(t *testing.T) {
 	}
 	if memory.SymmetricRecon["B-SF"].Day != 3 || memory.SymmetricRecon["af-b"].Heading != headings["af-b"] {
 		t.Fatalf("当天的搜索计划应记进记忆：%+v", memory.SymmetricRecon)
+	}
+}
+
+func TestSymmetricReconGroundFliesFromTheFirstTurn(t *testing.T) {
+	// 对称海域 00:00 开局、每回合 20 分钟：第 1 回合是夜里，岸基水侦立刻开组上天，不等 04:00；舰载水侦等作业窗口。
+	for profile, front := range map[string][]string{"symmetric_japan": {"SE", "E"}, "symmetric_us": {"NW", "W"}} {
+		strategy, snapshot := symmetricReconSnapshot(t, profile, 2, 2, 3)
+		memory := symmetricJapanMemory()
+		snapshot.Clock.Day, snapshot.Clock.Time, snapshot.Clock.ServiceOpen, snapshot.Clock.Night = 1, "00:00", false, true
+		snapshot.Turn = 1
+		orders := reconOrders(strategy.planRecon(snapshot, memory, map[string]bool{}))
+		if len(orders) != 1 || strings.HasPrefix(orders[0].AircraftIDs[0], "-ship-") {
+			t.Fatalf("%s：开局第一回合只有岸基水侦上天，实际 %+v", profile, orders)
+		}
+		order := orders[0]
+		if order.TaskID != "" || order.SectorWidth != 120 || len(order.AircraftIDs) != 1 {
+			t.Fatalf("%s：开局的新组应先放一架、120 度扇面、不带 TaskID，实际 %+v", profile, order)
+		}
+		if order.Heading != front[0] && order.Heading != front[1] {
+			t.Fatalf("%s：岸基只搜 %v，实际 %s", profile, front, order.Heading)
+		}
+		if plan := memory.SymmetricRecon[snapshot.GroundAircraft[0].CarrierID]; plan.Day != 1 {
+			t.Fatalf("%s：开局应记下第 1 天的搜索计划，实际 %+v", profile, plan)
+		}
 	}
 }
 

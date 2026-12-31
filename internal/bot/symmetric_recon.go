@@ -8,14 +8,14 @@ import (
 	"generalquarters/internal/game"
 )
 
-// 对称海域的侦察：每支带水侦的舰队每天清晨 04:00 用自己的水侦开一个搜索组，方向按权重抽；
+// 对称海域的侦察：每支带水侦的舰队每天清晨 04:00 作业窗口一开，用自己的水侦开一个搜索组，方向按权重抽；
 // 之后每隔几回合往同一个组里再补一架，组里的飞机各自整备、各自起飞，形成梯次。
-// 岸基水侦只搜正面方向。引擎规定加入搜索组必须同舰队、每舰队最多同时两个组，“每支舰队一个组”正好。
+// 岸基水侦不受作业窗口限制（引擎允许水上飞机基地夜间出动，只是发现率减半）：开局和每天夜里都照常开组、补飞机，
+// 只搜正面方向。引擎规定加入搜索组必须同舰队、每舰队最多同时两个组，“每支舰队一个组”正好。
 const (
-	symmetricReconStart    = "04:00" // 当天开始组织搜索的钟点
-	symmetricReconInterval = 3       // 往搜索组里补一架的间隔（回合）
-	symmetricReconGroupCap = 16      // 一个搜索组里同时最多几架
-	symmetricReconBatch    = 6       // 每次补的水侦数 = 该来源水侦总数 ÷ 这个数向上取整（大编队一次多补几架）
+	symmetricReconInterval = 3  // 往搜索组里补一架的间隔（回合）
+	symmetricReconGroupCap = 16 // 一个搜索组里同时最多几架
+	symmetricReconBatch    = 6  // 每次补的水侦数 = 该来源水侦总数 ÷ 这个数向上取整（大编队一次多补几架）
 )
 
 // SymmetricReconPlan 是一个来源（舰队或基地）当天的搜索计划。
@@ -61,7 +61,7 @@ func symmetricReconHeading(day int, source string, weights map[string]int) strin
 }
 
 func (s *HeuristicStrategy) planSymmetricRecon(snapshot *Snapshot, memory *Memory, used map[string]bool) []game.Order {
-	if snapshot.Clock == nil || snapshot.Clock.Time < symmetricReconStart {
+	if snapshot.Clock == nil {
 		return nil
 	}
 	if memory.SymmetricRecon == nil {
@@ -130,7 +130,7 @@ func (s *HeuristicStrategy) planSymmetricRecon(snapshot *Snapshot, memory *Memor
 	orders := []game.Order{}
 	night := !serviceOpen(snapshot)
 	for _, source := range sources {
-		// 舰载水侦夜里不弹射，等作业开放再组织当天的搜索；岸基水侦夜里照飞。
+		// 舰载水侦夜里不弹射，等作业开放（04:00）再组织当天的搜索；岸基水侦夜里照飞，开局第一回合就上天。
 		if night && !ground[source] {
 			continue
 		}
