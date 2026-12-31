@@ -44,7 +44,7 @@ func (s *HeuristicStrategy) newSymmetricUSCarrierIntent(snapshot *Snapshot, flee
 		if area == "" {
 			area = s.patrolWaypoint(snapshot, 0)
 		}
-		intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+		intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
 			return game.Distance(coord, area)*10 + symmetricUSDanger(snapshot, coord)
 		})
 		return intent
@@ -62,7 +62,7 @@ func (s *HeuristicStrategy) newSymmetricUSCarrierIntent(snapshot *Snapshot, flee
 		intent.Kind = movementWithdraw
 		desired = radius
 	}
-	intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+	intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
 		return absInt(game.Distance(coord, contact.coord)-desired)*16 + symmetricUSDanger(snapshot, coord)
 	})
 	return intent
@@ -77,7 +77,7 @@ func (s *HeuristicStrategy) newSymmetricUSSurfaceIntent(snapshot *Snapshot, flee
 		if area == "" {
 			area = s.patrolWaypoint(snapshot, 0)
 		}
-		intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+		intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
 			return game.Distance(coord, area)*8 + symmetricUSDanger(snapshot, coord)
 		})
 		return intent
@@ -86,7 +86,7 @@ func (s *HeuristicStrategy) newSymmetricUSSurfaceIntent(snapshot *Snapshot, flee
 	if nightOps(snapshot) {
 		desired = 2
 	}
-	intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+	intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
 		return absInt(game.Distance(coord, contact.coord)-desired)*12 + symmetricUSDanger(snapshot, coord)/2
 	})
 	return intent

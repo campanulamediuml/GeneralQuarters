@@ -268,10 +268,11 @@ func profileByName(name string) (Profile, error) {
 			PatrolAreas:    map[string][]string{"B": {"1519", "1915", "1818", "1618"}},
 			ObjectiveAreas: map[string]string{"B": symmetricJapanObjectiveCoord},
 			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+			// 任务区要填开阔水面：Bot 不把浅滩当目的地，填了也只能停在旁边。
 			FleetAssignments: map[string]FleetAssignment{
 				"B-CV1":   {Role: "main", Area: "1519", SearchCenter: "2526", Objective: symmetricJapanObjectiveCoord},
 				"B-CV2":   {Role: "main", Area: "1915", SearchCenter: "2625", Objective: symmetricJapanObjectiveCoord},
-				"B-SF":    {Role: "surface", Area: "1818", SearchCenter: "2525", Objective: symmetricJapanObjectiveCoord},
+				"B-SF":    {Role: "surface", Area: "1718", SearchCenter: "2525", Objective: symmetricJapanObjectiveCoord},
 				"B-TORP":  {Role: "surface", Area: "2018", SearchCenter: "2626", Objective: symmetricJapanObjectiveCoord},
 				"B-TORP2": {Role: "surface", Area: "1820", SearchCenter: "2726", Objective: symmetricJapanObjectiveCoord},
 				"B-TORP3": {Role: "surface", Area: "1618", SearchCenter: "2526", Objective: symmetricJapanObjectiveCoord},
@@ -289,9 +290,11 @@ func profileByName(name string) (Profile, error) {
 			PatrolAreas:    map[string][]string{"A": {"2522", "2226", "2323", "2426"}},
 			ObjectiveAreas: map[string]string{"A": symmetricUSObjectiveCoord},
 			TargetValues:   map[string]int{"carrier": 120, "battleship": 60, "heavy_cruiser": 35},
+			// 每支战斗舰队都要有任务区：没有的会在四个巡逻点之间轮换，相隔 5–8 格、每 8 回合换一个，走到半路就掉头。
 			FleetAssignments: map[string]FleetAssignment{
 				"A-CV1": {Role: "main", Area: "2522", SearchCenter: "1515", Objective: symmetricUSObjectiveCoord},
 				"A-CV2": {Role: "main", Area: "2226", SearchCenter: "1616", Objective: symmetricUSObjectiveCoord},
+				"A-BB1": {Role: "surface", Area: "2424", SearchCenter: "1515", Objective: symmetricUSObjectiveCoord},
 				"A-TR1": {Role: "transport", Area: symmetricUSObjectiveCoord, Objective: symmetricUSObjectiveCoord},
 				"A-TR2": {Role: "transport", Area: symmetricUSObjectiveCoord, Objective: symmetricUSObjectiveCoord},
 			},

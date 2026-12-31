@@ -71,6 +71,36 @@ func TestSymmetricUSCarrierClosesShortRangeByDayAndWithdrawsAtNight(t *testing.T
 	}
 }
 
+func TestSymmetricUSSurfaceGroupHoldsOneAreaWithoutContact(t *testing.T) {
+	strategy := symmetricUSStrategy(t)
+	area := strategy.assignment("A-BB1").Area
+	if area == "" {
+		t.Fatal("TG58.7 没有任务区：没有任务区的舰队会在四个巡逻点之间轮换，相隔 5–8 格，走到半路就掉头")
+	}
+	for _, cell := range snapshotFromEngineState(symmetricJapanState(t), "A").Map.Cells {
+		if cell.Coord == area {
+			t.Fatalf("TG58.7 的任务区 %s 是%s，舰队到不了，只会在旁边打转", area, cell.Terrain)
+		}
+	}
+	snapshot := symmetricJapanSnapshot("A")
+	battleship := game.Unit{ID: "bb", Type: "BB", FleetID: "A-BB1", Faction: "A", Coord: area}
+	snapshot.Fleets = []game.FleetGroup{{ID: "bb", FleetID: "A-BB1", Faction: "A", Coord: area, Members: []game.Unit{battleship}}}
+	memory := symmetricJapanMemory()
+	// 跨过巡逻点 8 回合一次的轮换边界；从第二回合起上一回合的目的地就是脚下这格，这正是原来被逼走的时刻。
+	for _, turn := range []int{20, 28, 36, 44} {
+		snapshot.Turn = turn
+		orders := strategy.planMovement(snapshot, memory)
+		if intent := memory.Movements["A-BB1"]; intent.Destination != area {
+			t.Fatalf("第 %d 回合 TG58.7 没有接触时应守着自己的任务区 %s，实际目的地 %s", turn, area, intent.Destination)
+		}
+		for _, order := range orders {
+			if order.Type == "SET_AUTO_NAV" {
+				t.Fatalf("守在任务区的 TG58.7 不应再下航行命令：%+v", order)
+			}
+		}
+	}
+}
+
 func TestSymmetricUSTransportWaitsForLateCommitWindow(t *testing.T) {
 	strategy := symmetricUSStrategy(t)
 	snapshot := symmetricJapanSnapshot("A")

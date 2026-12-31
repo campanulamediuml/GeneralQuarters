@@ -144,6 +144,32 @@ func TestSymmetricJapanSurfaceGroupAttacksAtNightAndScreensAtDawn(t *testing.T) 
 	}
 }
 
+func TestSymmetricJapanSurfaceGroupStaysInItsAreaWithoutContact(t *testing.T) {
+	strategy := symmetricJapanStrategy(t)
+	area := strategy.assignment("B-SF").Area
+	for _, cell := range snapshotFromEngineState(symmetricJapanState(t), "B").Map.Cells {
+		if cell.Coord == area {
+			t.Fatalf("战列舰队的任务区 %s 是%s，舰队到不了，只会在旁边打转", area, cell.Terrain)
+		}
+	}
+	snapshot := symmetricJapanSnapshot("B")
+	battleship := game.Unit{ID: "bb", Type: "BB", FleetID: "B-SF", Faction: "B", Coord: area}
+	snapshot.Fleets = []game.FleetGroup{{ID: "bb", FleetID: "B-SF", Faction: "B", Coord: area, Members: []game.Unit{battleship}}}
+	memory := symmetricJapanMemory()
+	// 对称海域的意图每回合重算：第二次起上一回合的目的地就是脚下这格，这正是原来被逼走的时刻。
+	for turn := 0; turn < 3; turn++ {
+		orders := strategy.planMovement(snapshot, memory)
+		if intent := memory.Movements["B-SF"]; intent.Destination != area {
+			t.Fatalf("水面编队到达任务区后应留下待机，不该被逼到相邻格：%+v", intent)
+		}
+		for _, order := range orders {
+			if order.Type == "SET_AUTO_NAV" {
+				t.Fatalf("留在任务区的舰队不应再下航行命令：%+v", order)
+			}
+		}
+	}
+}
+
 func TestSymmetricJapanTransportGoesDirectlyToCentralNorthIsland(t *testing.T) {
 	strategy := symmetricJapanStrategy(t)
 	snapshot := symmetricJapanSnapshot("B")

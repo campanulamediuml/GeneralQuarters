@@ -1052,7 +1052,20 @@ func coverRadiusForFleet(snapshot *Snapshot, fleetID string) int {
 	return maxInt(0, radius)
 }
 
+// scoredMovementDestination 在舰队 6 格内挑评分最低的格子作为目的地，并给刚到达的位置加 10 分：
+// 舰队到了上一回合选定的位置就不留原地，巡逻的舰队因此继续机动，不停在一点上。
 func (s *HeuristicStrategy) scoredMovementDestination(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent, score func(string) int) string {
+	return s.scoredMovementDestinationWithArrivalPenalty(snapshot, fleet, previous, score, 10)
+}
+
+// scoredMovementDestinationHolding 与 scoredMovementDestination 相同，但舰队到达后允许留在原地。
+// 每回合都重算的意图必须用它：带着到达惩罚的话，舰队一到达就被逼到相邻格，下一回合最优的又是刚离开的那格，
+// 于是整局在两个格子之间来回（对称海域的水面编队曾在任务区旁边这样打转）。
+func (s *HeuristicStrategy) scoredMovementDestinationHolding(snapshot *Snapshot, fleet game.FleetGroup, score func(string) int) string {
+	return s.scoredMovementDestinationWithArrivalPenalty(snapshot, fleet, MovementIntent{}, score, 0)
+}
+
+func (s *HeuristicStrategy) scoredMovementDestinationWithArrivalPenalty(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent, score func(string) int, arrivalPenalty int) string {
 	best, bestScore := fleet.Coord, int(^uint(0)>>1)
 	carrier, _, _ := fleetRole(fleet)
 	airfields := map[string]bool{}
@@ -1070,8 +1083,8 @@ func (s *HeuristicStrategy) scoredMovementDestination(snapshot *Snapshot, fleet 
 		if carrier {
 			candidateScore += carrierDeckPenalty(snapshot, fleet, coord)
 		}
-		if coord == fleet.Coord && fleet.Coord == previous.Destination {
-			candidateScore += 10
+		if arrivalPenalty != 0 && coord == fleet.Coord && fleet.Coord == previous.Destination {
+			candidateScore += arrivalPenalty
 		}
 		if candidateScore < bestScore || (candidateScore == bestScore && coord < best) {
 			best, bestScore = coord, candidateScore

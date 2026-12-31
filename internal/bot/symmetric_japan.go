@@ -87,7 +87,7 @@ func (s *HeuristicStrategy) newSymmetricJapanCarrierIntent(snapshot *Snapshot, f
 		if area == "" {
 			area = s.patrolWaypoint(snapshot, 0)
 		}
-		intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+		intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
 			return game.Distance(coord, area)*10 + symmetricJapanDanger(snapshot, coord)
 		})
 		return intent
@@ -103,7 +103,7 @@ func (s *HeuristicStrategy) newSymmetricJapanCarrierIntent(snapshot *Snapshot, f
 	} else if game.Distance(fleet.Coord, contact.coord) < 10 {
 		intent.Kind = movementWithdraw
 	}
-	intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+	intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
 		return absInt(game.Distance(coord, contact.coord)-desired)*16 + symmetricJapanDanger(snapshot, coord)
 	})
 	return intent
@@ -114,7 +114,7 @@ func (s *HeuristicStrategy) newSymmetricJapanSurfaceIntent(snapshot *Snapshot, f
 	intent := MovementIntent{Kind: movementDayScreen, ReplanTurn: snapshot.Turn + 1, TargetFleetID: contact.id}
 	if contact.id == "" {
 		intent.Kind = movementPatrol
-		intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+		intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
 			return game.Distance(coord, s.assignment(fleet.FleetID).Area)*8 + symmetricJapanDanger(snapshot, coord)
 		})
 		return intent
@@ -128,7 +128,7 @@ func (s *HeuristicStrategy) newSymmetricJapanSurfaceIntent(snapshot *Snapshot, f
 			desired = symmetricJapanSurfaceDay
 		}
 	}
-	intent.Destination = s.scoredMovementDestination(snapshot, fleet, previous, func(coord string) int {
+	intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
 		return absInt(game.Distance(coord, contact.coord)-desired)*14 + symmetricJapanDanger(snapshot, coord)/2
 	})
 	return intent
