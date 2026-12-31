@@ -417,6 +417,8 @@ func (s *HeuristicStrategy) planCarrierStrikes(snapshot *Snapshot, used map[stri
 	orders := []game.Order{}
 	fleetByCarrier := carrierFleets(snapshot)
 	candidates := []carrierStrikeCandidate{}
+	// 对称海域日军的航母队走“整队集结、一轮放出”，循环里只收进来，循环后一起处理。
+	saturation := []game.FleetGroup{}
 	for _, own := range snapshot.OwnFleets() {
 		available := []game.AirUnit{}
 		for _, carrier := range snapshot.Aviation.Carriers {
@@ -436,6 +438,10 @@ func (s *HeuristicStrategy) planCarrierStrikes(snapshot *Snapshot, used map[stri
 		}
 		// 强制撤离中的舰队不能再给甲板/机库里的算子派任务（引擎会拒），和其他战区的 bot 一样直接跳过。
 		if _, _, withdrawing := fleetRole(own); withdrawing {
+			continue
+		}
+		if s.symmetricJapan() && role == "main" {
+			saturation = append(saturation, own)
 			continue
 		}
 		hold := s.holdsAirfieldStrikes(snapshot, memory, own, role)
@@ -493,6 +499,7 @@ func (s *HeuristicStrategy) planCarrierStrikes(snapshot *Snapshot, used map[stri
 		}
 		candidates = append(candidates, carrierStrikeCandidate{fleet: own, aircraft: available, target: target, coordinated: coordinated})
 	}
+	orders = append(orders, s.planSymmetricJapanSaturation(snapshot, used, memory, saturation)...)
 	prepared := []preparedCarrierStrike{}
 	for _, candidate := range candidates {
 		if item, ok := s.prepareCarrierStrike(snapshot, candidate); ok {
@@ -657,10 +664,6 @@ func (s *HeuristicStrategy) prepareCarrierStrike(snapshot *Snapshot, candidate c
 	minimum := s.profile.MinimumStrike
 	if target.supplyClearance {
 		minimum = 2
-	}
-	if s.symmetricJapan() && symmetricJapanConfirmedCarrier(target) {
-		// 确认了航母就直接开始准备：手里有 4 架航程够的就先出，不等凑够 8 架。
-		minimum = symmetricJapanConfirmedCarrierMinimum
 	}
 	if s.marianasHistoricalJapanSnapshot(snapshot) && marianasJapanEmergencyTarget(snapshot, target) {
 		minimum = 1

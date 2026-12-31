@@ -12,8 +12,8 @@ const (
 	// 每天上午都要从 18 格外走回来，观战里看着就是一直在远离美军。
 	symmetricJapanDayStandoff   = 10
 	symmetricJapanNightStandoff = 12
-	// symmetricJapanConfirmedCarrierMinimum 是确认了航母（3 级以上、带航母标签）时凑一波的门槛：
-	// 战机不等人，有 4 架航程够的就先出，不再等凑够 8 架。
+	// symmetricJapanConfirmedCarrierMinimum 是集结完毕的编队打确认航母（3 级以上、带航母标签）时
+	// 最少要有的攻击机数：确认了航母 4 架就值得出，普通目标照旧要凑够 8 架。
 	symmetricJapanConfirmedCarrierMinimum = 4
 	symmetricJapanSurfaceDay              = 8
 	// symmetricJapanSurfaceCharge 是水面编队“贴脸”的距离：目标进了这个范围就直接撞进它所在的格子开打，白天也一样。

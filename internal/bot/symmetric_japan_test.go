@@ -563,32 +563,3 @@ func TestSymmetricBotsRunFullMatchWithNewOrderOfBattle(t *testing.T) {
 		t.Fatalf("缺少对称海域美军策略说明：%q", usMemory.Rationale)
 	}
 }
-
-// 确认了航母就直接开始准备：手里有 4 架航程够的攻击机就出波，不再等凑够 8 架；普通目标照旧要 8 架。
-func TestSymmetricJapanConfirmedCarrierLaunchesWithFourAircraft(t *testing.T) {
-	strategy := symmetricJapanStrategy(t)
-	snapshot := symmetricJapanSnapshot("B")
-	carrier := game.Unit{ID: "cv", Type: "CV", FleetID: "B-CV1", Faction: "B", Coord: "2020"}
-	fleet := game.FleetGroup{ID: "cv", FleetID: "B-CV1", Faction: "B", Coord: "2020", Members: []game.Unit{carrier}}
-	status := game.CarrierAirStatus{UnitID: "cv", DeckLength: 10}
-	for n := 0; n < 4; n++ {
-		status.Aircraft = append(status.Aircraft, game.AirUnit{AircraftState: game.AircraftState{ID: fmt.Sprintf("cv-b6n-x%d", n), DefinitionID: "b6n", Faction: "B", Kind: "torpedo_bomber", Status: "hangar", BaseRange: 23}, CarrierID: "cv", LoadoutOptions: []game.LoadoutOption{{ID: game.LoadoutTorpedoTank}}})
-	}
-	snapshot.Fleets = []game.FleetGroup{fleet}
-	snapshot.Aviation.Carriers = []game.CarrierAirStatus{status}
-	if game.Distance("2020", "2625") > strategy.fleetStrikeRadius(snapshot, "B-CV1") {
-		t.Fatalf("测试前提：目标应在打击半径内，距离 %d、半径 %d", game.Distance("2020", "2625"), strategy.fleetStrikeRadius(snapshot, "B-CV1"))
-	}
-	candidate := carrierStrikeCandidate{fleet: fleet, aircraft: status.Aircraft, target: strikeTarget{fleet: game.FleetGroup{FleetID: "A-CV", Faction: "A", Coord: "2725", ContactLevel: 3, ContactCapitals: []string{"carrier"}}}}
-	if _, ok := strategy.prepareCarrierStrike(snapshot, candidate); !ok {
-		t.Fatal("确认了航母，手里 4 架航程够的就该直接开始准备")
-	}
-	// 只是战列舰队、或航母还没确认（2 级看不出舰型）：仍要凑够 8 架。
-	for _, capitals := range [][]string{{"battleship"}, nil} {
-		candidate.target.fleet.ContactCapitals = capitals
-		candidate.target.fleet.ContactLevel = 2
-		if _, ok := strategy.prepareCarrierStrike(snapshot, candidate); ok {
-			t.Fatalf("普通目标不足 8 架不该出波：%v", capitals)
-		}
-	}
-}

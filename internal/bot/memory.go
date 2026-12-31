@@ -151,7 +151,9 @@ type Memory struct {
 	MarianasHistoricalJapan *MarianasHistoricalJapanState `json:"marianas_historical_japan,omitempty"`
 	MarianasHistoricalUS    *MarianasHistoricalUSState    `json:"marianas_historical_us,omitempty"`
 	SymmetricRecon          map[string]SymmetricReconPlan `json:"symmetric_recon,omitempty"`
-	Rationale               string                        `json:"rationale,omitempty"`
+	// SymmetricJapanSaturationWait 记对称海域日军每支航母队集结完毕后等另一支的回合数（舰队 ID → 回合数）。
+	SymmetricJapanSaturationWait map[string]int `json:"symmetric_japan_saturation_wait,omitempty"`
+	Rationale                    string         `json:"rationale,omitempty"`
 }
 
 func loadMemory(stateDir string) (*Memory, error) {
