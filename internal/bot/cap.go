@@ -17,13 +17,13 @@ const capRelays = 2
 // capReturnMargin 是 CAP 返航回母舰上空要留的航程，站班续航按扣掉它之后算。
 const capReturnMargin = 2
 
-// 对称海域美军的 CAP 倾向：平时每艘航母 6 架，侦察确认了日军航母就加到 9 架；
-// 发现日军大机群时所有战斗机紧急升空，每艘航母随机留 1–2 架不升。
+// 对称海域美军的 CAP 倾向：平时每艘航母 6 架、一次放满（不分批轮换，落地几架补几架）；
+// 侦察确认了日军航母就加到 9 架；日军的攻击编队（5 架以上）进 8 格就放到每艘 10 架——
+// 每艘航母留 1 架，其余全部紧急升空。
 const (
 	symmetricUSCAPAlertPerCarrier = 9
-	symmetricUSEmergencyKeepMin   = 1
-	symmetricUSEmergencyKeepMax   = 2
-	// symmetricUSAlertRadius 是“大机群靠近到几格就全军升空”的距离。
+	symmetricUSEmergencyKeep      = 1
+	// symmetricUSAlertRadius 是“日军攻击编队靠近到几格就全军升空”的距离。
 	symmetricUSAlertRadius = 8
 )
 
@@ -141,11 +141,20 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 		emergency := false
 		if (s.symmetricJapan() || s.symmetricUS()) && s.assignment(fleetID).Role == "main" {
 			coord := marianasUSFleetCoord(snapshot, fleetID)
-			// 对称海域美军：侦察确认了日军航母就加强 CAP；发现大机群靠近则全军紧急升空（见下面）。
+			incoming := false
+			if coord != "" {
+				// 对称海域美军只认日军的攻击编队（5 架以上），侦察机组再大也不算；日军沿用大机群的口径。
+				if s.symmetricUS() {
+					incoming = symmetricUSIncomingRaid(snapshot, coord, symmetricUSAlertRadius)
+				} else {
+					incoming = marianasUSIncomingAir(snapshot, coord, symmetricUSAlertRadius)
+				}
+			}
+			// 对称海域美军：侦察确认了日军航母就加强 CAP；日军攻击编队靠近则全军紧急升空（见下面）。
 			if s.symmetricUS() && symmetricUSCarrierContactConfirmed(snapshot) {
 				desired = carrierCounts[fleetID] * symmetricUSCAPAlertPerCarrier
 			}
-			if coord != "" && marianasUSIncomingAir(snapshot, coord, symmetricUSAlertRadius) {
+			if incoming {
 				if s.symmetricUS() {
 					emergency = true
 				} else {
@@ -166,7 +175,7 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 			desired = 0
 		}
 		if emergency {
-			// 大机群压境：不等轮换，能飞的战斗机全部升空，每艘航母随机留 1–2 架。
+			// 日军攻击编队压境：不等轮换，能飞的战斗机全部升空，每艘航母留 1 架。
 			// 紧急升空的这批不开自动循环——落地就落地，回来再按平时的节奏重新排班。
 			if surge := s.symmetricUSEmergencyCAP(snapshot, groups, fleetID, used); len(surge) > 0 {
 				orders = append(orders,
@@ -182,9 +191,14 @@ func (s *HeuristicStrategy) planCAP(snapshot *Snapshot, used map[string]bool) []
 			continue
 		}
 		missing := desired - watch.onStation - watch.upSoon
+		// 对称海域美军一次放满、落地几架补几架，不分批轮换；已经有一批在升空途中时先等它上天。
+		due, relays := watch.relayDue(), capRelays
+		if s.symmetricUS() {
+			due, relays = watch.upSoon == 0, 1
+		}
 		budget := 0
-		if missing > 0 && watch.relayDue() {
-			budget = minInt(missing, (desired+capRelays-1)/capRelays)
+		if missing > 0 && due {
+			budget = minInt(missing, (desired+relays-1)/relays)
 		}
 		// 降落中和已落地的 CAP：该接班的留着循环，落地后自己重新整备升空或由 Bot 打开循环放行；
 		// 不该接班的关掉循环按在机库，免得它们和另一批同时落地、同时升空。
@@ -352,8 +366,22 @@ func symmetricUSCarrierContactConfirmed(snapshot *Snapshot) bool {
 	return false
 }
 
-// symmetricUSEmergencyCAP 挑出这支舰队紧急升空的战斗机：所有可派出的都上，每艘航母随机留 1–2 架。
-// “随机”用回合数做种子，同一回合重复规划结果不变。
+// symmetricUSIncomingRaid 判断有没有日军的攻击编队（中到大，5 架以上）开进 radius 格：这是美军全军
+// 升空的信号。侦察机组、返航中的不算——日军的水侦组常有十几架，开到美军 8 格内也不是来打的。
+func symmetricUSIncomingRaid(snapshot *Snapshot, coord string, radius int) bool {
+	for _, contact := range coralUSEnemyAirContacts(snapshot) {
+		if contact.Returning || contact.Kind != "attack" || game.Distance(contact.Coord, coord) > radius {
+			continue
+		}
+		if contact.SizeBand == game.AirSizeMedium || contact.SizeBand == game.AirSizeLarge || contact.Count >= 5 {
+			return true
+		}
+	}
+	return false
+}
+
+// symmetricUSEmergencyCAP 挑出这支舰队紧急升空的战斗机：所有可派出的都上，每艘航母留 symmetricUSEmergencyKeep 架。
+// 留下的按编好序取前几架，同一份快照重复规划结果不变。
 func (s *HeuristicStrategy) symmetricUSEmergencyCAP(snapshot *Snapshot, groups map[capKey][]game.AirUnit, fleetID string, used map[string]bool) []string {
 	byCarrier := map[string][]game.AirUnit{}
 	for key, aircraft := range groups {
@@ -369,31 +397,19 @@ func (s *HeuristicStrategy) symmetricUSEmergencyCAP(snapshot *Snapshot, groups m
 		carrierIDs = append(carrierIDs, carrierID)
 	}
 	sort.Strings(carrierIDs)
-	seed := snapshot.Turn
-	pick := func(n int) int {
-		seed = (seed*1103515245 + 12345) & 0x7fffffff
-		return seed % n
-	}
 	ids := []string{}
 	for _, carrierID := range carrierIDs {
 		aircraft := byCarrier[carrierID]
 		sort.Slice(aircraft, func(i, j int) bool { return aircraft[i].ID < aircraft[j].ID })
-		keep := symmetricUSEmergencyKeepMin
-		if len(aircraft) > symmetricUSEmergencyKeepMax && pick(2) == 1 {
-			keep = symmetricUSEmergencyKeepMax
+		keep := minInt(symmetricUSEmergencyKeep, len(aircraft))
+		for _, item := range aircraft[:keep] {
+			// 留下的不开循环、也不留给打击编队——它就是这艘航母这一回合的后备。
+			used[item.ID] = true
 		}
-		for len(aircraft) > 0 && keep > 0 {
-			index := pick(len(aircraft))
-			// 留下的那架不开循环、也不留给打击编队——它就是这艘航母这一回合的后备。
-			used[aircraft[index].ID] = true
-			aircraft = append(aircraft[:index], aircraft[index+1:]...)
-			keep--
-		}
-		for _, item := range aircraft {
+		for _, item := range aircraft[keep:] {
 			ids = append(ids, item.ID)
 		}
 	}
-	sort.Strings(ids)
 	return ids
 }
 
