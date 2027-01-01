@@ -71,6 +71,82 @@ func TestSymmetricUSCarrierClosesShortRangeByDayAndWithdrawsAtNight(t *testing.T
 	}
 }
 
+func TestSymmetricUSCarrierDangerOnlyCountsInsideSafeDistanceByDay(t *testing.T) {
+	snapshot := symmetricJapanSnapshot("A")
+	surface := game.FleetGroup{FleetID: "B-SF", Faction: "B", Coord: "1717", ContactLevel: 3, ContactCapitals: []string{"battleship"}}
+	carriers := game.FleetGroup{FleetID: "B-CV1", Faction: "B", Coord: "1717", ContactLevel: 4, ContactCapitals: []string{"carrier"}}
+	snapshot.Fleets = []game.FleetGroup{surface, carriers}
+	at := func(distance int) string {
+		for row := 1; row <= snapshot.Map.Rows; row++ {
+			for col := 1; col <= snapshot.Map.Cols; col++ {
+				if coord := game.Coord(row, col); game.Distance(coord, "1717") == distance {
+					return coord
+				}
+			}
+		}
+		t.Fatalf("找不到离 1717 恰好 %d 格的格子", distance)
+		return ""
+	}
+	// 白天：水面战只在同一格打，3 格安全距离之外不扣分，之内每近一格都扣；航母接触不算在这里。
+	if got := symmetricUSCarrierDanger(snapshot, at(3)); got != 0 {
+		t.Fatalf("白天离日军水面编队 3 格应算安全，实际扣 %d 分", got)
+	}
+	if got := symmetricUSCarrierDanger(snapshot, at(2)); got != 500 {
+		t.Fatalf("白天离日军水面编队 2 格应扣 500 分，实际 %d", got)
+	}
+	// 夜里照旧躲远：航母要回撤，7 格内都算近。
+	snapshot.Clock.Night = true
+	if got := symmetricUSCarrierDanger(snapshot, at(7)); got != 800 {
+		t.Fatalf("夜里离日军水面编队 7 格应扣 800 分，实际 %d", got)
+	}
+	// TG58.7 的口径没跟着变：白天 3 格仍然算近。
+	snapshot.Clock.Night = false
+	if got := symmetricUSDanger(snapshot, at(3)); got != 500 {
+		t.Fatalf("TG58.7 白天离日军水面编队 3 格应扣 500 分，实际 %d", got)
+	}
+}
+
+func TestSymmetricUSCarrierPressesToSafeDistanceFromSurfaceGroup(t *testing.T) {
+	strategy := symmetricUSStrategy(t)
+	carrier := game.Unit{ID: "cv", Type: "CV", FleetID: "A-CV1", Faction: "A", Coord: "1717"}
+	fleet := game.FleetGroup{ID: "cv", FleetID: "A-CV1", Faction: "A", Coord: "1717", Members: []game.Unit{carrier}}
+	snapshotWith := func(surface game.FleetGroup) *Snapshot {
+		snapshot := symmetricJapanSnapshot("A")
+		snapshot.Aviation.Carriers = []game.CarrierAirStatus{{UnitID: "cv", Aircraft: []game.AirUnit{{AircraftState: game.AircraftState{ID: "sbd", Kind: "dive_bomber", BaseRange: 14, AntiShip: 2}, CarrierID: "cv"}}}}
+		snapshot.Fleets = []game.FleetGroup{fleet, surface}
+		return snapshot
+	}
+	far := game.FleetGroup{FleetID: "B-SF", Faction: "B", Coord: "1111", ContactLevel: 3, ContactCapitals: []string{"battleship"}}
+	// 白天、日军水面编队在打击半径之外：压到安全距离为止，不是停在打击圈边缘。
+	intent := strategy.newSymmetricUSCarrierIntent(snapshotWith(far), fleet, MovementIntent{}, nil)
+	if intent.Kind != movementApproach || intent.TargetFleetID != "B-SF" {
+		t.Fatalf("手里只有日军水面编队时应朝它压过去，实际 %+v", intent)
+	}
+	if distance := game.Distance(intent.Destination, far.Coord); distance != symmetricUSSurfaceSafeDistance {
+		t.Fatalf("白天目的地 %s 离日军水面编队 %d 格，应压到 %d 格安全距离", intent.Destination, distance, symmetricUSSurfaceSafeDistance)
+	}
+	// 水面编队贴到 2 格：退回安全距离，而不是像对航母那样一路退到打击半径之外。
+	near := far
+	near.Coord = "1516"
+	if distance := game.Distance(near.Coord, fleet.Coord); distance >= symmetricUSSurfaceSafeDistance {
+		t.Fatalf("夹具不对：日军水面编队应在 %d 格之内，实际 %d 格", symmetricUSSurfaceSafeDistance, distance)
+	}
+	intent = strategy.newSymmetricUSCarrierIntent(snapshotWith(near), fleet, MovementIntent{}, nil)
+	if intent.Kind == movementWithdraw {
+		t.Fatalf("日军水面编队贴近时不应像对航母那样后撤，实际 %+v", intent)
+	}
+	if distance := game.Distance(intent.Destination, near.Coord); distance < symmetricUSSurfaceSafeDistance {
+		t.Fatalf("目的地 %s 离日军水面编队只有 %d 格，不到安全距离", intent.Destination, distance)
+	}
+	// 夜里照旧回撤：一回合只能在附近 6 格里挑目的地，所以看的是明显拉开，而不是一步到位退到 13 格外。
+	nightly := snapshotWith(near)
+	nightly.Clock.Night = true
+	intent = strategy.newSymmetricUSCarrierIntent(nightly, fleet, MovementIntent{}, nil)
+	if distance := game.Distance(intent.Destination, near.Coord); intent.Kind != movementNightWithdraw || distance <= game.Distance(fleet.Coord, near.Coord)+3 {
+		t.Fatalf("夜里应离日军水面编队回撤，实际 %+v（目的地离它 %d 格）", intent, distance)
+	}
+}
+
 func TestSymmetricUSSurfaceGroupHoldsOneAreaWithoutContact(t *testing.T) {
 	strategy := symmetricUSStrategy(t)
 	area := strategy.assignment("A-BB1").Area

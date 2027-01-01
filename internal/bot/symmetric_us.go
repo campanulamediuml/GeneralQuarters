@@ -15,12 +15,16 @@ const (
 	// 日军的下一波可能已经在路上。
 	symmetricUSPairingHold         = 48
 	symmetricUSTransportCommitTurn = 240
+	// symmetricUSSurfaceSafeDistance 是美军航母白天肯贴近日军水面编队的距离：水面战只在同一格打，不同格就安全，
+	// 所以压到 3 格为止，再近才被推开（用户定的数）。夜里照旧躲远，反正夜里要回撤。
+	symmetricUSSurfaceSafeDistance = 3
 )
 
 func (s *HeuristicStrategy) symmetricUS() bool {
 	return s.profile.Campaign == "symmetric_us"
 }
 
+// symmetricUSDanger 估算 TG58.7 停在 coord 会离日军水面编队多近：白天 4 格内、夜里 8 格内每近一格都扣分。
 func symmetricUSDanger(snapshot *Snapshot, coord string) int {
 	score := 0
 	for _, contact := range snapshot.Contacts() {
@@ -41,9 +45,30 @@ func symmetricUSDanger(snapshot *Snapshot, coord string) int {
 	return score
 }
 
+// symmetricUSCarrierDanger 同上，但是美军航母的口径：白天只在安全距离之内才扣分，夜里和 TG58.7 一样躲远。
+func symmetricUSCarrierDanger(snapshot *Snapshot, coord string) int {
+	score := 0
+	for _, contact := range snapshot.Contacts() {
+		if !symmetricJapanFreshContact(contact) || fleetHasCarrierContact(contact) {
+			continue
+		}
+		distance := game.Distance(coord, contact.Coord)
+		radius, weight := symmetricUSSurfaceSafeDistance, 500
+		if nightOps(snapshot) {
+			radius, weight = 8, 800
+		}
+		if distance < radius {
+			score += (radius - distance) * weight
+		}
+	}
+	return score
+}
+
 func (s *HeuristicStrategy) newSymmetricUSCarrierIntent(snapshot *Snapshot, fleet game.FleetGroup, previous MovementIntent, memory *Memory) MovementIntent {
 	contact := bestSymmetricJapanContact(snapshot, fleet.Coord, true)
-	if contact.id == "" {
+	// 手里没有日军航母的新鲜接触时，目标是日军水面编队：对它只要保持安全距离，不必停在打击圈边缘。
+	surface := contact.id == ""
+	if surface {
 		contact = bestSymmetricJapanContact(snapshot, fleet.Coord, false)
 	}
 	intent := MovementIntent{Kind: movementPatrol, ReplanTurn: snapshot.Turn + 1, TargetFleetID: contact.id}
@@ -61,7 +86,7 @@ func (s *HeuristicStrategy) newSymmetricUSCarrierIntent(snapshot *Snapshot, flee
 			area = s.patrolWaypoint(snapshot, 0)
 		}
 		intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
-			return game.Distance(coord, area)*10 + symmetricUSDanger(snapshot, coord) + pairing(coord)
+			return game.Distance(coord, area)*10 + symmetricUSCarrierDanger(snapshot, coord) + pairing(coord)
 		})
 		return intent
 	}
@@ -72,6 +97,12 @@ func (s *HeuristicStrategy) newSymmetricUSCarrierIntent(snapshot *Snapshot, flee
 	if nightOps(snapshot) {
 		intent.Kind = movementNightWithdraw
 		desired = maxInt(symmetricUSNightStandoff, radius+5)
+	} else if surface {
+		// 水面战只在同一格打：对日军水面编队压到安全距离即可，不用像对航母那样停在打击圈边缘。
+		desired = symmetricUSSurfaceSafeDistance
+		if distance > desired {
+			intent.Kind = movementApproach
+		}
 	} else if distance > radius {
 		intent.Kind = movementApproach
 	} else if distance < 4 {
@@ -79,7 +110,7 @@ func (s *HeuristicStrategy) newSymmetricUSCarrierIntent(snapshot *Snapshot, flee
 		desired = radius
 	}
 	intent.Destination = s.scoredMovementDestinationHolding(snapshot, fleet, func(coord string) int {
-		return absInt(game.Distance(coord, contact.coord)-desired)*16 + symmetricUSDanger(snapshot, coord) + pairing(coord)
+		return absInt(game.Distance(coord, contact.coord)-desired)*16 + symmetricUSCarrierDanger(snapshot, coord) + pairing(coord)
 	})
 	return intent
 }
