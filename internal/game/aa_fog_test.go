@@ -25,8 +25,8 @@ func TestDefenderNeverSeesRealAAHits(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		plane := &AirUnit{AircraftState: AircraftState{
 			ID: "jp-raider-" + string(rune('a'+i)), Faction: "B", Kind: "dive_bomber", Model: "D3A",
-			Status: "attack", Engaged: true, Strength: 3, AntiShip: 4, AirCombat: 1, Loadout: LoadoutBomb,
-			TaskID: "jp-raid", TaskKind: "attack", Coord: "0807", OriginCoord: origin.Coord,
+			Status: "attack", Engaged: true, Striking: true, Strength: 3, AntiShip: 4, AirCombat: 1, Loadout: LoadoutBomb,
+			TaskID: "jp-raid", TaskKind: "attack", Coord: "0808", OriginCoord: origin.Coord,
 			RemainingRange: 20, MaxRange: 20, TargetCoord: target.Coord, TargetFleetID: FleetKey(target),
 		}, CarrierID: origin.ID}
 		state.Aircraft[plane.ID] = plane

@@ -248,9 +248,88 @@ func tryEngage(state *State, source Aircraft, coord string) []EngineEvent {
 	for _, attacker := range attacks {
 		core := attacker.Core()
 		core.Engaged = true
+		core.Striking = false
 		core.OpportunityAttack = false
 		core.TargetFleetID = fleetID
 		core.TargetCoord = fleetCoord
 	}
-	return []EngineEvent{{Type: "attack_engaged", Audience: aircraft.Faction, Text: fmt.Sprintf("%s编队在%s搜索并接敌成功（%.0f%%），敌方在%s，下回合进入目标上空发起空袭", formationLabelFor(attacks), coord, chance, fleetCoord)}}
+	return []EngineEvent{{Type: "attack_engaged", Audience: aircraft.Faction, Text: fmt.Sprintf("%s编队在%s搜索并接敌成功（%.0f%%），敌方在%s，下回合进入目标上空", formationLabelFor(attacks), coord, chance, fleetCoord)}}
+}
+
+// strikeApproach 让上回合接敌成功的打击编队进入目标上空：还没到目标格的算子挪过去，各消耗 1 点航程。
+// 返回是否有算子挪动过——挪动了就要等到下一回合才发起空袭（规则书 11.2）；
+// 接敌时就已经在目标上空的（同格接敌、打的是固定机场）返回 false，当回合直接空袭。
+func strikeApproach(cores []*AircraftState) bool {
+	entered := false
+	for _, core := range cores {
+		if core == nil || core.Status != "attack" || core.Returning || core.TargetCoord == "" {
+			continue
+		}
+		if core.Coord == core.TargetCoord {
+			continue
+		}
+		core.Coord = core.TargetCoord
+		core.Spend(1)
+		entered = true
+	}
+	if entered {
+		for _, core := range cores {
+			if core != nil && core.Status == "attack" && !core.Returning {
+				core.Striking = true
+			}
+		}
+	}
+	return entered
+}
+
+// strikeFuelBurn 是空袭本身的开销：发起空袭的那一回合编队不再移动，每个参战算子消耗 1 点航程（规则书 11.2）。
+// 参战条件和 resolveAirStrike 收集攻击方的一致。
+func strikeFuelBurn(cores []*AircraftState) {
+	for _, core := range cores {
+		if core == nil || core.Status != "attack" || core.Returning {
+			continue
+		}
+		if core.Coord != core.TargetCoord && !core.Engaged {
+			continue
+		}
+		core.Spend(1)
+	}
+}
+
+// trackEngagedTarget 在已接敌的编队进入目标上空之前，按最新情报校正一次目标舰队的位置：
+// 接敌发生在回合的飞行推进阶段，敌舰在同回合稍后的移动阶段还可能挪一格。
+// 只挪坐标，不动接敌状态（retargetStrikeToContact 会清掉 Engaged，这里不能用它）。
+func trackEngagedTarget(state *State, faction string, cores []*AircraftState) []EngineEvent {
+	lead := firstCore(cores)
+	if lead == nil || lead.TargetFleetID == "" {
+		return nil
+	}
+	coord, ok := strikeableContactCoord(*state, faction, lead.TargetFleetID)
+	if !ok || coord == lead.TargetCoord {
+		return nil
+	}
+	previous := lead.TargetCoord
+	for _, core := range cores {
+		if core != nil {
+			core.TargetCoord = coord
+		}
+	}
+	return []EngineEvent{{Type: "strike_retarget", Audience: faction, Text: fmt.Sprintf("已接敌的打击编队按最新情报把目标从%s改到%s", previous, coord)}}
+}
+
+// disengage 结束接敌状态。Engaged 和 Striking 属于同一轮任务：换任务、召回、无线电改令、落舰、
+// 重新编队或打完之后要一起清掉——只清 Engaged 会留下 Striking，出击预览会把带着它的编队算成
+// “下一回合就空袭”。凡是清 Engaged 的地方都走这里，不要再单独写 Engaged = false。
+func (a *AircraftState) disengage() {
+	a.Engaged = false
+	a.Striking = false
+}
+
+func firstCore(cores []*AircraftState) *AircraftState {
+	for _, core := range cores {
+		if core != nil {
+			return core
+		}
+	}
+	return nil
 }

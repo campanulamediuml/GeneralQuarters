@@ -999,7 +999,7 @@ func clearAirTask(aircraft *AirUnit) {
 	// 接敌标记和搜索状态属于"上一轮任务"：换任务、落舰、重新编队之后必须清掉。
 	// 否则重新出击的编队会带着 Engaged=true 离场，一旦进入 attack 状态就在
 	// 十几格外直接对旧目标结算一次空袭（凭空打击），或者反过来永远不再接敌。
-	aircraft.Engaged = false
+	aircraft.disengage()
 	aircraft.OpportunityAttack = false
 	aircraft.SearchTurns = 0
 	aircraft.SearchHeading = ""
@@ -1339,7 +1339,7 @@ func updateAttackFormation(state *State, taskID string) []EngineEvent {
 		for _, aircraft := range holding {
 			aircraft.TaskID = waveID
 			aircraft.Status = "attack"
-			aircraft.Engaged = false
+			aircraft.disengage()
 			aircraft.SearchTurns = 0
 			aircraft.SearchHeading = ""
 		}
@@ -1383,7 +1383,7 @@ func updateAttackFormation(state *State, taskID string) []EngineEvent {
 		// 离场这一刻是"新一轮出击"的起点：整备期间攒下的接敌/搜索状态必须清掉。
 		// 上一轮打击留下的 Engaged=true 如果带出去，编队会在还没飞到的位置就按目标 hex
 		// 结算一次空袭（凭空打击），或者卡在"已接敌但不推进"。
-		aircraft.Engaged = false
+		aircraft.disengage()
 		aircraft.SearchTurns = 0
 		aircraft.SearchHeading = ""
 	}

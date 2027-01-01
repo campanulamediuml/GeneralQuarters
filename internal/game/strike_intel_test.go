@@ -122,9 +122,16 @@ func TestEngagedOffTargetStillStrikes(t *testing.T) {
 		m.Engaged = true
 	}
 	before := len(state.AirCombats)
-	advanceAttack(&state, state.Aircraft["b-cv-01-dive_bomber-x1"])
+	lead := state.Aircraft["b-cv-01-dive_bomber-x1"]
+	// 接敌后的下一回合只进入目标上空，还不空袭（规则书 11.2）。
+	advanceAttack(&state, lead)
+	if len(state.AirCombats) != before || lead.Coord != target || !lead.Striking {
+		t.Fatalf("已接敌但不在目标格的编队，下一回合应进入目标上空而不空袭：reports=%d coord=%s striking=%v", len(state.AirCombats), lead.Coord, lead.Striking)
+	}
+	// 再下一回合必须发起空袭（防止永远卡住）。
+	advanceAttack(&state, lead)
 	if len(state.AirCombats) == before {
-		t.Fatal("已接敌但不在目标格的编队，下一回合也应当发起空袭")
+		t.Fatal("进入目标上空后的下一回合应当发起空袭")
 	}
 }
 
@@ -151,7 +158,13 @@ func TestEngagedOffCoordStillStrikes(t *testing.T) {
 		m.Engaged = true
 	}
 	before := len(state.AirCombats)
-	advanceAttack(&state, state.Aircraft["b-cv-01-dive_bomber-x1"])
+	lead := state.Aircraft["b-cv-01-dive_bomber-x1"]
+	// 接敌后的下一回合先进入目标上空，再下一回合空袭；两步都必须发生，不能卡住（规则书 11.2）。
+	advanceAttack(&state, lead)
+	if len(state.AirCombats) != before || lead.Coord != target || !lead.Striking {
+		t.Fatalf("已接敌的编队下一回合应先进入目标上空：reports=%d coord=%s striking=%v", len(state.AirCombats), lead.Coord, lead.Striking)
+	}
+	advanceAttack(&state, lead)
 	if len(state.AirCombats) == before {
 		t.Fatal("已接敌的编队即使坐标不一致也必须发起空袭")
 	}

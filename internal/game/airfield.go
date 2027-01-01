@@ -2097,7 +2097,7 @@ func updateGroundAttackFormation(state *State, taskID string) []EngineEvent {
 		for _, member := range holding {
 			member.TaskID = waveID
 			member.Status = "attack"
-			member.Engaged = false
+			member.disengage()
 			member.SearchTurns = 0
 			member.SearchHeading = ""
 		}
@@ -2323,14 +2323,23 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 	// 校正一次目标，再朝它飞。以前只在抵达之后才校正，于是整队对着旧坐标飞一整段、
 	// 扑空、再掉头去追——白扔航程，还经常追不上。
 	events := []EngineEvent{}
-	// 已经接敌成功的陆基编队：本回合进入目标上空并发动空袭（与舰载编队一致，规则书 11.2）。
+	// 已经接敌成功的陆基编队（与舰载编队一致，规则书 11.2）：先进入目标上空——挪过去、扣 1 点航程，
+	// 这一回合到此为止；下一回合才发起空袭，空袭那一回合参战算子各扣 1 点航程。
+	// 接敌时就已经在目标上空的（同格接敌、打的是固定机场）不用再花一回合进入。
 	if aircraft.Engaged && !aircraft.Returning {
+		cores := make([]*AircraftState, 0, len(members))
+		formation := make([]Aircraft, 0, len(members))
 		for _, member := range members {
-			if member.Status == "attack" && !member.Returning && member.Coord != member.TargetCoord && member.TargetCoord != "" {
-				member.Coord = member.TargetCoord
-				member.Spend(1)
+			cores = append(cores, member.Core())
+			formation = append(formation, member)
+		}
+		if !aircraft.Striking {
+			events = append(events, trackEngagedTarget(state, aircraft.Faction, cores)...)
+			if strikeApproach(cores) {
+				return append(events, EngineEvent{Type: "attack_over_target", Audience: aircraft.Faction, Text: fmt.Sprintf("%s编队进入%s上空，下回合发起空袭", formationLabelFor(formation), aircraft.TargetCoord)})
 			}
 		}
+		strikeFuelBurn(cores)
 		restore := projectGroundTaskIntoAircraft(state, aircraft.TaskID)
 		var strikeEvents []EngineEvent
 		if aircraft.TargetFleetID == "" && strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil {
@@ -2339,11 +2348,12 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 			strikeEvents = resolveAirStrike(state, aircraft.TaskID, aircraft.TargetCoord)
 		}
 		restore()
+		// 空袭已经发起（或者目标已经不在了）：接敌状态到此为止。
+		for _, member := range members {
+			member.disengage()
+		}
 		if len(strikeEvents) > 0 {
 			return strikeEvents
-		}
-		for _, member := range members {
-			member.Engaged = false
 		}
 		events = append(events, EngineEvent{Type: "attack_target_lost", Audience: aircraft.Faction, Text: fmt.Sprintf("%s的目标%s已无敌军，重新搜索", aircraft.Model, aircraft.TargetCoord)})
 	}
@@ -2397,9 +2407,10 @@ func advanceGroundAttack(state *State, aircraft *AirfieldAirUnit) []EngineEvent 
 	}
 	events = append(events, retargetGroundStrikeToContact(state, aircraft, members)...)
 	if isAirfieldTarget {
-		// 机场为固定目标：抵达后直接标记已接敌，下一回合发起对地攻击或清滩（规则书 11.2）。
+		// 机场为固定目标：抵达后直接标记已接敌，编队已经在它上空，下一回合发起对地攻击或清滩（规则书 11.2）。
 		for _, member := range members {
 			member.Engaged = true
+			member.Striking = true
 		}
 		return append(events, EngineEvent{Type: "attack_engaged", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抵达%s目标机场上空，下回合发起对地攻击或清滩", aircraft.Model, aircraft.TargetCoord)})
 	}

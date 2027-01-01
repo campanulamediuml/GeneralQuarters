@@ -397,7 +397,7 @@ func ApplyRadioOrder(state *State, faction string, order Order) []EngineEvent {
 				applyStrikeFleet(*state, aircraft, faction, order.TargetFleetID)
 			}
 			aircraft.CannotLand = false
-			aircraft.Engaged = false
+			aircraft.disengage()
 		}
 		for _, aircraft := range groundMembers {
 			if aircraft.Returning {
@@ -414,7 +414,7 @@ func ApplyRadioOrder(state *State, faction string, order Order) []EngineEvent {
 					}
 				}
 			}
-			aircraft.Engaged = false
+			aircraft.disengage()
 		}
 		events = append(events, EngineEvent{Type: "radio_retarget", Audience: faction, Text: fmt.Sprintf("%s无线电改目标成功（最近友军 %d hex，成功率 %.0f%%），新目标 %s", coord, distance, chance, order.Coord)})
 	}
@@ -447,14 +447,14 @@ func setRadioTransferTarget(state State, aircraft *AircraftState, faction, coord
 func recallCarrierAircraft(aircraft *AirUnit) {
 	aircraft.Returning = true
 	disarmTaskCycle(aircraft)
-	aircraft.Engaged = false
+	aircraft.disengage()
 	aircraft.TargetCoord = ""
 }
 
 func recallGroundAircraft(aircraft *AirfieldAirUnit) {
 	aircraft.Returning = true
 	disarmGroundTaskCycle(aircraft)
-	aircraft.Engaged = false
+	aircraft.disengage()
 	aircraft.TargetCoord = ""
 }
 
@@ -468,7 +468,7 @@ func retaskRadio(state *State, faction string, order Order, carrierMembers []*Ai
 		}
 		aircraft.TaskKind = kind
 		aircraft.Returning = false
-		aircraft.Engaged = false
+		aircraft.disengage()
 		aircraft.CannotLand = false
 		disarmTaskCycle(aircraft)
 		switch mission {
@@ -487,7 +487,7 @@ func retaskRadio(state *State, faction string, order Order, carrierMembers []*Ai
 		}
 		aircraft.TaskKind = kind
 		aircraft.Returning = false
-		aircraft.Engaged = false
+		aircraft.disengage()
 		disarmGroundTaskCycle(aircraft)
 		switch mission {
 		case MissionStrike:

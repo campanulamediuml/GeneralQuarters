@@ -78,7 +78,7 @@ func resolveReturnOpportunity(state *State, aircraft *AirUnit) ([]EngineEvent, b
 		if state.Aircraft[member.ID] != nil {
 			member.Returning = true
 			member.OpportunityAttack = false
-			member.Engaged = false
+			member.disengage()
 		}
 	}
 	text := fmt.Sprintf("%s返航途中在%s遭遇%s，发动机会攻击", formationLabel(eligible), coord, targetName)

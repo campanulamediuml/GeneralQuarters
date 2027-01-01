@@ -210,13 +210,19 @@ func estimateCarrierStrike(state State, members []*AirUnit, home *Unit, targetOv
 			origin = homeCoord
 		}
 		strikeTurn := prep
-		if !member.Engaged {
+		if member.Striking {
+			// 已经在目标上空：下一回合发起空袭。
+			strikeTurn = 1
+		} else if member.Engaged {
+			// 已接敌、还没进目标上空：进入一回合、空袭一回合。
+			strikeTurn = 2
+		} else {
 			fly := 0
 			if target != "" && origin != "" {
 				fly = flightTurnsWind(state, Distance(origin, target), kts, perHex, origin, target)
 			}
-			// 抵达目标上空的那一回合只做接敌判定，空袭要到下一回合才发起（规则书 609 行）。
-			strikeTurn = prep + fly + 1
+			// 飞抵之后：打舰队是进入目标上空、发起空袭两个回合；打机场是固定目标，抵达上空即接敌，下一回合就空袭。
+			strikeTurn = prep + fly + strikeTurnsAfterArrival(state, member.Faction, member.TargetFleetID, target)
 		}
 		back := 0
 		if target != "" && homeCoord != "" {
@@ -236,6 +242,16 @@ func estimateCarrierStrike(state State, members []*AirUnit, home *Unit, targetOv
 		}
 	}
 	return toTarget, toLanded
+}
+
+// strikeTurnsAfterArrival 是编队飞抵目标之后还要几个回合才发起空袭（规则书 11.2）：
+// 打舰队时飞抵相邻格的那一回合接敌，之后进入目标上空一回合、空袭一回合，共 2；打机场时抵达上空即接敌，下一回合空袭，共 1。
+// 已接敌（Engaged）或已在目标上空（Striking）的编队由调用方另行处理。
+func strikeTurnsAfterArrival(state State, faction, targetFleetID, target string) int {
+	if targetFleetID != "" || target != "" && enemyFleetAtCoord(state, faction, target) != "" {
+		return 2
+	}
+	return 1
 }
 
 // EstimateGroundStrike 返回机场攻击编队的"命中目标的回合数"和"最后一架落回机场的回合数"。
@@ -275,12 +291,18 @@ func estimateGroundStrike(state State, members []*AirfieldAirUnit, airfield *Air
 			origin = homeCoord
 		}
 		strikeTurn := prep
-		if target == "" || member.Coord != target {
+		if member.Striking {
+			// 已经在目标上空：下一回合发起空袭。
+			strikeTurn = 1
+		} else if member.Engaged {
+			// 已接敌、还没进目标上空：进入一回合、空袭一回合。
+			strikeTurn = 2
+		} else if target == "" || member.Coord != target {
 			fly := 0
 			if target != "" && origin != "" {
 				fly = flightTurnsWind(state, Distance(origin, target), kts, perHex, origin, target)
 			}
-			strikeTurn = prep + fly + 1
+			strikeTurn = prep + fly + strikeTurnsAfterArrival(state, member.Faction, member.TargetFleetID, target)
 		}
 		back := 0
 		if target != "" && homeCoord != "" {

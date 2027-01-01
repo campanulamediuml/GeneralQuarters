@@ -176,7 +176,7 @@ func restartCycledTask(state *State, aircraft *AirUnit) []EngineEvent {
 	aircraft.Status = "service"
 	aircraft.ServiceTurns = 0
 	aircraft.Returning = false
-	aircraft.Engaged = false
+	aircraft.disengage()
 	aircraft.Confusion = false
 	aircraft.Coord = carrier.Coord
 	aircraft.CannotLand = false
@@ -321,7 +321,7 @@ func restartCycledTaskOnDeck(state *State, aircraft *AirUnit) []EngineEvent {
 	aircraft.DeckService = true
 	aircraft.ServiceTurns = 0
 	aircraft.Returning = false
-	aircraft.Engaged = false
+	aircraft.disengage()
 	aircraft.Confusion = false
 	aircraft.Coord = carrier.Coord
 	aircraft.LandingWait = false

@@ -51,8 +51,8 @@ func TestOrphanStrikeResolvesThenDiverts(t *testing.T) {
 	}
 	plane := &AirUnit{AircraftState: AircraftState{
 		ID: "orphan-raid", Faction: "B", Kind: "dive_bomber", Model: "D3A",
-		Status: "attack", Engaged: true, Strength: 4, AntiShip: 6, AirCombat: 1, Loadout: LoadoutBomb,
-		TaskID: "orphan-raid", TaskKind: "attack", Coord: "0807", OriginCoord: origin.Coord,
+		Status: "attack", Engaged: true, Striking: true, Strength: 4, AntiShip: 6, AirCombat: 1, Loadout: LoadoutBomb,
+		TaskID: "orphan-raid", TaskKind: "attack", Coord: "0808", OriginCoord: origin.Coord,
 		RemainingRange: 20, MaxRange: 20, TargetCoord: target.Coord, TargetFleetID: FleetKey(target),
 	}, CarrierID: origin.ID}
 	state.Aircraft = map[string]*AirUnit{plane.ID: plane}

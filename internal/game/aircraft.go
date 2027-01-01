@@ -34,32 +34,35 @@ type AircraftState struct {
 	Biplane            bool    `json:"biplane,omitempty"`
 	// CruiseKts 是巡航节速（JSON 可配，没配按机型默认：普通 150、水机 125、双翼机 75）；
 	// SpeedAcc 是小数速度的凑整累加器，SpeedTurn/SpeedSteps 保证同一回合内步数只算一次。
-	CruiseKts  int `json:"cruise_kts,omitempty"`
-	SpeedAcc   int `json:"speed_acc,omitempty"`
-	SpeedTurn  int `json:"speed_turn,omitempty"`
-	SpeedSteps int `json:"speed_steps,omitempty"`
-	SingleSeat         *bool   `json:"single_seat,omitempty"`
-	TaskID             string  `json:"task_id"`
-	TaskKind           string  `json:"task_kind"`
-	Priority           int     `json:"priority"`
-	TaskLane           int     `json:"task_lane"`
-	Coord              string  `json:"coord"`
-	OriginCoord        string  `json:"origin_coord"`
-	TargetCoord        string  `json:"target_coord"`
-	TargetFleetID      string  `json:"target_fleet_id"`
-	CoverUnitID        string  `json:"cover_unit_id"`
-	PatrolCoord        string  `json:"patrol_coord"`
-	Heading            string  `json:"heading"`
-	SectorWidth        int     `json:"sector_width"`
-	ReconRadius        int     `json:"recon_radius"`
-	ReconDistance      int     `json:"recon_distance"`
-	ReconRadiusLimit   int     `json:"recon_radius_limit"`
-	Returning          bool    `json:"returning"`
-	Engaged            bool    `json:"engaged"`
-	SearchHeading      string  `json:"search_heading"`
-	SearchTurns        int     `json:"search_turns"`
-	WarnedIntercept    bool    `json:"warned_intercept"`
-	OpportunityAttack  bool    `json:"opportunity_attack"`
+	CruiseKts        int    `json:"cruise_kts,omitempty"`
+	SpeedAcc         int    `json:"speed_acc,omitempty"`
+	SpeedTurn        int    `json:"speed_turn,omitempty"`
+	SpeedSteps       int    `json:"speed_steps,omitempty"`
+	SingleSeat       *bool  `json:"single_seat,omitempty"`
+	TaskID           string `json:"task_id"`
+	TaskKind         string `json:"task_kind"`
+	Priority         int    `json:"priority"`
+	TaskLane         int    `json:"task_lane"`
+	Coord            string `json:"coord"`
+	OriginCoord      string `json:"origin_coord"`
+	TargetCoord      string `json:"target_coord"`
+	TargetFleetID    string `json:"target_fleet_id"`
+	CoverUnitID      string `json:"cover_unit_id"`
+	PatrolCoord      string `json:"patrol_coord"`
+	Heading          string `json:"heading"`
+	SectorWidth      int    `json:"sector_width"`
+	ReconRadius      int    `json:"recon_radius"`
+	ReconDistance    int    `json:"recon_distance"`
+	ReconRadiusLimit int    `json:"recon_radius_limit"`
+	Returning        bool   `json:"returning"`
+	Engaged          bool   `json:"engaged"`
+	// Striking 是接敌之后的第二步：编队已经进入目标上空，下一回合才发起空袭（规则书 11.2）。
+	// Engaged 只表示“接敌成功、下一步进入目标上空”；两个标记都只在 Engaged 为真时有意义。
+	Striking          bool   `json:"striking"`
+	SearchHeading     string `json:"search_heading"`
+	SearchTurns       int    `json:"search_turns"`
+	WarnedIntercept   bool   `json:"warned_intercept"`
+	OpportunityAttack bool   `json:"opportunity_attack"`
 	// CoverFleetID 是掩护对象舰队（FleetKey）：舰队里某艘沉了仍跟随舰队其他舰，舰队全灭才解除。
 	CoverFleetID string `json:"cover_fleet_id,omitempty"`
 	// AmmoOut 表示这架战斗机本次出动已经打空弹药：仍随队飞行、仍是敌方目标，

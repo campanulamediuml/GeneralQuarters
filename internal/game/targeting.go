@@ -153,7 +153,7 @@ func retargetStrikeToContact(state *State, aircraft *AirUnit, members []*AirUnit
 	previous := aircraft.TargetCoord
 	for _, member := range members {
 		member.TargetCoord = coord
-		member.Engaged = false
+		member.disengage()
 		// 目标换了地方，搜索计时和搜索航向重新开始。
 		member.SearchTurns = 0
 		member.SearchHeading = ""
@@ -230,32 +230,44 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 	// 本回合每个算子已经飞了几格：一回合的移动预算只有 2 hex（规则书 196 行），
 	// 接敌失败后的"继续搜索"也得从这个预算里扣，不能变成"飞 2 格再搜索 1 格"。
 	stepsUsed := map[string]int{}
-	// 已经接敌成功的编队：本回合直接发起空袭，不再前进、不再搜索。
+	// 已经接敌成功的编队：本回合进入目标上空或发起空袭，不再前进、不再搜索。
 	// 这一步必须放在"移动 / 雷达拦截"之前——一旦先移动，编队就会从接敌点飞走，
 	// 之后既不在 TargetCoord 上、接敌标记也还在，形成"永远接敌但永远不打"的死循环。
 	events := []EngineEvent{}
 	if aircraft.Engaged && !aircraft.Returning {
-		// 上回合在相距 1 hex 处接敌成功的编队，本回合进入目标上空再发起空袭（规则书 11.2）。
+		// 接敌成功之后分两步（规则书 11.2）：先进入目标上空——挪过去、扣 1 点航程，这一回合到此为止；
+		// 下一回合才发起空袭，空袭那一回合编队不再移动，参战算子各扣 1 点航程。
+		// 接敌时就已经在目标上空的（同格接敌、打的是固定机场）不用再花一回合进入。
+		cores := make([]*AircraftState, 0, len(members))
 		for _, member := range members {
-			if member.Status == "attack" && !member.Returning && member.Coord != member.TargetCoord && member.TargetCoord != "" {
-				member.Coord = member.TargetCoord
-				member.Spend(1)
+			cores = append(cores, member.Core())
+		}
+		if !aircraft.Striking {
+			events = append(events, trackEngagedTarget(state, aircraft.Faction, cores)...)
+			if strikeApproach(cores) {
+				formation := []Aircraft{aircraft}
+				if aircraft.TaskID != "" {
+					formation = aircraftTaskMembers(state, aircraft.TaskID)
+				}
+				return append(events, EngineEvent{Type: "attack_over_target", Audience: aircraft.Faction, Text: fmt.Sprintf("%s编队进入%s上空，下回合发起空袭", formationLabelFor(formation), aircraft.TargetCoord)})
 			}
 		}
+		strikeFuelBurn(cores)
 		var strikeEvents []EngineEvent
 		if aircraft.TargetFleetID == "" && strikeAirfieldAt(*state, aircraft.Faction, aircraft.TargetCoord) != nil {
 			strikeEvents = resolveGroundStrike(state, aircraft.TaskID, aircraft.TargetCoord)
 		} else {
 			strikeEvents = resolveAirStrike(state, aircraft.TaskID, aircraft.TargetCoord)
 		}
+		// 空袭已经发起（或者目标已经不在了）：接敌状态到此为止。
+		for _, member := range members {
+			member.disengage()
+		}
 		if len(strikeEvents) > 0 {
-			return strikeEvents
+			return append(events, strikeEvents...)
 		}
 		// 目标格上已经没有任何敌舰：敌舰队可能在上一回合的移动阶段跑掉了。
 		// 此时必须作废接敌状态，否则编队会停在空海面，不耗油、不返航、不发事件，永远卡死。
-		for _, member := range members {
-			member.Engaged = false
-		}
 		events = append(events, EngineEvent{Type: "attack_target_lost", Audience: aircraft.Faction, Text: fmt.Sprintf("%s的目标%s已无敌军，重新搜索", aircraft.Model, aircraft.TargetCoord)})
 	}
 	// 目标丢了就按最新情报改追：打击任务记的是 hex，敌方舰队一移动，
@@ -300,8 +312,10 @@ func advanceAttack(state *State, aircraft *AirUnit) []EngineEvent {
 	if inEngageRange {
 		if !aircraft.Engaged {
 			if isAirfieldTarget {
+				// 机场是固定目标，接敌时编队已经在它上空，不用再花一回合进入：下一回合直接空袭。
 				for _, member := range members {
 					member.Engaged = true
+					member.Striking = true
 				}
 				return append(events, EngineEvent{Type: "attack_engaged", Audience: aircraft.Faction, Text: fmt.Sprintf("%s抵达%s目标机场上空，下回合发起对地攻击或清滩", aircraft.Model, aircraft.TargetCoord)})
 			}

@@ -78,8 +78,8 @@ func TestEngageFireAutoSucceedsAndOilLeakCountsOncePerFleet(t *testing.T) {
 	}
 }
 
-// 9.2 陆基攻击编队与舰载一致：相距 1 hex 触发接敌、下回合进入目标格；搜索移动后立即重判接敌。
-func TestGroundStrikeEngagesAtOneHexAndStrikesNextTurn(t *testing.T) {
+// 9.2 陆基攻击编队与舰载一致：相距 1 hex 触发接敌；下回合只进入目标上空，再下回合才空袭（规则书 11.2）。
+func TestGroundStrikeEngagesAtOneHexEntersThenStrikes(t *testing.T) {
 	state := sandboxState(t)
 	state.RNGState = 7
 	af := state.Airfields["af-b-sentry"]
@@ -104,9 +104,19 @@ func TestGroundStrikeEngagesAtOneHexAndStrikesNextTurn(t *testing.T) {
 	if len(state.AirCombats) != 0 {
 		t.Fatal("相距 1 hex 接敌成功当回合不应直接发起空袭，应等到下回合")
 	}
+	// 接敌后的下一回合只进入目标上空：挪进目标格、扣 1 点航程，还不空袭。
+	before := plane.Range()
+	advanceGroundAttack(&state, plane)
+	if plane.Coord != "0202" || !plane.Striking || plane.Range() != before-1 {
+		t.Fatalf("接敌后下一回合应进入目标上空并扣 1 点航程：coord=%s striking=%v range=%d（之前 %d）", plane.Coord, plane.Striking, plane.Range(), before)
+	}
+	if len(state.AirCombats) != 0 {
+		t.Fatalf("进入目标上空的这一回合不应发起空袭，实际战报数 %d", len(state.AirCombats))
+	}
+	// 再下一回合才发起空袭。
 	advanceGroundAttack(&state, plane)
 	if len(state.AirCombats) != 1 {
-		t.Fatalf("接敌后下一回合应进入目标上空并结算空袭，实际战报数 %d", len(state.AirCombats))
+		t.Fatalf("进入目标上空后的下一回合应结算空袭，实际战报数 %d", len(state.AirCombats))
 	}
 }
 
